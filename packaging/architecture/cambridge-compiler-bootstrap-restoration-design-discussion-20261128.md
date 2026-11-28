@@ -86,6 +86,8 @@ Replace the bootstrap-specific CAMBPARM accommodation where practical.
 
 Preserve the MR10 Kit Compiler's historical OPTIONS DD interface.
 
+The owner approved the [CBR.0 EXEC PARM architecture](../milestones/cambridge-compiler-bootstrap-restoration/cbr0-exec-parm-architecture-20261128.md) on 28 November 2026: preserve the historical dollar-delimited runtime directive syntax, expose the unconsumed parameter string through PARMS:45 and FINDPARM:39, and leave compiler switches to the compiler. Full historical directive implementation is not required for this milestone; unsupported directives must be explicitly identified rather than silently ignored. The supported directive subset and native stack configuration remain subject to detailed design and verification.
+
 ### Decision 6 — Floating-point support
 
 Restore historical Cambridge floating-point compilation functionality, including floating-point literals and the currently demoted READFLOAT routine.
