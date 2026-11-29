@@ -41,7 +41,7 @@ Retain DEBUGINT as a callable runtime service.
 
 Investigate all dependencies and global allocations before selecting a replacement global number. Record the approved allocation permanently in the Global Number Registry.
 
-No replacement number has been assigned.
+The owner approved permanent G!310 for DEBUGINT on 29 November 2026 following the [CBR.0 audit](../milestones/cambridge-compiler-bootstrap-restoration/cbr0-global-and-word-representation-audit-20261129.md). The [Global Number Registry](global-number-registry.md) is authoritative. G!150 is reserved for FORMTREE; implementation and effective ownership verification remain gated in CBR.4.
 
 ### Decision 2 — Compiler-specific ABORT and COMPBLIB
 

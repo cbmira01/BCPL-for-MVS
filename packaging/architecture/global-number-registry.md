@@ -86,6 +86,16 @@ See [CO.5 production promotion](../milestones/coroutines/co5-production-promotio
 The owner deferred updating `config/dspal.yaml`: manual staging
 and fresh MVS installed-link verification are required in the interim.
 
+## DEBUGINT relocation — CBR.0 owner approval
+
+**Owner decision, 29 November 2026:** G!310 is permanently allocated to DEBUGINT in the native Cambridge Core Runtime. G!150 is reserved for historical FORMTREE and is not a retired reusable DEBUGINT slot. See the [CBR.0 audit and allocation evidence](../milestones/cambridge-compiler-bootstrap-restoration/cbr0-global-and-word-representation-audit-20261129.md).
+
+| Global | Name | Owner | Allocation | Implementation |
+|---:|---|---|---|---|
+| 310 | DEBUGINT | Core Runtime (BCPLMAIN) | Owner-approved permanent allocation | Migration pending CBR.4; existing installed baseline still uses G!150 |
+
+Change native byte displacement 600 to 1240 and ownership index 150 to 310; reconcile all affected current declarations, fixtures, tooling and documentation. Preserve historical evidence and accepted diagnostic behavior. Do not install a second DEBUGINT alias at G!150 in the compiler-capable runtime. The lexical audit found no direct conflicting G!310 assignment; computed references, generated trailers and effective executable ownership remain verification gates. This allocation does not install a service or authorize execution.
+
 ## Specific existing positions and conflicts
 
 | Global | Evidence | Disposition |
@@ -96,11 +106,11 @@ and fresh MVS installed-link verification are required in the interim.
 | 57 | `LIBHDR`: OS/CMS marker comment | Historical data slot; representation unresolved |
 | 73 | `LIBHDR`: explicitly spare | Historical spare, do not silently allocate |
 | 94 | `LIBHDR`: `OPENBLOCKFILE` **and** `UPDATEBLOCKFILE` | **Duplicate historical assignment**; document, do not change evidence |
-| 150 | Bootstrap `BCPLMAIN` startup DEBUGINT conflicts with historical full Cambridge compiler `FORMTREE:150` in `cambridge-compiler/source/bcpl.bcpl` and `synhdr.bcpl` | **Known cross-component conflict; unresolved**; see [G!150 review](https://github.com/cbmira01/BCPL-for-MVS/blob/62df114afe16115b1216367b2d827aba790bc9d6/packaging/runtime-extensions-r0-g150-startup-ownership-review-20261021.md) |
+| 150 | Bootstrap `BCPLMAIN` startup DEBUGINT conflicts with historical full Cambridge compiler `FORMTREE:150` in `cambridge-compiler/source/bcpl.bcpl` and `synhdr.bcpl` | **Historical FORMTREE reserved; DEBUGINT migration to approved G!310 pending CBR.4**; see [G!150 review](https://github.com/cbmira01/BCPL-for-MVS/blob/62df114afe16115b1216367b2d827aba790bc9d6/packaging/runtime-extensions-r0-g150-startup-ownership-review-20261021.md) |
 | 299 | R.0 and R.2 independent dispatcher probes | Historical fixture-only use; **G!299 is now permanently assigned to native coroutine CHANGECO**. Do not co-link conflicting fixtures. |
 | 699 | `HIGHMARK` in native regression 090 | Test-local assignment; not a permanent public package slot |
 
-Historical `LIBHDR` also declares `FIRSTFREEGLOBAL=150`. That is **not** a current vacancy guarantee. The Cambridge compiler's `CGHDR` uses compiler globals in the 100s and above; the reconstructed runtime has an existing G!150 diagnostic collision.
+Historical `LIBHDR` also declares `FIRSTFREEGLOBAL=150`. That is **not** a current vacancy guarantee. The Cambridge compiler's `CGHDR` uses compiler globals in the 100s and above; the existing runtime has a G!150 diagnostic collision until the approved G!310 migration is implemented and verified.
 
 ## Historical runtime GLOBAL declarations (LIBHDR)
 
