@@ -3,7 +3,7 @@
 **Project:** BCPL for MVS 3.8 Reconstruction  
 **Date:** 28 November 2026 EST  
 **Review baseline:** `3db2daab9d2b016e2185e2340e05212bb675ec85`  
-**Status:** OPEN — established 28 November 2026 by owner approval; CBR.0 OPEN; CBR.1–CBR.9 NOT STARTED.
+**Status:** OPEN — established 28 November 2026 by owner approval; CBR.0 CLOSED (qualified), 29 November 2026; CBR.1–CBR.9 NOT STARTED.
 
 ## 1. Objective
 
@@ -21,7 +21,7 @@ The owner approved the proposed CBR.0–CBR.9 identifiers and sequencing on 28 N
 
 | March | Title | Prerequisites | Decisions | Status |
 | --- | --- | --- | --- | --- |
-| CBR.0 | Architecture and Dependency Reconciliation | Milestone establishment | 1–17 | OPEN |
+| CBR.0 | Architecture and Dependency Reconciliation | Milestone establishment | 1–17 | CLOSED (qualified) |
 | CBR.1 | ICINT20 and Word Representation | CBR.0 | 4, 8, 9, 11, 15 | NOT STARTED |
 | CBR.2 | Interpreted Library and Host Service Restoration | CBR.1 | 4, 5, 11, 13, 14, 15 | NOT STARTED |
 | CBR.3 | Historical Record I/O | CBR.2 | 10, 11, 15 | NOT STARTED |
@@ -42,7 +42,7 @@ The owner approved the [candidate build, installation and promotion isolation ar
 
 The owner approved the [independent verification strategy](cbr0-independent-verification-strategy-20261129.md) on 29 November 2026. Require independent expected results, actual MVS evidence at the applicable boundary, explicit component provenance and focused permanent regressions in the owning marches; preserve the accepted DR.5 baseline and perform expanded full regression in CBR.9.
 
-The [final CBR.0 reconciliation and qualified closure recommendation](cbr0-final-reconciliation-and-closure-recommendation-20261129.md) maps all seventeen decisions, the fourteen preceding approved records, acceptance criteria and outstanding owning-march obligations. Formal closure and CBR.1 opening remain pending explicit owner approval.
+The [final CBR.0 reconciliation and qualified closure recommendation](cbr0-final-reconciliation-and-closure-recommendation-20261129.md) maps all seventeen decisions, the fourteen preceding approved records, acceptance criteria and outstanding owning-march obligations. Formal qualified closure was accepted by the owner on 29 November 2026; see the [formal closure record](cbr0-formal-qualified-closure-20261129.md). CBR.1 opening remains pending the next handoff.
 
 **Acceptance:** Approved dependency inventory, registry foundation, verification plan, and candidate isolation approach. No implementation architecture for unresolved choices, numeric allocation or MVS operation is silently authorized. Detailed design decisions may remain gated in their owning marches.
 
@@ -110,7 +110,7 @@ Native compiler execution and self-compilation, dynamic loading and overlays, hi
 
 ## 5. Governance
 
-Prefer real BCPL, System/370 assembler and JCL verified using MVS, IFOX, IEWL and JES. Maintain independently testable component boundaries and proportional documentation updates under DR.6. Test before committing when possible. Obtain owner approval for major architecture choices, allocations, commits/pushes, destructive operations, installation/promotion and release production. Do not repeat accepted verification without scope change or demonstrated defect. The roadmap is approved; only CBR.0 is open. Opening does not authorize subsequent implementation marches, allocation decisions, MVS jobs, destructive operations or promotion.
+Prefer real BCPL, System/370 assembler and JCL verified using MVS, IFOX, IEWL and JES. Maintain independently testable component boundaries and proportional documentation updates under DR.6. Test before committing when possible. Obtain owner approval for major architecture choices, allocations, commits/pushes, destructive operations, installation/promotion and release production. Do not repeat accepted verification without scope change or demonstrated defect. The roadmap is approved; CBR.0 is CLOSED (qualified), and no implementation march is open. Opening does not authorize subsequent implementation marches, allocation decisions, MVS jobs, destructive operations or promotion.
 
 ## 6. Establishment review
 
@@ -123,3 +123,7 @@ A separately named official project charter could not be located in accessible r
 **Disposition:** Cambridge Compiler Bootstrap Restoration OPEN; CBR.0 — Architecture and Dependency Reconciliation OPEN. CBR.1–CBR.9 remain NOT STARTED.
 
 Begin with read-only, source-grounded dependency reconciliation and the inventory of existing allocations, instructions and demotion transformations. Establish the X-class registry foundation before any new instruction allocation; no replacement DEBUGINT global or X38/X39 assignment is authorized. Bring unresolved architecture choices to the owner individually. Preserve all accepted baselines, qualifications and historical sources. No MVS submission, runtime or compiler implementation, destructive operation, installation, promotion, release production or native compiler execution is authorized by this opening.
+
+## 8. CBR.0 formal qualified closure — 29 November 2026 EST
+
+The owner authorized closure following the final reconciliation. See the [formal qualified closure record](cbr0-formal-qualified-closure-20261129.md). Cambridge Compiler Bootstrap Restoration remains OPEN; CBR.0 is CLOSED (qualified); CBR.1–CBR.9 remain NOT STARTED. The next handoff will explicitly open CBR.1. All retained qualifications and owning-march verification gates remain effective.
