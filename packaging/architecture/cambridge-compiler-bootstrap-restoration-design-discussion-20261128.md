@@ -148,6 +148,8 @@ Preserve historical global allocations READREC:23 and WRITEREC:24.
 
 Verify record lengths, EOF, errors, arbitrary binary data and independent dataset integrity.
 
+The owner approved the [CBR.0 record-I/O architecture](../milestones/cambridge-compiler-bootstrap-restoration/cbr0-record-io-architecture-20261128.md) on 28 November 2026: raw record bytes and translated character operations on the same selected stream, private Core Runtime implementation, FB80 first, native equivalents in CBR.4, and provisional X38/X39 operand/wrapper proposals. The whole-tree/generated-deck audit and formal opcode/ABI allocation gate remain mandatory; neither opcode is allocated.
+
 Reconcile the Global Number Registry against effective compiler and library dependencies.
 
 Establish an INTCODE X-class Instruction Registry before allocating additional instructions.
