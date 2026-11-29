@@ -42,6 +42,8 @@ The owner approved the [candidate build, installation and promotion isolation ar
 
 The owner approved the [independent verification strategy](cbr0-independent-verification-strategy-20261129.md) on 29 November 2026. Require independent expected results, actual MVS evidence at the applicable boundary, explicit component provenance and focused permanent regressions in the owning marches; preserve the accepted DR.5 baseline and perform expanded full regression in CBR.9.
 
+The [final CBR.0 reconciliation and qualified closure recommendation](cbr0-final-reconciliation-and-closure-recommendation-20261129.md) maps all seventeen decisions, the fourteen preceding approved records, acceptance criteria and outstanding owning-march obligations. Formal closure and CBR.1 opening remain pending explicit owner approval.
+
 **Acceptance:** Approved dependency inventory, registry foundation, verification plan, and candidate isolation approach. No implementation architecture for unresolved choices, numeric allocation or MVS operation is silently authorized. Detailed design decisions may remain gated in their owning marches.
 
 ### CBR.1 — ICINT20 and Word Representation
