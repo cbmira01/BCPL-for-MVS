@@ -198,6 +198,8 @@ Remove corresponding GET-name demotion transformations where practical.
 
 Verify nested GET operations, missing members, stream restoration and historical name handling.
 
+The owner approved the [CBR.0 member-input architecture](../milestones/cambridge-compiler-bootstrap-restoration/cbr0-member-input-architecture-20261128.md) on 28 November 2026: private member input mechanisms in ICINT20 and BCPLIO, historical FINDINPUT interface, independently positioned member streams, investigation of BPAM BLDL/FIND on MVS, ordinary QSAM DDNAME path preserved, and reuse by INPUTMEMBER where applicable. The access-method selection remains gated by target evidence; no dynamic dataset allocation, PDS modification or BCPLQSAM dependency.
+
 ### Decision 14 — Elimination of bootstrap host shims
 
 Replace the accommodations currently implemented in `bootstrap-host.bcpl` with verified runtime services:
