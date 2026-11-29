@@ -267,6 +267,8 @@ External source splitting remains acceptable for MR10 bootstrapping.
 
 Dynamic loading and overlays remain deferred.
 
+The owner approved the [CBR.0 CG370 architecture](../milestones/cambridge-compiler-bootstrap-restoration/cbr0-cg370-architecture-20261128.md) on 28 November 2026: preserve the existing SYN/TRN/CG370 directive processing, restore both object pathways, audit target-encoded fields and host text separately, and retain a justified static-build adaptation for the unavailable $LOAD$ implementation without a fictitious loader. Detailed encoding and static-dependency verification remain gated in CBR.5/8.
+
 ### Decision 17 — Native compiler construction readiness
 
 The milestone shall culminate in:
