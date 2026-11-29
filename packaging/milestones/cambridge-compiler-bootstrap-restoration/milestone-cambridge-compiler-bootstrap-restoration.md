@@ -36,6 +36,8 @@ The owner approved the proposed CBR.0–CBR.9 identifiers and sequencing on 28 N
 
 Inventory the effective compiler, interpreter, BLIB/BLIBI/ICLIB dependencies, globals and X-class instructions. Inventory every `make-demoted.py` transformation and identify the relevant historical sources and acceptance test. Investigate the current bootstrap build graph, textual INTCODE packing, historical parameters, compiler library/ABORT behavior, workspace, GET, record I/O, DATE, section dependencies, floating point and instrumentation. Establish an INTCODE X-class Instruction Registry before allocating instructions. Reconcile the Global Number Registry; propose a collision-checked DEBUGINT replacement and obtain approval before assignment. Identify candidate build/install isolation and independent oracles.
 
+The owner approved the [CBR.0 global and word-representation audit](cbr0-global-and-word-representation-audit-20261129.md) on 29 November 2026. Use the isolated read-only full-checkout audit to inventory tracked lexical candidates; reconcile actual effective owners and generated decks before allocation. No numerical allocation is authorized by the audit.
+
 **Acceptance:** Approved dependency inventory, registry foundation, verification plan, and candidate isolation approach. No implementation architecture for unresolved choices, numeric allocation or MVS operation is silently authorized. Detailed design decisions may remain gated in their owning marches.
 
 ### CBR.1 — ICINT20 and Word Representation

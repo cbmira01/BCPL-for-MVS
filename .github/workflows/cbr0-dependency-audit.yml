@@ -1,0 +1,34 @@
+name: CBR.0 dependency audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/cbr0-dependency-audit.yml'
+      - 'tools/checks/audit-cbr0.py'
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Inventory tracked blobs
+        run: |
+          git rev-parse HEAD
+          python3 -B tools/checks/audit-cbr0.py workarea/cbr0-audit
+      - name: Retain audit evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cbr0-dependency-audit
+          path: workarea/cbr0-audit/
+          if-no-files-found: error
+          retention-days: 30
