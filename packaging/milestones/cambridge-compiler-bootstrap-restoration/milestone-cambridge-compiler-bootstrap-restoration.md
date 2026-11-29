@@ -40,6 +40,8 @@ The owner approved the [CBR.0 global and word-representation audit](cbr0-global-
 
 The owner approved the [candidate build, installation and promotion isolation architecture](cbr0-candidate-isolation-architecture-20261129.md) on 29 November 2026: preserve MR10/ICINT19 and BOOT_INTCODE, use CAMB_OBJ/CAMB_LOAD and proposed CAMB_INTCODE for ICINT20 and restored Cambridge Compiler artifacts, retain BOOT_DEVOBJ for native runtime candidates, and require explicit dependency selection and separate promotion approval. Detailed staging and allocation remain owning-march gates. No manifest change or MVS operation is authorized.
 
+The owner approved the [independent verification strategy](cbr0-independent-verification-strategy-20261129.md) on 29 November 2026. Require independent expected results, actual MVS evidence at the applicable boundary, explicit component provenance and focused permanent regressions in the owning marches; preserve the accepted DR.5 baseline and perform expanded full regression in CBR.9.
+
 **Acceptance:** Approved dependency inventory, registry foundation, verification plan, and candidate isolation approach. No implementation architecture for unresolved choices, numeric allocation or MVS operation is silently authorized. Detailed design decisions may remain gated in their owning marches.
 
 ### CBR.1 — ICINT20 and Word Representation

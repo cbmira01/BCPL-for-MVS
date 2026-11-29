@@ -315,7 +315,7 @@ The most recent accepted full production regression established:
 - 1 expected SKIP
 - 0 BLOCKED
 
-The expected SKIP is the existing MR10 fixed-stack case 083.
+The expected SKIP is native case 083, Instrumented outstanding storage reclamation, which requires source-only instrumentation. The separate historical MR10 fixed-stack failure is not this SKIP; preserve its independent disposition.
 
 Retain existing independent verification oracles and accepted evidence.
 
