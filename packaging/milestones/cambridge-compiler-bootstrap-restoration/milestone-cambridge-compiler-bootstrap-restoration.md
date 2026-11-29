@@ -38,6 +38,8 @@ Inventory the effective compiler, interpreter, BLIB/BLIBI/ICLIB dependencies, gl
 
 The owner approved the [CBR.0 global and word-representation audit](cbr0-global-and-word-representation-audit-20261129.md) on 29 November 2026. The hosted lexical inventory completed successfully at its recorded revision. The owner subsequently approved permanent DEBUGINT G!310, recorded in the [Global Number Registry](../../architecture/global-number-registry.md); G!150 is reserved for FORMTREE. Reconcile effective owners and generated decks before implementation/acceptance; X38/X39 remain provisional pending CBR.3. Use the word-representation inventory in CBR.1/2.
 
+The owner approved the [candidate build, installation and promotion isolation architecture](cbr0-candidate-isolation-architecture-20261129.md) on 29 November 2026: preserve MR10/ICINT19 and BOOT_INTCODE, use CAMB_OBJ/CAMB_LOAD and proposed CAMB_INTCODE for ICINT20 and restored Cambridge Compiler artifacts, retain BOOT_DEVOBJ for native runtime candidates, and require explicit dependency selection and separate promotion approval. Detailed staging and allocation remain owning-march gates. No manifest change or MVS operation is authorized.
+
 **Acceptance:** Approved dependency inventory, registry foundation, verification plan, and candidate isolation approach. No implementation architecture for unresolved choices, numeric allocation or MVS operation is silently authorized. Detailed design decisions may remain gated in their owning marches.
 
 ### CBR.1 — ICINT20 and Word Representation
