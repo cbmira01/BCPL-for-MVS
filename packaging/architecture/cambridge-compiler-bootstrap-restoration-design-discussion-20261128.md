@@ -192,6 +192,8 @@ Establish permanent native MVS regression coverage.
 
 The historical `/CK` default should become a supported configuration only after verification. Do not prematurely change defaults.
 
+The owner accepted the [CBR.0 checking and counting architecture](../milestones/cambridge-compiler-bootstrap-restoration/cbr0-checking-and-counting-architecture-20261129.md) on 29 November 2026: actual inline counters, shared checked-entry logic, historical MAPSTORE reporting and permanent C/K/P/CK/CP regression cases. Retain `/N` until a separately approved default change; exact counter overflow and rejected-entry accounting remain gated in CBR.7.
+
 ### Decision 13 — Historical GET and PDS member support
 
 Support historical `DDNAME(MEMBER)` input references through FINDINPUT in ICINT20 and the Core Runtime.

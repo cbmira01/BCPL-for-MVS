@@ -78,9 +78,9 @@ Apply the [owner-approved floating-point architecture](cbr0-floating-point-archi
 
 ### CBR.7 — Checking and Counting
 
-Complete generator options C, K, P and CK, including relevant entry paths and historical reporting. Distinguish generator P (counting instrumentation) from first-phase Pnnn (workspace). Correct incomplete native combined-instrumentation support before executing such output. Establish permanent regression cases for valid execution, actual counts, reporting and checked overflow with verified frame-size handling. Investigate CP where relevant to the generator's combination semantics; do not claim untested combinations. Preserve the current default until a separate approved change is supported by evidence.
+Apply the [owner-approved checking and counting architecture](cbr0-checking-and-counting-architecture-20261129.md): real inline counter accumulation, common checked-entry enforcement, historical MAPSTORE reporting and permanent regression coverage of C, K, P, CK and CP. Distinguish generator P (counting instrumentation) from first-phase Pnnn (workspace). Correct incomplete native combined-instrumentation support before executing such output. Establish permanent regression cases for valid execution, actual counts, reporting and checked overflow with verified frame-size handling. Verify CP as an explicit combined profiling configuration; do not claim untested combinations. Preserve the current default until a separate approved change is supported by evidence.
 
-**Acceptance:** MVS native probes prove C, K, P and CK with appropriate independently expected results and diagnostics; combined checking/counting enforces stack bounds and preserves procedure entry invariants. Historical `/CK` is established as a supported configuration at the verified scope; changing default is separately approved.
+**Acceptance:** MVS native probes prove C, K, P, CK and CP with appropriate independently expected results and diagnostics; combined checking/counting enforces stack bounds and preserves procedure entry invariants. Historical `/CK` is established as a supported configuration at the verified scope; changing default is separately approved.
 
 ### CBR.8 — Source Restoration and Native Compiler Construction
 
