@@ -98,6 +98,8 @@ Verify arithmetic, comparisons, conversions, storage, procedure interfaces and g
 
 Investigate the least intrusive implementation strategy. Do not assume that full floating-point language support must be added to MR10 or INTCODE.
 
+The owner approved the [CBR.0 floating-point architecture](../milestones/cambridge-compiler-bootstrap-restoration/cbr0-floating-point-architecture-20261129.md) on 29 November 2026: a narrow System/370 helper for the historical READFLOAT algorithm in the MR10 bootstrap derivative, preserving MR10 and restoring original Cambridge expressions when compiling with the restored compiler. The precise helper ABI and any X-class allocation remain gated in CBR.6.
+
 ### Decision 7 — Reduction of source demotion
 
 Inventory every transformation performed by `make-demoted.py`.

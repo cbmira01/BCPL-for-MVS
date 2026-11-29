@@ -72,7 +72,7 @@ Apply the [owner-approved CG370 architecture](cbr0-cg370-architecture-20261128.m
 
 ### CBR.6 — Floating-Point Restoration
 
-Restore historical READFLOAT and floating literal generation. Determine and obtain approval for the least intrusive feasible implementation (prefer Cambridge source and interpreter/library support over extending MR10 or INTCODE unnecessarily). Distinguish host-side literal conversion from generated target arithmetic. Remove the fatal demotion stub when replacement is verified.
+Apply the [owner-approved floating-point architecture](cbr0-floating-point-architecture-20261129.md): preserve historical READFLOAT parsing and arithmetic sequence, replace the fatal MR10 derivative stub with calls to narrowly scoped System/370 floating-point helpers, and preserve MR10 unchanged. Obtain separate approval for the precise helper ABI and any X-class allocation. Distinguish host-side literal conversion from generated target arithmetic. Remove the fatal demotion stub when replacement is verified.
 
 **Acceptance:** Actual MVS native execution of compiled BCPL programs proves floating literals, arithmetic, comparisons, conversions, storage and procedure interfaces against independent expected results, including appropriate representable boundary and error cases; both supported object-generation paths are covered. Historical sources and accepted MR10 baseline remain intact.
 
