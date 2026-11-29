@@ -76,6 +76,8 @@ Preserve the distinction between total runtime stack allocation and the Cambridg
 
 Determine appropriate capacity through actual compiler execution and MVS evidence.
 
+The owner approved the [native stack architecture](../milestones/cambridge-compiler-bootstrap-restoration/cbr0-native-stack-architecture-20261128.md), including the project-specific nS runtime directive for usable root stack capacity in KiB, retaining the 64 KiB default and conditional GETMAIN. Derive limits from the allocation; preserve the separate clearance, coroutine worker stack contract and fixed-capacity ICINT20. Implementation and measured capacity limits remain gated in CBR.4.
+
 ### Decision 5 — Historical parameter handling
 
 Restore historical EXEC PARM processing and FINDPARM.
@@ -215,6 +217,8 @@ Determine the historical DATE string format.
 BCPLTIME shall retain its existing public interface and optional System Extension status for more intensive time processing.
 
 Investigate implementation reuse where appropriate, but do not introduce a dependency of the Core Runtime upon BCPLTIME.
+
+The owner authorized commitment and continuation following the [historical runtime services reconciliation](../milestones/cambridge-compiler-bootstrap-restoration/cbr0-historical-runtime-services-20261128.md): historical DATE format, Boolean WRAPOUTPUT interface (correct incompatible native behavior and reconcile Regression 109), per-stream UNRDCH and logical-record SKIPREC. Detailed service mechanics and X-class allocations remain gated.
 
 ### Decision 15 — Historical BLIBI reconstruction
 

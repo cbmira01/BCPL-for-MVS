@@ -44,7 +44,7 @@ Restore the separation between runtime initialization and application parameters
 4. Leave compiler option interpretation entirely to the Cambridge Compiler. Preserve the distinction between first-phase Pnnn, generator P and native runtime storage allocation.
 5. Preserve the accepted MR10 OPTIONS DD and independent MR10/ICINT19 path. ICINT20 PROGVEC remains fixed at assembly time, obtained dynamically; no runtime option shall resize it. Retain CAMBPARM until its replacement is verified.
 
-Comprehensive implementation of historical runtime directives is not required for this milestone. Explicitly identify unsupported directives rather than silently ignoring them. The exact supported subset, diagnostic behavior for recognized but unsupported directives, native storage configuration and any new option syntax remain unresolved; no new runtime directive is allocated by this record.
+Comprehensive implementation of historical runtime directives is not required for this milestone. Explicitly identify unsupported directives rather than silently ignoring them. The owner subsequently approved the project-specific nS native runtime directive; see the [native stack architecture](cbr0-native-stack-architecture-20261128.md). The supported subset of historical directives, diagnostic behavior for recognized but unsupported directives, and exact supported native stack capacities remain unresolved. No other new runtime directive is allocated.
 
 ## 5. Verification obligations
 
