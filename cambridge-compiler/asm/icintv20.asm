@@ -7,7 +7,7 @@
 *
 * CBR.1 PRIVATE REPRESENTATION INCREMENT - NOT READY FOR MVS RUN.
 * DERIVED FROM ICINT19; FOUR ASCII BYTES PER FULLWORD, MSB FIRST.
-* LOADER/COMPLETION/RESOURCE SAFETY WORK REMAINS OPEN.
+* CBR.1 COMPLETION AND LOADER INCREMENT; TARGET PROOF PENDING.
 * PRESERVE ALL HISTORICAL VERSION NOTES BELOW.
 *
 * STRUCTURAL SYSTEM/370 TRANSLATION OF
@@ -211,40 +211,84 @@ DDNAMOFF EQU   40
 ***********************************************************************
 * OBTAIN LARGE BCPL VECTORS
 ***********************************************************************
-         GETMAIN R,LV=LABVLEN
+         XC    LABBASE,LABBASE
+         XC    GLOBBASE,GLOBBASE
+         XC    PROGBASE,PROGBASE
+         XC    TRBASE,TRBASE
+         XC    RESULTOK,RESULTOK
+         XC    APPRES,APPRES
+         MVC   EXITRC,=F'16'
+         MVC   EXITPH,=A(PHINIT)
+         MVC   EXITWHY,=A(RINPUT)
+         XC    CLEANING,CLEANING
+         BAL   R14,STRMINIT
+         LA    R2,SYSPRNAM
+         BAL   R14,FINDOUT
+         ST    R0,SYSPRINT
+         LTR   R0,R0
+         BZ    MAINEND
+         LR    R2,R0
+         BAL   R14,SELOUT
+         MVC   EXITWHY,=A(RALLOC)
+         GETMAIN RC,LV=LABVLEN
+         LTR   R15,R15
+         BNZ   MAINEND
          ST    R1,LABBASE
+         L     R3,=A(LABVLEN)
+         BAL   R14,CLRALLOC
          ST    R1,LABV
-         GETMAIN R,LV=GLOBLEN
+         GETMAIN RC,LV=GLOBLEN
+         LTR   R15,R15
+         BNZ   MAINEND
          ST    R1,GLOBBASE
+         L     R3,=A(GLOBLEN)
+         BAL   R14,CLRALLOC
          LR    R2,R1
          SRL   R2,2
          ST    R2,G
-         GETMAIN R,LV=PROGLEN
+         A     R2,=A(GLOBCNT)
+         ST    R2,GLOBEND
+         GETMAIN RC,LV=PROGLEN
+         LTR   R15,R15
+         BNZ   MAINEND
          ST    R1,PROGBASE
+         L     R3,=A(PROGLEN)
+         BAL   R14,CLRALLOC
          LR    R2,R1
          SRL   R2,2
          ST    R2,PROGWORD
          ST    R2,P
-         GETMAIN R,LV=TRACELEN
+         A     R2,=A(PROGCNT)
+         ST    R2,PROGEND
+         GETMAIN RC,LV=TRACELEN
+         LTR   R15,R15
+         BNZ   MAINEND
          ST    R1,TRBASE
-         BAL   R14,STRMINIT
+         L     R3,=A(TRACELEN)
+         BAL   R14,CLRALLOC
          XC    GUSED(256),GUSED
          XC    GUSED+256(256),GUSED+256
          XC    GUSED+512(188),GUSED+512
-***********************************************************************
-* BCPL STARTUP SEQUENCE
-***********************************************************************
-         LA    R2,SYSPRNAM
-         BAL   R14,FINDOUT
-         ST    R0,SYSPRINT
-         LR    R2,R0
-         BAL   R14,SELOUT
+         XC    A,A
+         XC    B,B
+         XC    C,C
+         XC    D,D
+         XC    W,W
+         MVC   EXITWHY,=A(RINPUT)
          LA    R2,INTINNAM
          BAL   R14,FINDIN
          ST    R0,SOURCE
+         LTR   R0,R0
+         BZ    MAINEND
          LR    R2,R0
          BAL   R14,SELIN
+         MVC   EXITPH,=A(PHLOAD)
          BAL   R14,ASSEMBLE
+         L     R2,PROGEND
+         S     R2,P
+         C     R2,=F'4'
+         BL    LDCAP
+         XC    CURIN,CURIN
          LA    R2,SYSINNAM
          BAL   R14,FINDIN
          ST    R0,SOURCE
@@ -328,30 +372,118 @@ RPTDONE  L     R2,=A(RPTBLNK)
          XC    CYCCNT,CYCCNT
          XC    TRIDX,TRIDX
          XC    TRCOUNT,TRCOUNT
+         MVC   EXITPH,=A(PHEXEC)
          BAL   R14,INTERPRT
-         ST    R0,A
          L     R2,SYSPRINT
          BAL   R14,SELOUT
+         CLI   RESULTOK,1
+         BNE   MAINEND
          L     R2,=A(EXECMSG)
          L     R3,CYCCNT
-         L     R4,A
+         L     R4,APPRES
          BAL   R14,WRITEF
-         L     R2,A
-         LTR   R2,R2
-         BNM   MAINEND
-         BAL   R14,MAPSTORE
-MAINEND  BAL   R14,CLOSEALL
+MAINEND  MVI   CLEANING,1
+         BAL   R14,CLOSEALL
          L     R1,TRBASE
+         LTR   R1,R1
+         BZ    MFREEP
          FREEMAIN R,LV=TRACELEN,A=(R1)
+         XC    TRBASE,TRBASE
+MFREEP   DS    0H
          L     R1,PROGBASE
+         LTR   R1,R1
+         BZ    MFREEG
          FREEMAIN R,LV=PROGLEN,A=(R1)
+         XC    PROGBASE,PROGBASE
+MFREEG   DS    0H
          L     R1,GLOBBASE
+         LTR   R1,R1
+         BZ    MFREEL
          FREEMAIN R,LV=GLOBLEN,A=(R1)
+         XC    GLOBBASE,GLOBBASE
+MFREEL   DS    0H
          L     R1,LABBASE
+         LTR   R1,R1
+         BZ    MREPORT
          FREEMAIN R,LV=LABVLEN,A=(R1)
+         XC    LABBASE,LABBASE
+MREPORT  DS    0H
+         L     R2,SYSPRINT
+         LTR   R2,R2
+         BZ    MRETURN
+         TM    SDFLAGS+3(R2),X'01'
+         BZ    MRETURN
+         BAL   R14,SELOUT
+         L     R2,SYSPRINT
+         L     R3,SDPOS(R2)
+         LTR   R3,R3
+         BZ    MCMSUM
+         BAL   R14,PUTREC
+MCMSUM   BAL   R14,COMPREP
+         LA    R2,SYSPRSD
+         BAL   R14,CLOSESTR
+MRETURN  L     R15,EXITRC
          L     R13,4(R13)
          XC    8(4,R13),8(R13)
-         RETURN (14,12),RC=0
+         LM    R0,R12,20(R13)
+         L     R14,12(R13)
+         BR    R14
+* R1 IS ACQUIRED ADDRESS; R3 IS BYTE LENGTH. ZERO VIA MVCL.
+CLRALLOC LTR   R1,R1
+         BNP   MAINEND
+         LR    R2,R1
+         N     R2,=F'3'
+         BNZ   MAINEND
+         LR    R2,R1
+         AR    R2,R3
+         BO    MAINEND
+         C     R2,=X'01000000'
+         BH    MAINEND
+         LR    R2,R1
+         SR    R4,R4
+         SR    R5,R5
+         MVCL  R2,R4
+         BR    R14
+COMPREP  ST    R14,COMPRET
+         L     R2,=A(CMHEAD)
+         BAL   R14,WRITES
+         L     R3,EXITRC
+         L     R2,=A(CMTABLE)
+         L     R2,0(R3,R2)
+         BAL   R14,WRITES
+         L     R2,=A(CMPHASE)
+         BAL   R14,WRITES
+         L     R2,EXITPH
+         BAL   R14,WRITES
+         L     R2,=A(CMRC)
+         L     R3,EXITRC
+         BAL   R14,WRITEF
+         CLI   RESULTOK,1
+         BNE   CMNORES
+         L     R2,=A(CMRESULT)
+         L     R3,APPRES
+         BAL   R14,WRITEF
+         B     CMWHY
+CMNORES  L     R2,=A(CMNONE)
+         BAL   R14,WRITES
+CMWHY    L     R2,=A(CMREASON)
+         BAL   R14,WRITES
+         L     R2,EXITWHY
+         BAL   R14,WRITES
+         LA    R2,21
+         BAL   R14,HOSTWR
+         L     R14,COMPRET
+         BR    R14
+         DS    0F
+COMPRET  DS    F
+EXITRC   DS    F
+EXITPH   DS    F
+EXITWHY  DS    F
+APPRES   DS    F
+RESULTOK DS    F
+CLEANING DS    F
+PROGEND  DS    F
+GLOBEND  DS    F
 MAINSAVE DS    18F
 ***********************************************************************
 * ASSEMBLE
@@ -373,7 +505,7 @@ ACLRTST  C     R4,=F'500'
 ACLRDONE XC    CP,CP
 ANEXT    BAL   R14,RCH
 ASW      CLI   CHEOF,1
-         BE    ASMRTN
+         BE    CASEZ
          CLI   CH,C'0'
          BL    ASW1
          CLI   CH,C'9'
@@ -409,13 +541,8 @@ ASW1     CLI   CH,C'$'
          CLI   CH,C'Z'
          BE    CASEZ
          B     ADEFAULT
-ADEFAULT L     R2,=A(BADCHMSG)
-         SR    R3,R3
-         IC    R3,CH
-         L     R4,P
-         S     R4,PROGWORD
-         BAL   R14,WRITEF
-         B     ANEXT
+ADEFAULT L     R2,=A(RTOKEN)
+         B     LDFAIL
 ADIGIT   BAL   R14,RDN
          LR    R2,R0
          BAL   R14,SETLAB
@@ -440,6 +567,10 @@ CASEX    MVC   FVAR,=F'7'
 CASEC    BAL   R14,RCH
          BAL   R14,RDN
          LR    R2,R0
+         LTR   R2,R2
+         BM    LDBYTE
+         C     R2,=F'255'
+         BH    LDBYTE
          BAL   R14,STC
          B     ASW
 CASED    BAL   R14,RCH
@@ -462,6 +593,10 @@ CADLAB   BAL   R14,RCH
 CASEG    BAL   R14,RCH
          BAL   R14,RDN
          LR    R3,R0
+         LTR   R3,R3
+         BM    LDGLOB
+         C     R3,=A(GLOBCNT)
+         BNL   LDGLOB
          LA    R5,GUSED
          AR    R5,R3
          MVI   0(R5),1
@@ -471,13 +606,12 @@ CASEG    BAL   R14,RCH
          ST    R2,A
          CLI   CH,C'L'
          BE    CAGLAB
-         L     R2,=A(BADCDMSG)
-         L     R3,P
-         S     R3,PROGWORD
-         BAL   R14,WRITEF
-         B     CAGCONT
+         L     R2,=A(RGSYN)
+         B     LDFAIL
 CAGLAB   BAL   R14,RCH
 CAGCONT  L     R2,A
+         BAL   R14,CHKGPEND
+         L     R2,A
          SR    R3,R3
          ST    R3,0(R2)
          BAL   R14,RDN
@@ -494,12 +628,13 @@ AZTEST   C     R8,=F'500'
          L     R5,0(R3,R2)
          LTR   R5,R5
          BNP   AZNEXT
-         L     R2,=A(UNSETMSG)
-         LR    R3,R8
-         BAL   R14,WRITEF
+         L     R2,=A(RUNSET)
+         B     LDFAIL
 AZNEXT   LA    R8,1(R8)
          B     AZTEST
-AZDONE   B     ACLEAR
+AZDONE   CLI   CHEOF,1
+         BE    ASMRTN
+         B     ACLEAR
 AINST    L     R2,FVAR
          SLL   R2,FSHIFT
          ST    R2,W
@@ -532,9 +667,9 @@ ACHKL    CLI   CH,C'L'
          BZ    AUSEDOK
          L     R3,A
          C     R3,=F'0'
-         BL    AUSEDOK
-         C     R3,=F'699'
-         BH    AUSEDOK
+         BL    LDGLOB
+         C     R3,=A(GLOBCNT)
+         BNL   LDGLOB
          LA    R5,GUSED
          AR    R5,R3
          MVI   0(R5),1
@@ -542,6 +677,7 @@ AUSEDOK  LR    R3,R0
          N     R3,=F'511'
          CR    R3,R0
          BE    AOPSHORT
+         BAL   R14,ROOMTWO
          L     R2,W
          A     R2,=F'512'
          BAL   R14,STW
@@ -553,6 +689,7 @@ AOPSHORT L     R2,W
          BAL   R14,STW
          B     ASW
 AOPLAB   BAL   R14,RCH
+         BAL   R14,ROOMTWO
          L     R2,W
          A     R2,=F'512'
          BAL   R14,STW
@@ -575,6 +712,8 @@ ASMSAVE  DS    4F
 ***********************************************************************
 STW      DS    0H
          L     R3,P
+         C     R3,PROGEND
+         BNL   LDCAP
          LR    R4,R3
          SLL   R4,2
          ST    R2,0(R4)
@@ -634,25 +773,38 @@ RDN      DS    0H
          SR    R7,R7
          SR    R8,R8
          CLI   CH,C'-'
-         BNE   RDNTST
+         BNE   RDNFIRST
          LA    R8,1
          BAL   R14,RCH
+RDNFIRST CLI   CH,C'0'
+         BL    LDDIG
+         CLI   CH,C'9'
+         BH    LDDIG
 RDNTST   CLI   CH,C'0'
          BL    RDNDONE
          CLI   CH,C'9'
          BH    RDNDONE
-         LR    R3,R7
-         SLL   R7,3
-         SLL   R3,1
-         AR    R7,R3
+         C     R7,=F'-214748364'
+         BL    LDNUM
          SR    R2,R2
          IC    R2,CH
          S     R2,=F'240'
-         AR    R7,R2
+         C     R7,=F'-214748364'
+         BNE   RDNMUL
+         C     R2,=F'8'
+         BH    LDNUM
+RDNMUL   LR    R3,R7
+         SLL   R7,3
+         SLL   R3,1
+         AR    R7,R3
+         SR    R7,R2
+         BO    LDNUM
          BAL   R14,RCH
          B     RDNTST
 RDNDONE  LTR   R8,R8
-         BZ    RDNPOS
+         BNZ   RDNPOS
+         C     R7,=X'80000000'
+         BE    LDNUM
          LCR   R7,R7
 RDNPOS   LR    R0,R7
          LM    R7,R9,RDNSAVE
@@ -662,24 +814,22 @@ RDNRET   DS    F
 RDNSAVE  DS    3F
 SETLAB   DS    0H
          ST    R14,SETRET
-         ST    R8,SETSV8
+         STM   R6,R9,SETSAVE
+         BAL   R14,CHKLAB
          LR    R8,R2
          L     R3,LABV
          LR    R4,R8
          SLL   R4,2
          L     R5,0(R4,R3)
          LTR   R5,R5
-         BNM   SETWHIL
-         ST    R5,SETK
-         L     R2,=A(ALSETMSG)
-         LR    R3,R8
-         LCR   R4,R5
-         L     R5,P
-         S     R5,PROGWORD
-         BAL   R14,WRITEF
-         L     R5,SETK
+         BM    LDDUP
+         SR    R9,R9
 SETWHIL  LTR   R5,R5
-         BNP   SETDONE
+         BZ    SETDONE
+         BAL   R14,CHKFIX
+         LA    R9,1(R9)
+         C     R9,=A(PROGCNT+GLOBCNT)
+         BH    LDFIX
          L     R6,0(R5)
          L     R7,P
          ST    R7,0(R5)
@@ -691,15 +841,15 @@ SETDONE  L     R3,LABV
          L     R5,P
          LCR   R5,R5
          ST    R5,0(R4,R3)
-         L     R8,SETSV8
+         LM    R6,R9,SETSAVE
          L     R14,SETRET
          BR    R14
 SETRET   DS    F
-SETSV8   DS    F
-SETK     DS    F
+SETSAVE  DS    4F
 LABREF   DS    0H
          ST    R14,LABRRET
-         ST    R8,LABSV8
+         STM   R6,R9,LABSAVE
+         BAL   R14,CHKLAB
          LR    R8,R3
          L     R4,LABV
          LR    R5,R2
@@ -713,11 +863,88 @@ LRKNOWN  LCR   R6,R6
 LRADD    L     R7,0(R8)
          AR    R7,R6
          ST    R7,0(R8)
-         L     R8,LABSV8
+         LM    R6,R9,LABSAVE
          L     R14,LABRRET
          BR    R14
 LABRRET  DS    F
-LABSV8   DS    F
+LABSAVE  DS    4F
+ROOMTWO  L     R3,PROGEND
+         S     R3,P
+         C     R3,=F'2'
+         BL    LDCAP
+         BR    R14
+CHKLAB   LTR   R2,R2
+         BM    LDLABEL
+         C     R2,=A(LABVCNT)
+         BNL   LDLABEL
+         BR    R14
+* R5 IS HOST FIXUP ADDRESS; R3/R4 VOLATILE.
+CHKFIX   LTR   R5,R5
+         BNP   LDFIX
+         LR    R3,R5
+         N     R3,=F'3'
+         BNZ   LDFIX
+         LR    R3,R5
+         SRL   R3,2
+         C     R3,PROGWORD
+         BL    FIXGLOB
+         C     R3,P
+         BL    FIXOK
+FIXGLOB  C     R3,G
+         BL    LDFIX
+         C     R3,GLOBEND
+         BNL   LDFIX
+FIXOK    BR    R14
+* CHECK ALL PENDING CHAINS BEFORE REASSIGNING A GLOBAL.
+CHKGPEND ST    R14,CGPRET
+         STM   R6,R9,CGPSAVE
+         LR    R6,R2
+         SR    R7,R7
+CGPLOOP  C     R7,=A(LABVCNT)
+         BNL   CGPDONE
+         L     R8,LABV
+         LR    R3,R7
+         SLL   R3,2
+         L     R5,0(R3,R8)
+         LTR   R5,R5
+         BNP   CGPNEXT
+         SR    R9,R9
+CGPCHAIN CR    R5,R6
+         BE    LDFIX
+         BAL   R14,CHKFIX
+         LA    R9,1(R9)
+         C     R9,=A(PROGCNT+GLOBCNT)
+         BH    LDFIX
+         L     R5,0(R5)
+         LTR   R5,R5
+         BNZ   CGPCHAIN
+CGPNEXT  LA    R7,1(R7)
+         B     CGPLOOP
+CGPDONE  LM    R6,R9,CGPSAVE
+         L     R14,CGPRET
+         BR    R14
+CGPRET   DS    F
+CGPSAVE  DS    4F
+LDCAP    L     R2,=A(RCAP)
+         B     LDFAIL
+LDNUM    L     R2,=A(RNUM)
+         B     LDFAIL
+LDDIG    L     R2,=A(RDIG)
+         B     LDFAIL
+LDBYTE   L     R2,=A(RBYTE)
+         B     LDFAIL
+LDGLOB   L     R2,=A(RGLOB)
+         B     LDFAIL
+LDLABEL  L     R2,=A(RLABEL)
+         B     LDFAIL
+LDDUP    L     R2,=A(RDUP)
+         B     LDFAIL
+LDFIX    L     R2,=A(RFIX)
+         B     LDFAIL
+LDFAIL   ST    R2,EXITWHY
+         MVC   EXITRC,=F'12'
+         MVC   EXITPH,=A(PHLOAD)
+         B     MAINEND
 ***********************************************************************
 * V12 INTCODE REPRESENTATION CONTRACT
 ***********************************************************************
@@ -783,12 +1010,17 @@ FDREADY  LR    R5,R4
          BZ    FNOP
          L     R5,D
          A     R5,P
+         BO    EXFRAME
          ST    R5,D
 FNOP     LR    R5,R4
          N     R5,=F'1024'
          LTR   R5,R5
          BZ    FNOG
          L     R5,D
+         LTR   R5,R5
+         BM    EXGLOBAL
+         C     R5,=A(GLOBCNT)
+         BNL   EXGLOBAL
          A     R5,G
          ST    R5,D
 FNOG     LR    R5,R4
@@ -819,7 +1051,10 @@ FNOI     BAL   R14,TRRECORD
          C     R2,=F'7'
          BE    OP7
          B     INTERROR
-INTERROR L     R2,A
+INTERROR L     R2,=A(RINST)
+INTFAULT ST    R2,EXITWHY
+         MVC   EXITRC,=F'12'
+         L     R2,A
          ST    R2,MSA
          L     R2,B
          ST    R2,MSB
@@ -840,7 +1075,7 @@ INTERROR L     R2,A
          S     R3,PROGWORD
          BAL   R14,WRITEF
          BAL   R14,TRDUMP
-         L     R0,=F'-1'
+         BAL   R14,MAPSTORE
          B     INTRTN
 OP0      L     R2,A
          ST    R2,B
@@ -866,9 +1101,8 @@ OP1STORE SLL   R2,2
          L     R3,A
          ST    R3,0(R2)
          B     FETCH
-OP1BAD   BAL   R14,TRDUMP
-         L     R0,=F'-2'
-         B     INTRTN
+OP1BAD   L     R2,=A(RSTORE)
+         B     INTFAULT
 OP2      L     R2,A
          A     R2,D
          ST    R2,A
@@ -886,7 +1120,19 @@ OP5      L     R2,A
          ST    R2,C
 OP5DONE  B     FETCH
 OP6      L     R2,D
-         A     R2,P
+         LTR   R2,R2
+         BM    EXFRAME
+         L     R3,P
+         C     R3,STKBASE
+         BL    EXFRAME
+         C     R3,PROGEND
+         BNL   EXFRAME
+         AR    R2,R3
+         BO    EXFRAME
+         L     R4,PROGEND
+         BCTR  R4,0
+         CR    R2,R4
+         BNL   EXFRAME
          ST    R2,D
          LR    R4,R2
          SLL   R4,2
@@ -1093,7 +1339,7 @@ X21      L     R2,B
          ST    R2,A
          B     FETCH
 X22      SR    R0,R0
-         B     INTRTN
+         B     NORMALRT
 X23      L     R2,C
          LR    R1,R2
          SLL   R1,2
@@ -1159,6 +1405,15 @@ X29      L     R2,A
 X29RET   ST    R0,A
          B     FETCH
 X30      L     R0,A
+NORMALRT ST    R0,APPRES
+         MVI   RESULTOK,1
+         CLC   EXITPH,=A(PHCLEAN)
+         BE    INTRTN
+         MVC   EXITWHY,=A(RNONE)
+         XC    EXITRC,EXITRC
+         LTR   R0,R0
+         BZ    INTRTN
+         MVC   EXITRC,=F'8'
          B     INTRTN
 X31      L     R2,P
          SLL   R2,2
@@ -1175,8 +1430,23 @@ X33      BAL   R14,ENDREAD
 X34      BAL   R14,ENDWRITE
          B     FETCH
 X35      L     R2,B
-         LA    R2,1(R2)
-         A     R2,P
+         LTR   R2,R2
+         BM    EXAPT
+         L     R3,P
+         C     R3,STKBASE
+         BL    EXAPT
+         L     R4,PROGEND
+         BCTR  R4,0
+         CR    R3,R4
+         BNL   EXAPT
+         A     R2,=F'1'
+         BO    EXAPT
+         AR    R2,R3
+         BO    EXAPT
+         L     R4,PROGEND
+         S     R4,=F'3'
+         CR    R2,R4
+         BNL   EXAPT
          ST    R2,D
          L     R3,P
          LR    R5,R3
@@ -1184,9 +1454,9 @@ X35      L     R2,B
          LR    R1,R2
          SLL   R1,2
          L     R4,0(R5)
+         L     R0,4(R5)
          ST    R4,0(R1)
-         L     R4,4(R5)
-         ST    R4,4(R1)
+         ST    R0,4(R1)
          ST    R3,8(R1)
          L     R4,B
          ST    R4,12(R1)
@@ -1201,17 +1471,25 @@ X36      L     R2,A
          B     FETCH
 X37      L     R2,P
          C     R2,STKBASE
-         BL    INTERROR
+         BL    EXBYTE
          L     R3,PROGWORD
          A     R3,=A(PROGCNT-4)
          CR    R2,R3
-         BNL   INTERROR
+         BNL   EXBYTE
          SLL   R2,2
          L     R4,16(R2)
          L     R2,A
          L     R3,B
          BAL   R14,ICPUTBY
          B     FETCH
+EXFRAME  L     R2,=A(RFRAME)
+         B     INTFAULT
+EXAPT    L     R2,=A(RAPT)
+         B     INTFAULT
+EXGLOBAL L     R2,=A(RGLOB)
+         B     INTFAULT
+EXBYTE   L     R2,=A(RBYADR)
+         B     INTFAULT
 INTRTN   LM    R6,R9,INTSAVE
          L     R14,INTRETAD
          BR    R14
@@ -1282,7 +1560,7 @@ ICPUTBY  BAL   R1,ICBYADR
 * REJECT WRAP AND CROSS-ALLOCATION ACCESS BEFORE SHIFT/ADD.
 * GENERIC INTERROR IS TEMPORARY UNTIL COMPLETION PATH IS REWORKED.
 ICBYADR  LTR   R3,R3
-         BM    INTERROR
+         BM    EXBYTE
          L     R5,PROGWORD
          CR    R2,R5
          BL    ICBGLOB
@@ -1291,14 +1569,14 @@ ICBYADR  LTR   R3,R3
          BL    ICBCHK
 ICBGLOB  L     R5,G
          CR    R2,R5
-         BL    INTERROR
+         BL    EXBYTE
          A     R5,=A(GLOBCNT)
          CR    R2,R5
-         BNL   INTERROR
+         BNL   EXBYTE
 ICBCHK   SR    R5,R2
          SLL   R5,2
          CR    R3,R5
-         BNL   INTERROR
+         BNL   EXBYTE
          LR    R5,R2
          SLL   R5,2
          AR    R5,R3
@@ -1355,7 +1633,10 @@ FILOOK   L     R5,8(R3)
 FIMATCH  ST    R5,FINDIMAT
          LR    R2,R5
          BAL   R14,OPENSTRM
-         L     R0,FINDIMAT
+         L     R2,FINDIMAT
+         TM    SDFLAGS+3(R2),X'01'
+         BZ    FINONE
+         LR    R0,R2
          B     FIRETURN
 FIGEN    LA    R3,STGENIN
          BAL   R14,DYNFIND
@@ -1381,7 +1662,10 @@ FOLOOK   L     R5,8(R3)
 FOMATCH  ST    R5,FINDOMAT
          LR    R2,R5
          BAL   R14,OPENSTRM
-         L     R0,FINDOMAT
+         L     R2,FINDOMAT
+         TM    SDFLAGS+3(R2),X'01'
+         BZ    FONONE
+         LR    R0,R2
          B     FORETURN
 FOGEN    LA    R3,STGENOUT
          BAL   R14,DYNFIND
@@ -1420,8 +1704,7 @@ DYFNEXT  L     R6,SDNEXT(R6)
          B     DYFSCAN
 DYFFOUND LR    R2,R6
          BAL   R14,OPENSTRM
-         LR    R0,R6
-         B     DYFRTN
+         B     DYFOPEN
 DYFALLOC C     R8,=F'2'
          BE    DYFALIN
          GETMAIN RC,LV=DYNOLEN
@@ -1464,8 +1747,13 @@ DYFVERIF LR   R2,R5
          ST    R6,DYNLIST
          LR    R2,R6
          BAL   R14,OPENSTRM
+DYFOPEN  TM    SDFLAGS+3(R6),X'01'
+         BZ    DYFOPENF
          LR    R0,R6
          B     DYFRTN
+DYFOPENF LR    R2,R6
+         BAL   R14,DYNFREE
+         B     DYFNONE
 DYFBADDD LR    R1,R6
          C     R8,=F'2'
          BE    DYFFRIN
@@ -1602,6 +1890,7 @@ HWRNORM L    R2,HWRCHAR
          BL    HWRSTORE
          LR    R2,R4
          BAL   R14,PUTREC
+         L     R4,CUROUT
          L     R3,SDPOS(R4)
          L     R2,HWRCHAR
 HWRSTORE L     R5,SDBUF(R4)
@@ -1936,6 +2225,9 @@ OSGENOUT L     R2,OSCUR
          L     R2,SDDCB(R2)
          OPEN  ((2),(OUTPUT))
 OSOPENED L     R2,OSCUR
+         L     R5,SDDCB(R2)
+         TM    48(R5),X'10'
+         BZ    OSRETURN
          L     R5,SDFLAGS(R2)
          O     R5,=F'1'
          N     R5,=F'-3'
@@ -2078,9 +2370,7 @@ CSINTIN  CLOSE (INTINDCB)
 CSGENIN  L     R2,CSCUR
          L     R2,SDDCB(R2)
          CLOSE ((2))
-         L     R2,CSCUR
-         BAL   R14,DYNFREE
-         B     CSRETURN
+         B     CSDYNCK
 CSSYSPR  CLOSE (SYSPRDCB)
          B     CSCLOSED
 CSINTCO  CLI   ICPEND,1
@@ -2104,11 +2394,23 @@ CSGENOUT L     R2,CSCUR
 CSGOCLOS L     R2,CSCUR
          L     R2,SDDCB(R2)
          CLOSE ((2))
-         L     R2,CSCUR
+CSDYNCK  L     R2,CSCUR
+         L     R5,SDDCB(R2)
+         TM    48(R5),X'10'
+         BO    CSFAIL
          BAL   R14,DYNFREE
          B     CSRETURN
 CSCLOSED L     R2,CSCUR
+         L     R5,SDDCB(R2)
+         TM    48(R5),X'10'
+         BO    CSFAIL
          XC    SDFLAGS(4,R2),SDFLAGS(R2)
+         B     CSRETURN
+CSFAIL   MVC   EXITRC,=F'16'
+         MVC   EXITPH,=A(PHCLEAN)
+         MVC   EXITWHY,=A(RCLOSE)
+         CLI   CLEANING,1
+         BNE   MAINEND
 CSRETURN L     R14,CSRET
          BR    R14
 CSRET    DS    F
@@ -2117,18 +2419,21 @@ CLOSEALL DS    0H
          ST    R14,CARET
          LA    R2,INTINSD
          BAL   R14,CLOSESTR
-         LA    R2,SYSPRSD
-         BAL   R14,CLOSESTR
          LA    R2,INTCOSD
          BAL   R14,CLOSESTR
 CACLOOP  L     R2,DYNLIST
          LTR   R2,R2
          BZ    CADONE
+         ST    R2,CACUR
          BAL   R14,CLOSESTR
+         L     R2,DYNLIST
+         C     R2,CACUR
+         BE    CADONE
          B     CACLOOP
 CADONE   L     R14,CARET
          BR    R14
 CARET    DS    F
+CACUR    DS    F
 ***********************************************************************
 * MAPSTORE - V13 RECONSTRUCTED POSTMORTEM DIAGNOSTIC
 ***********************************************************************
@@ -2165,7 +2470,8 @@ MSFLOOP C     R7,=F'16'
          CR    R6,R8
          BL    MSFBAD
          LR    R9,R8
-         A     R9,=F'19998'
+         L     R9,PROGEND
+         S     R9,=F'3'
          CR    R6,R9
          BH    MSFBAD
          ST    R6,MSCURP
@@ -2596,4 +2902,40 @@ MSGLOBH  DC    AL1(13),C'USED GLOBALS',X'15'
 MSGLOB   DC    AL1(10),C'G!%N = %N',X'15'
 MSEND    DC    AL1(21),C'*** END MAPSTORE ***',X'15'
          LTORG
+         DS    0F
+CMTABLE  DC    A(CMSUCC),A(0),A(CMPROG),A(CMINT),A(CMHOST)
+CMHEAD   DC    AL1(25),C'ICINT20 COMPLETION CLASS='
+CMSUCC   DC    AL1(7),C'SUCCESS'
+CMPROG   DC    AL1(7),C'PROGRAM'
+CMINT    DC    AL1(11),C'INTERPRETER'
+CMHOST   DC    AL1(4),C'HOST'
+CMPHASE  DC    AL1(7),C' PHASE='
+CMRC     DC    AL1(6),C' RC=%N'
+CMRESULT DC    AL1(10),C' RESULT=%N'
+CMNONE   DC    AL1(12),C' RESULT=NONE'
+CMREASON DC    AL1(8),C' REASON='
+PHINIT   DC    AL1(14),C'INITIALIZATION'
+PHLOAD   DC    AL1(4),C'LOAD'
+PHEXEC   DC    AL1(9),C'EXECUTION'
+RNONE    DC    AL1(4),C'NONE'
+RALLOC   DC    AL1(10),C'ALLOCATION'
+RINPUT   DC    AL1(15),C'REQUIRED_STREAM'
+RCAP     DC    AL1(15),C'LOADER_CAPACITY'
+RNUM     DC    AL1(16),C'DECIMAL_OVERFLOW'
+RDIG     DC    AL1(14),C'MISSING_DIGITS'
+RBYTE    DC    AL1(10),C'BYTE_RANGE'
+RGLOB    DC    AL1(12),C'GLOBAL_INDEX'
+RLABEL   DC    AL1(11),C'LABEL_INDEX'
+RDUP     DC    AL1(15),C'DUPLICATE_LABEL'
+RUNSET   DC    AL1(16),C'UNRESOLVED_LABEL'
+RTOKEN   DC    AL1(9),C'BAD_TOKEN'
+RGSYN    DC    AL1(13),C'GLOBAL_SYNTAX'
+RINST    DC    AL1(23),C'UNSUPPORTED_INSTRUCTION'
+RSTORE   DC    AL1(12),C'STORE_BOUNDS'
+RFRAME   DC    AL1(12),C'FRAME_BOUNDS'
+RAPT     DC    AL1(14),C'APTOVEC_BOUNDS'
+RFIX     DC    AL1(16),C'RELOCATION_CHAIN'
+RBYADR   DC    AL1(12),C'BYTE_ADDRESS'
+PHCLEAN  DC    AL1(7),C'CLEANUP'
+RCLOSE   DC    AL1(13),C'CLOSE_FAILURE'
          END   ICINT20
