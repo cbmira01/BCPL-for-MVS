@@ -43,15 +43,27 @@ def source_records(path: Path) -> list[str]:
 
 def build_deck(
     config,
-    source_path: Path,
+    source_path: Path | None,
     job_name: str,
     redact_password: bool,
     cambridge_parm_path: Path | None = None,
     compiler_image: str = "CAMBCOMP",
+    *,
+    source_member: str | None = None,
 ) -> str:
     source = core.full_dsn(config, config["datasets"]["BOOT_SOURCE"])
     intcode = core.full_dsn(config, config["datasets"]["BOOT_INTCODE"])
     load = core.full_dsn(config, config["datasets"]["MR10_LOAD"])
+
+    if (source_path is None) == (source_member is None):
+        raise ValueError("Provide exactly one source path or BOOT_SOURCE member")
+    if source_member is not None:
+        if not re.fullmatch(r"[A-Z@$#][A-Z0-9@$#]{0,7}", source_member):
+            raise ValueError("Invalid BOOT_SOURCE member name")
+        source_dd = [f"//SYSIN    DD  DSN={source}({source_member}),DISP=SHR"]
+    else:
+        source_dd = ["//SYSIN    DD  DATA,DLM=Z9", *source_records(source_path), "Z9"]
+
 
     lines = core.authenticated_job_card(
         config,
@@ -67,9 +79,7 @@ def build_deck(
         f"//STEPLIB  DD  DSN={load},DISP=SHR",
         "//SYSPRINT DD  SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)",
         f"//INTIN    DD  DSN={intcode}({compiler_image}),DISP=SHR",
-        "//SYSIN    DD  DATA,DLM=Z9",
-        *source_records(source_path),
-        "Z9",
+        *source_dd,
         f"//OPTIONS  DD  DSN={source}(OPTIONS),DISP=SHR",
         *(
             [

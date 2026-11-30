@@ -65,3 +65,9 @@ written by an ordinary INTCODE store. Zero means no such store was observed.
 These figures describe observed use on these workloads. Frame slots written
 by host helpers, other access paths, and unused reserved capacity are outside
 the OP1 measurement.
+
+Use `tools/checks/run-icint20-bootstrap-panel --sections` to compile the
+resident demoted `BOOT_SOURCE(LEX)` and `BOOT_SOURCE(TRNB)` members on both
+interpreters. Both jobs read the same source member and compare the generated
+assembler. The words above the OP1 extent are calculated from the load-time
+free words and the measured ordinary stores.

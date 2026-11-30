@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compare demoted Cambridge compiler workloads on ICINT19 and ICINT20."""
 
+import argparse
 import importlib.machinery
 import importlib.util
 from pathlib import Path
@@ -78,10 +79,8 @@ def candidate_deck(baseline, assemble, override):
     go_start = assemble.index("//GO       EXEC ")
     dd_start = baseline.index("//SYSPRINT DD ", compile_step)
     runtime = baseline[dd_start:]
-    runtime = replace_once(
-        runtime, "//SYSIN    DD  DATA,DLM=Z9\n",
-        "//         DD  DATA,DLM=Z9\n" + override + "Z9\n//SYSIN    DD  DATA,DLM=Z9\n",
-    )
+    sysin = runtime.index("//SYSIN    DD  ")
+    runtime = runtime[:sysin] + "//         DD  DATA,DLM=Z9\n" + override + "Z9\n" + runtime[sysin:]
     runtime = replace_once(
         runtime, "//SVCODE   EXEC PGM=IEBGENER,COND=(4,LT)\n",
         "//SVCODE   EXEC PGM=IEBGENER,COND=((0,NE,GO),(0,NE,ASM),\n"
@@ -110,6 +109,15 @@ def run_job(core, config, deck, directory, name):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sections", action="store_true",
+                        help="compile the resident LEX and TRNB source members")
+    args = parser.parse_args()
+    if args.sections:
+        workloads = [(name, None, name) for name in ("LEX", "TRNB")]
+    else:
+        workloads = [(Path(path).parent.name, ROOT / path, None) for path in WORKLOADS]
+
     batch = load_tool("icint20_panel", "tools/checks/run-icint20-panel")
     compiler = load_tool("cambridge_compile", "tools/bootstrap/compile-mvs")
     assembler = load_tool("make_asm", "tools/mvs/make-asm-job.py")
@@ -140,17 +148,19 @@ def main():
         print(f"CBR.1 bootstrap preparation failed: {error}")
         return 1
 
-    print("| Workload | ICINT19 job | ICINT20 job | Status | Program words | Free at load | Peak frame offset | OP1 extent |")
-    print("| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |")
+    print("| Workload | ICINT19 job | ICINT20 job | Status | Program words | Free at load | Peak frame offset | OP1 extent | Words above OP1 extent |")
+    print("| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |")
     failed = []
-    for number, relative_path in enumerate(WORKLOADS, 1):
-        path = ROOT / relative_path
-        name = path.parent.name
+    for number, (name, path, member) in enumerate(workloads, 1):
         baseline_job = candidate_job = "-"
-        words = free = frame = stores = "-"
+        words = free = frame = stores = margin = "-"
         try:
-            baseline = compiler.build_deck(config, path, f"CBR1B{number}", redact_password=False)
-            candidate = compiler.build_deck(config, path, f"CBR1C{number}", redact_password=False)
+            baseline = compiler.build_deck(
+                config, path, f"CBR1B{number}", redact_password=False, source_member=member,
+            )
+            candidate = compiler.build_deck(
+                config, path, f"CBR1C{number}", redact_password=False, source_member=member,
+            )
             baseline_job, _, reference = run_job(core, config, baseline, directory, name + "-19")
             candidate_job, summary, report = run_job(
                 core, config, candidate_deck(candidate, assembly, override), directory, name + "-20",
@@ -160,6 +170,8 @@ def main():
             peak = re.search(r"^\s*PEAK FRAME OFFSET=(\d+) OP1 WORDS=(\d+)", report, re.M)
             if peak:
                 frame, stores = peak.groups()
+                if free != "-":
+                    margin = int(free) - int(stores)
             steps = dict(re.findall(r"^(ASM|LKED|GO|SVCODE)\s+\S+\s+RC=(\d+)$", summary, re.M))
             expected = ("SUCCESS", "EXECUTION", "0", "0", "NONE")
             completions = batch.COMPLETION.findall(report)
@@ -179,9 +191,9 @@ def main():
         else:
             status = "PASS"
         print(f"| {name} | {baseline_job} | {candidate_job} | {status} | "
-              f"{words} | {free} | {frame} | {stores} |", flush=True)
+              f"{words} | {free} | {frame} | {stores} | {margin} |", flush=True)
 
-    print(f"\n{len(WORKLOADS) - len(failed)} PASS / {len(failed)} FAIL")
+    print(f"\n{len(workloads) - len(failed)} PASS / {len(failed)} FAIL")
     for name, detail in failed:
         print(f"- {name}: {detail}")
     print(f"JES reports and private instrumentation: {directory.relative_to(ROOT)}")
