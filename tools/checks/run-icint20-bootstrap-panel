@@ -120,8 +120,12 @@ def main():
         workarea = ROOT / "workarea"
         workarea.mkdir(exist_ok=True)
         directory = Path(tempfile.mkdtemp(prefix="icint20-bootstrap-", dir=workarea))
-        batch.build("packstring-probe", ("packstring",), directory)
-        override = "\n".join(compiler.source_records(directory / "packstring.intcode")) + "\n"
+        modules = ("packstring", "ocode-wrbyte")
+        batch.build("packstring-probe", modules, directory)
+        override = "".join(
+            "\n".join(compiler.source_records(directory / (module + ".intcode"))) + "\n"
+            for module in modules
+        )
         # This resident bootstrap supplies options through CAMBPARM but
         # leaves the banner's PARMS string pointer unset. Give it a real
         # zero-length packed string in the loaded program vector.

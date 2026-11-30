@@ -52,8 +52,9 @@ tools/checks/run-icint20-bootstrap-panel
 
 One table covers three source workloads. Each candidate job assembles private
 ICINT20 instrumentation, loads the existing CAMBCOMP member read-only, and
-appends the verified four-byte PACKSTRING module to supply G!66. The
-private deck also supplies an empty packed string at PARMS (G!45) for the
+appends four-byte PACKSTRING (G!66) and OCODE WRBYTE (G!361) modules.
+WRBYTE advances to the next word after four bytes, matching CG370's
+continuous byte reads. The private deck also supplies an empty packed string at PARMS (G!45) for the
 startup banner. Compiler options still come from CAMBPARM. Candidate
 textual assembler output is compared to the corresponding ICINT19 baseline.
 The panel keeps reports and temporary files under `workarea/`.

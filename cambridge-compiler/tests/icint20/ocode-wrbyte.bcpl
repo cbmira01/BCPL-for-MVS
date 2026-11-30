@@ -1,0 +1,10 @@
+GLOBAL $( CHECKWORKSPACE:258; OBUFB:353; OBUFP:354
+          WRBYTE:361; PUTBYTE:86 $)
+
+// Cambridge TRNB OCODE writer with four interpreted bytes per word.
+LET WRBYTE(N) BE
+$( PUTBYTE(OBUFP, OBUFB, N)
+   OBUFB := OBUFB + 1
+   IF OBUFB = 4 DO OBUFP, OBUFB := OBUFP + 1, 0
+   CHECKWORKSPACE()
+$)
