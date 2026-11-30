@@ -49,7 +49,7 @@ For reconstruction from source, follow the [canonical clean-room runbook](docs/R
 | `tools/checks/` | Repository-owned static and acceptance diagnostics |
 | `tools/distribution/` | Release manifest and evidence inspection tools |
 | `tools/reconstruction/` | Clean-room reconstruction tooling |
-| `config/` | `dspal.yaml` and ignored machine-local overrides |
+| `config/` | [`dspal.yaml`](config/dspal.yaml) and ignored machine-local overrides |
 | `docs/` | Human-readable educational briefings on BCPL, System/370, MVS, Hercules, IFOX and JCL |
 | `packaging/` | Architecture, engineering contracts, acceptance records, audits, and rebuild procedures; [index](packaging/README.md) |
 | `richards-bcpltape/` | Historical reference sources; third-party rights preserved |
