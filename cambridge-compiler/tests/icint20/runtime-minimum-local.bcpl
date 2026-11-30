@@ -1,0 +1,6 @@
+GLOBAL $( START:1; STOP:30 $)
+
+LET START() BE
+$( LET N = #X80000001
+   STOP(N - 1)
+$)

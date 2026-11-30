@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Run private CBR.1 MVS jobs and print one report."""
+
+import argparse
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = Path("cambridge-compiler/tests/icint20")
+ICINT20 = "cambridge-compiler/asm/icintv20.asm"
+ICLIB = "+mr10-kit-compiler/source/iclib.int"
+SUCCESS = ("SUCCESS", "EXECUTION", 0, "0", "NONE")
+MINIMUM = ("PROGRAM", "EXECUTION", 8, "-2147483648", "NONE")
+COMPLETION = re.compile(
+    r"^\s*ICINT20 COMPLETION CLASS=(\w+) PHASE=(\w+) RC=(\d+) "
+    r"RESULT=(-?\d+|NONE) REASON=(\w+)\s*$", re.MULTILINE
+)
+
+
+def call(*args):
+    return subprocess.run(
+        args, cwd=ROOT, text=True, stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT, check=False,
+    )
+
+
+def require(*args):
+    process = call(*args)
+    if process.returncode:
+        raise RuntimeError(process.stdout.strip())
+    return process.stdout
+
+
+def wait_for_job(job):
+    deadline = time.monotonic() + 180
+    while True:
+        summary = call("tools/mvs/job-summary", "--max-rc", "16", job)
+        if summary.returncode != 2:
+            return summary.stdout, require("tools/mvs/dump-report-for-job", job)
+        if time.monotonic() >= deadline:
+            raise RuntimeError(summary.stdout.strip())
+        time.sleep(1)
+
+
+def measure(report, label):
+    match = re.search(r"^\s*" + label + r"\s*=\s*(\d+) WORDS", report, re.M)
+    return match[1] if match else "-"
+
+
+def run_case(name, program, modules, expected, directory):
+    submission = require(
+        "tools/mr10/run-intcode", "--listing", "light",
+        "--jcl", str(directory / (name + ".jcl")),
+        ICINT20, str(program), *modules,
+    )
+    match = re.search(r"^JOB (\d+)$", submission, re.M)
+    if not match:
+        raise RuntimeError(submission.strip())
+    job = match[1]
+    summary, report = wait_for_job(job)
+    steps = dict(re.findall(r"^(ASM|LKED|GO)\s+\S+\s+RC=(\d+)$", summary, re.M))
+    completions = COMPLETION.findall(report)
+    actual = completions[0] if len(completions) == 1 else None
+    wanted = (*expected[:2], str(expected[2]), *expected[3:])
+    passed = (
+        steps == {"ASM": "0000", "LKED": "0000", "GO": f"{expected[2]:04d}"}
+        and actual == wanted
+        and not re.search(r"\bABEND\s*=", report)
+    )
+    program_words = measure(report, "PROGRAM SIZE")
+    free_words = measure(report, "FREE STACK/WORK")
+    observed = "/".join(actual) if actual else "-"
+    print(f"| {name} | {job} | {'PASS' if passed else 'FAIL'} | "
+          f"{'/'.join(wanted)} | {observed} | {program_words} | {free_words} |")
+    if not passed:
+        (directory / (name + ".report")).write_text(summary + "\n" + report)
+    return passed
+
+
+def build(source, modules, directory):
+    output = require(
+        "tools/mr10/compile-and-run", "--save-intcode", "--artifact-dir",
+        str(directory), "--jcl", str(directory / (source + "-build.jcl")),
+        "mr10-kit-compiler/asm/icintv19.asm", str(FIXTURES / (source + ".bcpl")),
+        *("+" + str(FIXTURES / (module + ".bcpl")) for module in modules),
+    )
+    (directory / (source + "-build.log")).write_text(output)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--generated-only", action="store_true",
+                        help="skip the hand-written INTCODE fixtures")
+    args = parser.parse_args()
+    workarea = ROOT / "workarea"
+    workarea.mkdir(exist_ok=True)
+    directory = Path(tempfile.mkdtemp(prefix="icint20-panel-", dir=workarea))
+    cases = [
+        ("packstring-probe", ("packstring",), SUCCESS),
+        ("runtime-minimum-local", (), MINIMUM),
+    ]
+    print("| Fixture | Job | Status | Expected class/phase/RC/result/reason | "
+          "Actual | Program words | Free words at load |")
+    print("| --- | ---: | --- | --- | --- | ---: | ---: |")
+    outcomes = []
+    for name, modules, expected in cases:
+        try:
+            build(name, modules, directory)
+            outcomes.append(run_case(
+                name, directory / (name + ".intcode"),
+                tuple("+" + str(directory / (module + ".intcode"))
+                      for module in modules) + (ICLIB,),
+                expected, directory,
+            ))
+        except RuntimeError as error:
+            outcomes.append(False)
+            print(f"| {name} | - | FAIL | {'/'.join(map(str, expected))} | - | - | - |")
+            (directory / (name + ".error")).write_text(str(error) + "\n")
+
+    if not args.generated_only:
+        fixtures = {name: SUCCESS for name in ("packing", "bytes", "relocation", "exit-zero")}
+        fixtures["stop-negative"] = ("PROGRAM", "EXECUTION", 8, "-1", "NONE")
+        fixtures["stop-minimum"] = MINIMUM
+        fixtures["unsupported"] = (
+            "INTERPRETER", "EXECUTION", 12, "NONE", "UNSUPPORTED_INSTRUCTION"
+        )
+        for name, reason in {
+            "bad-global": "GLOBAL_INDEX", "bad-global-operand": "GLOBAL_INDEX",
+            "bad-label": "LABEL_INDEX", "unresolved-label": "UNRESOLVED_LABEL",
+            "unresolved-eof": "UNRESOLVED_LABEL", "duplicate-label": "DUPLICATE_LABEL",
+            "bad-byte": "BYTE_RANGE", "numeric-overflow": "DECIMAL_OVERFLOW",
+            "missing-operand": "MISSING_DIGITS",
+        }.items():
+            fixtures[name] = ("INTERPRETER", "LOAD", 12, "NONE", reason)
+        for name, expected in fixtures.items():
+            try:
+                outcomes.append(run_case(name, FIXTURES / (name + ".int"), (),
+                                         expected, directory))
+            except RuntimeError as error:
+                outcomes.append(False)
+                print(f"| {name} | - | FAIL | {'/'.join(map(str, expected))} | - | - | - |")
+                (directory / (name + ".error")).write_text(str(error) + "\n")
+
+    print(f"\n{sum(outcomes)} PASS / {outcomes.count(False)} FAIL")
+    print(f"JCL, generated decks and failure diagnostics: {directory.relative_to(ROOT)}")
+    return 0 if all(outcomes) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

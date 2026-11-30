@@ -1,0 +1,13 @@
+GLOBAL $( PACKSTRING:66; PUTBYTE:86 $)
+
+LET PACKSTRING(V, S) = VALOF
+$( LET N = V!0 & 255
+   LET I = N/4
+   LET X = V!I
+
+   // Preserve the source character if S and V are the same vector.
+   S!I := 0
+   FOR P = 0 TO N DO PUTBYTE(S, P, V!P)
+   PUTBYTE(S, I, X)
+   RESULTIS I
+$)

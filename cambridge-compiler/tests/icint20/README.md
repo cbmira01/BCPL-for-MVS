@@ -1,6 +1,6 @@
 # CBR.1 — Independent ICINT20 fixtures
 
-Hand-written textual INTCODE, no compiler, ICLIB or BLIBI. Initial private inputs, not accepted target results. See [design](../../../packaging/milestones/cambridge-compiler-bootstrap-restoration/cbr1-icint20-loader-and-storage-design-20261129.md).
+The hand-written fixtures run without a compiler, ICLIB or BLIBI. See [design](../../../packaging/milestones/cambridge-compiler-bootstrap-restoration/cbr1-icint20-loader-and-storage-design-20261129.md).
 
 | Fixture | Independent expected completion |
 | --- | --- |
@@ -21,4 +21,22 @@ Hand-written textual INTCODE, no compiler, ICLIB or BLIBI. Initial private input
 | [numeric-overflow.int](numeric-overflow.int) | INTERPRETER LOAD RC12 decimal overflow |
 | [missing-operand.int](missing-operand.int) | INTERPRETER LOAD RC12 missing digits |
 
-Fault cases have no application result. Packing checks explicit hexadecimal word values as signed decimal, lengths 0,1,3,4,7,8, slash continuation and C-to-D alignment. Byte checks fixed words 11223344 and 55667788 (hex), offsets 0,1,2,3,4,7, PUTBYTE 511 and -1 store FF and preserve neighboring bytes. X37 third argument explicitly at P+4. Relocation checks forward/backward DL, G!699/G!698 and reused segment-local label. X10 yields -1 on equality and F jumps only on zero; X30 result 1,2,3 indicates assertion failure respectively. Offline ASCII/record length <=71 and packing-oracle checks passed; no target execution. Add remaining length-255, exact bounds, recursion/APTOVEC, STRING37, MAPSTORE and host-failure tests. Require actual IFOX/IEWL/GO and complete SYSPRINT, including pre-execution failures.
+Fault cases have no application result. Packing checks explicit hexadecimal word values as signed decimal, lengths 0,1,3,4,7,8, slash continuation and C-to-D alignment. Byte checks fixed words 11223344 and 55667788 (hex), offsets 0,1,2,3,4,7, PUTBYTE 511 and -1 store FF and preserve neighboring bytes. X37 third argument explicitly at P+4. Relocation checks forward/backward DL, G!699/G!698 and reused segment-local label. X10 yields -1 on equality and F jumps only on zero; X30 result 1,2,3 indicates assertion failure respectively. MVS jobs 1905–1920 passed these sixteen fixtures.
+
+The two BCPL probes build under ICINT19 with the preserved MR10 compiler and
+run the generated modules under ICINT20 with ICLIB. Jobs 1945–1946 verified
+four-byte PACKSTRING, in-place packing and a 255-character string. Jobs
+1949–1950 verified that a generated runtime subtraction produces
+−2147483648. Job 1947 exposed a separate MR10 compiler defect: the direct
+`#X80000000` literal emitted malformed OCODE and became zero in INTCODE.
+
+Run all 18 fixtures in one batch from the checkout with the MVS reader up:
+
+```sh
+tools/checks/run-icint20-panel
+```
+
+Pass `--generated-only` to run only the two BCPL probes. The table compares
+JES GO and ICINT20 completion, including deliberate RC8 and RC12 outcomes.
+Free words are reported at load time. Each batch uses its own directory
+under `workarea/` for JCL, generated decks and failure reports.
