@@ -296,9 +296,9 @@ DDNAMOFF EQU   40
          BZ    NOSYSIN
          LR    R2,R0
          BAL   R14,SELIN
-NOSYSIN  LA    R2,ATOETAB+4
+NOSYSIN  L     R2,=A(ATOETAB+4)
          ST    R2,ATOE
-         LA    R2,ETOATAB+4
+         L     R2,=A(ETOATAB+4)
          ST    R2,ETOA
          L     R2,P
          ST    R2,STKBASE
@@ -2772,6 +2772,19 @@ GENJFCB  DS    CL176
 INITCODE DC    X'00001401'
          DC    X'0000C002'
          DC    X'0000E016'
+* KEEP DIRECT STREAM DATA WITHIN THE THREE USING REGIONS.
+         DS    0F
+FINTAB   DC    CL8'INTIN',A(INTINSD)
+         DC    CL8' ',A(0)
+FOUTTAB  DC    CL8'SYSPRINT',A(SYSPRSD)
+         DC    CL8'INTCODE',A(INTCOSD)
+         DC    CL8' ',A(0)
+NAMEBUF  DS    CL8
+SYSPRNAM DC    AL1(8),C'SYSPRINT'
+INTCONAM DC    AL1(7),C'INTCODE'
+INTINNAM DC    AL1(5),C'INTIN'
+SYSINNAM DC    AL1(5),C'SYSIN'
+         DS    0F
 ATOETAB  DC    F'-1'
          DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
          DC    F'0',F'5',F'21',F'0',F'12',F'0',F'0',F'0'
@@ -2844,17 +2857,6 @@ ETOATAB  DC    F'-1'
          DC    F'89',F'90',F'0',F'0',F'0',F'0',F'0',F'0'
          DC    F'48',F'49',F'50',F'51',F'52',F'53',F'54',F'55'
          DC    F'56',F'57',F'0',F'0',F'0',F'0',F'0',F'0'
-         DS    0F
-FINTAB   DC    CL8'INTIN',A(INTINSD)
-         DC    CL8' ',A(0)
-FOUTTAB  DC    CL8'SYSPRINT',A(SYSPRSD)
-         DC    CL8'INTCODE',A(INTCOSD)
-         DC    CL8' ',A(0)
-NAMEBUF  DS    CL8
-SYSPRNAM DC    AL1(8),C'SYSPRINT'
-INTCONAM DC    AL1(7),C'INTCODE'
-INTINNAM DC    AL1(5),C'INTIN'
-SYSINNAM DC    AL1(5),C'SYSIN'
 ENTERMSG DC    AL1(23),C'INTCODE SYSTEM ENTERED',X'15'
 RPTPSIZE DC    AL1(33),C'    PROGRAM SIZE      = '
          DC    C'%N WORDS',X'15'
