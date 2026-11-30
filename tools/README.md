@@ -194,6 +194,45 @@ See `config/README.md` and `packaging/README.md` for the deployment model.
 
 The tools assume Python 3, Bash, Docker with Docker Compose, `nc`/netcat, and ordinary Unix utilities. They also assume the repository's Hercules/TK5 directory layout and configured JES reader/printer endpoints.
 
+## GitHub access from ChatGPT Work
+
+Run these checks in the Work shell that will use the repository. A missing
+`getent hosts` result for `github.com` or `api.github.com` can occur even
+when Git works through the managed proxy. Test the HTTPS Git endpoint directly
+with a read-only command:
+
+```sh
+git ls-remote https://github.com/cbmira01/BCPL-for-MVS.git refs/heads/main
+```
+
+If that fails, check **Settings → Data controls → Work network access**.
+After changing the setting, end the current run and retry in a fresh Work
+execution environment. During the November 2026 incident, cycling the setting
+and retrying in a fresh environment restored clone and fetch even though local
+DNS lookups still returned no addresses.
+
+If reads work but a push reports `could not read Username`, check and, if
+needed, configure GitHub authentication in that same Work shell:
+
+```sh
+gh auth status --hostname github.com
+gh auth login --hostname github.com --git-protocol https --web
+gh auth setup-git
+```
+
+Run the login command only if sign-in is needed. Enter the device code at
+[GitHub device activation](https://github.com/login/device) and approve GitHub
+CLI with an account that can push to the repository. A login in local WSL
+applies to that local environment. The Work shell used in this incident
+reported that it saved the credential in plain text.
+
+From the checkout, `git push --dry-run origin HEAD:main` checks the push
+connection without updating GitHub. To verify an actual update, push an
+approved commit and compare its hash with the result of `git ls-remote`.
+The incident was resolved after a README commit was pushed from Work and
+successfully pulled into local WSL.
+[Verification commit](https://github.com/cbmira01/BCPL-for-MVS/commit/67100ad9b6d4b79ecad41a9e98b6e45cfd98aba9)
+
 ## Durable pre-flight checks
 
 Reusable source validators live under `tools/checks/`.  Before creating an
