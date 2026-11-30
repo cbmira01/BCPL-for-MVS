@@ -40,3 +40,25 @@ Pass `--generated-only` to run only the two BCPL probes. The table compares
 JES GO and ICINT20 completion, including deliberate RC8 and RC12 outcomes.
 Free words are reported at load time. Each batch uses its own directory
 under `workarea/` for JCL, generated decks and failure reports.
+
+## Demoted Cambridge compiler storage panel
+
+With the rebuilt `BOOT_INTCODE(CAMBCOMP)`, its matching `BOOT_SOURCE`
+members and installed `MR10_LOAD(ICINT19)` available, run:
+
+```sh
+tools/checks/run-icint20-bootstrap-panel
+```
+
+One table covers three source workloads. Each candidate job assembles private
+ICINT20 instrumentation, loads the existing CAMBCOMP member read-only, and
+appends the verified four-byte PACKSTRING module to supply G!66. Candidate
+textual assembler output is compared to the corresponding ICINT19 baseline.
+The panel keeps reports and temporary files under `workarea/`.
+
+The peak frame column measures the greatest observed P offset from STACKBASE.
+The OP1 extent column measures one plus the greatest workspace word offset
+written by an ordinary INTCODE store. Zero means no such store was observed.
+These figures describe observed use on these workloads. Frame slots written
+by host helpers, other access paths, and unused reserved capacity are outside
+the OP1 measurement.

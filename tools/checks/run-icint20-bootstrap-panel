@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Compare demoted Cambridge compiler workloads on ICINT19 and ICINT20."""
+
+import importlib.machinery
+import importlib.util
+from pathlib import Path
+import re
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKLOADS = (
+    "tests/bootstrap/00-most-degenerate-bcpl-program/source.bcpl",
+    "mr10-kit-compiler/bcpl-demo/richards-factorial/richards-factorial.bcpl",
+    "tests/bootstrap/059-normal-format-string-transport/source.bcpl",
+)
+
+
+def load_tool(name, relative_path):
+    loader = importlib.machinery.SourceFileLoader(name, str(ROOT / relative_path))
+    spec = importlib.util.spec_from_loader(name, loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def replace_once(text, old, new):
+    if text.count(old) != 1:
+        raise ValueError(f"Expected exactly one source anchor: {old!r}")
+    return text.replace(old, new)
+
+
+def instrument(source):
+    # P is sampled on every fetch. OP1 records the exclusive end of its
+    # highest successful workspace word store, independent of frame position.
+    edits = (
+        ("EXITRC   DS    F\n", """EXITRC   DS    F
+PKFRAME  DC    F'0'
+PKSTORE  DC    F'0'
+PKMSG    DC    AL1(34),C'PEAK FRAME OFFSET=%N OP1 WORDS=%N',X'15'
+         DS    0F
+"""),
+        ("FETCH    L     R2,CYCCNT\n", """FETCH    L     R2,P
+         S     R2,STKBASE
+         C     R2,PKFRAME
+         BNH   PKFDONE
+         ST    R2,PKFRAME
+PKFDONE  L     R2,CYCCNT
+"""),
+        ("OP1STORE SLL   R2,2\n", """OP1STORE LR    R3,R2
+         S     R3,STKBASE
+         BM    PKSDONE
+         C     R2,PROGEND
+         BNL   PKSDONE
+         LA    R3,1(R3)
+         C     R3,PKSTORE
+         BNH   PKSDONE
+         ST    R3,PKSTORE
+PKSDONE  SLL   R2,2
+"""),
+        ("MCMSUM   BAL   R14,COMPREP\n", """MCMSUM   CLC   EXITPH,=A(PHEXEC)
+         BNE   PKREPORT
+         LA    R2,PKMSG
+         L     R3,PKFRAME
+         L     R4,PKSTORE
+         BAL   R14,WRITEF
+PKREPORT BAL   R14,COMPREP
+"""),
+    )
+    for old, new in edits:
+        source = replace_once(source, old, new)
+    return source
+
+
+def candidate_deck(baseline, assemble, override):
+    compile_step = baseline.index("//COMP     EXEC ")
+    header = baseline[:compile_step].split("//* COMPILE ONE BCPL SOURCE", 1)[0]
+    asm_start = assemble.index("//ASM      EXEC ")
+    go_start = assemble.index("//GO       EXEC ")
+    dd_start = baseline.index("//SYSPRINT DD ", compile_step)
+    runtime = baseline[dd_start:]
+    runtime = replace_once(
+        runtime, "//SYSIN    DD  DATA,DLM=Z9\n",
+        "//         DD  DATA,DLM=Z9\n" + override + "Z9\n//SYSIN    DD  DATA,DLM=Z9\n",
+    )
+    runtime = replace_once(
+        runtime, "//SVCODE   EXEC PGM=IEBGENER,COND=(4,LT)\n",
+        "//SVCODE   EXEC PGM=IEBGENER,COND=((0,NE,GO),(0,NE,ASM),\n"
+        "//             (0,NE,LKED))\n",
+    )
+    return (
+        header + assemble[asm_start:go_start]
+        + "//GO       EXEC PGM=*.LKED.SYSLMOD,REGION=256K,TIME=(,30),\n"
+          "//             COND=((0,NE,ASM),(0,NE,LKED))\n"
+        + runtime
+    )
+
+
+def run_job(core, config, deck, directory, name):
+    try:
+        job, summary = core.submit_and_wait(config, deck, max_rc=16)
+    except core.DspalError as error:
+        match = re.search(r"\bJOB (\d+)\b", str(error))
+        if not match:
+            raise
+        job = int(match[1])
+        summary = str(error)
+    report = core.job_report(job)
+    (directory / (name + ".report")).write_text(summary + "\n" + report)
+    return job, summary, report
+
+
+def main():
+    batch = load_tool("icint20_panel", "tools/checks/run-icint20-panel")
+    compiler = load_tool("cambridge_compile", "tools/bootstrap/compile-mvs")
+    assembler = load_tool("make_asm", "tools/mvs/make-asm-job.py")
+    core = compiler.core
+    try:
+        config = core.load_config()
+        core.require_reader_ready(config)
+        workarea = ROOT / "workarea"
+        workarea.mkdir(exist_ok=True)
+        directory = Path(tempfile.mkdtemp(prefix="icint20-bootstrap-", dir=workarea))
+        batch.build("packstring-probe", ("packstring",), directory)
+        override = "\n".join(compiler.source_records(directory / "packstring.intcode")) + "\n"
+        private_source = directory / "icint20-peak.asm"
+        private_source.write_text(instrument((ROOT / batch.ICINT20).read_text(encoding="ascii")))
+        assembly = assembler.make_deck(
+            source=assembler.check_source(private_source), name="icint20-peak",
+            entry="ICINT20", job="CBR1CAND", listing="light", parm=None,
+        )
+    except (OSError, RuntimeError, ValueError) as error:
+        print(f"CBR.1 bootstrap preparation failed: {error}")
+        return 1
+
+    print("| Workload | ICINT19 job | ICINT20 job | Status | Program words | Free at load | Peak frame offset | OP1 extent |")
+    print("| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |")
+    failed = []
+    for number, relative_path in enumerate(WORKLOADS, 1):
+        path = ROOT / relative_path
+        name = path.parent.name
+        baseline_job = candidate_job = "-"
+        words = free = frame = stores = "-"
+        try:
+            baseline = compiler.build_deck(config, path, f"CBR1B{number}", redact_password=False)
+            candidate = compiler.build_deck(config, path, f"CBR1C{number}", redact_password=False)
+            baseline_job, _, reference = run_job(core, config, baseline, directory, name + "-19")
+            candidate_job, summary, report = run_job(
+                core, config, candidate_deck(candidate, assembly, override), directory, name + "-20",
+            )
+            words = batch.measure(report, "PROGRAM SIZE")
+            free = batch.measure(report, "FREE STACK/WORK")
+            peak = re.search(r"^\s*PEAK FRAME OFFSET=(\d+) OP1 WORDS=(\d+)", report, re.M)
+            if peak:
+                frame, stores = peak.groups()
+            steps = dict(re.findall(r"^(ASM|LKED|GO|SVCODE)\s+\S+\s+RC=(\d+)$", summary, re.M))
+            expected = ("SUCCESS", "EXECUTION", "0", "0", "NONE")
+            completions = batch.COMPLETION.findall(report)
+            actual = "/".join(completions[0]) if len(completions) == 1 else "-"
+            if (steps != dict.fromkeys(("ASM", "LKED", "GO", "SVCODE"), "0000")
+                    or completions != [expected]):
+                raise RuntimeError(f"Candidate JES steps {steps}, ICINT20 completion {actual}")
+            if not peak or "-" in (words, free):
+                raise RuntimeError("Candidate storage measurements are missing")
+            if compiler.execution_code(reference) != 0:
+                raise RuntimeError("Baseline Cambridge compiler returned a nonzero application result")
+            if compiler.extract_code(reference) != compiler.extract_code(report):
+                raise RuntimeError("Candidate assembler output differs from ICINT19")
+        except (OSError, RuntimeError, ValueError) as error:
+            failed.append((name, str(error).splitlines()[0]))
+            status = "FAIL"
+        else:
+            status = "PASS"
+        print(f"| {name} | {baseline_job} | {candidate_job} | {status} | "
+              f"{words} | {free} | {frame} | {stores} |", flush=True)
+
+    print(f"\n{len(WORKLOADS) - len(failed)} PASS / {len(failed)} FAIL")
+    for name, detail in failed:
+        print(f"- {name}: {detail}")
+    print(f"JES reports and private instrumentation: {directory.relative_to(ROOT)}")
+    return bool(failed)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
