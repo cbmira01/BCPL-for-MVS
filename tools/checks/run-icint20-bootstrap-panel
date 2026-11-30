@@ -122,6 +122,10 @@ def main():
         directory = Path(tempfile.mkdtemp(prefix="icint20-bootstrap-", dir=workarea))
         batch.build("packstring-probe", ("packstring",), directory)
         override = "\n".join(compiler.source_records(directory / "packstring.intcode")) + "\n"
+        # This resident bootstrap supplies options through CAMBPARM but
+        # leaves the banner's PARMS string pointer unset. Give it a real
+        # zero-length packed string in the loaded program vector.
+        override += "500 D0 G45L500 Z\n"
         private_source = directory / "icint20-peak.asm"
         private_source.write_text(instrument((ROOT / batch.ICINT20).read_text(encoding="ascii")))
         assembly = assembler.make_deck(
