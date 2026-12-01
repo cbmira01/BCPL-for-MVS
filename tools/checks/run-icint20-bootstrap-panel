@@ -72,15 +72,36 @@ PKREPORT BAL   R14,COMPREP
     return source
 
 
-def candidate_deck(baseline, assemble, override):
+def expand_progvec(source):
+    source = replace_once(source, "PROGCNT  EQU   40001\n", "PROGCNT  EQU   60001\n")
+    # Both versions still use literal copies of the capacity in some paths.
+    for old, new, count in (("=F'40001'", "=F'60001'", 4),
+                            ("=F'40000'", "=F'60000'", 1)):
+        if source.count(old) != count:
+            raise ValueError(f"Unexpected PROGVEC literal count for {old}")
+        source = source.replace(old, new)
+    return source
+
+
+def private_assembly(assembler, directory, entry, source):
+    path = directory / (entry.lower() + "-private.asm")
+    path.write_text(source, encoding="ascii")
+    return assembler.make_deck(
+        source=assembler.check_source(path), name=path.stem, entry=entry,
+        job="CBR1PRIV", listing="light", parm=None,
+    )
+
+
+def candidate_deck(baseline, assemble, override, region=256):
     compile_step = baseline.index("//COMP     EXEC ")
     header = baseline[:compile_step].split("//* COMPILE ONE BCPL SOURCE", 1)[0]
     asm_start = assemble.index("//ASM      EXEC ")
     go_start = assemble.index("//GO       EXEC ")
     dd_start = baseline.index("//SYSPRINT DD ", compile_step)
     runtime = baseline[dd_start:]
-    sysin = runtime.index("//SYSIN    DD  ")
-    runtime = runtime[:sysin] + "//         DD  DATA,DLM=Z9\n" + override + "Z9\n" + runtime[sysin:]
+    if override:
+        sysin = runtime.index("//SYSIN    DD  ")
+        runtime = runtime[:sysin] + "//         DD  DATA,DLM=Z9\n" + override + "Z9\n" + runtime[sysin:]
     runtime = replace_once(
         runtime, "//SVCODE   EXEC PGM=IEBGENER,COND=(4,LT)\n",
         "//SVCODE   EXEC PGM=IEBGENER,COND=((0,NE,GO),(0,NE,ASM),\n"
@@ -88,7 +109,7 @@ def candidate_deck(baseline, assemble, override):
     )
     return (
         header + assemble[asm_start:go_start]
-        + "//GO       EXEC PGM=*.LKED.SYSLMOD,REGION=256K,TIME=(,30),\n"
+        + f"//GO       EXEC PGM=*.LKED.SYSLMOD,REGION={region}K,TIME=(,30),\n"
           "//             COND=((0,NE,ASM),(0,NE,LKED))\n"
         + runtime
     )
@@ -112,7 +133,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sections", action="store_true",
                         help="compile the resident LEX and TRNB source members")
+    parser.add_argument("--expanded-progvec", action="store_true",
+                        help="build private interpreters with 60,001-word PROGVECs")
     args = parser.parse_args()
+    region = 384 if args.expanded_progvec else 256
     if args.sections:
         workloads = [(name, None, name) for name in ("LEX", "TRNB")]
     else:
@@ -138,16 +162,20 @@ def main():
         # leaves the banner's PARMS string pointer unset. Give it a real
         # zero-length packed string in the loaded program vector.
         override += "500 D0 G45L500 Z\n"
-        private_source = directory / "icint20-peak.asm"
-        private_source.write_text(instrument((ROOT / batch.ICINT20).read_text(encoding="ascii")))
-        assembly = assembler.make_deck(
-            source=assembler.check_source(private_source), name="icint20-peak",
-            entry="ICINT20", job="CBR1CAND", listing="light", parm=None,
-        )
+        candidate_source = (ROOT / batch.ICINT20).read_text(encoding="ascii")
+        if args.expanded_progvec:
+            candidate_source = expand_progvec(candidate_source)
+            baseline_source = (ROOT / "mr10-kit-compiler/asm/icintv19.asm").read_text(encoding="ascii")
+            baseline_assembly = private_assembly(
+                assembler, directory, "ICINT", expand_progvec(baseline_source),
+            )
+        assembly = private_assembly(assembler, directory, "ICINT20", instrument(candidate_source))
     except (OSError, RuntimeError, ValueError) as error:
         print(f"CBR.1 bootstrap preparation failed: {error}")
         return 1
 
+    if args.expanded_progvec:
+        print("Private ICINT19 and ICINT20 PROGVEC: 60001 words each\n")
     print("| Workload | ICINT19 job | ICINT20 job | Status | Program words | Free at load | Peak frame offset | OP1 extent | Words above OP1 extent |")
     print("| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |")
     failed = []
@@ -161,9 +189,11 @@ def main():
             candidate = compiler.build_deck(
                 config, path, f"CBR1C{number}", redact_password=False, source_member=member,
             )
-            baseline_job, _, reference = run_job(core, config, baseline, directory, name + "-19")
+            if args.expanded_progvec:
+                baseline = candidate_deck(baseline, baseline_assembly, "", region)
+            baseline_job, baseline_summary, reference = run_job(core, config, baseline, directory, name + "-19")
             candidate_job, summary, report = run_job(
-                core, config, candidate_deck(candidate, assembly, override), directory, name + "-20",
+                core, config, candidate_deck(candidate, assembly, override, region), directory, name + "-20",
             )
             words = batch.measure(report, "PROGRAM SIZE")
             free = batch.measure(report, "FREE STACK/WORK")
@@ -181,6 +211,15 @@ def main():
                 raise RuntimeError(f"Candidate JES steps {steps}, ICINT20 completion {actual}")
             if not peak or "-" in (words, free):
                 raise RuntimeError("Candidate storage measurements are missing")
+            if args.expanded_progvec:
+                for label, job_report in (("ICINT19", reference), ("ICINT20", report)):
+                    if batch.measure(job_report, "PROGVEC CAPACITY") != "60001":
+                        raise RuntimeError(f"{label} did not report the requested 60001-word PROGVEC")
+                baseline_steps = dict(re.findall(
+                    r"^(ASM|LKED|GO|SVCODE)\s+\S+\s+RC=(\d+)$", baseline_summary, re.M,
+                ))
+                if baseline_steps != dict.fromkeys(("ASM", "LKED", "GO", "SVCODE"), "0000"):
+                    raise RuntimeError(f"Private ICINT19 JES steps {baseline_steps}")
             if compiler.execution_code(reference) != 0:
                 raise RuntimeError("Baseline Cambridge compiler returned a nonzero application result")
             if compiler.extract_code(reference) != compiler.extract_code(report):

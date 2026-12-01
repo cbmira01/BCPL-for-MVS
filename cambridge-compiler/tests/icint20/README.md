@@ -71,3 +71,8 @@ resident demoted `BOOT_SOURCE(LEX)` and `BOOT_SOURCE(TRNB)` members on both
 interpreters. Both jobs read the same source member and compare the generated
 assembler. The words above the OP1 extent are calculated from the load-time
 free words and the measured ordinary stores.
+
+Add `--expanded-progvec` for the capacity experiment. Each job builds its
+interpreter in temporary datasets with a 60,001-word PROGVEC and a 384K GO
+region. Both runs must report the requested capacity. The ordinary batch still
+uses the installed ICINT19 baseline and the standard ICINT20 capacity.
