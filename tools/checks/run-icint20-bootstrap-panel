@@ -79,9 +79,13 @@ PKREPORT BAL   R14,COMPREP
     return source
 
 
-def set_progvec(source, capacity):
-    source = replace_once(source, "PROGCNT  EQU   40001\n", f"PROGCNT  EQU   {capacity}\n")
-    # Both versions still use literal copies of the capacity and last index.
+def set_progvec(source, capacity, *, legacy=False):
+    source, count = re.subn(r"^PROGCNT  EQU   [0-9]+$", f"PROGCNT  EQU   {capacity}", source, flags=re.M)
+    if count != 1:
+        raise ValueError("Expected exactly one PROGCNT definition")
+    if not legacy:
+        return source
+    # ICINT19 still uses literal copies of the capacity and last index.
     literals = {"=F'40001'": (capacity, 4), "=F'40000'": (capacity - 1, 1)}
     for old, (_, count) in literals.items():
         if source.count(old) != count:
@@ -192,7 +196,7 @@ def main():
     capacity = args.progvec_words
     if capacity is not None and not 1 <= capacity <= 60001:
         parser.error("--progvec-words must be between 1 and 60001 for the private trial")
-    region = 384 if capacity is not None else 256
+    region = 384
     members = ("LEX", "TRNB") if args.sections else args.section
     if members:
         workloads = [(name, None, name) for name in dict.fromkeys(members)]
@@ -224,7 +228,7 @@ def main():
             candidate_source = set_progvec(candidate_source, capacity)
             baseline_source = (ROOT / "mr10-kit-compiler/asm/icintv19.asm").read_text(encoding="ascii")
             baseline_assembly = private_assembly(
-                assembler, directory, "ICINT", set_progvec(baseline_source, capacity),
+                assembler, directory, "ICINT", set_progvec(baseline_source, capacity, legacy=True),
             )
         assembly = private_assembly(assembler, directory, "ICINT20", instrument(candidate_source))
     except (OSError, RuntimeError, ValueError) as error:

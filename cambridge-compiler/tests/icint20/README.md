@@ -75,7 +75,8 @@ free words and the measured ordinary stores.
 Add `--expanded-progvec` for the capacity experiment. Each job builds its
 interpreter in temporary datasets with a 60,001-word PROGVEC and a 384K GO
 region. Both runs must report the requested capacity. The ordinary batch still
-uses the installed ICINT19 baseline and the standard ICINT20 capacity.
+uses the installed ICINT19 baseline and the fixed 60,000-word ICINT20
+capacity in a 384K GO region.
 
 Run the eight remaining demoted compiler sections in one batch:
 
@@ -92,17 +93,14 @@ Both jobs for a section read the same resident source, headers and CAMBPARM.
 
 The table reports each compiler's **unused / size** in words and compares
 the textual assembler for every pair. The Cambridge compiler prints its
-translation workspace remainder (`TRNUNUSED`) and workspace size. Rank the
-successful sections by ICINT20's reported unused words, starting with the
-smallest. At a smaller trial capacity use `--progvec-words N` in place of
-`--expanded-progvec` and select the tightest sections with repeatable
-`--section` options. Both trial interpreters are assembled privately and
+translation workspace remainder (`TRNUNUSED`) and workspace size. Use `--progvec-words N` in place of `--expanded-progvec` to select an
+exact capacity, and repeat `--section` to select the workloads. Both trial interpreters are assembled privately and
 must report the requested size. Retain both JES reports for each pair.
 
 The OP1 extent tracks ordinary stores. For LEX and TRNB, adding 20,000
 PROGVEC words moved the highest observed store up by 20,000 as the compiler
 placed workspace relative to the top. Use the compiler's workspace figures
-and successful smaller-capacity trials to establish headroom.
+and successful compiles to establish headroom.
 
 | PROGVEC words | Workload | ICINT19 job and outcome | ICINT20 job and outcome |
 | ---: | --- | --- | --- |
@@ -116,5 +114,27 @@ The 60,001-word LEX and TRNB reports are in
 To recover the original workspace figures there:
 
 ```sh
-rg -i 'unused words of workspace' workarea/icint20-bootstrap-w6hp0jny/*.report
+grep -i 'unused words of workspace' workarea/icint20-bootstrap-w6hp0jny/*.report
+```
+
+At 60,001 words, jobs 2005–2018 produced matching assembler for SYN, TRNA
+and CGA–CGE. CGA had the smallest successful ICINT20 translation remainder,
+16,493 words out of 30,546. LEX and TRNB had 21,301 and 18,862 unused words,
+respectively. BCPL jobs 2003 and 2004 both returned application result 8
+after rejecting the same continued string at lines 80–81. Both printed
+workspace figures before reporting compilation failure.
+
+The demotion generator emits two complete strings for that diagnostic.
+After job 2024 put the corrected BCPL source into BOOT_SOURCE, jobs
+2026 (ICINT19) and 2027 (ICINT20) compiled it at 60,000 words and produced
+matching assembler. The reported unused/size figures were 18,461/29,654
+and 21,565/30,545, respectively.
+
+CBR.1 selected 60,000 words for ICINT20. To verify all ten compiler sections
+at that exact capacity, with the corrected resident BCPL source:
+
+```sh
+tools/checks/run-icint20-bootstrap-panel --progvec-words 60000 \
+  --section BCPL --section SYN --section LEX --section TRNA --section TRNB \
+  --section CGA --section CGB --section CGC --section CGD --section CGE
 ```

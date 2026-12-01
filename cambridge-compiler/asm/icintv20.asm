@@ -162,7 +162,7 @@ X22V     EQU   X'E016'
 ***********************************************************************
 LABVCNT  EQU   501
 GLOBCNT  EQU   700
-PROGCNT  EQU   40001
+PROGCNT  EQU   60000
 LABVLEN  EQU   LABVCNT*4
 GLOBLEN  EQU   GLOBCNT*4
 PROGLEN  EQU   PROGCNT*4
@@ -312,7 +312,7 @@ NOSYSIN  L     R2,=A(ATOETAB+4)
          L     R2,STKBASE
          ST    R2,216(R3)
          L     R2,PROGWORD
-         A     R2,=F'40001'
+         A     R2,=A(PROGCNT)
          ST    R2,220(R3)
 ***********************************************************************
 * POST-ASSEMBLY CAPACITY REPORT
@@ -337,11 +337,11 @@ RPTGDONE L     R2,=A(ENTERMSG)
          S     R3,PROGWORD
          BAL   R14,WRITEF
          L     R2,=A(RPTPCAP)
-         L     R3,=F'40001'
+         L     R3,=A(PROGCNT)
          BAL   R14,WRITEF
          L     R2,=A(RPTFREE)
          L     R3,PROGWORD
-         A     R3,=F'40001'
+         A     R3,=A(PROGCNT)
          S     R3,STKBASE
          BAL   R14,WRITEF
          L     R2,=A(RPTSBAS)
@@ -349,7 +349,7 @@ RPTGDONE L     R2,=A(ENTERMSG)
          BAL   R14,WRITEF
          L     R2,=A(RPTSEND)
          L     R3,PROGWORD
-         A     R3,=F'40001'
+         A     R3,=A(PROGCNT)
          BAL   R14,WRITEF
          L     R2,=A(RPTGCAP)
          BAL   R14,WRITES
@@ -1088,7 +1088,7 @@ OP1      L     R2,D
          L     R3,PROGWORD
          CR    R2,R3
          BL    OP1CHKG
-         A     R3,=F'40000'
+         A     R3,=A(PROGCNT-1)
          CR    R2,R3
          BNH   OP1STORE
 OP1CHKG  L     R3,G

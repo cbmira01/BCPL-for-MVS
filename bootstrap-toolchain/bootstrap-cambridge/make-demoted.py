@@ -219,6 +219,14 @@ def demote_master(text: str) -> str:
 
     text = demote(text[len(prefix):])
 
+    # Use complete string literals for the demoted Cambridge lexer.
+    continued_string = """        WRITES("Try increasing stack with P compiler option*N*
+         *The default, P3000, gives 3000 words of stack*N")"""
+    if text.count(continued_string) != 1:
+        raise SystemExit("bcpl master: expected one continued stack diagnostic")
+    text = text.replace(continued_string, """        $( WRITES("Try increasing stack with P compiler option*N")
+           WRITES("The default, P3000, gives 3000 words of stack*N") $)""", 1)
+
     # Historical CODEA translates native System/370 EBCDIC character codes to
     # ASCII for cross-compilation away from the 370.  The bootstrap runs the
     # Cambridge compiler under the MR10 ASCII host while CG370 still targets
