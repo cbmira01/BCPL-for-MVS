@@ -15,6 +15,13 @@ WORKLOADS = (
     "tests/bootstrap/059-normal-format-string-transport/source.bcpl",
 )
 
+SECTIONS = ("BCPL", "SYN", "LEX", "TRNA", "TRNB", "CGA", "CGB", "CGC", "CGD", "CGE")
+WORKSPACE = re.compile(
+    r"^\s*(\d+) unused words of workspace\s*\(\s*workspace size\s*=\s*(\d+)\s*\)\s*$",
+    re.I | re.M,
+)
+STEP_RC = re.compile(r"^(ASM|LKED|COMP|GO|SVCODE)\s+\S+\s+RC=(\d+)$", re.M)
+
 
 def load_tool(name, relative_path):
     loader = importlib.machinery.SourceFileLoader(name, str(ROOT / relative_path))
@@ -72,15 +79,14 @@ PKREPORT BAL   R14,COMPREP
     return source
 
 
-def expand_progvec(source):
-    source = replace_once(source, "PROGCNT  EQU   40001\n", "PROGCNT  EQU   60001\n")
-    # Both versions still use literal copies of the capacity in some paths.
-    for old, new, count in (("=F'40001'", "=F'60001'", 4),
-                            ("=F'40000'", "=F'60000'", 1)):
+def set_progvec(source, capacity):
+    source = replace_once(source, "PROGCNT  EQU   40001\n", f"PROGCNT  EQU   {capacity}\n")
+    # Both versions still use literal copies of the capacity and last index.
+    literals = {"=F'40001'": (capacity, 4), "=F'40000'": (capacity - 1, 1)}
+    for old, (_, count) in literals.items():
         if source.count(old) != count:
             raise ValueError(f"Unexpected PROGVEC literal count for {old}")
-        source = source.replace(old, new)
-    return source
+    return re.sub(r"=F'4000[01]'", lambda match: f"=F'{literals[match[0]][0]}'", source)
 
 
 def private_assembly(assembler, directory, entry, source):
@@ -117,28 +123,79 @@ def candidate_deck(baseline, assemble, override, region=256):
 
 def run_job(core, config, deck, directory, name):
     try:
-        job, summary = core.submit_and_wait(config, deck, max_rc=16)
+        job, summary = core.submit_and_wait(config, deck, max_rc=0)
     except core.DspalError as error:
         match = re.search(r"\bJOB (\d+)\b", str(error))
         if not match:
             raise
         job = int(match[1])
         summary = str(error)
-    report = core.job_report(job)
+    try:
+        report = core.job_report(job)
+    except core.DspalError as error:
+        summary += f"\nReport retrieval failed: {error}"
+        report = ""
     (directory / (name + ".report")).write_text(summary + "\n" + report)
     return job, summary, report
 
 
+def check_compile(compiler, batch, summary, report, capacity, *, candidate):
+    private = candidate or capacity is not None
+    expected_steps = ("ASM", "LKED", "GO", "SVCODE") if private else ("COMP", "SVCODE")
+    steps = dict(STEP_RC.findall(summary))
+    completions = batch.COMPLETION.findall(report)
+    if (steps != dict.fromkeys(expected_steps, "0000") or "JOB RESULT: SUCCESS" not in summary
+            or not report):
+        detail = ", ".join(f"{step}={rc}" for step, rc in steps.items()) or "no JES step RCs"
+        if "JCL ERROR:" in summary:
+            detail += ", JCL error"
+        if "ABEND:" in summary:
+            detail += ", abend"
+        if completions:
+            detail += ", " + "/".join(completions[0])
+        for line in report.splitlines():
+            if re.search(r"out of space|out of workspace|stack overflow|"
+                         r"insufficient .*space|workspace exhausted|workspace too small", line, re.I):
+                detail += ", " + line.strip()
+                break
+        if not report:
+            detail += ", JES report unavailable"
+        raise RuntimeError(detail)
+    if candidate and completions != [("SUCCESS", "EXECUTION", "0", "0", "NONE")]:
+        actual = "/".join(completions[0]) if len(completions) == 1 else "missing or ambiguous"
+        raise RuntimeError(f"ICINT20 completion {actual}")
+    if capacity is not None and batch.measure(report, "PROGVEC CAPACITY") != str(capacity):
+        raise RuntimeError(f"did not report the requested {capacity}-word PROGVEC")
+    result = compiler.execution_code(report)
+    if result:
+        raise RuntimeError(f"compiler returned {result}")
+    workspace = WORKSPACE.findall(report)
+    if len(workspace) != 1:
+        raise RuntimeError(f"expected one compiler workspace line, found {len(workspace)}")
+    return workspace[0]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sections", action="store_true",
-                        help="compile the resident LEX and TRNB source members")
-    parser.add_argument("--expanded-progvec", action="store_true",
-                        help="build private interpreters with 60,001-word PROGVECs")
+    section_args = parser.add_mutually_exclusive_group()
+    section_args.add_argument("--sections", action="store_true",
+                              help="compile the resident LEX and TRNB source members")
+    section_args.add_argument("--section", action="append", choices=(*SECTIONS, "BOOTHOST"),
+                              help="select a resident BOOT_SOURCE member (repeatable)")
+    capacity_args = parser.add_mutually_exclusive_group()
+    capacity_args.add_argument("--expanded-progvec", dest="progvec_words",
+                               action="store_const", const=60001,
+                               help="build private interpreters with 60,001-word PROGVECs")
+    capacity_args.add_argument("--progvec-words", type=int,
+                               help="build both interpreters privately at a trial capacity")
     args = parser.parse_args()
-    region = 384 if args.expanded_progvec else 256
-    if args.sections:
-        workloads = [(name, None, name) for name in ("LEX", "TRNB")]
+    capacity = args.progvec_words
+    if capacity is not None and not 1 <= capacity <= 60001:
+        parser.error("--progvec-words must be between 1 and 60001 for the private trial")
+    region = 384 if capacity is not None else 256
+    members = ("LEX", "TRNB") if args.sections else args.section
+    if members:
+        workloads = [(name, None, name) for name in dict.fromkeys(members)]
     else:
         workloads = [(Path(path).parent.name, ROOT / path, None) for path in WORKLOADS]
 
@@ -163,78 +220,71 @@ def main():
         # zero-length packed string in the loaded program vector.
         override += "500 D0 G45L500 Z\n"
         candidate_source = (ROOT / batch.ICINT20).read_text(encoding="ascii")
-        if args.expanded_progvec:
-            candidate_source = expand_progvec(candidate_source)
+        if capacity is not None:
+            candidate_source = set_progvec(candidate_source, capacity)
             baseline_source = (ROOT / "mr10-kit-compiler/asm/icintv19.asm").read_text(encoding="ascii")
             baseline_assembly = private_assembly(
-                assembler, directory, "ICINT", expand_progvec(baseline_source),
+                assembler, directory, "ICINT", set_progvec(baseline_source, capacity),
             )
         assembly = private_assembly(assembler, directory, "ICINT20", instrument(candidate_source))
     except (OSError, RuntimeError, ValueError) as error:
         print(f"CBR.1 bootstrap preparation failed: {error}")
         return 1
 
-    if args.expanded_progvec:
-        print("Private ICINT19 and ICINT20 PROGVEC: 60001 words each\n")
-    print("| Workload | ICINT19 job | ICINT20 job | Status | Program words | Free at load | Peak frame offset | OP1 extent | Words above OP1 extent |")
-    print("| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |")
-    failed = []
+    if capacity is not None:
+        print(f"Private ICINT19 and ICINT20 PROGVEC: {capacity} words each\n")
+    print("| Workload | ICINT19 job | ICINT19 unused / size | ICINT20 job | "
+          "ICINT20 unused / size | Status | Program words | Free at load | "
+          "Peak frame offset | OP1 extent | Words above OP1 extent | Diagnostic |")
+    print("| --- | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | --- |")
+    failed = 0
     for number, (name, path, member) in enumerate(workloads, 1):
-        baseline_job = candidate_job = "-"
+        jobs = {"19": "-", "20": "-"}
+        workspace = {"19": "-", "20": "-"}
+        code = {}
+        diagnostics = []
         words = free = frame = stores = margin = "-"
-        try:
-            baseline = compiler.build_deck(
-                config, path, f"CBR1B{number}", redact_password=False, source_member=member,
-            )
-            candidate = compiler.build_deck(
-                config, path, f"CBR1C{number}", redact_password=False, source_member=member,
-            )
-            if args.expanded_progvec:
-                baseline = candidate_deck(baseline, baseline_assembly, "", region)
-            baseline_job, baseline_summary, reference = run_job(core, config, baseline, directory, name + "-19")
-            candidate_job, summary, report = run_job(
-                core, config, candidate_deck(candidate, assembly, override, region), directory, name + "-20",
-            )
-            words = batch.measure(report, "PROGRAM SIZE")
-            free = batch.measure(report, "FREE STACK/WORK")
-            peak = re.search(r"^\s*PEAK FRAME OFFSET=(\d+) OP1 WORDS=(\d+)", report, re.M)
-            if peak:
-                frame, stores = peak.groups()
-                if free != "-":
-                    margin = int(free) - int(stores)
-            steps = dict(re.findall(r"^(ASM|LKED|GO|SVCODE)\s+\S+\s+RC=(\d+)$", summary, re.M))
-            expected = ("SUCCESS", "EXECUTION", "0", "0", "NONE")
-            completions = batch.COMPLETION.findall(report)
-            actual = "/".join(completions[0]) if len(completions) == 1 else "-"
-            if (steps != dict.fromkeys(("ASM", "LKED", "GO", "SVCODE"), "0000")
-                    or completions != [expected]):
-                raise RuntimeError(f"Candidate JES steps {steps}, ICINT20 completion {actual}")
-            if not peak or "-" in (words, free):
-                raise RuntimeError("Candidate storage measurements are missing")
-            if args.expanded_progvec:
-                for label, job_report in (("ICINT19", reference), ("ICINT20", report)):
-                    if batch.measure(job_report, "PROGVEC CAPACITY") != "60001":
-                        raise RuntimeError(f"{label} did not report the requested 60001-word PROGVEC")
-                baseline_steps = dict(re.findall(
-                    r"^(ASM|LKED|GO|SVCODE)\s+\S+\s+RC=(\d+)$", baseline_summary, re.M,
-                ))
-                if baseline_steps != dict.fromkeys(("ASM", "LKED", "GO", "SVCODE"), "0000"):
-                    raise RuntimeError(f"Private ICINT19 JES steps {baseline_steps}")
-            if compiler.execution_code(reference) != 0:
-                raise RuntimeError("Baseline Cambridge compiler returned a nonzero application result")
-            if compiler.extract_code(reference) != compiler.extract_code(report):
-                raise RuntimeError("Candidate assembler output differs from ICINT19")
-        except (OSError, RuntimeError, ValueError) as error:
-            failed.append((name, str(error).splitlines()[0]))
-            status = "FAIL"
-        else:
-            status = "PASS"
-        print(f"| {name} | {baseline_job} | {candidate_job} | {status} | "
-              f"{words} | {free} | {frame} | {stores} | {margin} |", flush=True)
+        for version, letter in (("19", "B"), ("20", "C")):
+            candidate = version == "20"
+            try:
+                deck = compiler.build_deck(
+                    config, path, f"CBR1{letter}{number}", redact_password=False,
+                    source_member=member,
+                )
+                if candidate:
+                    deck = candidate_deck(deck, assembly, override, region)
+                elif capacity is not None:
+                    deck = candidate_deck(deck, baseline_assembly, "", region)
+                jobs[version], summary, report = run_job(
+                    core, config, deck, directory, f"{name}-{version}",
+                )
+                if candidate:
+                    words = batch.measure(report, "PROGRAM SIZE")
+                    free = batch.measure(report, "FREE STACK/WORK")
+                    peak = re.search(r"^\s*PEAK FRAME OFFSET=(\d+) OP1 WORDS=(\d+)", report, re.M)
+                    if peak:
+                        frame, stores = peak.groups()
+                        if free != "-":
+                            margin = int(free) - int(stores)
+                unused, size = check_compile(
+                    compiler, batch, summary, report, capacity, candidate=candidate,
+                )
+                workspace[version] = f"{unused} / {size}"
+                if candidate and "-" in (words, free, frame):
+                    raise RuntimeError("candidate storage measurements are missing")
+                code[version] = compiler.extract_code(report)
+            except (OSError, RuntimeError, ValueError) as error:
+                diagnostics.append(f"ICINT{version}: {str(error).splitlines()[0]}")
+        if len(code) == 2 and code["19"] != code["20"]:
+            diagnostics.append("candidate assembler output differs from ICINT19")
+        status = "FAIL" if diagnostics else "PASS"
+        failed += bool(diagnostics)
+        diagnostic = ", ".join(diagnostics).replace("|", r"\|") or "-"
+        print(f"| {name} | {jobs['19']} | {workspace['19']} | {jobs['20']} | "
+              f"{workspace['20']} | {status} | {words} | {free} | {frame} | "
+              f"{stores} | {margin} | {diagnostic} |", flush=True)
 
-    print(f"\n{len(workloads) - len(failed)} PASS / {len(failed)} FAIL")
-    for name, detail in failed:
-        print(f"- {name}: {detail}")
+    print(f"\n{len(workloads) - failed} PASS / {failed} FAIL")
     print(f"JES reports and private instrumentation: {directory.relative_to(ROOT)}")
     return bool(failed)
 

@@ -76,3 +76,45 @@ Add `--expanded-progvec` for the capacity experiment. Each job builds its
 interpreter in temporary datasets with a 60,001-word PROGVEC and a 384K GO
 region. Both runs must report the requested capacity. The ordinary batch still
 uses the installed ICINT19 baseline and the standard ICINT20 capacity.
+
+Run the eight remaining demoted compiler sections in one batch:
+
+```sh
+tools/checks/run-icint20-bootstrap-panel --expanded-progvec \
+  --section BCPL --section SYN --section TRNA \
+  --section CGA --section CGB --section CGC --section CGD --section CGE
+```
+
+These members, plus LEX and TRNB, are the compiler sections in
+`config/dspal.yaml` and `bootstrap-toolchain/jcl/cambbld.jcl`. Add
+`--section BOOTHOST` to measure the bootstrap host companion in the same run.
+Both jobs for a section read the same resident source, headers and CAMBPARM.
+
+The table reports each compiler's **unused / size** in words and compares
+the textual assembler for every pair. The Cambridge compiler prints its
+translation workspace remainder (`TRNUNUSED`) and workspace size. Rank the
+successful sections by ICINT20's reported unused words, starting with the
+smallest. At a smaller trial capacity use `--progvec-words N` in place of
+`--expanded-progvec` and select the tightest sections with repeatable
+`--section` options. Both trial interpreters are assembled privately and
+must report the requested size. Retain both JES reports for each pair.
+
+The OP1 extent tracks ordinary stores. For LEX and TRNB, adding 20,000
+PROGVEC words moved the highest observed store up by 20,000 as the compiler
+placed workspace relative to the top. Use the compiler's workspace figures
+and successful smaller-capacity trials to establish headroom.
+
+| PROGVEC words | Workload | ICINT19 job and outcome | ICINT20 job and outcome |
+| ---: | --- | --- | --- |
+| 40,001 | LEX | 1993, translation ran out of workspace | 1994, passed with 1,301 unused workspace words |
+| 40,001 | TRNB | 1995, ran out of workspace | 1996, ran out of workspace |
+| 60,001 | LEX | 1998, passed | 1999, passed with matching assembler |
+| 60,001 | TRNB | 2000, passed | 2001, passed with matching assembler |
+
+The 60,001-word LEX and TRNB reports are in
+`workarea/icint20-bootstrap-w6hp0jny` in the WSL checkout that ran the jobs.
+To recover the original workspace figures there:
+
+```sh
+rg -i 'unused words of workspace' workarea/icint20-bootstrap-w6hp0jny/*.report
+```
