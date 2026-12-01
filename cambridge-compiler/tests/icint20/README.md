@@ -138,3 +138,33 @@ tools/checks/run-icint20-bootstrap-panel --progvec-words 60000 \
   --section BCPL --section SYN --section LEX --section TRNA --section TRNB \
   --section CGA --section CGB --section CGC --section CGD --section CGE
 ```
+
+The exact-capacity panel passed on MVS at commit `36f8e5ce` with matching
+assembler for all ten sections. ICINT20 loaded 26,455 program words and
+reported 33,545 free words at load for every section. CGA had the smallest
+translation workspace remainder, 16,492 of 30,545 words.
+
+| Section | ICINT19 job | ICINT19 unused / size | ICINT20 job | ICINT20 unused / size |
+| --- | ---: | ---: | ---: | ---: |
+| BCPL | 2029 | 18,461 / 29,654 | 2030 | 21,565 / 30,545 |
+| SYN | 2031 | 13,858 / 29,654 | 2032 | 17,674 / 30,545 |
+| LEX | 2033 | 18,509 / 29,654 | 2034 | 21,300 / 30,545 |
+| TRNA | 2035 | 16,228 / 29,654 | 2036 | 19,505 / 30,545 |
+| TRNB | 2037 | 15,483 / 29,654 | 2038 | 18,861 / 30,545 |
+| CGA | 2039 | 12,928 / 29,654 | 2040 | 16,492 / 30,545 |
+| CGB | 2041 | 13,529 / 29,654 | 2042 | 16,855 / 30,545 |
+| CGC | 2043 | 14,863 / 29,654 | 2044 | 17,927 / 30,545 |
+| CGD | 2045 | 14,993 / 29,654 | 2046 | 18,056 / 30,545 |
+| CGE | 2047 | 14,382 / 29,654 | 2048 | 17,722 / 30,545 |
+
+The WSL checkout retains the JES reports in
+`workarea/icint20-bootstrap-oia931ph`.
+
+At the fixed capacity, the ICINT20 fixture panel passed 18/18 in jobs
+2050, 2052 and 2053–2068. This repeated the expected success, program return
+and interpreter failure cases. The WSL run kept its artifacts under
+`workarea/icint20-panel-ua41klug`.
+
+The canonical MR10 regression panel passed 12/12 in jobs 2069–2080 using
+ICINT19 and canonical ICLIB. Each payload reported a 40,001-word PROGVEC,
+matched its expected regression output and returned interpreted CODE=0.
