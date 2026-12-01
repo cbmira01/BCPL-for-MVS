@@ -168,3 +168,9 @@ and interpreter failure cases. The WSL run kept its artifacts under
 The canonical MR10 regression panel passed 12/12 in jobs 2069–2080 using
 ICINT19 and canonical ICLIB. Each payload reported a 40,001-word PROGVEC,
 matched its expected regression output and returned interpreted CODE=0.
+
+The preserved ICINT13 unsupported-X38 probe ran as MVS job 2081. IFOX,
+IEWL and GO each returned RC0. ICINT13 printed `INTCODE ERROR AT C = 33`,
+returned interpreted `CODE=-1` and emitted a complete MAPSTORE with
+`D=38`. The original host checker failed because it expected the literal
+text `X38`; the interpreter reports the operand in the saved D register.

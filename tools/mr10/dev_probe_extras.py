@@ -176,9 +176,16 @@ def assess(root: Path, row: dict[str, str], output: str, returncode: int,
         expected = [f"F({i}) = {value}" for i, value in enumerate(FACTORIAL, 1)]
         exact_lines(lines, expected, ident)
     elif ident == "02-honors-thesis-and-mapstore/mapstore":
-        upper = output.upper()
-        if "MAPSTORE" not in upper or "X38" not in upper:
-            raise ExtraError(f"{ident}: expected MAPSTORE and invalid X38 diagnostic")
+        # ICINT13 prints a generic fault and records the opcode operand in D.
+        diagnostic = re.search(
+            r"^ *INTCODE ERROR AT C = *[0-9]+ *$.*?"
+            r"^ *\*\*\* ICINT MAPSTORE \*\*\* *$.*?"
+            r"^ *D=38 +P=[0-9]+ +W=-?[0-9]+ *$.*?"
+            r"^ *\*\*\* END MAPSTORE \*\*\* *$",
+            output.replace("\f", ""), re.M | re.S,
+        )
+        if not diagnostic:
+            raise ExtraError(f"{ident}: expected ICINT error and complete MAPSTORE with D=38")
     elif ident in ("03-compile-richards-factorial/compile",
                    "03-compile-richards-factorial/v14-intcode"):
         expected = [f"F({i}), = {value}" for i, value in enumerate(FACTORIAL, 1)]

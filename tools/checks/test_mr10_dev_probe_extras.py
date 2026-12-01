@@ -120,11 +120,14 @@ class ExtrasTests(unittest.TestCase):
 
     def test_negative_diagnostic_must_have_code_and_mapstore(self):
         row = self.row('02-honors-thesis-and-mapstore/mapstore', engine='run-intcode', interpreter='v13', code='-1')
-        self.assertEqual(ex.assess(self.root, row, self.output(['X38 ERROR', 'BEGIN MAPSTORE'], '-1'), 0, self.artifacts)['status'], 'OBSERVED')
-        with self.assertRaises(ex.ExtraError):
-            ex.assess(self.root, row, self.output(['X38 ERROR'], '-1'), 0, self.artifacts)
-        with self.assertRaises(ex.ExtraError):
-            ex.assess(self.root, row, self.output(['X38 ERROR', 'BEGIN MAPSTORE'], '0'), 0, self.artifacts)
+        lines = ["INTCODE ERROR AT C = 33", "*** ICINT MAPSTORE ***",
+                 "D=38 P=172570 W=57382", "*** END MAPSTORE ***"]
+        self.assertEqual(ex.assess(self.root, row, self.output(lines, '-1'), 0, self.artifacts)['status'], 'OBSERVED')
+        for bad_lines, code in ((lines[:-1], '-1'),
+                                (lines[:2] + ["D=380 P=100 W=8192"] + lines[3:], '-1'),
+                                (lines, '0')):
+            with self.assertRaises(ex.ExtraError):
+                ex.assess(self.root, row, self.output(bad_lines, code), 0, self.artifacts)
 
     def test_echo_exact_input(self):
         p = self.file('mr10-kit-compiler/tests/01-echo-test/best-of-times.txt', 'ONE\nTWO\n')
