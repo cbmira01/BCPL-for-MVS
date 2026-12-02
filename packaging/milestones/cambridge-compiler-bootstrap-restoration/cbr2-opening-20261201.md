@@ -1,0 +1,22 @@
+# CBR.2 — Interpreted Library and Host Service Restoration
+
+**Date of opening:** 1 December 2026 EST
+
+**Baseline:** `b0649fd096b8752f7db5cb1b4fa49910161b33f4`
+
+**Status:** OPEN by owner direction.
+
+The [CBR.1 closure](cbr1-formal-closure-20261201.md) established private ICINT20 execution with 32-bit words, four-byte MSB-first packing, internal ASCII and a fixed 60,000-word PROGVEC.
+
+Begin with the preserved MR10 bootstrap path. Generate compatible BLIBI from BCPL source, adapt hand-written ICLIB where required, and verify global ownership and library behavior under private ICINT20. Use independently expected results and retain JES reports under the [verification strategy](cbr0-independent-verification-strategy-20261129.md).
+
+| Area | MVS evidence |
+| --- | --- |
+| [EXEC PARM](cbr0-exec-parm-architecture-20261128.md) | Verify the unconsumed string in PARMS (G!45) and at START, FINDPARM (G!39) through newline, EOF and replay, malformed and unsupported directives, and preservation of MR10 OPTIONS DD. |
+| [Historical runtime services](cbr0-historical-runtime-services-20261128.md) | Exercise DATE, WRAPOUTPUT, UNRDCH and SKIPREC with real BCPL probes. |
+| [Member input](cbr0-member-input-architecture-20261128.md) | Exercise ordinary DDNAME and DDNAME(MEMBER), missing-member recovery, independent streams and nested GET with parent restoration. |
+| Candidate compiler | Assemble and link the CODE emitted under ICINT20 using IFOX and IEWL, then execute the application and compare its output with an independently established result. |
+
+Keep DATE, WRAPOUTPUT, FINDPARM via CAMBPARM, replay and its stream wrappers, and SKIPREC shims until equivalent services pass focused tests. Track any remaining shim for resolution before CBR.8 acceptance.
+
+Discuss the supported runtime directives and failure contract, and the PDS member access and repeat-open behavior, before implementing those choices. Follow the [candidate isolation architecture](cbr0-candidate-isolation-architecture-20261129.md). Preserve ICINT19, the MR10 libraries and resident BOOT_INTCODE(CAMBCOMP). Historical record I/O and the X38/X39 gate belong to CBR.3.

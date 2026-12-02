@@ -3,7 +3,7 @@
 **Project:** BCPL for MVS 3.8 Reconstruction  
 **Date:** 28 November 2026 EST  
 **Review baseline:** `3db2daab9d2b016e2185e2340e05212bb675ec85`  
-**Status:** OPEN — established 28 November 2026 by owner approval; CBR.0 CLOSED (qualified), 29 November 2026; CBR.1 CLOSED, 1 December 2026; CBR.2–CBR.9 NOT STARTED.
+**Status:** OPEN — established 28 November 2026 by owner approval; CBR.0 CLOSED (qualified), 29 November 2026; CBR.1 CLOSED, 1 December 2026; CBR.2 OPEN, 1 December 2026; CBR.3–CBR.9 NOT STARTED.
 
 ## 1. Objective
 
@@ -23,7 +23,7 @@ The owner approved the proposed CBR.0–CBR.9 identifiers and sequencing on 28 N
 | --- | --- | --- | --- | --- |
 | CBR.0 | Architecture and Dependency Reconciliation | Milestone establishment | 1–17 | CLOSED (qualified) |
 | CBR.1 | ICINT20 and Word Representation | CBR.0 | 4, 8, 9, 11, 15 | CLOSED |
-| CBR.2 | Interpreted Library and Host Service Restoration | CBR.1 | 4, 5, 11, 13, 14, 15 | NOT STARTED |
+| CBR.2 | Interpreted Library and Host Service Restoration | CBR.1 | 4, 5, 11, 13, 14, 15 | OPEN |
 | CBR.3 | Historical Record I/O | CBR.2 | 10, 11, 15 | NOT STARTED |
 | CBR.4 | Native Runtime and Compiler Library Integration | CBR.3 | 1, 2, 4, 5, 13, 14 | NOT STARTED |
 | CBR.5 | CG370 Sections, Dependencies and Object Generation | CBR.3–4 | 3, 10, 11, 16 | NOT STARTED |
@@ -61,6 +61,8 @@ Develop a separately built ICINT20 with 32-bit interpreted words, four-byte pack
 The owner accepted CBR.1 on 1 December 2026. See the [formal closure](cbr1-formal-closure-20261201.md) and [MVS verification review](cbr1-verification-review-20261201.md).
 
 ### CBR.2 — Interpreted Library and Host Service Restoration
+
+See the [opening record](cbr2-opening-20261201.md).
 
 Adapt machine-dependent BCPL library source following historical MR10 BLIB/BLIBI/ICLIB division, regenerate ICINT20-compatible BLIBI, and extend hand-written ICLIB as needed. Bring up the existing Cambridge compiler under ICINT20 with only justified adaptations. Apply the [owner-approved EXEC PARM architecture](cbr0-exec-parm-architecture-20261128.md): separate runtime directives from application parameters, publish PARMS:45 and supply FINDPARM:39 over the unconsumed string; preserve MR10 OPTIONS DD and fixed-capacity ICINT20. Apply the [owner-approved historical runtime services architecture](cbr0-historical-runtime-services-20261128.md) for DATE, WRAPOUTPUT, UNRDCH and SKIPREC; apply the [owner-approved member-input architecture](cbr0-member-input-architecture-20261128.md) for FINDINPUT DDNAME(MEMBER), preserving ordinary DDNAME access and nested GET. Do not introduce a BCPLTIME dependency. Replace bootstrap host shims incrementally, retaining them until equivalent services pass tests. Preserve internal ASCII and localize text/target conversion.
 
