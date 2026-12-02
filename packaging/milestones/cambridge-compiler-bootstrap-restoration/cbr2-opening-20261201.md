@@ -96,3 +96,30 @@ The next FINDPARM run checks the combined candidate. With text PARM it
 queues Z on SYSIN while the parameter stream has A pending, replays A,
 then closes and reopens the parameter stream before checking Z and W.
 With empty PARM the uninterrupted SYSIN sequence is XYZW.
+
+Jobs 2154–2156 at `582e6078` verified the combined candidate. Job 2154
+built FINDPARM. Jobs 2155 (text) and 2156 (empty) returned RESULT=39.
+Morkies reports are in `workarea/cbr2-findparm-BefYs4`.
+
+## SKIPREC at G!26
+
+DOCMEMO specifies spacing past the current logical record. SYN uses
+SKIPREC after a top-level period. The bootstrap shim scans RDCH until
+newline or EOF. In ICINT20 the DD record position and length are host
+descriptor fields. A translated data byte can have the same ASCII value
+as the synthetic newline, so a character scan cannot reliably implement
+the record boundary. For ordinary DDs propose an operandless ICINT20
+service (X41 subject to owner approval and registry checks). It would
+discard replay and advance through the selected record boundary. A
+pending synthetic newline completes that boundary without skipping
+the next record. After a consumed newline the next record is current.
+At EOF the stream stays at EOF. Other streams retain their state.
+FINDPARM can handle its single logical record in ICLIB. Mixed historical
+record I/O belongs to CBR.3.
+
+The first probe, skiprec.bcpl, exercises mid-record replay, replay of
+a synthetic newline, EOF and independent streams. Its private ICINT20
+fixture calls for SYSIN records A, B, C and SECOND beginning XY. The
+target success result is 26. The initial MR10 build only saves its deck
+and exercises the guarded ICINT19 seed return. Target execution awaits
+the approved service.
