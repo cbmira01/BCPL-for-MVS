@@ -21,9 +21,31 @@ read the existing BOOT_INTCODE(CAMBCOMP) with DISP=SHR and wrote assembler
 to temporary CODE. The separate MR10 panel confirms independent execution
 of the preserved interpreter and canonical ICLIB.
 
-The additional probes were run from `workarea/cbr1` on the MVS host. The
-tracked 18-case runner still omits the supplemental signed results,
-critical execution and loader boundaries, and host-failure cases. The
-completion contract calls for permanent regression coverage. Recover the
-existing fixture inputs and private fault variants from that workarea so
-their observed behavior can be made repeatable at the fixed capacity.
+## Permanent ICINT20 regression at 60,000 words
+
+The expanded panel at `f52fa78` passed all 42 cases on MVS in jobs 2083
+and 2085–2125. Every reported completion matched its expected class, phase,
+return code, result and reason. The run retained JES reports and private
+decks in `workarea/icint20-panel-a7fd36x_`.
+
+| Coverage | MVS jobs |
+| --- | --- |
+| Generated INTCODE, packing, relocation and signed returns | 2083, 2085–2096 |
+| Unsupported instruction and invalid loader inputs | 2097–2106 |
+| Valid APTOVEC, nested calls, 255-byte packing, recursion, STRING37 and missing-DD recovery | 2107–2113 |
+| Critical bounds and high-frame MAPSTORE | 2114–2119 |
+| Load with four words free, startup reserve failure and loader overflow | 2120–2122 |
+| Injected allocation and CLOSE failures | 2123–2125 |
+
+Run the permanent panel with `tools/checks/run-icint20-panel`. CBR.9
+covers the full reconstruction and regression run, including the permanent
+new tests. The panel currently has its own command.
+
+## Acceptance recommendation
+
+Recommend owner acceptance of CBR.1. The fixed-capacity MVS evidence
+covers the independent INTCODE fixtures and all ten demoted Cambridge
+compiler source sections. The MR10 regression and ICINT13 diagnostic probe
+preserve their respective baselines. The host-failure jobs verify injected
+failure paths. CBR.1 remains open pending owner acceptance, and CBR.2
+remains unstarted.
