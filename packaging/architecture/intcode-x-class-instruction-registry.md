@@ -5,7 +5,7 @@
 **March:** CBR.0 — Architecture and Dependency Reconciliation  
 **Date:** 28 November 2026 EST  
 **Review baseline:** `12336b3d9802dacd8416b08190ad9d6d6c0e078f`  
-**Status:** Owner-approved governing registry, 28 November 2026 EST. Existing assignments are recorded, not newly allocated. No additional assignment is made by this record.
+**Status:** Owner-approved governing registry, 28 November 2026 EST. Existing assignments are recorded, not newly allocated. CBR.2 allocated X40 on 2 December 2026.
 
 ## 1. Scope and authority
 
@@ -93,7 +93,8 @@ The operand ordering follows actual ICLIB: `LIP3 LIP2` sets B from the second BC
 | X0 | Unsupported in ICINT19; no assignment | Do not allocate casually or treat as a no-op |
 | X38 | Unassigned; provisional candidate only | Historical READREC (GLOBAL 23), subject to interface and allocation approval |
 | X39 | Unassigned; provisional candidate only | Historical WRITEREC (GLOBAL 24), subject to interface and allocation approval |
-| X40 and above | Unassigned in inspected dispatchers | No advance reservation or blanket availability guarantee |
+| X40 | Assigned by owner to ICINT20 ordinary DD UNRDCH | See CBR.2 allocation below |
+| X41 and above | Unassigned in inspected dispatchers | No advance reservation or blanket availability guarantee |
 
 No instruction is allocated by this table. The order X38 READREC / X39 WRITEREC is a proposal, not an approved ABI. The owner approved the provisional architecture and operand/wrapper proposal in [CBR.0 record-I/O architecture](../milestones/cambridge-compiler-bootstrap-restoration/cbr0-record-io-architecture-20261128.md), without allocating either number. That proposal uses A=vector for X38 (A=result), A=vector and B=byte count for X39 (no BCPL result). Exact exceptional behavior and the formal allocation gate remain unresolved. CBR.3 must reconcile historical contracts, actual compiler callers, stream state, logical-record length, EOF and errors before approval. The historical CGD WRCARD calls `WRITEREC(V,80)` for the object-deck output stream; that establishes a real caller, not a complete READREC/WRITEREC specification. Preserve historical BCPL globals 23 and 24 independently of opcode selection. These services are not aliases for the optional BCPLQSAM dispatcher and must not require its registration.
 
@@ -116,3 +117,28 @@ Read-only inspection at the review baseline:
 - Canonical `iclib.int` and experimental `iclib-co0-candidate.int`: inspected in full; no new instruction allocation.
 - `syni.int`, `trni.int`, `cgi.int` and `blibi.int`: scan for whitespace-delimited direct Xn tokens found none greater than 37. Compact/modified forms, all archive fragments, all application decks and computed operation values were not exhaustively scanned. The subsequent [CBR.0 lexical audit](../milestones/cambridge-compiler-bootstrap-restoration/cbr0-global-and-word-representation-audit-20261129.md) scanned the tracked tree at its recorded revision, including continuation joining for recognized decks. X38 is used intentionally as an unsupported instruction in the ICINT13 MAPSTORE negative probe and its JCL copy; preserve that version-specific test and its tooling. No competing operational X38/X39 assignment was identified in the inspected scope. X38 and X39 remain provisional pending CBR.3 detailed ABI approval and generated-deck/effective-dispatch review. Preserve unsupported-instruction verification for ICINT20 using an actually unassigned opcode at the time of verification. No claim of complete semantic vacancy.
 - No MVS job, compiler invocation, assembly, link-edit, live regression or installation was performed for this registry. Existing acceptance evidence is preserved at its original scope. No code, global allocation, interpreter implementation or march status is changed.
+
+## CBR.2 allocation, 2 December 2026
+
+At `a892ca1f`, the historical MR10 kit ICINT cases end at 37, as do
+the direct dispatch branches in ICINT12–19, the v14 trace variant and
+ICINT20. MR10 kit CG emits F.X through OPCODE, whose successful results
+are 1–23. A tracked-tree direct X40 text search including tests found
+registry prose, hexadecimal data and unrelated names. A separate scan
+of 57 tracked .int/.intcode files and tape syni/trni/cgi/blibi/iclib
+decks, joining slash continuations and allowing IPGL modifiers and
+leading zeroes, found no literal X40 operand. No competing assignment
+was found. Computed effective operands, binary media and untracked
+generated decks (including job 2149 on Morkies) were outside that scan.
+
+Owner-approved X40 takes no interpreted register or stack operands.
+Candidate ICLIB G!15 dispatches ordinary DD UNRDCH to X40 and returns
+with X4. X40 preserves A/B/P, resumes normal fetch, returns no value
+and issues no I/O. For a selected stream with a previous X26 result it
+queues that internal ASCII character, newline or signed EOF for one
+RDCH. Repeated requests coalesce. No selection or no previous read
+leaves state alone. Closing the stream discards its state. Parameter
+replay stays in ICLIB. X38/X39 remain provisional for CBR.3.
+
+Implemented in private candidate sources. Target verification and
+promotion remain pending. See the CBR.2 opening record for the oracles.

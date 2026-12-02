@@ -69,3 +69,10 @@ SYSIN beginning with AB and SECOND beginning with XY. It schedules
 one replay on each stream, checks both values and the next characters,
 and closes the first stream while the second still has replay pending.
 Its success result is 15.
+
+Job 2149 built unrddd through MR10 and took the intentional seed return.
+Run its saved deck first with job-private ICINT20 and candidate ICLIB.
+The independent newline/EOF probe unrdedge reads 80 ASCII A characters,
+replays newline once after two unread calls and checks EOF and repeated
+EOF after unread. Its success result is 16. Both positive jobs require
+IFOX/IEWL RC0 and GO RC8. The unsupported X0 control requires GO RC12.

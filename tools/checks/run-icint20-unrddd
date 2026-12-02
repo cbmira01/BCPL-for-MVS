@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Exercise ordinary DD replay using the saved job 2149 deck first."""
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import sys
+import tempfile
+
+root = Path(__file__).resolve().parents[2]
+os.chdir(root)
+ic = runpy.run_path("tools/mr10/run-intcode")
+run = Path(tempfile.mkdtemp(prefix="cbr2-x40-", dir=root / "workarea"))
+asm = Path("cambridge-compiler/asm/icintv20.asm")
+lib = Path("cambridge-compiler/source/iclib.int")
+
+
+def summary(job, name, rc):
+    result = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", str(rc),
+                             str(job)], capture_output=True, text=True)
+    output = result.stdout + result.stderr
+    (run / f"{name}.summary").write_text(output)
+    return result.returncode == 0, output
+
+
+def execute(name, program, records, rc, completion, second=False):
+    intin, _ = ic["make_intin"](program, [lib])
+    deck = ic["build_deck"](asm, intin, records, name, "medium")
+    if second:
+        marker = "//SYSUDUMP DD  SYSOUT=*\n//\n"
+        assert deck.count(marker) == 1
+        deck = deck.replace(marker, "//SECOND   DD  *\nXY\n/*\n" + marker)
+    jcl = run / f"{name}.jcl"
+    jcl.write_text(deck, encoding="ascii")
+    offset = ic["submit_job"](jcl, ic["DEFAULT_READER_HOST"], ic["DEFAULT_READER_PORT"])
+    job = ic["wait_for_new_job"](name, offset, 120, 0.25)
+    print(f"{name} JOB {job}", flush=True)
+    report = ic["wait_for_job_report"](job, 180, 0.25)
+    (run / f"{name}.report").write_text(report)
+    ok, steps = summary(job, name, rc)
+    for pattern in (r"ASM +IFOX00 +RC=0000", r"LKED +IEWL +RC=0000",
+                    rf"GO +\S+ +RC={rc:04d}"):
+        ok &= any(re.fullmatch(pattern, line.strip()) for line in steps.splitlines())
+    ok &= any(line.strip() == "ICINT20 COMPLETION " + completion
+              for line in report.splitlines())
+    print(f"{'PASS' if ok else 'FAIL'} {name} JOB {job}")
+    print(steps.rstrip())
+    for line in report.splitlines():
+        if re.search(r"^\s*(ICINT20 COMPLETION|\d+ +IFO\d{3})|ABEND=|IEF452I", line):
+            print(line.strip())
+    return ok
+
+
+def build():
+    name = "unrdedge"
+    result = subprocess.run([
+        "tools/mr10/compile-and-run", "--save-intcode", "--artifact-dir", str(run),
+        "--jcl", str(run / "build.jcl"), "mr10-kit-compiler/asm/icintv19.asm",
+        f"cambridge-compiler/tests/cbr2/{name}.bcpl"], capture_output=True, text=True)
+    log = result.stdout + result.stderr
+    (run / "build.log").write_text(log)
+    match = re.search(r"^JOB (\d+)$", log, re.M)
+    if not match:
+        raise RuntimeError("MR10 build has no job number\n" + log)
+    job = int(match[1])
+    report = ic["wait_for_job_report"](job, 120, 0.25)
+    (run / "build.report").write_text(report)
+    ok, steps = summary(job, "build", 0)
+    program = run / f"{name}.intcode"
+    ok &= result.returncode == 0 and program.is_file() and program.stat().st_size > 0
+    print(f"{'PASS' if ok else 'FAIL'} MR10 build JOB {job}\n{steps.rstrip()}")
+    if not ok:
+        raise RuntimeError(log)
+    return program
+
+
+def main():
+    print(f"Reports: {run}", flush=True)
+    saved = Path("workarea/cbr2-unrddd-1zi0CF/unrddd.intcode")
+    if not saved.is_file():
+        raise RuntimeError(f"missing job 2149 deck: {saved}")
+    raw = saved.read_text(encoding="ascii").replace("/\n", "")
+    if re.search(r"X[IPGL]*0*40(?!\d)", raw, re.I):
+        raise RuntimeError("possible pre-existing X40 in job 2149 deck; review before use")
+    positive = "CLASS=PROGRAM PHASE=EXECUTION RC=8 RESULT={} REASON=NONE"
+    ok = execute("ICUNRDDD", saved, "AB\n", 8, positive.format(15), second=True)
+    ok &= execute("ICUNREDG", build(), "A" * 80 + "\n", 8, positive.format(16))
+    ok &= execute("ICUNSUP", Path("cambridge-compiler/tests/icint20/unsupported.int"),
+                  None, 12, "CLASS=INTERPRETER PHASE=EXECUTION RC=12 "
+                  "RESULT=NONE REASON=UNSUPPORTED_INSTRUCTION")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, RuntimeError, TimeoutError) as error:
+        sys.exit(f"FAIL: {error}")

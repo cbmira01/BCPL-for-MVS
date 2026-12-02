@@ -133,7 +133,7 @@ This table reproduces all explicit named numeric GLOBAL declarations in that sou
 | 12 | `SELECTOUTPUT` | Historical LIBHDR |
 | 13 | `RDCH` | Historical LIBHDR |
 | 14 | `WRCH` | Historical LIBHDR |
-| 15 | `UNRDCH` | Historical LIBHDR |
+| 15 | `UNRDCH` | Historical LIBHDR. Candidate ICINT20 ordinary DD replay uses X40. |
 | 16 | `INPUT` | Historical LIBHDR |
 | 17 | `OUTPUT` | Historical LIBHDR |
 | 18 | `INCONTROL` | Historical LIBHDR |

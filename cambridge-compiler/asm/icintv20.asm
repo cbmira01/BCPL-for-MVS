@@ -178,6 +178,9 @@ SDBUF    EQU   8
 SDPOS    EQU   12
 SDLEN    EQU   16
 SDFLAGS  EQU   20
+* Upper flag bytes hold the signed RDCH result and replay state.
+SDLAST   EQU   SDFLAGS
+SDREPLAY EQU   SDFLAGS+2
 SDNAME   EQU   24
 SDLENGTH EQU   32
 * DYNAMIC STREAMS EXTEND THE V15 32-BYTE DESCRIPTOR WITH A LINK WORD.
@@ -1290,6 +1293,8 @@ OP7      L     R2,D
          BE    X36
          C     R2,=F'37'
          BE    X37
+         C     R2,=F'40'
+         BE    X40
          B     INTERROR
 X1       L     R2,A
          SLL   R2,2
@@ -1442,16 +1447,33 @@ X24      L     R2,A
 X25      L     R2,A
          BAL   R14,SELOUT
          B     FETCH
-X26      BAL   R14,HOSTRD
+X40      L     R2,CURIN
+         LTR   R2,R2
+         BZ    FETCH
+         CLI   SDREPLAY(R2),1
+         BNE   FETCH
+         MVI   SDREPLAY(R2),2
+         B     FETCH
+X26      L     R2,CURIN
+         LTR   R2,R2
+         BZ    X26READ
+         CLI   SDREPLAY(R2),2
+         BNE   X26READ
+         LH    R0,SDLAST(R2)
+         B     X26SAVE
+X26READ  BAL   R14,HOSTRD
          LTR   R0,R0
-         BM    X26EOF
+         BM    X26DONE
          LR    R2,R0
          SLL   R2,2
          L     R3,ETOA
-         L     R3,0(R2,R3)
-         ST    R3,A
-         B     FETCH
-X26EOF   ST    R0,A
+         L     R0,0(R2,R3)
+X26DONE  L     R2,CURIN
+         LTR   R2,R2
+         BZ    X26RET
+X26SAVE  STH   R0,SDLAST(R2)
+         MVI   SDREPLAY(R2),1
+X26RET   ST    R0,A
          B     FETCH
 X27      L     R2,A
          SLL   R2,2
@@ -2861,34 +2883,6 @@ INTCONAM DC    AL1(7),C'INTCODE'
 INTINNAM DC    AL1(5),C'INTIN'
 SYSINNAM DC    AL1(5),C'SYSIN'
          DS    0F
-ATOETAB  DC    F'-1'
-         DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
-         DC    F'0',F'5',F'21',F'0',F'12',F'0',F'0',F'0'
-         DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
-         DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
-         DC    F'64',F'90',F'127',F'123',F'91',F'108',F'80',F'125'
-         DC    F'77',F'93',F'92',F'78',F'107',F'96',F'75',F'97'
-         DC    F'240',F'241',F'242',F'243'
-         DC    F'244',F'245',F'246',F'247'
-         DC    F'248',F'249',F'122',F'94'
-         DC    F'76',F'126',F'110',F'111'
-         DC    F'124',F'193',F'194',F'195'
-         DC    F'196',F'197',F'198',F'199'
-         DC    F'200',F'201',F'209',F'210'
-         DC    F'211',F'212',F'213',F'214'
-         DC    F'215',F'216',F'217',F'226'
-         DC    F'227',F'228',F'229',F'230'
-* HERC/TK5 HOST ADAPT: ASCII '\' -> EBCDIC X'E0', NOT MR10 X'62'.
-         DC    F'231',F'232',F'233',F'66'
-         DC    F'224',F'67',F'101',F'102'
-         DC    F'64',F'129',F'130',F'131'
-         DC    F'132',F'133',F'134',F'135'
-         DC    F'136',F'137',F'145',F'146'
-         DC    F'147',F'148',F'149',F'150'
-         DC    F'151',F'152',F'153',F'162'
-         DC    F'163',F'164',F'165',F'166'
-         DC    F'167',F'168',F'169',F'64'
-         DC    F'79',F'64',F'95',F'255'
 ETOATAB  DC    F'-1'
          DC    F'0',F'0',F'0',F'0',F'0',F'9',F'0',F'0'
          DC    F'0',F'0',F'0',F'11',F'12',F'13',F'0',F'0'
@@ -3020,4 +3014,32 @@ RCLOSE   DC    AL1(13),C'CLOSE_FAILURE'
 * RDJFCB reaches this area through the GENEXL address field.
          DS    0D
 GENJFCB  DS    CL176
+ATOETAB  DC    F'-1'
+         DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
+         DC    F'0',F'5',F'21',F'0',F'12',F'0',F'0',F'0'
+         DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
+         DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
+         DC    F'64',F'90',F'127',F'123',F'91',F'108',F'80',F'125'
+         DC    F'77',F'93',F'92',F'78',F'107',F'96',F'75',F'97'
+         DC    F'240',F'241',F'242',F'243'
+         DC    F'244',F'245',F'246',F'247'
+         DC    F'248',F'249',F'122',F'94'
+         DC    F'76',F'126',F'110',F'111'
+         DC    F'124',F'193',F'194',F'195'
+         DC    F'196',F'197',F'198',F'199'
+         DC    F'200',F'201',F'209',F'210'
+         DC    F'211',F'212',F'213',F'214'
+         DC    F'215',F'216',F'217',F'226'
+         DC    F'227',F'228',F'229',F'230'
+* HERC/TK5 HOST ADAPT: ASCII '\' -> EBCDIC X'E0', NOT MR10 X'62'.
+         DC    F'231',F'232',F'233',F'66'
+         DC    F'224',F'67',F'101',F'102'
+         DC    F'64',F'129',F'130',F'131'
+         DC    F'132',F'133',F'134',F'135'
+         DC    F'136',F'137',F'145',F'146'
+         DC    F'147',F'148',F'149',F'150'
+         DC    F'151',F'152',F'153',F'162'
+         DC    F'163',F'164',F'165',F'166'
+         DC    F'167',F'168',F'169',F'64'
+         DC    F'79',F'64',F'95',F'255'
          END   ICINT20
