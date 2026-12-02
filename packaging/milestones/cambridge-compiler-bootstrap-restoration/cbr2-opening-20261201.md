@@ -20,3 +20,15 @@ Begin with the preserved MR10 bootstrap path. Generate compatible BLIBI from BCP
 Keep DATE, WRAPOUTPUT, FINDPARM via CAMBPARM, replay and its stream wrappers, and SKIPREC shims until equivalent services pass focused tests. Track any remaining shim for resolution before CBR.8 acceptance.
 
 Discuss the supported runtime directives and failure contract, and the PDS member access and repeat-open behavior, before implementing those choices. Follow the [candidate isolation architecture](cbr0-candidate-isolation-architecture-20261129.md). Preserve ICINT19, the MR10 libraries and resident BOOT_INTCODE(CAMBCOMP). Historical record I/O and the X38/X39 gate belong to CBR.3.
+
+The owner approved initial support for the historical `$0T$` prefix.
+Zero requests disabled timeout interception. The first private startup
+test compares START's argument with G!45 and reads every byte of
+`ABC/CK` after prefix removal. Plain text and an empty directive field
+use the same delivery path. Invalid prefixes terminate at initialization
+with RC88. FINDPARM stream verification follows startup verification.
+
+Morkies jobs 2127 and 2129 passed the opening probes. Job 2130 generated
+private BLIBI from the adapted MR10 library source. Job 2131 loaded it.
+Job 2133 returned 66 after both PACKSTRING checks. Job 2135 returned
+67 after checking UNPACKSTRING and its destination boundary.

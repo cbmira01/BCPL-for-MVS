@@ -130,7 +130,9 @@ def derive_job_name(program: Path) -> str:
     return job
 
 
-def build_deck(interpreter, intin, sysin, job_name, listing):
+def build_deck(interpreter, intin, sysin, job_name, listing, parm=None):
+    if parm is not None and not re.fullmatch(r"[A-Za-z0-9 $/.,=+*-]*", parm):
+        raise ValueError("unsupported character in GO EXEC PARM")
     make_asm = load_make_asm()
     source = make_asm.check_source(interpreter)
     entry = (make_asm.source_entry(source) or "ICINT").upper()
@@ -142,7 +144,7 @@ def build_deck(interpreter, intin, sysin, job_name, listing):
         entry=entry,
         job=job_name,
         listing=listing,
-        parm=None,
+        parm=parm,
     )
     marker = (
         "//SYSPRINT DD  SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
@@ -332,6 +334,7 @@ def make_parser():
         metavar="+MODULE",
         help="additional INTCODE module appended to INTIN; repeat in desired load order",
     )
+    parser.add_argument("--parm", help="GO EXEC parameter text")
     parser.add_argument(
         "--sysin",
         metavar="PATH",
@@ -415,7 +418,7 @@ def main(argv=None):
         if not MVS_NAME.fullmatch(job_name):
             raise ValueError("--job-name must be a valid MVS name of at most 8 characters")
 
-        deck = build_deck(interpreter, intin, sysin, job_name, args.listing)
+        deck = build_deck(interpreter, intin, sysin, job_name, args.listing, args.parm)
         jcl_path = (
             resolve_repo_path(args.jcl)
             if args.jcl

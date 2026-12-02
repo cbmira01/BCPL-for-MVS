@@ -164,7 +164,7 @@ LABVCNT  EQU   501
 GLOBCNT  EQU   700
 PROGCNT  EQU   60000
 LABVLEN  EQU   LABVCNT*4
-GLOBLEN  EQU   GLOBCNT*4
+GLOBLEN  EQU   GLOBCNT*4+104      GLOBALS PLUS COUNTED EXEC PARM
 PROGLEN  EQU   PROGCNT*4
 TRACECNT EQU   64
 TRACESZ  EQU   28
@@ -204,6 +204,7 @@ DDNAMOFF EQU   40
          LA    R10,4095(R11)
          LA    R10,1(R10)
          USING ICINT20+8192,R10
+         ST    R1,EXPLIST
          ST    R13,MAINSAVE+4
          LA    R0,MAINSAVE
          ST    R0,8(R13)
@@ -229,6 +230,42 @@ DDNAMOFF EQU   40
          BZ    MAINEND
          LR    R2,R0
          BAL   R14,SELOUT
+         L     R2,EXPLIST
+         LTR   R2,R2
+         BZ    EXEMPTY
+         L     R2,0(R2)
+         N     R2,=X'00FFFFFF'
+         LTR   R2,R2
+         BZ    EXEMPTY
+         LH    R3,0(R2)
+         CH    R3,=H'100'
+         BH    EXPBAD
+         LTR   R3,R3
+         BM    EXPBAD
+         BZ    EXEMPTY
+         LA    R2,2(R2)
+         CLI   0(R2),C'$'
+         BNE   EXSAVE
+         CH    R3,=H'2'
+         BL    EXPBAD
+         CLI   1(R2),C'$'
+         BNE   EXZERO
+         LA    R2,2(R2)
+         SH    R3,=H'2'
+         B     EXSAVE
+EXZERO   CH    R3,=H'4'
+         BL    EXPBAD
+         CLC   0(4,R2),=C'$0T$'
+         BNE   EXPBAD
+         LA    R2,4(R2)
+         SH    R3,=H'4'
+         B     EXSAVE
+EXPBAD   MVC   EXITRC,=F'88'
+         MVC   EXITWHY,=A(RPARM)
+         B     MAINEND
+EXEMPTY  SR    R3,R3
+EXSAVE   ST    R2,EXPTEXT
+         ST    R3,EXPLEN
          MVC   EXITWHY,=A(RALLOC)
          GETMAIN RC,LV=LABVLEN
          LTR   R15,R15
@@ -311,6 +348,37 @@ NOSYSIN  L     R2,=A(ATOETAB+4)
          SLL   R3,2
          L     R2,STKBASE
          ST    R2,216(R3)
+* Publish counted ASCII parameters after the loader binds globals.
+         L     R4,GLOBEND
+         ST    R4,180(R3)
+         SLL   R4,2
+         L     R5,EXPLEN
+         STC   R5,0(R4)
+         LTR   R5,R5
+         BZ    EXARG
+         L     R6,EXPTEXT
+         L     R7,ETOA
+EXCOPY   SR    R8,R8
+         IC    R8,0(R6)
+         SLL   R8,2
+         L     R8,0(R8,R7)
+         STC   R8,1(R4)
+         LA    R4,1(R4)
+         LA    R6,1(R6)
+         BCT   R5,EXCOPY
+* K2 enters START two words above P. Its first argument is P!4.
+EXARG    L     R4,PROGEND
+         S     R4,P
+         C     R4,=F'4'
+         BH    EXPARG
+         L     R5,EXPLEN
+         LTR   R5,R5
+         BNZ   LDCAP
+         B     EXPDONE
+EXPARG   L     R4,P
+         SLL   R4,2
+         MVC   16(4,R4),180(R3)
+EXPDONE  DS    0H
          L     R2,PROGWORD
          A     R2,=A(PROGCNT)
          ST    R2,220(R3)
@@ -449,7 +517,10 @@ COMPREP  ST    R14,COMPRET
          BAL   R14,WRITES
          L     R3,EXITRC
          L     R2,=A(CMTABLE)
-         L     R2,0(R3,R2)
+         C     R3,=F'88'
+         BNE   CMNORMAL
+         LA    R3,16
+CMNORMAL L     R2,0(R3,R2)
          BAL   R14,WRITES
          L     R2,=A(CMPHASE)
          BAL   R14,WRITES
@@ -1571,6 +1642,9 @@ ICBGLOB  L     R5,G
          CR    R2,R5
          BL    EXBYTE
          A     R5,=A(GLOBCNT)
+         CR    R2,R5
+         BL    ICBCHK
+         A     R5,=F'26'
          CR    R2,R5
          BNL   EXBYTE
 ICBCHK   SR    R5,R2
@@ -2697,6 +2771,9 @@ SHRINT   L     R0,B
          DS    0F
 SYSPRINT DS    F
 SOURCE   DS    F
+EXPLIST  DS    F
+EXPTEXT  DS    F
+EXPLEN   DS    F
 ETOA     DS    F
 ATOE     DS    F
 LABBASE  DS    F
@@ -2939,5 +3016,6 @@ RAPT     DC    AL1(14),C'APTOVEC_BOUNDS'
 RFIX     DC    AL1(16),C'RELOCATION_CHAIN'
 RBYADR   DC    AL1(12),C'BYTE_ADDRESS'
 PHCLEAN  DC    AL1(7),C'CLEANUP'
+RPARM    DC    AL1(12),C'INVALID_PARM'
 RCLOSE   DC    AL1(13),C'CLOSE_FAILURE'
          END   ICINT20
