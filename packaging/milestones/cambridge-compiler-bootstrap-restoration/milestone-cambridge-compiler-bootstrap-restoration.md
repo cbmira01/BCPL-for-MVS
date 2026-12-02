@@ -3,7 +3,7 @@
 **Project:** BCPL for MVS 3.8 Reconstruction  
 **Date:** 28 November 2026 EST  
 **Review baseline:** `3db2daab9d2b016e2185e2340e05212bb675ec85`  
-**Status:** OPEN — established 28 November 2026 by owner approval; CBR.0 CLOSED (qualified), 29 November 2026; CBR.1 OPEN, 29 November 2026; CBR.2–CBR.9 NOT STARTED.
+**Status:** OPEN — established 28 November 2026 by owner approval; CBR.0 CLOSED (qualified), 29 November 2026; CBR.1 CLOSED, 1 December 2026; CBR.2–CBR.9 NOT STARTED.
 
 ## 1. Objective
 
@@ -22,7 +22,7 @@ The owner approved the proposed CBR.0–CBR.9 identifiers and sequencing on 28 N
 | March | Title | Prerequisites | Decisions | Status |
 | --- | --- | --- | --- | --- |
 | CBR.0 | Architecture and Dependency Reconciliation | Milestone establishment | 1–17 | CLOSED (qualified) |
-| CBR.1 | ICINT20 and Word Representation | CBR.0 | 4, 8, 9, 11, 15 | OPEN |
+| CBR.1 | ICINT20 and Word Representation | CBR.0 | 4, 8, 9, 11, 15 | CLOSED |
 | CBR.2 | Interpreted Library and Host Service Restoration | CBR.1 | 4, 5, 11, 13, 14, 15 | NOT STARTED |
 | CBR.3 | Historical Record I/O | CBR.2 | 10, 11, 15 | NOT STARTED |
 | CBR.4 | Native Runtime and Compiler Library Integration | CBR.3 | 1, 2, 4, 5, 13, 14 | NOT STARTED |
@@ -50,13 +50,15 @@ The [final CBR.0 reconciliation and qualified closure recommendation](cbr0-final
 
 The owner opened CBR.1 on 29 November 2026 and authorized commitment of the [ICINT20 completion and failure contract](cbr1-opening-and-icint20-completion-contract-20261129.md). Distinguish normal interpreted termination, detected loader/interpreter failure and detected fatal host failure; preserve exact signed application results and ICINT19 behavior. Detailed design and independent MVS verification remain required.
 
-The owner authorized commitment and continuation of the [ICINT20 loader and storage design](cbr1-icint20-loader-and-storage-design-20261129.md) on 29 November 2026. Initial independent textual INTCODE fixtures are under [cambridge-compiler/tests/icint20](../../../cambridge-compiler/tests/icint20/README.md); target verification remains pending.
+The owner authorized commitment and continuation of the [ICINT20 loader and storage design](cbr1-icint20-loader-and-storage-design-20261129.md) on 29 November 2026. The permanent fixtures and their runner are documented under [cambridge-compiler/tests/icint20](../../../cambridge-compiler/tests/icint20/README.md).
 
 Apply the [owner-approved ICINT20 bootstrap architecture](cbr0-icint20-bootstrap-architecture-20261128.md): fixed assembly-time PROGVEC capacity, dynamically obtained storage, targeted critical-operation bounds checking, and independent bootstrap verification. No runtime PROGVEC sizing option is required.
 
 Develop a separately built ICINT20 with 32-bit interpreted words, four-byte packed strings/bytes, ASCII internal characters, appropriate program and stack storage and applicable textual INTCODE compatibility. Inspect existing deck encodings, GETBYTE/PUTBYTE, pack order, character boundaries and program loading. Do not assume two-byte-packed decks execute unchanged. Establish the minimum compatible ICLIB/BLIBI and test fixtures needed for initial bring-up; investigate how to generate four-byte-compatible library and application decks using the preserved MR10 bootstrap, with any necessary target-dependent changes separately justified. Avoid circular build dependencies. Preserve original ICINT19, MR10 BLIB/BLIBI and executable phases.
 
 **Acceptance:** ICINT20 independently assembles, loads and executes controlled INTCODE programs on MVS; independent word, byte, string, arithmetic, storage-boundary and textual loading tests pass. Measured stack/program capacity and format limits are documented; ICINT19 remains intact.
+
+The owner accepted CBR.1 on 1 December 2026. See the [formal closure](cbr1-formal-closure-20261201.md) and [MVS verification review](cbr1-verification-review-20261201.md).
 
 ### CBR.2 — Interpreted Library and Host Service Restoration
 
