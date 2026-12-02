@@ -94,7 +94,8 @@ The operand ordering follows actual ICLIB: `LIP3 LIP2` sets B from the second BC
 | X38 | Unassigned; provisional candidate only | Historical READREC (GLOBAL 23), subject to interface and allocation approval |
 | X39 | Unassigned; provisional candidate only | Historical WRITEREC (GLOBAL 24), subject to interface and allocation approval |
 | X40 | Assigned by owner to ICINT20 ordinary DD UNRDCH | See CBR.2 allocation below |
-| X41 and above | Unassigned in inspected dispatchers | No advance reservation or blanket availability guarantee |
+| X41 | Assigned to ICINT20 ordinary DD SKIPREC | See allocation below |
+| X42 and above | Unassigned in inspected dispatchers | No advance reservation or blanket availability guarantee |
 
 No instruction is allocated by this table. The order X38 READREC / X39 WRITEREC is a proposal, not an approved ABI. The owner approved the provisional architecture and operand/wrapper proposal in [CBR.0 record-I/O architecture](../milestones/cambridge-compiler-bootstrap-restoration/cbr0-record-io-architecture-20261128.md), without allocating either number. That proposal uses A=vector for X38 (A=result), A=vector and B=byte count for X39 (no BCPL result). Exact exceptional behavior and the formal allocation gate remain unresolved. CBR.3 must reconcile historical contracts, actual compiler callers, stream state, logical-record length, EOF and errors before approval. The historical CGD WRCARD calls `WRITEREC(V,80)` for the object-deck output stream; that establishes a real caller, not a complete READREC/WRITEREC specification. Preserve historical BCPL globals 23 and 24 independently of opcode selection. These services are not aliases for the optional BCPLQSAM dispatcher and must not require its registration.
 
@@ -143,3 +144,26 @@ replay stays in ICLIB. X38/X39 remain provisional for CBR.3.
 Verified under job-private ICINT20 at `a77d9652` on 2 December 2026.
 Jobs 2150 and 2152 passed ordinary DD replay. Job 2153 verified X0
 rejection. See the CBR.2 opening record for scope. Promotion is pending.
+
+## X41 allocation, 2 December 2026
+
+The owner approved ordinary DD SKIPREC and delegated future necessary
+X-class assignments subject to registry checks. At `1a211e92` the tree
+scan for X41 (including IPGL modifiers and leading zeroes) found the
+proposal, registry range and S/370 LA hexadecimal opcode. A separate
+scan joining slash continuations in the 57 tracked INTCODE decks found
+no match. The historical kit ICINT and retained ICINT12–19 dispatchers,
+ICINT20 dispatcher and MR10 CG OPCODE emission path have no competing
+assignment. This lexical audit excludes binary media, computed effective
+operands and untracked decks. The runner checks the saved job 2157 deck
+before submission.
+
+Candidate ICLIB G!26 uses X41 on ordinary input. No operands, stack
+access or returned value. A/B/P are preserved and fetch resumes normally.
+X41 discards the selected stream's replay history and spaces past one
+physical record, including its synthetic newline. A pending synthetic
+newline alone finishes the record. After a consumed newline the next
+record is current. No selection or EOF requires no input. The operation
+uses descriptor positions independently of text encoding. GET uses the
+existing input and EOF paths. FINDPARM's single record is exhausted in
+ICLIB. Target verification and promotion are pending.

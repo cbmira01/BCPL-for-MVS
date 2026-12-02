@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise ordinary DD replay using the saved job 2149 deck first."""
+import argparse
 import os
 from pathlib import Path
 import re
@@ -11,7 +12,12 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 os.chdir(root)
 ic = runpy.run_path("tools/mr10/run-intcode")
-run = Path(tempfile.mkdtemp(prefix="cbr2-x40-", dir=root / "workarea"))
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--skiprec", type=Path, metavar="SAVED_DECK",
+                    help="exercise SKIPREC with a saved MR10 probe deck")
+args = parser.parse_args()
+prefix = "cbr2-x41-" if args.skiprec else "cbr2-x40-"
+run = Path(tempfile.mkdtemp(prefix=prefix, dir=root / "workarea"))
 asm = Path("cambridge-compiler/asm/icintv20.asm")
 lib = Path("cambridge-compiler/source/iclib.int")
 
@@ -24,9 +30,9 @@ def summary(job, name, rc):
     return result.returncode == 0, output
 
 
-def execute(name, program, records, rc, completion, second=False):
+def execute(name, program, records, rc, completion, second=False, parm=None):
     intin, _ = ic["make_intin"](program, [lib])
-    deck = ic["build_deck"](asm, intin, records, name, "medium")
+    deck = ic["build_deck"](asm, intin, records, name, "medium", parm)
     if second:
         marker = "//SYSUDUMP DD  SYSOUT=*\n//\n"
         assert deck.count(marker) == 1
@@ -52,8 +58,7 @@ def execute(name, program, records, rc, completion, second=False):
     return ok
 
 
-def build():
-    name = "unrdedge"
+def build(name="unrdedge"):
     result = subprocess.run([
         "tools/mr10/compile-and-run", "--save-intcode", "--artifact-dir", str(run),
         "--jcl", str(run / "build.jcl"), "mr10-kit-compiler/asm/icintv19.asm",
@@ -77,13 +82,22 @@ def build():
 
 def main():
     print(f"Reports: {run}", flush=True)
+    positive = "CLASS=PROGRAM PHASE=EXECUTION RC=8 RESULT={} REASON=NONE"
+    if args.skiprec:
+        raw = args.skiprec.read_text(encoding="ascii").replace("/\n", "")
+        if re.search(r"X[IPGL]*0*41(?!\d)", raw, re.I):
+            raise RuntimeError("possible pre-existing X41 in saved SKIPREC deck")
+        ok = execute("ICSKIP", args.skiprec, "A\nB\nC\n", 8,
+                     positive.format(26), second=True)
+        ok &= execute("ICSKEDGE", build("skipedge"), "A\nB\nC\nD\n", 8,
+                      positive.format(27), parm="XY")
+        return 0 if ok else 1
     saved = Path("workarea/cbr2-unrddd-1zi0CF/unrddd.intcode")
     if not saved.is_file():
         raise RuntimeError(f"missing job 2149 deck: {saved}")
     raw = saved.read_text(encoding="ascii").replace("/\n", "")
     if re.search(r"X[IPGL]*0*40(?!\d)", raw, re.I):
         raise RuntimeError("possible pre-existing X40 in job 2149 deck; review before use")
-    positive = "CLASS=PROGRAM PHASE=EXECUTION RC=8 RESULT={} REASON=NONE"
     ok = execute("ICUNRDDD", saved, "AB\n", 8, positive.format(15), second=True)
     ok &= execute("ICUNREDG", build(), "A" * 80 + "\n", 8, positive.format(16))
     ok &= execute("ICUNSUP", Path("cambridge-compiler/tests/icint20/unsupported.int"),

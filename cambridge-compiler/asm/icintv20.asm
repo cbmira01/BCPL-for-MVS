@@ -1295,6 +1295,8 @@ OP7      L     R2,D
          BE    X37
          C     R2,=F'40'
          BE    X40
+         C     R2,=F'41'
+         BE    X41
          B     INTERROR
 X1       L     R2,A
          SLL   R2,2
@@ -1453,6 +1455,29 @@ X40      L     R2,CURIN
          CLI   SDREPLAY(R2),1
          BNE   FETCH
          MVI   SDREPLAY(R2),2
+         B     FETCH
+* Skip the selected physical record, including its synthetic newline.
+X41      L     R2,CURIN
+         LTR   R2,R2
+         BZ    FETCH
+         SR    R4,R4
+         IC    R4,SDREPLAY(R2)
+         MVI   SDREPLAY(R2),0
+         TM    SDFLAGS+3(R2),X'02'
+         BO    FETCH
+         L     R3,SDPOS(R2)
+         C     R3,SDLEN(R2)
+         BNH   X41END
+* Position past SDLEN means next GET, or a queued synthetic newline.
+         CH    R4,=H'2'
+         BE    FETCH
+         BAL   R14,GETREC
+         LTR   R0,R0
+         BNZ   FETCH
+         L     R2,CURIN
+X41END   L     R3,SDLEN(R2)
+         LA    R3,1(R3)
+         ST    R3,SDPOS(R2)
          B     FETCH
 X26      L     R2,CURIN
          LTR   R2,R2

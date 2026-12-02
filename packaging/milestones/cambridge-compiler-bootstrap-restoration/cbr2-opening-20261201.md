@@ -123,3 +123,11 @@ fixture calls for SYSIN records A, B, C and SECOND beginning XY. The
 target success result is 26. The initial MR10 build only saves its deck
 and exercises the guarded ICINT19 seed return. Target execution awaits
 the approved service.
+
+Job 2157 built skiprec at `1a211e92` with every step RC0. Saved deck:
+`workarea/cbr2-skiprec-npYEKW/skiprec.intcode`. The owner approved X41.
+The first private run uses that deck and expects RESULT=26. A second
+BCPL probe, skipedge, expects RESULT=27 after checking initial skip,
+skip after a consumed newline, FINDPARM exhaustion with replay, another
+stream's pending replay and skipping beyond the final record. Both
+require IFOX/IEWL RC0 and GO RC8. Target verification is pending.

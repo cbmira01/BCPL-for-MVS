@@ -144,7 +144,7 @@ This table reproduces all explicit named numeric GLOBAL declarations in that sou
 | 23 | `READREC` | Historical LIBHDR |
 | 24 | `WRITEREC` | Historical LIBHDR |
 | 25 | `WRITESEG` | Historical LIBHDR |
-| 26 | `SKIPREC` | Historical LIBHDR |
+| 26 | `SKIPREC` | Historical LIBHDR. Candidate ICINT20 ordinary DD uses X41. |
 | 27 | `TIMEOFDAY` | Historical LIBHDR |
 | 28 | `TIME` | Historical LIBHDR |
 | 29 | `DATE` | Historical LIBHDR |
