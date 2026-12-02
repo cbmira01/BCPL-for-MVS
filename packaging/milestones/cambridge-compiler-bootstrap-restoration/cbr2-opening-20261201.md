@@ -53,3 +53,11 @@ against G!45 and verified the length and six ASCII bytes of `ABC/CK`.
 | 2142 | `$0T` | 88 | HOST, INITIALIZATION, INVALID_PARM |
 
 FINDPARM stream verification at G!39 remains pending.
+
+## FINDPARM stream verification on MVS
+
+Job 2143 built the BCPL probe at revision `40f8620`. Jobs 2144 (text)
+and 2145 (empty) each returned RESULT=39 and GO RC8 after successful
+assembly and linkage. The checks covered stream switching, the terminal
+newline, repeated EOF and reopening. Parameter-stream UNRDCH is the next
+candidate increment and requires a fresh MVS run.

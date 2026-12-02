@@ -16,5 +16,11 @@ Run `tools/checks/run-icint20-findparm` from the checkout with MVS
 available. It builds a BCPL probe through MR10, selects the candidate ICLIB
 explicitly, and retains the private JCL and reports under workarea.
 The two cases check text and empty parameters, stream switching, EOF
-and reopening. UNRDCH replay and bootstrap compiler shim retirement
-remain separate CBR.2 work.
+and reopening. The candidate UNRDCH (G!15) supports the parameter stream. Labels
+493 through 495 hold its last result, seen flag and pending replay flag.
+A fresh read consumes a pending replay before advancing the cursor.
+An unread before the first read does nothing. Multiple unread calls
+schedule one replay. Opening after closure clears the replay state.
+The probe checks character and newline replay, EOF, a switch to SYSIN
+with replay pending, and closure with replay pending. Ordinary DD
+replay and bootstrap compiler shim retirement remain pending.
