@@ -61,3 +61,11 @@ and 2145 (empty) each returned RESULT=39 and GO RC8 after successful
 assembly and linkage. The checks covered stream switching, the terminal
 newline, repeated EOF and reopening. Parameter-stream UNRDCH is the next
 candidate increment and requires a fresh MVS run.
+
+Job 2146 built the parameter replay probe at `3e6cc0f`. Jobs 2147
+(text) and 2148 (empty) passed with RESULT=39. Ordinary DD replay
+requires separate evidence. The BCPL probe `unrddd.bcpl` expects
+SYSIN beginning with AB and SECOND beginning with XY. It schedules
+one replay on each stream, checks both values and the next characters,
+and closes the first stream while the second still has replay pending.
+Its success result is 15.
