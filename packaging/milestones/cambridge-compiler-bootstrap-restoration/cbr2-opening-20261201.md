@@ -32,3 +32,24 @@ Morkies jobs 2127 and 2129 passed the opening probes. Job 2130 generated
 private BLIBI from the adapted MR10 library source. Job 2131 loaded it.
 Job 2133 returned 66 after both PACKSTRING checks. Job 2135 returned
 67 after checking UNPACKSTRING and its destination boundary.
+
+## EXEC PARM startup verification on MVS, 2 December 2026
+
+Jobs 2136 and 2137 stopped at assembly with RC8. The listing for 2137
+showed 14 IFO209 addressability errors. Moving the 176-byte GENJFCB
+work area beyond the directly addressed tables restored addressability.
+GENEXL supplies its address to RDJFCB.
+
+All five job-private runs assembled and linked with RC0. Job 2138
+reported zero flagged statements. The probe checked the START argument
+against G!45 and verified the length and six ASCII bytes of `ABC/CK`.
+
+| Job | EXEC PARM | GO RC | ICINT20 result |
+| --- | --- | ---: | --- |
+| 2138 | `$0T$ABC/CK` | 0 | SUCCESS, result 0 |
+| 2139 | `ABC/CK` | 0 | SUCCESS, result 0 |
+| 2140 | `$$ABC/CK` | 0 | SUCCESS, result 0 |
+| 2141 | `$1T$ABC/CK` | 88 | HOST, INITIALIZATION, INVALID_PARM |
+| 2142 | `$0T` | 88 | HOST, INITIALIZATION, INVALID_PARM |
+
+FINDPARM stream verification at G!39 remains pending.
