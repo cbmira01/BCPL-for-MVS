@@ -30,7 +30,7 @@ four-byte PACKSTRING, in-place packing and a 255-character string. Jobs
 −2147483648. Job 1947 exposed a separate MR10 compiler defect: the direct
 `#X80000000` literal emitted malformed OCODE and became zero in INTCODE.
 
-Run all 18 fixtures in one batch from the checkout with the MVS reader up:
+Run all 42 fixtures in one batch from the checkout with the MVS reader up:
 
 ```sh
 tools/checks/run-icint20-panel
@@ -39,7 +39,18 @@ tools/checks/run-icint20-panel
 Pass `--generated-only` to run only the two BCPL probes. The table compares
 JES GO and ICINT20 completion, including deliberate RC8 and RC12 outcomes.
 Free words are reported at load time. Each batch uses its own directory
-under `workarea/` for JCL, generated decks and failure reports.
+under `workarea/` for JCL, generated decks and JES reports.
+
+The panel also checks every contracted signed X30 result, store/frame/APTOVEC
+and byte bounds, 255-byte packing, recursion, STRING37 and missing-DD
+recovery. The high-frame MAPSTORE case checks the saved local value 12345.
+
+The runner generates three loader decks from ICINT20's PROGCNT. A 59,996-word
+load leaves four words free and executes. A 59,997-word load leaves too little
+startup frame space, and a 60,001-word input exceeds the loader limit.
+Both failures must return LOAD RC12 before execution. Three other cases
+reproduce the earlier allocation and CLOSE failure injections using private
+assembly copies and expect HOST RC16.
 
 ## Demoted Cambridge compiler storage panel
 
