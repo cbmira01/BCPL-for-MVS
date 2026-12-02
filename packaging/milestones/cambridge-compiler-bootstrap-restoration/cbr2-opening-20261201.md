@@ -76,3 +76,23 @@ The independent newline/EOF probe unrdedge reads 80 ASCII A characters,
 replays newline once after two unread calls and checks EOF and repeated
 EOF after unread. Its success result is 16. Both positive jobs require
 IFOX/IEWL RC0 and GO RC8. The unsupported X0 control requires GO RC12.
+
+## Ordinary DD replay verification on MVS, 2 December 2026
+
+Morkies reports for revision `a77d9652` are in
+`workarea/cbr2-x40-o7dk_d2y`.
+
+| Job | Observed result |
+| --- | --- |
+| 2150 | Job 2149's saved deck passed with RESULT=15. SYSIN and SECOND replayed independently, including closing SYSIN with X pending on SECOND. |
+| 2151 | MR10 built unrdedge and completed its ICINT19 seed run. Every step returned RC0. |
+| 2152 | RESULT=16. Two unread calls queued one newline replay. EOF reads after unread returned −1. |
+| 2153 | X0 produced INTERPRETER / EXECUTION / RC12 / UNSUPPORTED_INSTRUCTION. |
+
+Jobs 2150, 2152 and 2153 assembled and linked with RC0 and zero
+flagged assembler statements. The positive probes returned GO RC8.
+
+The next FINDPARM run checks the combined candidate. With text PARM it
+queues Z on SYSIN while the parameter stream has A pending, replays A,
+then closes and reopens the parameter stream before checking Z and W.
+With empty PARM the uninterrupted SYSIN sequence is XYZW.

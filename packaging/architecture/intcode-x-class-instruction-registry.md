@@ -140,5 +140,6 @@ RDCH. Repeated requests coalesce. No selection or no previous read
 leaves state alone. Closing the stream discards its state. Parameter
 replay stays in ICLIB. X38/X39 remain provisional for CBR.3.
 
-Implemented in private candidate sources. Target verification and
-promotion remain pending. See the CBR.2 opening record for the oracles.
+Verified under job-private ICINT20 at `a77d9652` on 2 December 2026.
+Jobs 2150 and 2152 passed ordinary DD replay. Job 2153 verified X0
+rejection. See the CBR.2 opening record for scope. Promotion is pending.
