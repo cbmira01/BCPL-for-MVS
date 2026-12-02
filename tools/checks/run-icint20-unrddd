@@ -15,7 +15,11 @@ ic = runpy.run_path("tools/mr10/run-intcode")
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--skiprec", type=Path, metavar="SAVED_DECK",
                     help="exercise SKIPREC with a saved MR10 probe deck")
+parser.add_argument("--skipedge", type=Path, metavar="SAVED_DECK",
+                    help="reuse an existing SKIPEDGE deck with --skiprec")
 args = parser.parse_args()
+if args.skipedge and not args.skiprec:
+    parser.error("--skipedge requires --skiprec")
 prefix = "cbr2-x41-" if args.skiprec else "cbr2-x40-"
 run = Path(tempfile.mkdtemp(prefix=prefix, dir=root / "workarea"))
 asm = Path("cambridge-compiler/asm/icintv20.asm")
@@ -89,7 +93,7 @@ def main():
             raise RuntimeError("possible pre-existing X41 in saved SKIPREC deck")
         ok = execute("ICSKIP", args.skiprec, "A\nB\nC\n", 8,
                      positive.format(26), second=True)
-        ok &= execute("ICSKEDGE", build("skipedge"), "A\nB\nC\nD\n", 8,
+        ok &= execute("ICSKEDGE", args.skipedge or build("skipedge"), "A\nB\nC\nD\n", 8,
                       positive.format(27), parm="XY")
         return 0 if ok else 1
     saved = Path("workarea/cbr2-unrddd-1zi0CF/unrddd.intcode")

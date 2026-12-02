@@ -306,9 +306,10 @@ EXSAVE   ST    R2,EXPTEXT
          ST    R1,TRBASE
          L     R3,=A(TRACELEN)
          BAL   R14,CLRALLOC
-         XC    GUSED(256),GUSED
-         XC    GUSED+256(256),GUSED+256
-         XC    GUSED+512(188),GUSED+512
+         L     R2,=A(GUSED)
+         XC    0(256,R2),0(R2)
+         XC    256(256,R2),256(R2)
+         XC    512(188,R2),512(R2)
          XC    A,A
          XC    B,B
          XC    C,C
@@ -393,7 +394,7 @@ EXPDONE  DS    0H
          L     R8,=F'-1'
 RPTGLOOP C     R7,=F'700'
          BNL   RPTGDONE
-         LA    R9,GUSED
+         L     R9,=A(GUSED)
          AR    R9,R7
          CLI   0(R9),0
          BE    RPTGNEXT
@@ -671,7 +672,7 @@ CASEG    BAL   R14,RCH
          BM    LDGLOB
          C     R3,=A(GLOBCNT)
          BNL   LDGLOB
-         LA    R5,GUSED
+         L     R5,=A(GUSED)
          AR    R5,R3
          MVI   0(R5),1
          L     R2,G
@@ -744,7 +745,7 @@ ACHKL    CLI   CH,C'L'
          BL    LDGLOB
          C     R3,=A(GLOBCNT)
          BNL   LDGLOB
-         LA    R5,GUSED
+         L     R5,=A(GUSED)
          AR    R5,R3
          MVI   0(R5),1
 AUSEDOK  LR    R3,R0
@@ -2629,7 +2630,7 @@ MSFEND  L     R2,=A(MSGLOBH)
          SR    R6,R6
 MSGLOOP C     R6,=F'699'
          BH    MSGDONE
-         LA    R8,GUSED
+         L     R8,=A(GUSED)
          AR    R8,R6
          CLI   0(R8),1
          BNE   MSGNEXT
@@ -2855,7 +2856,6 @@ MSCYC    DS    F
 TRIDX    DS    F
 TRCOUNT  DS    F
 TRBASE   DS    F
-GUSED    DS    CL700
          DS    0F
 INTINSD  DS    CL32
 SYSPRSD  DS    CL32
@@ -3067,4 +3067,6 @@ ATOETAB  DC    F'-1'
          DC    F'163',F'164',F'165',F'166'
          DC    F'167',F'168',F'169',F'64'
          DC    F'79',F'64',F'95',F'255'
+* Address the bitmap through its relocated address literal.
+GUSED    DS    CL700
          END   ICINT20
