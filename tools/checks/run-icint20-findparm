@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Build the probe through MR10, then run its generated deck under ICINT20.
+set -eu
+cd "$(dirname "$0")/../.."
+mkdir -p workarea
+run=$(mktemp -d "$PWD/workarea/cbr2-findparm-XXXXXX")
+echo "Reports: $run"
+printf 'XYZW\n' > "$run/sysin.txt"
+tools/mr10/compile-and-run --save-intcode --artifact-dir "$run" \
+  --jcl "$run/build.jcl" mr10-kit-compiler/asm/icintv19.asm \
+  cambridge-compiler/tests/cbr2/findparm.bcpl
+
+check() {
+  local name=$1 parm=$2 job
+  tools/mr10/run-intcode --listing medium --results --parm "$parm" \
+    --sysin "$run/sysin.txt" --jcl "$run/$name.jcl" \
+    cambridge-compiler/asm/icintv20.asm "$run/findparm.intcode" \
+    +cambridge-compiler/source/iclib.int > "$run/$name.log" 2>&1 || :
+  job=$(awk '/^JOB [0-9]+$/ {print $2; exit}' "$run/$name.log")
+  if [[ -z $job ]]; then cat "$run/$name.log"; return 1; fi
+  tools/mvs/dump-report-for-job "$job" > "$run/$name.report" || return 1
+  tools/mvs/job-summary --max-rc 8 "$job" > "$run/$name.summary" || :
+  if grep -Eq '^ASM +IFOX00 +RC=0000$' "$run/$name.summary" &&
+     grep -Eq '^LKED +IEWL +RC=0000$' "$run/$name.summary" &&
+     grep -Eq '^GO +[^ ]+ +RC=0008$' "$run/$name.summary" &&
+     grep -Eq '^[[:space:]]*ICINT20 COMPLETION CLASS=PROGRAM PHASE=EXECUTION RC=8 RESULT=39 REASON=NONE[[:space:]]*$' "$run/$name.report"
+  then
+    echo "PASS $name JOB $job RESULT=39"
+  else
+    echo "FAIL $name JOB $job"
+    cat "$run/$name.summary"
+    grep -E '^[[:space:]]*(ICINT20 COMPLETION CLASS=|[0-9]+ +IFO[0-9]{3})' "$run/$name.report" || :
+    return 1
+  fi
+}
+status=0
+check text '$0T$A /$B' || status=1
+check empty '$$' || status=1
+exit "$status"
