@@ -295,3 +295,12 @@ resident bootstrap option record. Second-phase N disables binary
 SYSGO while retaining textual CODE for assembly, linkage and
 execution. Historical WRITEREC is a CBR.3 dependency. The positive
 textual CODE runs await verification.
+
+With /N/, jobs 2248 and 2251 completed the nested GET and standalone
+compiles, including SVCODE, at RC0. Job 2249 passed the missing-member
+check. Jobs 2250 and 2252 assembled the saved CODE at RC0. Both used
+the helper's historical MIXED runtime profile and stopped at LKED RC8.
+The summary does not identify the unresolved symbols. Use the clean-room
+OBJ profile for these native runs. The two saved assembler files in
+`workarea/cbr2-panel-ru9mab5b` can be retested with --native-only.
+Both programs must link and run at RC0 and print A.

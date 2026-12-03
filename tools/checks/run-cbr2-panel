@@ -35,14 +35,15 @@ def date_word(report, summary):
     return bool(word)
 
 
-def execute(name, deck, expected, oracle=None):
-    jcl = run / f"{name}.jcl"
+def execute(name, deck, expected, oracle=None, *, artifact=None):
+    artifact = artifact or name
+    jcl = run / f"{artifact}.jcl"
     jcl.write_text(deck, encoding="ascii")
     offset = ic["submit_job"](jcl, ic["DEFAULT_READER_HOST"], ic["DEFAULT_READER_PORT"])
     job = ic["wait_for_new_job"](name, offset, 120, 0.25)
     print(f"{name} JOB {job}", flush=True)
     report = ic["wait_for_job_report"](job, 180, 0.25)
-    (run / f"{name}.report").write_text(report)
+    (run / f"{artifact}.report").write_text(report)
     if name == "MEMBERCH" and args.member_trace:
         match = re.search(r"^\s*ICINT20 COMPLETION .* RESULT=(\d+) ", report, re.M)
         if match and int(match[1]) >= 101 << 16:
@@ -55,7 +56,7 @@ def execute(name, deck, expected, oracle=None):
          str(max(expected.values())), str(job)], capture_output=True, text=True,
     )
     steps = summary.stdout + summary.stderr
-    (run / f"{name}.summary").write_text(steps)
+    (run / f"{artifact}.summary").write_text(steps)
     actual = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", steps, re.M))
     ok = summary.returncode == 0 and all(
         actual.get(step) == f"{rc:04d}" for step, rc in expected.items()
@@ -79,6 +80,8 @@ def execute(name, deck, expected, oracle=None):
                             print(line.strip())
         for line in report.splitlines():
             if re.match(r"\s*(?:\d+ +IFO\d{3}|ICINT20 COMPLETION)", line):
+                print(line.strip())
+            elif expected.get("ASMAP") == 0 and re.search(r"\bIEW\d{3,4}[A-Z]\b|UNRESOLVED EXTERNAL", line):
                 print(line.strip())
     return ok
 
@@ -118,8 +121,8 @@ def make_members(deck, *, first=("AB",)):
     return deck[:index] + member_dd + deck[index:]
 
 
-def run_command(label, command):
-    process = subprocess.run(command, stdout=subprocess.PIPE,
+def run_command(label, command, *, env=None):
+    process = subprocess.run(command, env=env, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, text=True)
     (run / f"{label}.log").write_text(process.stdout)
     print(process.stdout.rstrip(), flush=True)
@@ -333,19 +336,23 @@ def compile_candidate(name, source, *, nested=False, missing=False):
 
 
 def native_output(generated, case, number, expected):
+    runtime_env = os.environ.copy()
+    for key in ("BCPL_RUNTIME_CANDIDATE_MEMBER", "BCPL_TAPE_OBJECT_PDS", "R1_ACCEPTANCE"):
+        runtime_env.pop(key, None)
+    runtime_env.update(BCPL_RUNTIME_LIBRARY="OBJ", BCPL_RUNTIME_CANDIDATE="0")
     deck = run / f"{generated.stem}-native.jcl"
     if not run_command(f"{generated.stem}-native-build", [
         sys.executable, "tools/checks/prepare-runtime-pds-regression.py",
         str(generated), str(deck), "--test-number", str(number),
         "--case-dir", str(case),
-    ]):
+    ], env=runtime_env):
         return False
     return execute(f"RG{number:03d}R", deck.read_text(encoding="ascii"),
                    {"ASMAP": 0, "LKED": 0, "GO": 0},
                    lambda report, summary: [
                        line.strip() for line in report.splitlines()
                        if line.strip() == expected
-                   ] == [expected])
+                   ] == [expected], artifact=f"{generated.stem}-native")
 
 
 def nested_get():
@@ -377,6 +384,8 @@ parser.add_argument("--member-trace", action="store_true",
                     help="diagnose the first failed FINDINPUT in a job-private copy")
 parser.add_argument("--compiler-only", action="store_true",
                     help="run nested GET and the candidate compiler end-to-end check")
+parser.add_argument("--native-only", type=Path, metavar="REPORT_DIR",
+                    help="assemble, link and run saved CBNEST.asm and CBCOMP.asm")
 args = parser.parse_args()
 if args.compiler_only and any((args.date_only, args.wrap_only, args.member_only,
                                args.member_host_only, args.member_trace)):
@@ -396,6 +405,19 @@ if (args.compiler_deck is None) != (args.blibi is None):
 native_case = Path("tests/bootstrap/03-single-character-output")
 
 print(f"Reports: {run}", flush=True)
+if args.native_only:
+    if any((args.compiler_only, args.compiler_deck, args.date_only, args.wrap_only,
+            args.member_only, args.member_host_only)):
+        parser.error("--native-only takes a saved compiler report directory by itself")
+    sources = [args.native_only / f"{name}.asm" for name in ("CBNEST", "CBCOMP")]
+    for source in sources:
+        if not source.is_file() or not source.stat().st_size:
+            parser.error(f"missing generated CODE: {source}")
+    passed = True
+    for source in sources:
+        print(f"Running saved {source.name}", flush=True)
+        passed &= native_output(source, native_case, 3, "A")
+    raise SystemExit(0 if passed else 1)
 if args.member_host_only:
     raise SystemExit(0 if probe("CBMEMBER", "member.asm", member=True) else 1)
 passed = True
