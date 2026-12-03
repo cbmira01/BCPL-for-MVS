@@ -279,3 +279,10 @@ BYTESPERWORD=4 for ICINT20 and rebuild only that unit with MR10. Use
 it in place of the resident TRNB in the private compiler deck.
 The default demotion still generates the ICINT19 derivative.
 The positive compiler runs await MVS verification.
+
+Job 2241 built the four-byte TRNB at `57bc331a`. Job 2243 passed
+the missing-member oracle. Positive jobs 2242 and 2244 assembled
+and linked with RC0, then stopped in ICINT20 with GO RC12 and
+`UNSUPPORTED_INSTRUCTION`. Both bypassed SVCODE. Reports are in
+`workarea/cbr2-panel-l39mjy2z`. The faulting instruction and operand
+are needed to identify the failing call. CBR.2 remains open.

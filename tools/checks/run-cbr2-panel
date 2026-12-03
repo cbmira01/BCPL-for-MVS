@@ -67,8 +67,16 @@ def execute(name, deck, expected, oracle=None):
         if name in {"CBNEST", "CBNOMBR", "CBCOMP"}:
             runtime = re.split(r"(?m)^\s*INTCODE SYSTEM ENTERED\s*$", report)
             if len(runtime) > 1:
-                for line in runtime[-1].splitlines()[-40:]:
+                # Keep the compiler diagnostics and the faulting registers.
+                # MAPSTORE and JES separator pages can fill the report tail.
+                output = runtime[-1].split("ICINT20 COMPLETION", 1)[0]
+                before, marker, mapstore = output.partition("*** ICINT MAPSTORE ***")
+                for line in before.rstrip().splitlines()[-30:]:
                     print(line.rstrip())
+                if marker:
+                    for line in mapstore.splitlines():
+                        if re.match(r"\s*(?:A=|D=)", line):
+                            print(line.strip())
         for line in report.splitlines():
             if re.match(r"\s*(?:\d+ +IFO\d{3}|ICINT20 COMPLETION)", line):
                 print(line.strip())
