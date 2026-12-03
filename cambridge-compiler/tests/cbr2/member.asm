@@ -14,7 +14,7 @@ MEMCHECK CSECT
          LA    8,8
          LTR   15,15
          BNZ   DONE
-         FIND  LIB,TTR,D
+         FIND  LIB,TTR,C
          LA    8,12
          LTR   15,15
          BNZ   DONE
