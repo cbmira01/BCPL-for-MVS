@@ -43,6 +43,13 @@ def execute(name, deck, expected, oracle=None):
     print(f"{name} JOB {job}", flush=True)
     report = ic["wait_for_job_report"](job, 180, 0.25)
     (run / f"{name}.report").write_text(report)
+    if name == "MEMBERCH" and args.member_trace:
+        match = re.search(r"^\s*ICINT20 COMPLETION .* RESULT=(\d+) ", report, re.M)
+        if match and int(match[1]) >= 101 << 16:
+            value = int(match[1])
+            print(f"Member trace stage={value >> 16} call={(value >> 8) & 255} "
+                  f"macro RC={value & 255}", flush=True)
+
     summary = subprocess.run(
         ["tools/mvs/job-summary", "--verbose", "--max-rc",
          str(max(expected.values())), str(job)], capture_output=True, text=True,
@@ -131,7 +138,21 @@ def member_trace_source():
             label, instruction = anchor.split(maxsplit=1)
             replacement = f"{label:<8} MVI   MDTSTG,{code}\n         {instruction}"
         source = source.replace(anchor, replacement, 1)
-        print(f"Member trace RESULT={code}: {meaning}", flush=True)
+        print(f"Member trace stage {code}: {meaning}", flush=True)
+    for macro in ("RDJFCB ((2))", "BLDL  (2),(3)", "FIND  (2),(3),C"):
+        anchor = f"         {macro}\n"
+        if source.count(anchor) != 1:
+            raise RuntimeError(f"ambiguous trace return for {macro}")
+        source = source.replace(anchor, anchor + "         STC   R15,MDTRC\n", 1)
+    entry = "X28      MVI   MDTSTG,101\n"
+    if source.count(entry) != 1:
+        raise RuntimeError("expected one FINDINPUT trace entry")
+    source = source.replace(entry, entry + """         MVI   MDTRC,0
+         SR    R2,R2
+         IC    R2,MDTCALL
+         LA    R2,1(R2)
+         STC   R2,MDTCALL
+""", 1)
     old_return = "X28RET   ST    R0,A\n         B     FETCH\n"
     if source.count(old_return) != 1:
         raise RuntimeError("expected a single FINDINPUT opcode return")
@@ -139,9 +160,17 @@ def member_trace_source():
          LTR   R0,R0
          BNZ   FETCH
          IC    R0,MDTSTG
+         SLL   R0,8
+         IC    R0,MDTCALL
+         SLL   R0,8
+         IC    R0,MDTRC
          B     NORMALRT
 MDTSTG   DC    X'00'
+MDTCALL  DC    X'00'
+MDTRC    DC    X'00'
+         DS    0H
 """, 1)
+    print("Member trace RESULT packs stage, FINDINPUT call number, and RC as bytes.")
     variant = run / "member-trace.asm"
     variant.write_text(source, encoding="ascii")
     return variant
