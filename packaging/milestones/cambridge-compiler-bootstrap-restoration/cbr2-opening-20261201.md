@@ -163,3 +163,13 @@ The six-area panel at `fd028773` passed combined regression. Jobs
 at the member-open assertion. Nested GET and compiler execution were
 blocked on the private decks. The DATE candidate is ready for a
 focused MVS run using `tools/checks/run-cbr2-panel --date-only`.
+
+Job 2193 failed IFOX addressability before execution. Job 2194 at
+`31742b3f` reused job 2192's deck, assembled and linked at RC0, and
+passed the live-date byte comparison with GO RC8 and RESULT=29.
+Reports are in `workarea/cbr2-panel-p4gwmqca`.
+
+The DATE panel now also runs six job-private copies with injected
+TIME DEC words for year rollover, the non-leap 1900 century, and
+28 February through 1 March of leap year 2000. The live job still
+uses TIME DEC. Boundary and CG370 header results are pending.

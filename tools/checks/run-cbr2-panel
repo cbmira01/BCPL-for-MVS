@@ -125,11 +125,50 @@ def bcpl(name, result, oracle=None, *, members=False, wrap=False):
         deck = deck.replace(marker, "//WRAPOUT  DD SYSOUT=*,\n"
                              "//            DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n"
                              + marker, 1)
+    ok = run_bcpl_deck(name[:8].upper(), deck, result, oracle)
+    if name == "datecheck":
+        ok &= date_boundaries(intin)
+    return ok
+
+
+def run_bcpl_deck(job, deck, result, oracle):
     completion = ("ICINT20 COMPLETION CLASS=PROGRAM PHASE=EXECUTION "
                   f"RC=8 RESULT={result} REASON=NONE")
-    return execute(name[:8].upper(), deck, {"ASM": 0, "LKED": 0, "GO": 8},
+    return execute(job, deck, {"ASM": 0, "LKED": 0, "GO": 8},
                    lambda report, summary: completion in report
                    and (oracle is None or oracle(report, summary)))
+
+
+def date_boundaries(intin):
+    # Substitute only the TIME result in job-private assembler copies.
+    cases = (
+        ("0100366F", "  31 DEC 00"),
+        ("0101001F", "   1 JAN 01"),
+        ("0000060F", "   1 MAR 00"),
+        ("0100059F", "  28 FEB 00"),
+        ("0100060F", "  29 FEB 00"),
+        ("0100061F", "   1 MAR 00"),
+    )
+    source = interpreter.read_text(encoding="ascii")
+    clock = "         TIME  DEC\n"
+    scope_end = "         DROP  R8\n         END   ICINT20"
+    if source.count(clock) != 1 or source.count(scope_end) != 1:
+        raise RuntimeError("expected one DATE clock call and formatter scope")
+    ok = True
+    for index, (word, expected) in enumerate(cases, start=1):
+        job = f"DATEBD{index}"
+        variant = run / f"{job}.asm"
+        variant.write_text(
+            source.replace(clock, "         L     R1,DTTEST\n").replace(
+                scope_end, f"DTTEST   DC    X'{word}'\n" + scope_end),
+            encoding="ascii",
+        )
+        deck = ic["build_deck"](variant, intin, None, job, "medium")
+        print(f"{job} TIME word {word} expects >{expected}<", flush=True)
+        ok &= run_bcpl_deck(job, deck, 29, lambda report, summary: any(
+            line.strip() == f">{expected}<" for line in report.splitlines()
+        ))
+    return ok
 
 
 def date_output(report, summary):
