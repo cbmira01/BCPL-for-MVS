@@ -253,7 +253,7 @@ def date_boundaries(intin):
         variant = run / f"{job}.asm"
         variant.write_text(
             source.replace(clock, "         L     R1,DTTEST\n").replace(
-                scope_end, f"DTTEST   DC    X'{word}'\n" + scope_end),
+                scope_end, f"         DS    0F\nDTTEST   DC    X'{word}'\n" + scope_end),
             encoding="ascii",
         )
         deck = ic["build_deck"](variant, intin, None, job, "medium")

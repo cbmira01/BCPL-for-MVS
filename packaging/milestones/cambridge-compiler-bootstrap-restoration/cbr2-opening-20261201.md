@@ -332,3 +332,12 @@ All six checks have passed on Morkies across the runs below.
 Jobs 2255–2259 used revision `f97cbe49`. Their reports are in
 `workarea/cbr2-panel-j1_fgnmq`. CBR.2 is open. A full-panel run
 can reuse the saved four-byte TRNB compiler deck and regenerated BLIBI.
+
+The consolidated run at `9eeb5d8c` passed checks 2–6 and live DATE
+(job 2260). Jobs 2261–2266 each returned interpreted RESULT=29 but
+failed the required ASM RC0 with IFO220, severity 4. The boundary
+generator inserted the hexadecimal DTTEST constant after DTH12, a
+halfword. The L instruction needs DTTEST aligned on a fullword.
+The generator now inserts DS 0F before DTTEST in each private copy.
+Reports are in `workarea/cbr2-panel-06vd6oc8`. Verification of the
+corrected boundary jobs is pending.
