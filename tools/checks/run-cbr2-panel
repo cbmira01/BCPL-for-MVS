@@ -107,7 +107,8 @@ library = Path("cambridge-compiler/source/iclib.int")
 
 
 def bcpl(name, result, oracle=None, *, members=False, wrap=False):
-    saved = {"datecheck": args.date_deck, "wrapcheck": args.wrap_deck}.get(name)
+    saved = {"datecheck": args.date_deck, "wrapcheck": args.wrap_deck,
+             "membercheck": args.member_deck}.get(name)
     if saved is None and not run_command(name + "-build", [
         "tools/mr10/compile-and-run", "--save-intcode", "--artifact-dir", str(run),
         "--jcl", str(run / f"{name}-build.jcl"), "mr10-kit-compiler/asm/icintv19.asm",
@@ -150,7 +151,7 @@ def date_boundaries(intin):
     )
     source = interpreter.read_text(encoding="ascii")
     clock = "         TIME  DEC\n"
-    scope_end = "         DROP  R8\n         END   ICINT20"
+    scope_end = "DTH32    DC    H'32'\n         DROP  R8"
     if source.count(clock) != 1 or source.count(scope_end) != 1:
         raise RuntimeError("expected one DATE clock call and formatter scope")
     ok = True
@@ -271,7 +272,12 @@ parser.add_argument("--wrap-only", action="store_true", help="run only WRAPOUTPU
 parser.add_argument("--wrap-deck", type=Path, help="reuse a saved WRAPOUTPUT deck")
 parser.add_argument("--member-host-only", action="store_true",
                     help="check BPAM member data transfer on MVS")
+parser.add_argument("--member-only", action="store_true",
+                    help="run only the ICINT20 member stream probe")
+parser.add_argument("--member-deck", type=Path, help="reuse a saved member probe deck")
 args = parser.parse_args()
+if args.member_only and (args.date_only or args.wrap_only or args.member_host_only):
+    parser.error("--member-only cannot be combined with another selection")
 if args.member_host_only and (args.date_only or args.wrap_only):
     parser.error("--member-host-only cannot be combined with another selection")
 if args.date_only and args.wrap_only:
@@ -295,6 +301,8 @@ for name, check, needs_compiler in (
     if args.date_only and name != "1 DATE":
         continue
     if args.wrap_only and name != "2 WRAPOUTPUT":
+        continue
+    if args.member_only and name != "3 PDS member input":
         continue
     print(f"=== {name} ===", flush=True)
     if needs_compiler and not args.compiler_deck:

@@ -205,3 +205,13 @@ record. The fixture adds CD as a second record only for this host
 probe. The existing BCPL member fixture retains its single record.
 GO RC24/28/32/36 identifies SECOND open, lookup, position or read
 failure. RC40 identifies a FIRST resume failure.
+
+Job 2218 at `d12eb8ba` passed the interleaved host reads with every
+step RC0. Reports are in `workarea/cbr2-panel-38byefc2`.
+
+The ICINT20 candidate now routes qualified FINDINPUT requests to
+BPAM. This first increment admits FB80 members with 80-byte blocks.
+Each qualified open gets an independent DCB, including repeated
+opens of a member. The existing character and close paths own
+position, replay and cleanup. Larger blocks and nested GET are
+pending. Job 2171's saved membercheck deck is the first target test.

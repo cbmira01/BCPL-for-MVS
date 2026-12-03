@@ -187,6 +187,7 @@ SDLENGTH EQU   32
 * THE DCB STARTS AT OFFSET 40 SO IT REMAINS DOUBLEWORD ALIGNED WHEN THE
 * GETMAIN OBJECT ITSELF IS DOUBLEWORD ALIGNED.
 SDNEXT   EQU   32
+SDMEM    EQU   36             BPAM INPUT FLAG IN DYNAMIC OBJECT
 DYNSDLEN EQU   40
 DYDCBOFF EQU   40
 STINTIN  EQU   1
@@ -1655,7 +1656,7 @@ STRING37 DS    0H
          BAL   R14,ICGETBY
          LTR   R0,R0
          BZ    STRFAIL
-         C     R0,=F'8'
+         C     R0,=F'18'
          BH    STRFAIL
 * VALIDATE FULL SOURCE SPAN BEFORE COPYING ANY CHARACTER.
          LR    R2,R8
@@ -1768,6 +1769,11 @@ SMIRET   DS    F
 ***********************************************************************
 FINDIN   DS    0H
          ST    R14,FINDIRET
+         L     R5,=A(MNAME)
+         BALR  R14,R5
+         LTR   R0,R0
+         BM    FINONE
+         BNZ   FIGEN
          BAL   R14,MAKENAME
          LTR   R0,R0
          BZ    FINONE
@@ -1796,6 +1802,7 @@ FIRETURN L     R14,FINDIRET
 FINDIRET DS    F
 FINDIMAT DS    F
 FINDOUT  DS    0H
+         MVI   MEMQUAL,0
          ST    R14,FINDORET
          BAL   R14,MAKENAME
          LTR   R0,R0
@@ -1841,11 +1848,15 @@ DYNFIND  DS    0H
          ST    R14,DYFRET
          STM   R6,R9,DYFSAVE
          LR    R8,R3
+         CLI   MEMQUAL,1
+         BE    DYFALLOC
          L     R6,DYNLIST
 DYFSCAN  LTR   R6,R6
          BZ    DYFALLOC
          L     R5,SDTYPE(R6)
          CR    R5,R8
+         BNE   DYFNEXT
+         CLI   SDMEM(R6),0
          BNE   DYFNEXT
          CLC   SDNAME(8,R6),NAMEBUF
          BE    DYFFOUND
@@ -1885,20 +1896,45 @@ DYFINIT XC   0(DYNILEN,R6),0(R6)
          ST    R4,SDBUF(R6)
          MVC   SDLEN(4,R6),=F'80'
          MVC   SDNAME(8,R6),NAMEBUF
-         MVC   0(DYNIDCBL,R5),DYNIDCBT
-         MVC   DDNAMOFF(8,R5),NAMEBUF
+         CLI   MEMQUAL,1
+         BNE   DYFQSAM
+         MVI   SDMEM(R6),1
+         L     R4,=A(MEMDCBT)
+         MVC   0(MEMDCBL,R5),0(R4)
+         B     DYFDD
+DYFQSAM  MVC   0(DYNIDCBL,R5),DYNIDCBT
+DYFDD    MVC   DDNAMOFF(8,R5),NAMEBUF
 DYFVERIF LR   R2,R5
          RDJFCB ((2))
          LTR   R15,R15
          BNZ   DYFBADDD
-         L     R5,DYNLIST
+         CLI   SDMEM(R6),1
+         BNE   DYFLINK
+         L     R4,=A(GENJFCB)
+         TM    98(R4),X'02'
+         BNO   DYFBADDD
+         CLI   100(R4),X'90'
+         BNE   DYFBADDD
+         CLC   102(4,R4),=X'00500050'
+         BNE   DYFBADDD
+DYFLINK  L     R5,DYNLIST
          ST    R5,SDNEXT(R6)
          ST    R6,DYNLIST
          LR    R2,R6
          BAL   R14,OPENSTRM
 DYFOPEN  TM    SDFLAGS+3(R6),X'01'
          BZ    DYFOPENF
-         LR    R0,R6
+         CLI   SDMEM(R6),1
+         BNE   DYFHANDL
+         L     R2,SDDCB(R6)
+         L     R5,=A(MPOSIT)
+         BALR  R14,R5
+         LTR   R15,R15
+         BZ    DYFHANDL
+         LR    R2,R6
+         BAL   R14,CLOSESTR
+         B     DYFNONE
+DYFHANDL LR    R0,R6
          B     DYFRTN
 DYFOPENF LR    R2,R6
          BAL   R14,DYNFREE
@@ -2413,9 +2449,18 @@ GETREC   DS    0H
 GRINTIN  GET   INTINDCB,INTINBUF
          B     GROK
 GRGENIN  L     R2,GRCUR
+         CLI   SDMEM(R2),1
+         BE    GRMEM
          L     R3,SDBUF(R2)
          L     R2,SDDCB(R2)
          GET   (2),(3)
+         B     GROK
+GRMEM    L     R3,SDBUF(R2)
+         L     R2,SDDCB(R2)
+         L     R5,=A(MREAD)
+         BALR  R14,R5
+         LTR   R0,R0
+         BNZ   GENIEOF
 GROK     L     R2,GRCUR
          XC    SDPOS(4,R2),SDPOS(R2)
          MVC   SDLEN(4,R2),=F'80'
@@ -2913,13 +2958,15 @@ ICTOKBUF DS    CL80
 DYNIDCBT DCB   DDNAME=DYNI,DSORG=PS,MACRF=GM,EODAD=GENIEOF,EXLST=GENEXL
 DYNIDCBE EQU   *
 DYNIDCBL EQU   DYNIDCBE-DYNIDCBT
-DYNIBUFO EQU   DYDCBOFF+DYNIDCBL
+DYNIBUFO EQU   DYDCBOFF+128
 DYNILEN  EQU   DYNIBUFO+80
 DYNODCBT DCB   DDNAME=DYNO,DSORG=PS,MACRF=PM,EXLST=GENEXL
 DYNODCBE EQU   *
 DYNODCBL EQU   DYNODCBE-DYNODCBT
 DYNOBUFO EQU   DYDCBOFF+DYNODCBL
 DYNOLEN  EQU   DYNOBUFO+80
+         DS    0F
+MEMQUAL  DC    X'00'
          DS    0F
 GENEXL   DC    X'87',AL3(GENJFCB)
          DS    0F
@@ -3192,4 +3239,124 @@ DTH2     DC    H'2'
 DTH12    DC    H'12'
 DTH32    DC    H'32'
          DROP  R8
+* Qualified name parser. R0: zero plain, one qualified, minus one bad.
+         DS    0F
+MNAME    DS    0H
+         USING MNAME,R5
+         L     R4,MQUAL
+         MVI   0(R4),0
+         SR    R1,R1
+         IC    R1,0(R2)
+         SR    R3,R3
+MNSCAN   CR    R3,R1
+         BNL   MNPLAIN
+         IC    R0,1(R3,R2)
+         CLM   R0,1,MNOPEN
+         BE    MNQUAL
+         LA    R3,1(R3)
+         B     MNSCAN
+MNPLAIN  SR    R0,R0
+         BR    R14
+MNQUAL   LTR   R3,R3
+         BZ    MNBAD
+         CH    R3,MN8
+         BH    MNBAD
+         IC    R0,0(R1,R2)
+         CLM   R0,1,MNCLOSE
+         BNE   MNBAD
+         SR    R1,R3
+         BCTR  R1,0
+         BCTR  R1,0
+         LTR   R1,R1
+         BNP   MNBAD
+         CH    R1,MN8
+         BH    MNBAD
+         L     R4,MDDBUF
+         MVC   0(8,R4),MBLANK
+         LR    R0,R3
+         BCTR  R0,0
+         EX    R0,MNDDCP
+         LA    R2,2(R3,R2)
+         LA    R4,MMEMBER
+         MVC   0(8,R4),MBLANK
+         LR    R0,R1
+         BCTR  R0,0
+         EX    R0,MNMCP
+         SR    R3,R3
+MNVALID  IC    R0,0(R3,R2)
+         CLM   R0,1,MNSPACE
+         BE    MNBAD
+         CLM   R0,1,MNOPEN
+         BE    MNBAD
+         CLM   R0,1,MNCLOSE
+         BE    MNBAD
+         LA    R3,1(R3)
+         CR    R3,R1
+         BL    MNVALID
+         L     R4,MQUAL
+         MVI   0(R4),1
+         LA    R0,1
+         BR    R14
+MNBAD    L     R0,MMINUS
+         BR    R14
+MNDDCP   MVC   0(0,R4),1(R2)
+MNMCP    MVC   0(0,R4),0(R2)
+         DS    0F
+MQUAL    DC    A(MEMQUAL)
+MDDBUF   DC    A(NAMEBUF)
+MMINUS   DC    F'-1'
+MN8      DC    H'8'
+MNOPEN   DC    C'('
+MNCLOSE  DC    C')'
+MNSPACE  DC    C' '
+         DS    0F
+MBLANK   DC    CL8' '
+MLIST    DC    H'1',H'12'
+MMEMBER  DS    CL8
+MTTR     DS    CL4
+         DROP  R5
+* Position the new DCB. BLDL and FIND share the serialized list.
+MPOSIT   DS    0H
+         USING MPOSIT,R5
+         ST    R14,MPRET
+         ST    R2,MPDCB
+         L     R3,MPLIST
+         BLDL  (2),(3)
+         LTR   R15,R15
+         BNZ   MPDONE
+         L     R2,MPDCB
+         L     R3,MPTTR
+         FIND  (2),(3),C
+MPDONE   L     R14,MPRET
+         BR    R14
+         DS    0F
+MPRET    DS    F
+MPDCB    DS    F
+MPLIST   DC    A(MLIST)
+MPTTR    DC    A(MTTR)
+         DROP  R5
+* At most one synchronous READ/CHECK is outstanding in the interpreter.
+MREAD    DS    0H
+         USING MREAD,R5
+         ST    R14,MRRET
+         READ  MRDECB,SF,(2),(3),80
+         CHECK MRDECB
+         SR    R0,R0
+         B     MRDONE
+MREOF    BALR  R5,0
+MRLOCAL  DS    0H
+         USING MRLOCAL,R5
+         LA    R0,1
+         L     R14,MRRET
+         BR    R14
+         DROP  R5
+         USING MREAD,R5
+MRDONE   L     R14,MRRET
+         BR    R14
+         DS    0F
+MRRET    DS    F
+MEMDCBT  DCB   DDNAME=DYNI,DSORG=PO,MACRF=R,EODAD=MREOF,EXLST=GENEXL
+MEMDCBL  EQU   *-MEMDCBT
+         LTORG
+         DROP  R5
          END   ICINT20
