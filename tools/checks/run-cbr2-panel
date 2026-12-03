@@ -23,7 +23,7 @@ def probe(name, source, member=False):
     deck = asm.make_deck(code, path.stem, asm.source_entry(code), name, "medium", None)
     steps = {"ASM": 0, "LKED": 0, "GO": 0}
     if member:
-        deck = make_members(deck)
+        deck = make_members(deck, first=("AB", "CD"))
         steps.update({f"MEM{index}": 0 for index in range(4)})
     return execute(name, deck, steps, None if member else date_word)
 
@@ -63,9 +63,9 @@ def execute(name, deck, expected, oracle=None):
     return ok
 
 
-def make_members(deck):
+def make_members(deck, *, first=("AB",)):
     members = {
-        "FIRST": ("AB",),
+        "FIRST": first,
         "SECOND": ("XY",),
         "PARENT": ('MANIFEST $( OUTER=20 $)', 'GET "MEMLIB(CHILD)"',
                    'MANIFEST $( AFTER=15 $)'),

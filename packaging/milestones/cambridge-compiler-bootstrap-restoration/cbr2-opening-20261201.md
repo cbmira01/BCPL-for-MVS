@@ -193,3 +193,15 @@ to FIRST using BLDL/FIND, and compares the BPAM READ/CHECK result
 against the complete FB80 record (AB followed by 78 blanks). It
 also checks missing-member lookup. GO RC20 identifies a read or
 record comparison failure. This probe precedes ICINT20 integration.
+
+Job 2217 at `be021fac` verified the single-member FB80 transfer.
+All four setup steps, ASM, LKED and GO returned RC0. The assembly
+listing had zero flagged statements. Reports are in
+`workarea/cbr2-panel-behznoh7`.
+
+The host probe now keeps FIRST open while a second DCB on the same
+DD opens and reads SECOND. FIRST must then resume at its second
+record. The fixture adds CD as a second record only for this host
+probe. The existing BCPL member fixture retains its single record.
+GO RC24/28/32/36 identifies SECOND open, lookup, position or read
+failure. RC40 identifies a FIRST resume failure.
