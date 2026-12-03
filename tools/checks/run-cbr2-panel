@@ -59,7 +59,7 @@ def execute(name, deck, expected, oracle=None):
     print(f"{'PASS' if ok else 'FAIL'} {name} JOB {job}\n{steps.rstrip()}")
     if not ok:
         for line in report.splitlines():
-            if re.match(r"\s*\d+ +IFO\d{3}", line):
+            if re.match(r"\s*(?:\d+ +IFO\d{3}|ICINT20 COMPLETION)", line):
                 print(line.strip())
     return ok
 
@@ -226,6 +226,7 @@ def end_to_end():
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--compiler-deck", type=Path, help="private Cambridge compiler INTCODE")
 parser.add_argument("--blibi", type=Path, help="regenerated ICINT20 BLIBI INTCODE")
+parser.add_argument("--date-only", action="store_true", help="run only the DATE probe")
 args = parser.parse_args()
 if (args.compiler_deck is None) != (args.blibi is None):
     parser.error("--compiler-deck and --blibi are required together")
@@ -241,6 +242,8 @@ for name, check, needs_compiler in (
     ("5 Candidate compiler", end_to_end, True),
     ("6 Combined regression", regression, False),
 ):
+    if args.date_only and name != "1 DATE":
+        continue
     print(f"=== {name} ===", flush=True)
     if needs_compiler and not args.compiler_deck:
         print(f"BLOCKED {name} (requires --compiler-deck and --blibi)", flush=True)

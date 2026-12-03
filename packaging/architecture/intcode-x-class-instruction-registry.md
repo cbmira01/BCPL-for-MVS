@@ -95,7 +95,8 @@ The operand ordering follows actual ICLIB: `LIP3 LIP2` sets B from the second BC
 | X39 | Unassigned; provisional candidate only | Historical WRITEREC (GLOBAL 24), subject to interface and allocation approval |
 | X40 | Assigned by owner to ICINT20 ordinary DD UNRDCH | See CBR.2 allocation below |
 | X41 | Assigned to ICINT20 ordinary DD SKIPREC | See allocation below |
-| X42 and above | Unassigned in inspected dispatchers | No advance reservation or blanket availability guarantee |
+| X42 | ICINT20 DATE formatting | See entry below |
+| X43 and above | Unassigned in inspected dispatchers | No advance reservation or blanket availability guarantee |
 
 No instruction is allocated by this table. The order X38 READREC / X39 WRITEREC is a proposal, not an approved ABI. The owner approved the provisional architecture and operand/wrapper proposal in [CBR.0 record-I/O architecture](../milestones/cambridge-compiler-bootstrap-restoration/cbr0-record-io-architecture-20261128.md), without allocating either number. That proposal uses A=vector for X38 (A=result), A=vector and B=byte count for X39 (no BCPL result). Exact exceptional behavior and the formal allocation gate remain unresolved. CBR.3 must reconcile historical contracts, actual compiler callers, stream state, logical-record length, EOF and errors before approval. The historical CGD WRCARD calls `WRITEREC(V,80)` for the object-deck output stream; that establishes a real caller, not a complete READREC/WRITEREC specification. Preserve historical BCPL globals 23 and 24 independently of opcode selection. These services are not aliases for the optional BCPLQSAM dispatcher and must not require its registration.
 
@@ -168,3 +169,19 @@ uses descriptor positions independently of text encoding. GET uses the
 existing input and EOF paths. FINDPARM's single record is exhausted in
 ICLIB. Jobs 2161 and 2162 at `b508db1e` verified the job-private
 candidate with results 26 and 27. Promotion is pending.
+
+## X42 allocation
+
+At `fd028773`, no X42 operand was found in the 57 tracked INTCODE
+decks after joining continuations. The active ICINT20 dispatcher ends
+at X41. Historical dispatchers and compiler emission retain their
+previously audited ranges. Other lexical matches are native output
+text or the hexadecimal S/370 STC opcode. Computed operands and
+untracked decks are outside this scan.
+
+Candidate G!29 passes the address of a private three-word buffer in A.
+X42 formats MVS TIME DEC into that counted ASCII buffer and returns its
+address in A. Invalid destination ranges take the byte-address fault
+path. The same buffer is reused by later DATE calls. The date conversion
+uses the 1900/2000 century window. Job 2165 established the input word
+for 3 December 2026. Target verification of the formatter is pending.

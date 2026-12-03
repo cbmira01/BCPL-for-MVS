@@ -156,3 +156,10 @@ The first date job captures the machine word independently of the DATE
 formatter. A printed word alone does not verify its calendar encoding.
 The first member job verifies directory lookup and positioning. Actual
 member data transfer and BCPL stream integration follow separately.
+
+The six-area panel at `fd028773` passed combined regression. Jobs
+2168 and 2170 stopped at the unbound DATE and WRAPOUTPUT calls. Job
+2172 created the temporary PDS successfully and returned RESULT=3
+at the member-open assertion. Nested GET and compiler execution were
+blocked on the private decks. The DATE candidate is ready for a
+focused MVS run using `tools/checks/run-cbr2-panel --date-only`.

@@ -1298,6 +1298,8 @@ OP7      L     R2,D
          BE    X40
          C     R2,=F'41'
          BE    X41
+         C     R2,=F'42'
+         BE    X42
          B     INTERROR
 X1       L     R2,A
          SLL   R2,2
@@ -2908,50 +2910,6 @@ INTCONAM DC    AL1(7),C'INTCODE'
 INTINNAM DC    AL1(5),C'INTIN'
 SYSINNAM DC    AL1(5),C'SYSIN'
          DS    0F
-ETOATAB  DC    F'-1'
-         DC    F'0',F'0',F'0',F'0',F'0',F'9',F'0',F'0'
-         DC    F'0',F'0',F'0',F'11',F'12',F'13',F'0',F'0'
-         DC    F'0',F'0',F'0',F'0',F'0',F'10',F'0',F'0'
-         DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
-         DC    F'0',F'0',F'0',F'0',F'0',F'10',F'0',F'0'
-         DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
-         DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
-         DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
-         DC    F'32',F'0',F'91',F'93',F'0',F'0',F'0',F'0'
-         DC    F'0',F'0',F'0',F'46',F'60',F'40',F'43',F'124'
-         DC    F'38',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
-* HERCULES DEFAULT INPUT USES X'5F' FOR '^'; HISTORICAL X'65' BELOW
-* REMAINS AS A NON-CONFLICTING ALIAS FOR '^'.
-         DC    F'0',F'0',F'33',F'36',F'42',F'41',F'59',F'94'
-         DC    F'45',F'47',F'92',F'0',F'0',F'94',F'95',F'0'
-* HERCULES DEFAULT INPUT USES X'6A' FOR '|'. HISTORICAL X'4F' ABOVE
-* REMAINS AS A NON-CONFLICTING ALIAS.
-         DC    F'0',F'0',F'124',F'44',F'37',F'96',F'62',F'63'
-         DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
-         DC    F'0',F'0',F'58',F'35',F'64',F'39',F'61',F'34'
-         DC    F'0',F'97',F'98',F'99',F'100',F'101',F'102',F'103'
-         DC    F'104',F'105',F'0',F'0',F'0',F'0',F'0',F'0'
-         DC    F'0',F'106',F'107',F'108',F'109',F'110',F'111',F'112'
-         DC    F'113',F'114',F'0',F'0',F'0',F'0',F'0',F'0'
-* HERCULES DEFAULT INPUT USES X'A1' FOR '~'.
-         DC    F'0',F'126',F'115',F'116',F'117',F'118',F'119',F'120'
-* HERCULES DEFAULT INPUT USES X'AD' FOR '['.
-         DC    F'121',F'122',F'0',F'0',F'0',F'91',F'0',F'0'
-         DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
-* HERCULES DEFAULT INPUT USES X'BD' FOR ']'.
-         DC    F'0',F'0',F'0',F'0',F'0',F'93',F'0',F'0'
-* HERCULES DEFAULT INPUT USES X'C0' FOR '{'.
-         DC    F'123',F'65',F'66',F'67',F'68',F'69',F'70',F'71'
-         DC    F'72',F'73',F'0',F'0',F'0',F'0',F'0',F'0'
-* HERCULES DEFAULT INPUT USES X'D0' FOR '}'.
-         DC    F'125',F'74',F'75',F'76',F'77',F'78',F'79',F'80'
-         DC    F'81',F'82',F'0',F'0',F'0',F'0',F'0',F'0'
-* HERCULES DEFAULT INPUT USES X'E0' FOR '\'. HISTORICAL X'62' ABOVE
-* REMAINS AS A NON-CONFLICTING ALIAS.
-         DC    F'92',F'0',F'83',F'84',F'85',F'86',F'87',F'88'
-         DC    F'89',F'90',F'0',F'0',F'0',F'0',F'0',F'0'
-         DC    F'48',F'49',F'50',F'51',F'52',F'53',F'54',F'55'
-         DC    F'56',F'57',F'0',F'0',F'0',F'0',F'0',F'0'
 ENTERMSG DC    AL1(23),C'INTCODE SYSTEM ENTERED',X'15'
 RPTPSIZE DC    AL1(33),C'    PROGRAM SIZE      = '
          DC    C'%N WORDS',X'15'
@@ -2998,6 +2956,90 @@ MSBADFR  DC    AL1(22),C'FRAME CHAIN BAD AT %N',X'15'
 MSGLOBH  DC    AL1(13),C'USED GLOBALS',X'15'
 MSGLOB   DC    AL1(10),C'G!%N = %N',X'15'
 MSEND    DC    AL1(21),C'*** END MAPSTORE ***',X'15'
+* A is an interpreted address of three writable words.
+X42      L     R2,A
+         C     R2,PROGWORD
+         BL    EXBYTE
+         LR    R3,R2
+         LA    R3,2(R3)
+         C     R3,PROGEND
+         BNL   EXBYTE
+         SLL   R2,2
+         ST    R2,DATEPTR
+         TIME  DEC
+         L     R2,DATEPTR
+         MVC   0(12,R2),DATETPL
+         LR    R3,R1
+         SRL   R3,20
+         N     R3,=F'15'
+         LR    R4,R1
+         SRL   R4,16
+         N     R4,=F'15'
+         LA    R5,48(R3)
+         STC   R5,10(R2)
+         LA    R5,48(R4)
+         STC   R5,11(R2)
+         MH    R3,=H'10'
+         AR    R3,R4
+* Only year 00 needs the century digit for the 1900/2000 window.
+         LTR   R3,R3
+         BNZ   DTLEAP
+         LR    R3,R1
+         SRL   R3,24
+         N     R3,=F'15'
+         BZ    DTNORM
+DTLEAP   N     R3,=F'3'
+         B     DTDAY
+DTNORM   LA    R3,1
+DTDAY    LR    R4,R1
+         SRL   R4,12
+         N     R4,=F'15'
+         MH    R4,=H'100'
+         LR    R5,R1
+         SRL   R5,8
+         N     R5,=F'15'
+         MH    R5,=H'10'
+         AR    R4,R5
+         SRL   R1,4
+         N     R1,=F'15'
+         AR    R4,R1
+         LA    R5,DTMONTH
+         LA    R6,1
+DTNEXT   SR    R7,R7
+         IC    R7,0(R5)
+         CH    R6,=H'2'
+         BNE   DTCMP
+         LTR   R3,R3
+         BNZ   DTCMP
+         LA    R7,1(R7)
+DTCMP    CR    R4,R7
+         BNH   DTFOUND
+         SR    R4,R7
+         LA    R5,4(R5)
+         LA    R6,1(R6)
+         CH    R6,=H'12'
+         BNH   DTNEXT
+         XC    A,A
+         B     FETCH
+DTFOUND  MVC   6(3,R2),1(R5)
+         LA    R5,32
+DTTENS   CH    R4,=H'10'
+         BL    DTDIGIT
+         SH    R4,=H'10'
+         LA    R5,1(R5)
+         B     DTTENS
+DTDIGIT  CH    R5,=H'32'
+         BE    DTUNITS
+         LA    R5,15(R5)
+         STC   R5,3(R2)
+DTUNITS  LA    R4,48(R4)
+         STC   R4,4(R2)
+         B     FETCH
+DATEPTR  DS    F
+DATETPL  DC    X'0B2020202020202020202020'
+DTMONTH  DC    X'1F4A414E',X'1C464542',X'1F4D4152',X'1E415052'
+         DC    X'1F4D4159',X'1E4A554E',X'1F4A554C',X'1F415547'
+         DC    X'1E534550',X'1F4F4354',X'1E4E4F56',X'1F444543'
          LTORG
          DS    0F
 CMTABLE  DC    A(CMSUCC),A(0),A(CMPROG),A(CMINT),A(CMHOST)
@@ -3069,4 +3111,48 @@ ATOETAB  DC    F'-1'
          DC    F'79',F'64',F'95',F'255'
 * Address the bitmap through its relocated address literal.
 GUSED    DS    CL700
+ETOATAB  DC    F'-1'
+         DC    F'0',F'0',F'0',F'0',F'0',F'9',F'0',F'0'
+         DC    F'0',F'0',F'0',F'11',F'12',F'13',F'0',F'0'
+         DC    F'0',F'0',F'0',F'0',F'0',F'10',F'0',F'0'
+         DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
+         DC    F'0',F'0',F'0',F'0',F'0',F'10',F'0',F'0'
+         DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
+         DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
+         DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
+         DC    F'32',F'0',F'91',F'93',F'0',F'0',F'0',F'0'
+         DC    F'0',F'0',F'0',F'46',F'60',F'40',F'43',F'124'
+         DC    F'38',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
+* HERCULES DEFAULT INPUT USES X'5F' FOR '^'; HISTORICAL X'65' BELOW
+* REMAINS AS A NON-CONFLICTING ALIAS FOR '^'.
+         DC    F'0',F'0',F'33',F'36',F'42',F'41',F'59',F'94'
+         DC    F'45',F'47',F'92',F'0',F'0',F'94',F'95',F'0'
+* HERCULES DEFAULT INPUT USES X'6A' FOR '|'. HISTORICAL X'4F' ABOVE
+* REMAINS AS A NON-CONFLICTING ALIAS.
+         DC    F'0',F'0',F'124',F'44',F'37',F'96',F'62',F'63'
+         DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
+         DC    F'0',F'0',F'58',F'35',F'64',F'39',F'61',F'34'
+         DC    F'0',F'97',F'98',F'99',F'100',F'101',F'102',F'103'
+         DC    F'104',F'105',F'0',F'0',F'0',F'0',F'0',F'0'
+         DC    F'0',F'106',F'107',F'108',F'109',F'110',F'111',F'112'
+         DC    F'113',F'114',F'0',F'0',F'0',F'0',F'0',F'0'
+* HERCULES DEFAULT INPUT USES X'A1' FOR '~'.
+         DC    F'0',F'126',F'115',F'116',F'117',F'118',F'119',F'120'
+* HERCULES DEFAULT INPUT USES X'AD' FOR '['.
+         DC    F'121',F'122',F'0',F'0',F'0',F'91',F'0',F'0'
+         DC    F'0',F'0',F'0',F'0',F'0',F'0',F'0',F'0'
+* HERCULES DEFAULT INPUT USES X'BD' FOR ']'.
+         DC    F'0',F'0',F'0',F'0',F'0',F'93',F'0',F'0'
+* HERCULES DEFAULT INPUT USES X'C0' FOR '{'.
+         DC    F'123',F'65',F'66',F'67',F'68',F'69',F'70',F'71'
+         DC    F'72',F'73',F'0',F'0',F'0',F'0',F'0',F'0'
+* HERCULES DEFAULT INPUT USES X'D0' FOR '}'.
+         DC    F'125',F'74',F'75',F'76',F'77',F'78',F'79',F'80'
+         DC    F'81',F'82',F'0',F'0',F'0',F'0',F'0',F'0'
+* HERCULES DEFAULT INPUT USES X'E0' FOR '\'. HISTORICAL X'62' ABOVE
+* REMAINS AS A NON-CONFLICTING ALIAS.
+         DC    F'92',F'0',F'83',F'84',F'85',F'86',F'87',F'88'
+         DC    F'89',F'90',F'0',F'0',F'0',F'0',F'0',F'0'
+         DC    F'48',F'49',F'50',F'51',F'52',F'53',F'54',F'55'
+         DC    F'56',F'57',F'0',F'0',F'0',F'0',F'0',F'0'
          END   ICINT20
