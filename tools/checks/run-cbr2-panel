@@ -283,6 +283,11 @@ def compile_candidate(name, source, *, nested=False, missing=False):
     assembly = asm.make_deck(asm.check_source(interpreter), interpreter.stem,
                              "ICINT20", name, "medium", None)
     deck = bootstrap["candidate_deck"](base, assembly, "", 384)
+    # Candidate FINDPARM gets the option terminator from EXEC PARM.
+    go = "//GO       EXEC PGM=*.LKED.SYSLMOD,REGION=384K,TIME=(,30),"
+    if deck.count(go) != 1:
+        raise RuntimeError("expected one private compiler GO step")
+    deck = deck.replace(go, go + "\n//             PARM='/',", 1)
     intin, _ = ic["make_intin"](args.compiler_deck, [args.blibi, library])
     deck, count = re.subn(r"^//INTIN    DD  DSN=.*$", lambda _: (
         "//INTIN    DD  DATA,DLM=Z8\n" + intin + "Z8"
@@ -292,6 +297,9 @@ def compile_candidate(name, source, *, nested=False, missing=False):
     if nested:
         # The compiler deck ends with SVCODE rather than SYSUDUMP.
         deck = make_members(deck)
+    if missing:
+        # No CODE copy is expected after a deliberate compiler failure.
+        deck = deck.split("//* COPY TEXTUAL S/370 CODE", 1)[0] + "//\n"
     generated = run / f"{name}.asm"
 
     def verify(report, summary):
@@ -354,7 +362,14 @@ parser.add_argument("--member-only", action="store_true",
 parser.add_argument("--member-deck", type=Path, help="reuse a saved member probe deck")
 parser.add_argument("--member-trace", action="store_true",
                     help="diagnose the first failed FINDINPUT in a job-private copy")
+parser.add_argument("--compiler-only", action="store_true",
+                    help="run nested GET and the candidate compiler end-to-end check")
 args = parser.parse_args()
+if args.compiler_only and any((args.date_only, args.wrap_only, args.member_only,
+                               args.member_host_only, args.member_trace)):
+    parser.error("--compiler-only cannot be combined with another selection")
+if args.compiler_only and (args.compiler_deck is None or args.blibi is None):
+    parser.error("--compiler-only requires --compiler-deck and --blibi")
 if args.member_trace and not args.member_only:
     parser.error("--member-trace requires --member-only")
 if args.member_only and (args.date_only or args.wrap_only or args.member_host_only):
@@ -384,6 +399,8 @@ for name, check, needs_compiler in (
     if args.wrap_only and name != "2 WRAPOUTPUT":
         continue
     if args.member_only and name != "3 PDS member input":
+        continue
+    if args.compiler_only and not needs_compiler:
         continue
     print(f"=== {name} ===", flush=True)
     if needs_compiler and not args.compiler_deck:

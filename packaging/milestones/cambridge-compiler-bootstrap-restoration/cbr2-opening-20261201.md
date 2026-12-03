@@ -245,3 +245,16 @@ must differ from both existing member handles, start at the first
 byte, and close without disturbing the original FIRST stream's
 pending replay. Rebuild the probe deck to exercise this addition.
 Nested GET and allocations without explicit geometry remain open.
+
+Job 2225 built the expanded member probe. Job 2226 at `c7f89c1a`
+passed with ASM/LKED RC0 and GO RC8, RESULT=42. The simultaneous
+same-member opens started independently and closing the second
+preserved replay on the original. Reports are in
+`workarea/cbr2-panel-138qgzly`.
+
+The next panel run uses read-only copies of the ten Cambridge
+compiler units from BOOT_INTCODE, candidate ICLIB, and the private
+BLIBI produced in job 2130. The input deck omits BOOTHOST and the
+bundled MR10 libraries. EXEC PARM supplies the compiler's option
+terminator. This is a first attempt at both compiler probes on the
+combined candidate. Result verification is pending.
