@@ -182,3 +182,14 @@ The WRAPOUTPUT candidate is ready for its focused MVS probe. It starts
 enabled and applies one state per run to ordinary text output. With
 wrapping disabled it truncates at record width. Job 2169's saved deck
 can be reused through the panel's WRAPOUTPUT selection.
+
+Job 2216 at `e13d0071` passed WRAPOUTPUT with ASM/LKED RC0 and GO
+RC8, RESULT=33. Reports are in `workarea/cbr2-panel-621fb2uq`. The
+candidate wrapping and truncation behavior is verified at FB80.
+Historical reconciliation remains open.
+
+The next member host probe creates the job-private PDS, positions
+to FIRST using BLDL/FIND, and compares the BPAM READ/CHECK result
+against the complete FB80 record (AB followed by 78 blanks). It
+also checks missing-member lookup. GO RC20 identifies a read or
+record comparison failure. This probe precedes ICINT20 integration.

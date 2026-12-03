@@ -18,6 +18,11 @@ MEMCHECK CSECT
          LA    8,12
          LTR   15,15
          BNZ   DONE
+         LA    8,20
+         READ  MEMREAD,SF,LIB,RECORD,80
+         CHECK MEMREAD
+         CLC   RECORD(80),=CL80'AB'
+         BNE   DONE
          MVC   MEMBER,=CL8'ZZCBR2ZZ'
          BLDL  LIB,LIST
          LA    8,16
@@ -30,10 +35,11 @@ RETURN   LR    15,8
          L     14,12(13)
          LM    0,12,20(13)
          BR    14
-LIB      DCB   DDNAME=MEMLIB,DSORG=PO,MACRF=R
+LIB      DCB   DDNAME=MEMLIB,DSORG=PO,MACRF=R,EODAD=DONE
 SAVE     DS    18F
 LIST     DC    H'1',H'12'
-MEMBER   DC    CL8'TIME'
+MEMBER   DC    CL8'FIRST'
 TTR      DS    CL3
          DS    X
+RECORD   DS    CL80
          END   MEMCHECK
