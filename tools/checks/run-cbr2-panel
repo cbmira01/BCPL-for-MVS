@@ -64,6 +64,11 @@ def execute(name, deck, expected, oracle=None):
         ok = oracle(report, steps) and ok
     print(f"{'PASS' if ok else 'FAIL'} {name} JOB {job}\n{steps.rstrip()}")
     if not ok:
+        if name in {"CBNEST", "CBNOMBR", "CBCOMP"}:
+            runtime = re.split(r"(?m)^\s*INTCODE SYSTEM ENTERED\s*$", report)
+            if len(runtime) > 1:
+                for line in runtime[-1].splitlines()[-40:]:
+                    print(line.rstrip())
         for line in report.splitlines():
             if re.match(r"\s*(?:\d+ +IFO\d{3}|ICINT20 COMPLETION)", line):
                 print(line.strip())
@@ -304,7 +309,7 @@ def compile_candidate(name, source, *, nested=False, missing=False):
 
     def verify(report, summary):
         if missing:
-            return (re.search(r"(?im)^.*(?:error|fault)\s*[:=]?\s*-?88\b", report)
+            return (re.search(r"(?im)^.*Input MEMLIB\(MISSING\) not provided for GET", report)
                     is not None and "@@BCPL-CODE-BEGIN@@" not in report)
         completion = ("ICINT20 COMPLETION CLASS=SUCCESS PHASE=EXECUTION "
                       "RC=0 RESULT=0 REASON=NONE")

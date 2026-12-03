@@ -258,3 +258,11 @@ BLIBI produced in job 2130. The input deck omits BOOTHOST and the
 bundled MR10 libraries. EXEC PARM supplies the compiler's option
 terminator. This is a first attempt at both compiler probes on the
 combined candidate. Result verification is pending.
+
+At `a074d7fb`, jobs 2227–2236 recovered the ten compiler units.
+Jobs 2237–2239 assembled and linked with RC0, then returned GO RC8
+with interpreted RESULT=8. The positive runs bypassed SVCODE.
+Reports are in `workarea/cbr2-panel-dg7ou29v`. Both compiler checks
+remain open. Failed compiler probes now print the runtime report
+tail. The missing-member oracle expects SYN's message naming
+MEMLIB(MISSING), since SYN reports compiler error 88 in words.
