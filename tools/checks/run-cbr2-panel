@@ -97,7 +97,12 @@ def make_members(deck, *, first=("AB",)):
     deck = deck.replace("//ASM      EXEC ", "\n".join(cards) + "\n//ASM      EXEC ", 1)
     marker = "//SYSUDUMP DD "
     index = deck.rindex(marker)
-    return deck[:index] + "//MEMLIB   DD DSN=&&MEMLIB,DISP=(OLD,DELETE)\n" + deck[index:]
+    # Supply the allocation attributes in the input DD's own JFCB.
+    member_dd = (
+        "//MEMLIB   DD DSN=&&MEMLIB,DISP=(OLD,DELETE),\n"
+        "//            DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)\n"
+    )
+    return deck[:index] + member_dd + deck[index:]
 
 
 def run_command(label, command):

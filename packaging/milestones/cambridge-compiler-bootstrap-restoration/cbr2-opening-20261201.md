@@ -228,3 +228,10 @@ The parser used EX with register zero, so the instruction length
 was unchanged and the DD name contained only its first character.
 Use nonzero EX registers for both name copies. Target verification
 is pending.
+
+Job 2222 still stopped with RESULT=3. Job 2223 at `c0e2df79`
+showed RDJFCB RC0 on call 2 and rejection at the JFCB organization
+guard. The fixture now supplies DSORG, RECFM, LRECL and BLKSIZE
+on the consuming MEMLIB DD as well as on the creating SYSUT2 DD.
+This tests the candidate's explicit geometry path. Allocations
+that rely on cataloged data set attributes still need verification.
