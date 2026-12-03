@@ -3155,7 +3155,7 @@ DTTENS   CH    R4,DTH10
          B     DTTENS
 DTDIGIT  CH    R5,DTH32
          BE    DTUNITS
-         LA    R5,15(R5)
+         LA    R5,16(R5)
          STC   R5,3(R2)
 DTUNITS  LA    R4,48(R4)
          STC   R4,4(R2)
