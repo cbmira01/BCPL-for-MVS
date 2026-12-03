@@ -173,3 +173,12 @@ The DATE panel now also runs six job-private copies with injected
 TIME DEC words for year rollover, the non-leap 1900 century, and
 28 February through 1 March of leap year 2000. The live job still
 uses TIME DEC. Boundary and CG370 header results are pending.
+
+At `0e2b09b2`, jobs 2209–2215 all passed the DATE panel with ASM/LKED
+RC0 and GO RC8. This covers the live date and six calendar boundaries.
+Reports are in `workarea/cbr2-panel-cd58baut`. CG370 headers remain open.
+
+The WRAPOUTPUT candidate is ready for its focused MVS probe. It starts
+enabled and applies one state per run to ordinary text output. With
+wrapping disabled it truncates at record width. Job 2169's saved deck
+can be reused through the panel's WRAPOUTPUT selection.

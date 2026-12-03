@@ -108,7 +108,7 @@ library = Path("cambridge-compiler/source/iclib.int")
 
 
 def bcpl(name, result, oracle=None, *, members=False, wrap=False):
-    saved = args.date_deck if name == "datecheck" else None
+    saved = {"datecheck": args.date_deck, "wrapcheck": args.wrap_deck}.get(name)
     if saved is None and not run_command(name + "-build", [
         "tools/mr10/compile-and-run", "--save-intcode", "--artifact-dir", str(run),
         "--jcl", str(run / f"{name}-build.jcl"), "mr10-kit-compiler/asm/icintv19.asm",
@@ -268,7 +268,11 @@ parser.add_argument("--compiler-deck", type=Path, help="private Cambridge compil
 parser.add_argument("--blibi", type=Path, help="regenerated ICINT20 BLIBI INTCODE")
 parser.add_argument("--date-only", action="store_true", help="run only the DATE probe")
 parser.add_argument("--date-deck", type=Path, help="reuse a saved DATE probe deck")
+parser.add_argument("--wrap-only", action="store_true", help="run only WRAPOUTPUT")
+parser.add_argument("--wrap-deck", type=Path, help="reuse a saved WRAPOUTPUT deck")
 args = parser.parse_args()
+if args.date_only and args.wrap_only:
+    parser.error("--date-only and --wrap-only are mutually exclusive")
 if (args.compiler_deck is None) != (args.blibi is None):
     parser.error("--compiler-deck and --blibi are required together")
 native_case = Path("tests/bootstrap/03-single-character-output")
@@ -284,6 +288,8 @@ for name, check, needs_compiler in (
     ("6 Combined regression", regression, False),
 ):
     if args.date_only and name != "1 DATE":
+        continue
+    if args.wrap_only and name != "2 WRAPOUTPUT":
         continue
     print(f"=== {name} ===", flush=True)
     if needs_compiler and not args.compiler_deck:

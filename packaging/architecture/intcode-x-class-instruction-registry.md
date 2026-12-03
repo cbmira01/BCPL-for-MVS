@@ -96,7 +96,8 @@ The operand ordering follows actual ICLIB: `LIP3 LIP2` sets B from the second BC
 | X40 | Assigned by owner to ICINT20 ordinary DD UNRDCH | See CBR.2 allocation below |
 | X41 | Assigned to ICINT20 ordinary DD SKIPREC | See allocation below |
 | X42 | ICINT20 DATE formatting | See entry below |
-| X43 and above | Unassigned in inspected dispatchers | No advance reservation or blanket availability guarantee |
+| X43 | ICINT20 WRAPOUTPUT candidate | See entry below |
+| X44 and above | Unassigned in inspected dispatchers | No advance reservation or blanket availability guarantee |
 
 No instruction is allocated by this table. The order X38 READREC / X39 WRITEREC is a proposal, not an approved ABI. The owner approved the provisional architecture and operand/wrapper proposal in [CBR.0 record-I/O architecture](../milestones/cambridge-compiler-bootstrap-restoration/cbr0-record-io-architecture-20261128.md), without allocating either number. That proposal uses A=vector for X38 (A=result), A=vector and B=byte count for X39 (no BCPL result). Exact exceptional behavior and the formal allocation gate remain unresolved. CBR.3 must reconcile historical contracts, actual compiler callers, stream state, logical-record length, EOF and errors before approval. The historical CGD WRCARD calls `WRITEREC(V,80)` for the object-deck output stream; that establishes a real caller, not a complete READREC/WRITEREC specification. Preserve historical BCPL globals 23 and 24 independently of opcode selection. These services are not aliases for the optional BCPLQSAM dispatcher and must not require its registration.
 
@@ -185,3 +186,18 @@ address in A. Invalid destination ranges take the byte-address fault
 path. The same buffer is reused by later DATE calls. The date conversion
 uses the 1900/2000 century window. Job 2165 established the input word
 for 3 December 2026. Target verification of the formatter is pending.
+
+## X43 allocation
+
+At `0e2b09b2`, no X43 operand appeared in the 57 tracked INTCODE decks
+after continuation joining. The prior dispatcher ends at X42. The
+other tracked lexical match is the hexadecimal S/370 IC opcode.
+Computed operands and untracked decks are outside the scan.
+
+G!33 passes the requested state in A. X43 treats zero as FALSE and
+nonzero as TRUE and returns the old BCPL Boolean in A. The candidate
+starts with wrapping enabled and uses one state per interpreter run.
+With wrapping disabled, ordinary text output drops characters past
+record width. Newline and close still flush. INTCODE output keeps
+its own token handling. This candidate policy awaits MVS verification
+and historical reconciliation.

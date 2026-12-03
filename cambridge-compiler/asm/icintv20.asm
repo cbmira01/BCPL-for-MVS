@@ -1300,6 +1300,8 @@ OP7      L     R2,D
          BE    X41
          C     R2,=F'42'
          BE    X42
+         C     R2,=F'43'
+         BE    X43
          B     INTERROR
 X1       L     R2,A
          SLL   R2,2
@@ -1599,6 +1601,14 @@ X42      L     R2,A
          LTR   R0,R0
          BZ    FETCH
          XC    A,A
+         B     FETCH
+* Set job-wide text wrapping and return the previous BCPL Boolean.
+X43      L     R2,A
+         MVC   A,WRAPFLAG
+         LTR   R2,R2
+         BZ    X43SET
+         L     R2,=F'-1'
+X43SET   ST    R2,WRAPFLAG
          B     FETCH
 X36      L     R2,A
          L     R3,B
@@ -2027,6 +2037,9 @@ HWRNORM L    R2,HWRCHAR
          L     R5,SDLEN(R4)
          CR    R3,R5
          BL    HWRSTORE
+         L     R5,WRAPFLAG
+         LTR   R5,R5
+         BZ    HWRDONE
          LR    R2,R4
          BAL   R14,PUTREC
          L     R4,CUROUT
@@ -2043,6 +2056,7 @@ HWRDONE  L     R14,HWRRET
          BR    R14
 HWRRET   DS    F
 HWRCHAR  DS    F
+WRAPFLAG DC    F'-1'
 ***********************************************************************
 * INTCODE OUTPUT ADAPTER
 ***********************************************************************
