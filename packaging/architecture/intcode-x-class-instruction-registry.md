@@ -166,4 +166,5 @@ newline alone finishes the record. After a consumed newline the next
 record is current. No selection or EOF requires no input. The operation
 uses descriptor positions independently of text encoding. GET uses the
 existing input and EOF paths. FINDPARM's single record is exhausted in
-ICLIB. Target verification and promotion are pending.
+ICLIB. Jobs 2161 and 2162 at `b508db1e` verified the job-private
+candidate with results 26 and 27. Promotion is pending.

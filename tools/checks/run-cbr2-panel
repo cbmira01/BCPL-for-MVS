@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Run the available CBR.2 host-service probes under job-private MVS jobs."""
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[2]
+os.chdir(root)
+ic = runpy.run_path("tools/mr10/run-intcode")
+asm = ic["load_make_asm"]()
+(root / "workarea").mkdir(exist_ok=True)
+run = Path(tempfile.mkdtemp(prefix="cbr2-panel-", dir=root / "workarea"))
+
+
+def probe(name, source, member=False):
+    path = Path("cambridge-compiler/tests/cbr2") / source
+    code = asm.check_source(path)
+    deck = asm.make_deck(code, path.stem, asm.source_entry(code), name, "medium", None)
+    if member:
+        marker = "//SYSUDUMP DD  SYSOUT=*"
+        assert deck.count(marker) == 1
+        deck = deck.replace(marker, "//MEMLIB   DD  DSN=SYS1.MACLIB,DISP=SHR\n" + marker)
+    jcl = run / f"{name}.jcl"
+    jcl.write_text(deck, encoding="ascii")
+    offset = ic["submit_job"](jcl, ic["DEFAULT_READER_HOST"], ic["DEFAULT_READER_PORT"])
+    job = ic["wait_for_new_job"](name, offset, 120, 0.25)
+    print(f"{name} JOB {job}", flush=True)
+    report = ic["wait_for_job_report"](job, 180, 0.25)
+    (run / f"{name}.report").write_text(report)
+    summary = subprocess.run(["tools/mvs/job-summary", "--verbose", str(job)],
+                             capture_output=True, text=True)
+    steps = summary.stdout + summary.stderr
+    (run / f"{name}.summary").write_text(steps)
+    ok = summary.returncode == 0 and all(
+        re.search(rf"^\s*{step} +{pgm} +RC=0000\s*$", steps, re.M)
+        for step, pgm in (("ASM", "IFOX00"), ("LKED", "IEWL"), ("GO", r"\S+")))
+    if not member:
+        word = re.search(r"^\s*CBR2 TIME DEC R1=([0-9A-F]{8})\s*$", report, re.M)
+        ok = ok and word is not None
+        if word:
+            print(word.group().strip())
+    print(f"{'PASS' if ok else 'FAIL'} {name} JOB {job}\n{steps.rstrip()}")
+    if not ok:
+        for line in report.splitlines():
+            if re.match(r"\s*\d+ +IFO\d{3}", line):
+                print(line.strip())
+    return ok
+
+
+print(f"Reports: {run}", flush=True)
+passed = True
+for name, source, member in (("CBDATE", "dateword.asm", False),
+                             ("CBMEMBER", "member.asm", True)):
+    try:
+        passed &= probe(name, source, member)
+    except (ValueError, OSError, RuntimeError, TimeoutError) as error:
+        passed = False
+        print(f"FAIL {name}: {error}", flush=True)
+raise SystemExit(0 if passed else 1)

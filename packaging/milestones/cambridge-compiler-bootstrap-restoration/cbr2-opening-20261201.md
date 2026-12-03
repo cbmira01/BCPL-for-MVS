@@ -131,3 +131,28 @@ BCPL probe, skipedge, expects RESULT=27 after checking initial skip,
 skip after a consumed newline, FINDPARM exhaustion with replay, another
 stream's pending replay and skipping beyond the final record. Both
 require IFOX/IEWL RC0 and GO RC8. Target verification is pending.
+
+Jobs 2158 and 2160 stopped in IFOX with 14 IFO209 errors each. Job 2159
+built skipedge with RC0. After relocation of GUSED, jobs 2161 and 2162
+at `b508db1e` assembled with zero flagged statements, linked at RC0
+and returned GO RC8, RESULT=26 and 27 respectively. Reports are in
+`workarea/cbr2-x41-igu5v3wh`.
+
+## Remaining work and combined MVS verification
+
+Use `tools/checks/run-cbr2-panel` as the entry point for the remaining
+work. Its first two independent jobs establish host evidence. A pass
+currently covers only the jobs listed below. Extend this command as
+the services and compiler become ready. CBR.2 stays open.
+
+| Area | Next evidence | Acceptance still required |
+| --- | --- | --- |
+| DATE G!29 | CBDATE prints the raw TIME DEC R1 in hex alongside the job-summary date. | Verify decoded calendar day, padding, month, year and the 11 ASCII bytes, including calendar boundaries. Verify EBCDIC header bytes in CG370 textual and binary paths. |
+| WRAPOUTPUT G!33 | Reconcile disabled wrapping, initial state and scope with the compiler's save/set/restore calls. | Verify previous-state return and actual output records across the width boundary, newline and close. |
+| FINDINPUT G!42 | CBMEMBER opens SYS1.MACLIB read-only, uses BLDL and FIND on TIME, then checks the missing-member BLDL return. RC4/8/12/16 identify open/lookup/position/missing checks. | Read actual FB80 bytes, interleave two members, test same-member repeat open, malformed/missing input, replay, cleanup and nested GET with parent restoration. Discuss repeat-open semantics before implementation. |
+| Candidate compiler and libraries | Use job-private ICINT20, candidate ICLIB and generated BLIBI with the verified services. | Compile member-qualified source, assemble and link the emitted CODE, run the application and compare output. Record remaining shims and affected baseline regressions. |
+
+The first date job captures the machine word independently of the DATE
+formatter. A printed word alone does not verify its calendar encoding.
+The first member job verifies directory lookup and positioning. Actual
+member data transfer and BCPL stream integration follow separately.
