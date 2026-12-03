@@ -315,3 +315,20 @@ The nested fixture passed the integer 65 to native WRCH. On this target
 the literal 'A' is EBCDIC 193. The revised probe tests OUTER, INNER and
 AFTER individually and emits the character literal 'A' on success or
 'F' on failure. Recompile the fixture to verify nested GET on MVS.
+
+## Six CBR.2 panel checks
+
+All six checks have passed on Morkies across the runs below.
+
+| Check | MVS evidence |
+| --- | --- |
+| 1 DATE | Job 2209 passed the live DATE check. Jobs 2210–2215 passed all six boundary cases. |
+| 2 WRAPOUTPUT | Job 2216 verified the expected FB80 output records. |
+| 3 PDS member input | Job 2226 passed the expanded stream probe, including independent opens of the same member. |
+| 4 Nested GET | Job 2255 compiled the nested source and saved CODE. Job 2256 passed the missing-member check at GO RC8. Job 2257 assembled, linked and ran at RC0 and printed A, verifying the constants before, inside and after the child GET. |
+| 5 Candidate compiler | Job 2258 compiled the standalone program under ICINT20 and saved CODE. Job 2259 assembled, linked and ran it at RC0 and printed A. |
+| 6 Combined regression | The panel at fd028773 passed two generated ICINT20 cases, both FINDPARM inputs and all 12 canonical MR10 regressions. |
+
+Jobs 2255–2259 used revision `f97cbe49`. Their reports are in
+`workarea/cbr2-panel-j1_fgnmq`. CBR.2 is open. A full-panel run
+can reuse the saved four-byte TRNB compiler deck and regenerated BLIBI.
