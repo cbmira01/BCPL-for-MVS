@@ -472,7 +472,8 @@ $(
     return text
 
 
-def write_unit(name: str, historical_section: str, text: str, extra_banner=(), out_dir=OUT) -> None:
+def write_unit(name: str, historical_section: str, text: str, extra_banner=(),
+               out_dir=OUT, *, icint20_trnb=False) -> None:
     text = demote(text)
     text = demote_control_escapes(text, historical_section)
     if historical_section == "LEX":
@@ -480,7 +481,8 @@ def write_unit(name: str, historical_section: str, text: str, extra_banner=(), o
         text = demote_lex_readfloat(text)
     if historical_section == "TRNB":
         text = demote_trnb_abs(text)
-        text = demote_trnb_ocode_host_width(text)
+        if not icint20_trnb:
+            text = demote_trnb_ocode_host_width(text)
 
     banner = [
         f'|| BOOTSTRAP DERIVATIVE OF CAMBRIDGE SECTION "{historical_section}".',
@@ -500,8 +502,12 @@ def write_unit(name: str, historical_section: str, text: str, extra_banner=(), o
     if historical_section == "TRNB":
         banner += [
             '|| Unary ABS implementation spelling demoted for MR10 compatibility.',
-            '|| OCODE WRBYTE advances after two MR10 host bytes per word.',
         ]
+        banner.append(
+            '|| OCODE WRBYTE uses the four-byte ICINT20 word layout.'
+            if icint20_trnb else
+            '|| OCODE WRBYTE advances after two MR10 host bytes per word.'
+        )
     banner += list(extra_banner)
     (out_dir / name).write_text("\n".join(banner) + "\n" + text, encoding="utf-8")
 
@@ -609,7 +615,12 @@ def main() -> None:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--blib-only"]:
         make_blib()
+    elif len(sys.argv) == 3 and sys.argv[1] == "--icint20-trnb":
+        out_dir = Path(sys.argv[2])
+        out_dir.mkdir(parents=True, exist_ok=True)
+        _, trnb = split_container(SOURCE / "trn", "TRNA", "TRNB")
+        write_unit("trnb.bcpl", "TRNB", trnb, out_dir=out_dir, icint20_trnb=True)
     elif not sys.argv[1:]:
         main()
     else:
-        raise SystemExit("usage: make-demoted.py [--blib-only]")
+        raise SystemExit("usage: make-demoted.py [--blib-only | --icint20-trnb DIRECTORY]")

@@ -266,3 +266,16 @@ Reports are in `workarea/cbr2-panel-dg7ou29v`. Both compiler checks
 remain open. Failed compiler probes now print the runtime report
 tail. The missing-member oracle expects SYN's message naming
 MEMLIB(MISSING), since SYN reports compiler error 88 in words.
+
+The reports from jobs 2237 and 2239 reached CG370 and both reported
+error 314 at OCODE address 10 (OP=10882). Job 2238 reported
+`Input MEMLIB(MISSING) not provided for GET` and returned RESULT=8,
+as expected for the missing-member probe.
+
+The resident TRNB derivative advances WRBYTE after two bytes per
+word for ICINT19. CGA reads the resulting OCODE as a contiguous
+byte stream. Generate a private TRNB derivative retaining Cambridge's
+BYTESPERWORD=4 for ICINT20 and rebuild only that unit with MR10. Use
+it in place of the resident TRNB in the private compiler deck.
+The default demotion still generates the ICINT19 derivative.
+The positive compiler runs await MVS verification.
