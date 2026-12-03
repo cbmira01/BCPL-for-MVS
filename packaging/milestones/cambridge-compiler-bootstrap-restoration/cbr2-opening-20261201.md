@@ -221,3 +221,10 @@ RC0. GO RC8, RESULT=3 stopped at the first paired member-open assertion.
 The qualified-name parser now spells the EX templates as one-byte MVC
 instructions, giving EX an explicitly zero encoded length field before
 it inserts count minus one. The same saved deck exercises the correction.
+
+Job 2220 reproduced RESULT=3 after the MVC template correction.
+Job 2221 at `4f3774f9` returned diagnostic RESULT=104 (RDJFCB).
+The parser used EX with register zero, so the instruction length
+was unchanged and the DD name contained only its first character.
+Use nonzero EX registers for both name copies. Target verification
+is pending.

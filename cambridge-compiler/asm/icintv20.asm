@@ -3273,15 +3273,18 @@ MNQUAL   LTR   R3,R3
          BH    MNBAD
          L     R4,MDDBUF
          MVC   0(8,R4),MBLANK
-         LR    R0,R3
-         BCTR  R0,0
-         EX    R0,MNDDCP
+* EX with register zero leaves the instruction byte unchanged.
+         LR    R0,R1
+         LR    R1,R3
+         BCTR  R1,0
+         EX    R1,MNDDCP
+         LR    R1,R0
          LA    R2,2(R3,R2)
          LA    R4,MMEMBER
          MVC   0(8,R4),MBLANK
-         LR    R0,R1
-         BCTR  R0,0
-         EX    R0,MNMCP
+         LR    R3,R1
+         BCTR  R3,0
+         EX    R3,MNMCP
          SR    R3,R3
 MNVALID  IC    R0,0(R3,R2)
          CLM   R0,1,MNSPACE
