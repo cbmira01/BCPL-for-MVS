@@ -304,3 +304,14 @@ The summary does not identify the unresolved symbols. Use the clean-room
 OBJ profile for these native runs. The two saved assembler files in
 `workarea/cbr2-panel-ru9mab5b` can be retested with --native-only.
 Both programs must link and run at RC0 and print A.
+
+At `fc0f8d33`, jobs 2253 and 2254 assembled, linked with BOOT_OBJ,
+and executed the saved CODE with RC0 throughout. Job 2254 printed A,
+completing the standalone candidate compiler check with job 2251.
+Job 2253 missed the nested GET output check. Reports are in
+`workarea/cbr2-panel-5n9zhuun`.
+
+The nested fixture passed the integer 65 to native WRCH. On this target
+the literal 'A' is EBCDIC 193. The revised probe tests OUTER, INNER and
+AFTER individually and emits the character literal 'A' on success or
+'F' on failure. Recompile the fixture to verify nested GET on MVS.
