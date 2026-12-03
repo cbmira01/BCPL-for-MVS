@@ -235,3 +235,13 @@ guard. The fixture now supplies DSORG, RECFM, LRECL and BLKSIZE
 on the consuming MEMLIB DD as well as on the creating SYSUT2 DD.
 This tests the candidate's explicit geometry path. Allocations
 that rely on cataloged data set attributes still need verification.
+
+Job 2224 at `a1f6b056` passed the ICINT20 member probe with the
+explicit PO/FB80 input DD (ASM/LKED RC0, GO RC8, RESULT=42).
+Reports are in `workarea/cbr2-panel-p_lmqdg8`.
+
+The BCPL probe now opens FIRST twice at once. The second handle
+must differ from both existing member handles, start at the first
+byte, and close without disturbing the original FIRST stream's
+pending replay. Rebuild the probe deck to exercise this addition.
+Nested GET and allocations without explicit geometry remain open.
