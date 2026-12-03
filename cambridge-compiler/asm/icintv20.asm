@@ -3299,8 +3299,9 @@ MNVALID  IC    R0,0(R3,R2)
          BR    R14
 MNBAD    L     R0,MMINUS
          BR    R14
-MNDDCP   MVC   0(0,R4),1(R2)
-MNMCP    MVC   0(0,R4),0(R2)
+* EX ORs count minus one into the zero length field of a one-byte MVC.
+MNDDCP   MVC   0(1,R4),1(R2)
+MNMCP    MVC   0(1,R4),0(R2)
          DS    0F
 MQUAL    DC    A(MEMQUAL)
 MDDBUF   DC    A(NAMEBUF)

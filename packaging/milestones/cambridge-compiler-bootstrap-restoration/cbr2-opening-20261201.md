@@ -215,3 +215,9 @@ Each qualified open gets an independent DCB, including repeated
 opens of a member. The existing character and close paths own
 position, replay and cleanup. Larger blocks and nested GET are
 pending. Job 2171's saved membercheck deck is the first target test.
+
+Job 2219 allocated all temporary members and assembled and linked with
+RC0. GO RC8, RESULT=3 stopped at the first paired member-open assertion.
+The qualified-name parser now spells the EX templates as one-byte MVC
+instructions, giving EX an explicitly zero encoded length field before
+it inserts count minus one. The same saved deck exercises the correction.
