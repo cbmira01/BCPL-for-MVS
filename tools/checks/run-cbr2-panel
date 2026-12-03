@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Run the available CBR.2 host-service probes under job-private MVS jobs."""
+"""Run the six remaining CBR.2 verification areas on MVS."""
+import argparse
 import os
 from pathlib import Path
 import re
 import runpy
 import subprocess
+import sys
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
@@ -23,6 +25,18 @@ def probe(name, source, member=False):
         marker = "//SYSUDUMP DD  SYSOUT=*"
         assert deck.count(marker) == 1
         deck = deck.replace(marker, "//MEMLIB   DD  DSN=SYS1.MACLIB,DISP=SHR\n" + marker)
+    return execute(name, deck, {"ASM": 0, "LKED": 0, "GO": 0},
+                   None if member else date_word)
+
+
+def date_word(report, summary):
+    word = re.search(r"^\s*CBR2 TIME DEC R1=([0-9A-F]{8})\s*$", report, re.M)
+    if word:
+        print(word.group().strip())
+    return bool(word)
+
+
+def execute(name, deck, expected, oracle=None):
     jcl = run / f"{name}.jcl"
     jcl.write_text(deck, encoding="ascii")
     offset = ic["submit_job"](jcl, ic["DEFAULT_READER_HOST"], ic["DEFAULT_READER_PORT"])
@@ -30,18 +44,18 @@ def probe(name, source, member=False):
     print(f"{name} JOB {job}", flush=True)
     report = ic["wait_for_job_report"](job, 180, 0.25)
     (run / f"{name}.report").write_text(report)
-    summary = subprocess.run(["tools/mvs/job-summary", "--verbose", str(job)],
-                             capture_output=True, text=True)
+    summary = subprocess.run(
+        ["tools/mvs/job-summary", "--verbose", "--max-rc",
+         str(max(expected.values())), str(job)], capture_output=True, text=True,
+    )
     steps = summary.stdout + summary.stderr
     (run / f"{name}.summary").write_text(steps)
+    actual = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", steps, re.M))
     ok = summary.returncode == 0 and all(
-        re.search(rf"^\s*{step} +{pgm} +RC=0000\s*$", steps, re.M)
-        for step, pgm in (("ASM", "IFOX00"), ("LKED", "IEWL"), ("GO", r"\S+")))
-    if not member:
-        word = re.search(r"^\s*CBR2 TIME DEC R1=([0-9A-F]{8})\s*$", report, re.M)
-        ok = ok and word is not None
-        if word:
-            print(word.group().strip())
+        actual.get(step) == f"{rc:04d}" for step, rc in expected.items()
+    )
+    if oracle is not None:
+        ok = oracle(report, steps) and ok
     print(f"{'PASS' if ok else 'FAIL'} {name} JOB {job}\n{steps.rstrip()}")
     if not ok:
         for line in report.splitlines():
@@ -50,13 +64,193 @@ def probe(name, source, member=False):
     return ok
 
 
+def make_members(deck):
+    members = {
+        "FIRST": ("AB",),
+        "SECOND": ("XY",),
+        "PARENT": ('MANIFEST $( OUTER=20 $)', 'GET "MEMLIB(CHILD)"',
+                   'MANIFEST $( AFTER=15 $)'),
+        "CHILD": ('MANIFEST $( INNER=30 $)',),
+    }
+    cards = []
+    for index, (name, records) in enumerate(members.items()):
+        cards.extend([
+            f"//MEM{index}     EXEC PGM=IEBGENER",
+            "//SYSPRINT DD SYSOUT=*",
+            "//SYSIN    DD DUMMY",
+            f"//SYSUT2   DD DSN=&&MEMLIB({name}),",
+            *([
+                "//            DISP=(NEW,PASS),UNIT=SYSDA,",
+                "//            SPACE=(TRK,(1,1,2)),",
+                "//            DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)"
+            ] if index == 0 else ["//            DISP=(OLD,PASS)"]),
+            "//SYSUT1   DD *",
+            *records,
+            "/*",
+        ])
+    deck = deck.replace("//ASM      EXEC ", "\n".join(cards) + "\n//ASM      EXEC ", 1)
+    marker = "//SYSUDUMP DD "
+    index = deck.rindex(marker)
+    return deck[:index] + "//MEMLIB   DD DSN=&&MEMLIB,DISP=(OLD,DELETE)\n" + deck[index:]
+
+
+def run_command(label, command):
+    process = subprocess.run(command, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, text=True)
+    (run / f"{label}.log").write_text(process.stdout)
+    print(process.stdout.rstrip(), flush=True)
+    return process.returncode == 0
+
+
+fixtures = Path("cambridge-compiler/tests/cbr2")
+interpreter = Path("cambridge-compiler/asm/icintv20.asm")
+library = Path("cambridge-compiler/source/iclib.int")
+
+
+def bcpl(name, result, oracle=None, *, members=False, wrap=False):
+    if not run_command(name + "-build", [
+        "tools/mr10/compile-and-run", "--save-intcode", "--artifact-dir", str(run),
+        "--jcl", str(run / f"{name}-build.jcl"), "mr10-kit-compiler/asm/icintv19.asm",
+        str(fixtures / f"{name}.bcpl"),
+    ]):
+        return False
+    intin, _ = ic["make_intin"](run / f"{name}.intcode", [library])
+    deck = ic["build_deck"](interpreter, intin, "ST\n" if members else None,
+                            name[:8].upper(), "medium")
+    if members:
+        deck = make_members(deck)
+    if wrap:
+        marker = "//SYSUDUMP DD "
+        deck = deck.replace(marker, "//WRAPOUT  DD SYSOUT=*,\n"
+                             "//            DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n"
+                             + marker, 1)
+    completion = ("ICINT20 COMPLETION CLASS=PROGRAM PHASE=EXECUTION "
+                  f"RC=8 RESULT={result} REASON=NONE")
+    return execute(name[:8].upper(), deck, {"ASM": 0, "LKED": 0, "GO": 8},
+                   lambda report, summary: completion in report
+                   and (oracle is None or oracle(report, summary)))
+
+
+def date_output(report, summary):
+    job_date = re.search(r"^(\d{1,2} [A-Z]{3} \d{2})\s", summary, re.M)
+    if not job_date:
+        return False
+    day, month, year = job_date[1].split()
+    expected = f">  {int(day):2d} {month} {year}<"
+    return any(line.strip() == expected for line in report.splitlines())
+
+
+def wrap_output(report, summary):
+    # Proposed FB80 contract. Preserve the exact nonblank record contents.
+    lines = [line.strip() for line in report.splitlines()]
+    records = [line for line in lines if re.fullmatch(r"A+|B+|C", line)]
+    return records == ["A" * 80, "A", "B" * 80, "C"]
+
+
+def regression():
+    passed = True
+    for label, command in (
+        ("icint20", ["tools/checks/run-icint20-panel", "--generated-only"]),
+        ("findparm", ["tools/checks/run-icint20-findparm"]),
+        ("mr10", ["tools/mr10/run-regression-panel"]),
+    ):
+        passed &= run_command(label, command)
+    return passed
+
+
+def compile_candidate(name, source, *, nested=False, missing=False):
+    bootstrap = runpy.run_path("tools/checks/run-icint20-bootstrap-panel")
+    compiler = bootstrap["load_tool"]("cbr2_compile", "tools/bootstrap/compile-mvs")
+    config = compiler.core.load_config()
+    base = compiler.build_deck(config, source, name, redact_password=False)
+    assembly = asm.make_deck(asm.check_source(interpreter), interpreter.stem,
+                             "ICINT20", name, "medium", None)
+    deck = bootstrap["candidate_deck"](base, assembly, "", 384)
+    intin, _ = ic["make_intin"](args.compiler_deck, [args.blibi, library])
+    deck, count = re.subn(r"^//INTIN    DD  DSN=.*$", lambda _: (
+        "//INTIN    DD  DATA,DLM=Z8\n" + intin + "Z8"
+    ), deck, flags=re.M)
+    if count != 1:
+        raise RuntimeError("expected one compiler INTIN DD")
+    if nested:
+        # The compiler deck ends with SVCODE rather than SYSUDUMP.
+        deck = make_members(deck)
+    generated = run / f"{name}.asm"
+
+    def verify(report, summary):
+        if missing:
+            return (re.search(r"(?im)^.*(?:error|fault)\s*[:=]?\s*-?88\b", report)
+                    is not None and "@@BCPL-CODE-BEGIN@@" not in report)
+        completion = ("ICINT20 COMPLETION CLASS=SUCCESS PHASE=EXECUTION "
+                      "RC=0 RESULT=0 REASON=NONE")
+        if completion not in report:
+            return False
+        generated.write_text(compiler.extract_code(report), encoding="latin-1")
+        return True
+
+    steps = {"ASM": 0, "LKED": 0, "GO": 8} if missing else {
+        "ASM": 0, "LKED": 0, "GO": 0, "SVCODE": 0,
+    }
+    return generated if execute(name, deck, steps, verify) else None
+
+
+def native_output(generated, case, number, expected):
+    deck = run / f"{generated.stem}-native.jcl"
+    if not run_command(f"{generated.stem}-native-build", [
+        sys.executable, "tools/checks/prepare-runtime-pds-regression.py",
+        str(generated), str(deck), "--test-number", str(number),
+        "--case-dir", str(case),
+    ]):
+        return False
+    return execute(f"RG{number:03d}R", deck.read_text(encoding="ascii"),
+                   {"ASMAP": 0, "LKED": 0, "GO": 0},
+                   lambda report, summary: [
+                       line.strip() for line in report.splitlines()
+                       if line.strip() == expected
+                   ] == [expected])
+
+
+def nested_get():
+    generated = compile_candidate("CBNEST", fixtures / "nested.bcpl", nested=True)
+    missing = compile_candidate("CBNOMBR", fixtures / "nestmiss.bcpl",
+                                nested=True, missing=True)
+    return bool(generated and native_output(generated, native_case, 3, "A") and missing)
+
+
+def end_to_end():
+    generated = compile_candidate("CBCOMP", native_case / "source.bcpl")
+    expected = (native_case / "expected.txt").read_text().strip()
+    return bool(generated and native_output(generated, native_case, 3, expected))
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--compiler-deck", type=Path, help="private Cambridge compiler INTCODE")
+parser.add_argument("--blibi", type=Path, help="regenerated ICINT20 BLIBI INTCODE")
+args = parser.parse_args()
+if (args.compiler_deck is None) != (args.blibi is None):
+    parser.error("--compiler-deck and --blibi are required together")
+native_case = Path("tests/bootstrap/03-single-character-output")
+
 print(f"Reports: {run}", flush=True)
 passed = True
-for name, source, member in (("CBDATE", "dateword.asm", False),
-                             ("CBMEMBER", "member.asm", True)):
-    try:
-        passed &= probe(name, source, member)
-    except (ValueError, OSError, RuntimeError, TimeoutError) as error:
+for name, check, needs_compiler in (
+    ("1 DATE", lambda: bcpl("datecheck", 29, date_output), False),
+    ("2 WRAPOUTPUT", lambda: bcpl("wrapcheck", 33, wrap_output, wrap=True), False),
+    ("3 PDS member input", lambda: bcpl("membercheck", 42, members=True), False),
+    ("4 Nested GET", nested_get, True),
+    ("5 Candidate compiler", end_to_end, True),
+    ("6 Combined regression", regression, False),
+):
+    print(f"=== {name} ===", flush=True)
+    if needs_compiler and not args.compiler_deck:
+        print(f"BLOCKED {name} (requires --compiler-deck and --blibi)", flush=True)
         passed = False
-        print(f"FAIL {name}: {error}", flush=True)
+        continue
+    try:
+        ok = check()
+    except (ValueError, OSError, RuntimeError, TimeoutError) as error:
+        ok = False
+        print(error, flush=True)
+    print(f"{'PASS' if ok else 'FAIL'} {name}", flush=True)
+    passed &= ok
 raise SystemExit(0 if passed else 1)
