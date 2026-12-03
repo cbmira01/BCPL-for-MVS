@@ -3113,10 +3113,9 @@ DATEFMT  DS    0H
          LR    R3,R1
          SRL   R3,24
          N     R3,DTF15
-         BZ    DTNORM
+         X     R3,DTF1
 DTLEAP   N     R3,DTF3
          B     DTDAY
-DTNORM   LA    R3,1
 DTDAY    LR    R4,R1
          SRL   R4,12
          N     R4,DTF15
@@ -3172,6 +3171,7 @@ DTMONTH  DC    X'1F4A414E',X'1C464542',X'1F4D4152',X'1E415052'
          DC    X'1E534550',X'1F4F4354',X'1E4E4F56',X'1F444543'
 DTF15    DC    F'15'
 DTH10    DC    H'10'
+DTF1     DC    F'1'
 DTF3     DC    F'3'
 DTH100   DC    H'100'
 DTH2     DC    H'2'
