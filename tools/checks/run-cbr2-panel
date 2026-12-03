@@ -106,6 +106,48 @@ interpreter = Path("cambridge-compiler/asm/icintv20.asm")
 library = Path("cambridge-compiler/source/iclib.int")
 
 
+def member_trace_source():
+    """Stop on the first failed open and report its last attempted stage."""
+    source = interpreter.read_text(encoding="ascii")
+    stages = (
+        (101, "counted string conversion", "X28      L     R2,A\n"),
+        (102, "qualified-name parsing", "         L     R5,=A(MNAME)\n"),
+        (103, "allocation", "DYFALLOC C     R8,=F'2'\n"),
+        (104, "RDJFCB", "DYFVERIF LR   R2,R5\n"),
+        (105, "PDS organization", "         TM    98(R4),X'02'\n"),
+        (106, "record format", "         CLI   100(R4),X'90'\n"),
+        (107, "block and record lengths", "         CLC   102(4,R4),=X'00500050'\n"),
+        (108, "OPEN", "DYFLINK  L     R5,DYNLIST\n"),
+        (109, "BLDL", "         BLDL  (2),(3)\n"),
+        (110, "FIND", "         FIND  (2),(3),C\n"),
+    )
+    for code, meaning, anchor in stages:
+        if source.count(anchor) != 1:
+            raise RuntimeError(f"ambiguous member trace anchor for {meaning}")
+        # Put the marker inside the basic block, including on branch entry.
+        if anchor.startswith(" "):
+            replacement = f"         MVI   MDTSTG,{code}\n" + anchor
+        else:
+            label, instruction = anchor.split(maxsplit=1)
+            replacement = f"{label:<8} MVI   MDTSTG,{code}\n         {instruction}"
+        source = source.replace(anchor, replacement, 1)
+        print(f"Member trace RESULT={code}: {meaning}", flush=True)
+    old_return = "X28RET   ST    R0,A\n         B     FETCH\n"
+    if source.count(old_return) != 1:
+        raise RuntimeError("expected a single FINDINPUT opcode return")
+    source = source.replace(old_return, """X28RET   ST    R0,A
+         LTR   R0,R0
+         BNZ   FETCH
+         IC    R0,MDTSTG
+         B     NORMALRT
+MDTSTG   DC    X'00'
+""", 1)
+    variant = run / "member-trace.asm"
+    variant.write_text(source, encoding="ascii")
+    return variant
+
+
+
 def bcpl(name, result, oracle=None, *, members=False, wrap=False):
     saved = {"datecheck": args.date_deck, "wrapcheck": args.wrap_deck,
              "membercheck": args.member_deck}.get(name)
@@ -116,7 +158,8 @@ def bcpl(name, result, oracle=None, *, members=False, wrap=False):
     ]):
         return False
     intin, _ = ic["make_intin"](saved or run / f"{name}.intcode", [library])
-    deck = ic["build_deck"](interpreter, intin, "ST\n" if members else None,
+    assembly = member_trace_source() if members and args.member_trace else interpreter
+    deck = ic["build_deck"](assembly, intin, "ST\n" if members else None,
                             name[:8].upper(), "medium")
     if members:
         deck = make_members(deck)
@@ -275,7 +318,11 @@ parser.add_argument("--member-host-only", action="store_true",
 parser.add_argument("--member-only", action="store_true",
                     help="run only the ICINT20 member stream probe")
 parser.add_argument("--member-deck", type=Path, help="reuse a saved member probe deck")
+parser.add_argument("--member-trace", action="store_true",
+                    help="diagnose the first failed FINDINPUT in a job-private copy")
 args = parser.parse_args()
+if args.member_trace and not args.member_only:
+    parser.error("--member-trace requires --member-only")
 if args.member_only and (args.date_only or args.wrap_only or args.member_host_only):
     parser.error("--member-only cannot be combined with another selection")
 if args.member_host_only and (args.date_only or args.wrap_only):
