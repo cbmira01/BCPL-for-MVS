@@ -1585,6 +1585,21 @@ X35      L     R2,B
          L     R4,A
          ST    R4,C
          B     FETCH
+* Validate the three-word destination before entering the formatter.
+X42      L     R2,A
+         C     R2,PROGWORD
+         BL    EXBYTE
+         L     R3,PROGEND
+         SH    R3,=H'3'
+         CR    R2,R3
+         BH    EXBYTE
+         SLL   R2,2
+         L     R8,=A(DATEFMT)
+         BALR  R14,R8
+         LTR   R0,R0
+         BZ    FETCH
+         XC    A,A
+         B     FETCH
 X36      L     R2,A
          L     R3,B
          BAL   R14,ICGETBY
@@ -2956,90 +2971,6 @@ MSBADFR  DC    AL1(22),C'FRAME CHAIN BAD AT %N',X'15'
 MSGLOBH  DC    AL1(13),C'USED GLOBALS',X'15'
 MSGLOB   DC    AL1(10),C'G!%N = %N',X'15'
 MSEND    DC    AL1(21),C'*** END MAPSTORE ***',X'15'
-* A is an interpreted address of three writable words.
-X42      L     R2,A
-         C     R2,PROGWORD
-         BL    EXBYTE
-         LR    R3,R2
-         LA    R3,2(R3)
-         C     R3,PROGEND
-         BNL   EXBYTE
-         SLL   R2,2
-         ST    R2,DATEPTR
-         TIME  DEC
-         L     R2,DATEPTR
-         MVC   0(12,R2),DATETPL
-         LR    R3,R1
-         SRL   R3,20
-         N     R3,=F'15'
-         LR    R4,R1
-         SRL   R4,16
-         N     R4,=F'15'
-         LA    R5,48(R3)
-         STC   R5,10(R2)
-         LA    R5,48(R4)
-         STC   R5,11(R2)
-         MH    R3,=H'10'
-         AR    R3,R4
-* Only year 00 needs the century digit for the 1900/2000 window.
-         LTR   R3,R3
-         BNZ   DTLEAP
-         LR    R3,R1
-         SRL   R3,24
-         N     R3,=F'15'
-         BZ    DTNORM
-DTLEAP   N     R3,=F'3'
-         B     DTDAY
-DTNORM   LA    R3,1
-DTDAY    LR    R4,R1
-         SRL   R4,12
-         N     R4,=F'15'
-         MH    R4,=H'100'
-         LR    R5,R1
-         SRL   R5,8
-         N     R5,=F'15'
-         MH    R5,=H'10'
-         AR    R4,R5
-         SRL   R1,4
-         N     R1,=F'15'
-         AR    R4,R1
-         LA    R5,DTMONTH
-         LA    R6,1
-DTNEXT   SR    R7,R7
-         IC    R7,0(R5)
-         CH    R6,=H'2'
-         BNE   DTCMP
-         LTR   R3,R3
-         BNZ   DTCMP
-         LA    R7,1(R7)
-DTCMP    CR    R4,R7
-         BNH   DTFOUND
-         SR    R4,R7
-         LA    R5,4(R5)
-         LA    R6,1(R6)
-         CH    R6,=H'12'
-         BNH   DTNEXT
-         XC    A,A
-         B     FETCH
-DTFOUND  MVC   6(3,R2),1(R5)
-         LA    R5,32
-DTTENS   CH    R4,=H'10'
-         BL    DTDIGIT
-         SH    R4,=H'10'
-         LA    R5,1(R5)
-         B     DTTENS
-DTDIGIT  CH    R5,=H'32'
-         BE    DTUNITS
-         LA    R5,15(R5)
-         STC   R5,3(R2)
-DTUNITS  LA    R4,48(R4)
-         STC   R4,4(R2)
-         B     FETCH
-DATEPTR  DS    F
-DATETPL  DC    X'0B2020202020202020202020'
-DTMONTH  DC    X'1F4A414E',X'1C464542',X'1F4D4152',X'1E415052'
-         DC    X'1F4D4159',X'1E4A554E',X'1F4A554C',X'1F415547'
-         DC    X'1E534550',X'1F4F4354',X'1E4E4F56',X'1F444543'
          LTORG
          DS    0F
 CMTABLE  DC    A(CMSUCC),A(0),A(CMPROG),A(CMINT),A(CMHOST)
@@ -3155,4 +3086,96 @@ ETOATAB  DC    F'-1'
          DC    F'89',F'90',F'0',F'0',F'0',F'0',F'0',F'0'
          DC    F'48',F'49',F'50',F'51',F'52',F'53',F'54',F'55'
          DC    F'56',F'57',F'0',F'0',F'0',F'0',F'0',F'0'
+* R8 is the formatter base, R2 is the validated byte address.
+         DS    0F
+DATEFMT  DS    0H
+         USING DATEFMT,R8
+         ST    R14,DATERET
+         ST    R2,DATEPTR
+         TIME  DEC
+         L     R2,DATEPTR
+         MVC   0(12,R2),DATETPL
+         LR    R3,R1
+         SRL   R3,20
+         N     R3,DTF15
+         LR    R4,R1
+         SRL   R4,16
+         N     R4,DTF15
+         LA    R5,48(R3)
+         STC   R5,10(R2)
+         LA    R5,48(R4)
+         STC   R5,11(R2)
+         MH    R3,DTH10
+         AR    R3,R4
+* Only year 00 needs the century digit for the 1900/2000 window.
+         LTR   R3,R3
+         BNZ   DTLEAP
+         LR    R3,R1
+         SRL   R3,24
+         N     R3,DTF15
+         BZ    DTNORM
+DTLEAP   N     R3,DTF3
+         B     DTDAY
+DTNORM   LA    R3,1
+DTDAY    LR    R4,R1
+         SRL   R4,12
+         N     R4,DTF15
+         MH    R4,DTH100
+         LR    R5,R1
+         SRL   R5,8
+         N     R5,DTF15
+         MH    R5,DTH10
+         AR    R4,R5
+         SRL   R1,4
+         N     R1,DTF15
+         AR    R4,R1
+         LA    R5,DTMONTH
+         LA    R6,1
+DTNEXT   SR    R7,R7
+         IC    R7,0(R5)
+         CH    R6,DTH2
+         BNE   DTCMP
+         LTR   R3,R3
+         BNZ   DTCMP
+         LA    R7,1(R7)
+DTCMP    CR    R4,R7
+         BNH   DTFOUND
+         SR    R4,R7
+         LA    R5,4(R5)
+         LA    R6,1(R6)
+         CH    R6,DTH12
+         BNH   DTNEXT
+         LA    R0,1
+         B     DTRET
+DTFOUND  MVC   6(3,R2),1(R5)
+         LA    R5,32
+DTTENS   CH    R4,DTH10
+         BL    DTDIGIT
+         SH    R4,DTH10
+         LA    R5,1(R5)
+         B     DTTENS
+DTDIGIT  CH    R5,DTH32
+         BE    DTUNITS
+         LA    R5,15(R5)
+         STC   R5,3(R2)
+DTUNITS  LA    R4,48(R4)
+         STC   R4,4(R2)
+         SR    R0,R0
+DTRET    L     R14,DATERET
+         BR    R14
+         DS    0F
+DATERET  DS    F
+DATEPTR  DS    F
+DATETPL  DC    X'0B2020202020202020202020'
+DTMONTH  DC    X'1F4A414E',X'1C464542',X'1F4D4152',X'1E415052'
+         DC    X'1F4D4159',X'1E4A554E',X'1F4A554C',X'1F415547'
+         DC    X'1E534550',X'1F4F4354',X'1E4E4F56',X'1F444543'
+DTF15    DC    F'15'
+DTH10    DC    H'10'
+DTF3     DC    F'3'
+DTH100   DC    H'100'
+DTH2     DC    H'2'
+DTH12    DC    H'12'
+DTH32    DC    H'32'
+         DROP  R8
          END   ICINT20

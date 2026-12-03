@@ -108,13 +108,14 @@ library = Path("cambridge-compiler/source/iclib.int")
 
 
 def bcpl(name, result, oracle=None, *, members=False, wrap=False):
-    if not run_command(name + "-build", [
+    saved = args.date_deck if name == "datecheck" else None
+    if saved is None and not run_command(name + "-build", [
         "tools/mr10/compile-and-run", "--save-intcode", "--artifact-dir", str(run),
         "--jcl", str(run / f"{name}-build.jcl"), "mr10-kit-compiler/asm/icintv19.asm",
         str(fixtures / f"{name}.bcpl"),
     ]):
         return False
-    intin, _ = ic["make_intin"](run / f"{name}.intcode", [library])
+    intin, _ = ic["make_intin"](saved or run / f"{name}.intcode", [library])
     deck = ic["build_deck"](interpreter, intin, "ST\n" if members else None,
                             name[:8].upper(), "medium")
     if members:
@@ -227,6 +228,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--compiler-deck", type=Path, help="private Cambridge compiler INTCODE")
 parser.add_argument("--blibi", type=Path, help="regenerated ICINT20 BLIBI INTCODE")
 parser.add_argument("--date-only", action="store_true", help="run only the DATE probe")
+parser.add_argument("--date-deck", type=Path, help="reuse a saved DATE probe deck")
 args = parser.parse_args()
 if (args.compiler_deck is None) != (args.blibi is None):
     parser.error("--compiler-deck and --blibi are required together")
