@@ -296,11 +296,11 @@ def compile_candidate(name, source, *, nested=False, missing=False):
     assembly = asm.make_deck(asm.check_source(interpreter), interpreter.stem,
                              "ICINT20", name, "medium", None)
     deck = bootstrap["candidate_deck"](base, assembly, "", 384)
-    # Candidate FINDPARM gets the option terminator from EXEC PARM.
+    # Match CAMBPARM: end the front-end options and suppress binary SYSGO.
     go = "//GO       EXEC PGM=*.LKED.SYSLMOD,REGION=384K,TIME=(,30),"
     if deck.count(go) != 1:
         raise RuntimeError("expected one private compiler GO step")
-    deck = deck.replace(go, go + "\n//             PARM='/',", 1)
+    deck = deck.replace(go, go + "\n//             PARM='/N/',", 1)
     intin, _ = ic["make_intin"](args.compiler_deck, [args.blibi, library])
     deck, count = re.subn(r"^//INTIN    DD  DSN=.*$", lambda _: (
         "//INTIN    DD  DATA,DLM=Z8\n" + intin + "Z8"

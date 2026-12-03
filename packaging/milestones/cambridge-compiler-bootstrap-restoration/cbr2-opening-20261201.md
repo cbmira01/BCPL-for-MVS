@@ -286,3 +286,12 @@ and linked with RC0, then stopped in ICINT20 with GO RC12 and
 `UNSUPPORTED_INSTRUCTION`. Both bypassed SVCODE. Reports are in
 `workarea/cbr2-panel-l39mjy2z`. The faulting instruction and operand
 are needed to identify the failing call. CBR.2 remains open.
+
+Jobs 2245 and 2247 loaded G!24 (zero) immediately before a call
+with an 80-byte count and branched to address zero. This matches
+CGD WRCARD calling WRITEREC(V,80) for binary SYSGO. Job 2246 passed
+the missing-member check again. Use EXEC PARM '/N/' to match the
+resident bootstrap option record. Second-phase N disables binary
+SYSGO while retaining textual CODE for assembly, linkage and
+execution. Historical WRITEREC is a CBR.3 dependency. The positive
+textual CODE runs await verification.
