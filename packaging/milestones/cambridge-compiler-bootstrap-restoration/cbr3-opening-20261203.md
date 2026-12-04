@@ -101,3 +101,18 @@ WRITEREC overrun is attempted with length 80 on the selected output.
 Each job requires BYTE_ADDRESS for the intended X operand and
 independent verification of the three valid output cards. These
 bounds checks await MVS verification.
+
+Jobs 2305–2308 at `8bec1414` passed the build, FB80 run and both
+bounds cases. READREC and WRITEREC accepted the last legal span and
+reported BYTE_ADDRESS for the next starting word, with D=38 and D=39
+respectively. Both fault jobs preserved the three valid output records
+and EOF. A fresh build and rerun passed again in jobs 2309–2312.
+Reports are in `workarea/cbr3-fb80-p8k19kc9` and
+`workarea/cbr3-fb80-a444dkfz`.
+
+The next probe alternates between two live FB80 inputs and checks
+their independent positions. It also checks WRITEREC recovery after
+selecting an FB81 output. The `--geometry` run adds an FB81 input
+case and requires READREC to report RECORD_READ with operand D=38.
+The independent verifier still requires the same three valid output
+cards and EOF. These stream and geometry checks await MVS verification.

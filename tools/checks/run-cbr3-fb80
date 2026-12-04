@@ -77,12 +77,12 @@ def prepare_interpreter(path):
     path.write_text(source, encoding="ascii")
 
 
-def dd(name, dataset, *, new=False, last=False):
+def dd(name, dataset, *, new=False, last=False, lrecl=80):
     disp = "NEW,PASS" if new else ("OLD,DELETE" if last else "OLD,PASS")
     line = f"//{name:<8} DD DSN=&&{dataset},DISP=({disp}),\n"
     if new:
         line += "//            UNIT=SYSDA,SPACE=(TRK,(1,1)),\n"
-    return line + "//            DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=800)\n"
+    return line + f"//            DCB=(DSORG=PS,RECFM=FB,LRECL={lrecl},BLKSIZE={10*lrecl})\n"
 
 
 def stage(filename, steps, dds, *, tag):
@@ -98,20 +98,23 @@ def stage(filename, steps, dds, *, tag):
 
 
 def build_job(candidate, intin, mode=None):
-    job_name = {"R": "CBR3RSPN", "W": "CBR3WSPN"}.get(mode, JOB)
+    job_name = {"R": "CBR3RSPN", "W": "CBR3WSPN", "G": "CBR3GEO"}.get(mode, JOB)
     go_rc = 12 if mode else 8
     deck = ic["build_deck"](candidate, intin, None, job_name, "medium",
                             parm=mode).removesuffix("//\n")
     head, candidate_steps = deck.split("//ASM      EXEC ", 1)
     prepare = stage("fb80data.asm", ("DATAASM", "DATALINK", "MAKE"),
-                    dd("CARDS", "CARDS", new=True) + dd("EXPECT", "EXPECT", new=True),
+                    dd("CARDS", "CARDS", new=True) + dd("EXPECT", "EXPECT", new=True)
+                    + dd("BADIN", "BADIN", new=True, lrecl=81),
                     tag="DATA")
     run = "//ASM      EXEC " + candidate_steps
     run = replace_once(run, "//GO       EXEC PGM=*.LKED.SYSLMOD,",
                        "//GO       EXEC PGM=*.LKED.SYSLMOD,REGION=384K,")
     run = replace_once(run, "COND=((4,LT,ASM),(4,LT,LKED))",
                        "COND=((4,LT,ASM),(4,LT,LKED),(0,NE,MAKE))")
-    run += dd("CARDS", "CARDS", last=True) + dd("SYSGO", "SYSGO", new=True)
+    run += (dd("CARDS", "CARDS", last=True) + dd("SYSGO", "SYSGO", new=True)
+            + dd("EXPECT", "EXPECT") + dd("BADIN", "BADIN", last=True, lrecl=81)
+            + dd("BADOUT", "BADOUT", new=True, lrecl=81))
     verify = stage("fb80verify.asm", ("CHKASM", "CHKLINK", "VERIFY"),
                    dd("SYSGO", "SYSGO", last=True) + dd("EXPECT", "EXPECT", last=True),
                    tag="CHK")
@@ -144,12 +147,18 @@ def report_job(label, job, out, *, expected=None, pipeline_ok=True, mode=None):
         markers = {
             "WRITEREC INVALID FB80 LENGTH DD=SYSGO": 6,
             "WRITEREC UNUSABLE FB80 SELECTION DD=": 1,
+            "WRITEREC UNUSABLE FB80 SELECTION DD=BADOUT": 1,
             "WRITEREC PENDING TEXT RECORD   DD=SYSGO": 1,
             "CBR3 PASS ALL THREE FB80 RECORDS AND EOF": 1,
         }
         if mode:
-            markers["ICINT20 COMPLETION CLASS=INTERPRETER PHASE=EXECUTION RC=12 RESULT=NONE REASON=BYTE_ADDRESS"] = 1
-            operand = {"R": 38, "W": 39}[mode]
+            reason = "RECORD_READ" if mode == "G" else "BYTE_ADDRESS"
+            completion = ("ICINT20 COMPLETION CLASS=INTERPRETER PHASE=EXECUTION "
+                          f"RC=12 RESULT=NONE REASON={reason}")
+            markers[completion] = 1
+            if mode == "G":
+                markers["READREC UNUSABLE FB80 SELECTION DD=BADIN"] = 1
+            operand = 39 if mode == "W" else 38
             fault = next((line for line in lines if line.startswith(f"D={operand} P=")), None)
             if fault:
                 print(fault)
@@ -196,6 +205,7 @@ def main():
     parser.add_argument("--blibi", type=Path, default=BLIBI)
     parser.add_argument("--probe-deck", type=Path, help="reuse output from an earlier build")
     parser.add_argument("--bounds", action="store_true", help="also test each opcode at the allocation limit")
+    parser.add_argument("--geometry", action="store_true", help="also test rejection of FB81 input")
     parser.add_argument("--prepare-only", action="store_true", help="generate JCL without submitting")
     args = parser.parse_args()
     if args.prepare_only and args.probe_deck is None:
@@ -218,7 +228,12 @@ def main():
         intin, _ = ic["make_intin"](program, [args.blibi, iclib])
         audit("candidate INTIN", intin, log, candidate=True)
         passed = True
-        for mode in (None, "R", "W") if args.bounds else (None,):
+        modes = [None]
+        if args.bounds:
+            modes.extend(("R", "W"))
+        if args.geometry:
+            modes.append("G")
+        for mode in modes:
             job_name, deck = build_job(candidate, intin, mode)
             path = out / f"{job_name}.jcl"
             path.write_text(deck, encoding="ascii")
@@ -231,7 +246,8 @@ def main():
             steps = dict.fromkeys(("DATAASM", "DATALINK", "MAKE", "ASM", "LKED",
                                    "CHKASM", "CHKLINK", "VERIFY"), 0)
             steps["GO"] = 12 if mode else 8
-            label = {None: "FB80", "R": "READREC span", "W": "WRITEREC span"}[mode]
+            label = {None: "FB80", "R": "READREC span", "W": "WRITEREC span",
+                     "G": "FB81 input"}[mode]
             passed &= report_job(label, job, out, expected=steps, mode=mode)
         return 0 if passed else 1
     except (OSError, ValueError, RuntimeError, TimeoutError) as exc:
