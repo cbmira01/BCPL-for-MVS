@@ -341,3 +341,29 @@ halfword. The L instruction needs DTTEST aligned on a fullword.
 The generator now inserts DS 0F before DTTEST in each private copy.
 Reports are in `workarea/cbr2-panel-06vd6oc8`. Verification of the
 corrected boundary jobs is pending.
+
+## Verification result for owner acceptance
+
+At `c264e342`, live DATE job 2293 and boundary jobs 2294–2299 all
+passed. Each had zero flagged assembler statements, ASM and LKED RC0,
+and the expected GO RC8 with interpreted result 29. The six injected
+TIME words produced their expected date strings. Morkies saved the reports
+in `workarea/cbr2-panel-acbgyh9q`.
+
+Together with checks 2–6 in `workarea/cbr2-panel-06vd6oc8`, the rerun
+completes verification of all six panel checks. The only executable
+change between those runs was fullword alignment in the DATE test
+generator. The original consolidated run retains its DATE failure.
+
+The job-private compiler used candidate ICLIB, regenerated BLIBI and
+the four-byte TRNB. It exercised the restored host services without
+loading BOOTHOST. The preserved resident bootstrap still uses its own
+BOOTHOST shims. CBR.8 owns checking the final compiler image for
+residual shims before acceptance. PDS input evidence covers the
+explicit PO/FB80 allocation used in the probes. Compiler evidence
+covers textual CODE through native execution. CBR.3 owns historical
+record I/O and the X38/X39 allocation gate. Binary object output and
+its DATE header remain outside this panel's evidence.
+
+CBR.2 is ready for owner acceptance of this scope. Formal closure and
+opening the next march require owner direction under the governing milestone.
