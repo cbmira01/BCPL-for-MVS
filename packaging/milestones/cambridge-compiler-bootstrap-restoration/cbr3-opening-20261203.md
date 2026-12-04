@@ -1,6 +1,6 @@
 # CBR.3 — Historical Record I/O
 
-**OPEN by owner direction, 3 December 2026 EST.** GitHub main and the checked-out revision both identify the CBR.2 formal closure at `8508c3accf346518be8a7ee653107db23b41bb92`. This opens the interpreted march. On 4 December 2026 EST the owner approved the FB80 contract and provisional instructions subject to the saved-deck audit. Allocation remains conditional on that audit.
+**OPEN by owner direction, 3 December 2026 EST.** GitHub main and the checked-out revision both identify the CBR.2 formal closure at `8508c3accf346518be8a7ee653107db23b41bb92`. This opens the interpreted march. On 4 December 2026 EST the owner approved the FB80 contract and provisional instructions subject to the saved-deck audit. The recorded audit satisfied that condition before job 2302.
 
 ## Authority and caller evidence
 
@@ -41,7 +41,7 @@ Proposed ICLIB bodies are `23 LIP2 X38 X4 G23L23` and `24 LIP3 LIP2 X39 X4 G24L2
 
 The proposed [BCPL probe](../../../cambridge-compiler/tests/cbr3/fb80.bcpl) reads an independently written TXT-shaped record and a byte ramp. It checks both counts and all 160 bytes, with guards immediately around the 20-word vector. It calls READREC twice at EOF and checks the destination. The output sequence is a raw TXT card, WRITEF's textual NAME TEST(R) card, then a raw ramp using −80. The [assembler fixture](../../../cambridge-compiler/tests/cbr3/fb80data.asm) writes the input and a separate expected file. The NAME oracle uses an assembler CL80 constant, including column one and EBCDIC blank padding. Use a separate MVS reader to compare all 80 columns of each output record with EXPECT, in order, and check EOF on both files. Report the record and first differing byte or unexpected EOF. Use blocked FB80 temporary datasets for CARDS, EXPECT and SYSGO.
 
-Before acceptance add focused jobs for invalid lengths (0, ±79, ±81 and minimum signed word), last legal and one-word-over spans, wrong selection/geometry, recovery, stream switching, and ordinary character I/O. Check the accepted CBR.2 textual CODE route. Keep ICINT20 assembly/load, ICLIB, regenerated BLIBI, program decks and test data job-private. Preserve ICINT19, canonical MR10 libraries and resident BOOT_INTCODE(CAMBCOMP). Use the existing submit/wait/report tooling and deliver a single Morkies invocation with per-job JES number, PASS/FAIL and failure diagnostics when the candidate is ready. Use `tools/checks/run-cbr3-fb80` on Morkies. The default inputs are the accepted CBR.2 panel JCL and the saved BLIBI from job 2130. The runner builds real BCPL, then submits the FB80 job with independent writer and verifier steps. It saves the exact JCL, printer reports and step summaries under `workarea/cbr3-fb80-*`. MVS verification is pending.
+Before acceptance add focused jobs for invalid lengths (0, ±79, ±81 and minimum signed word), last legal and one-word-over spans, wrong selection/geometry, recovery, stream switching, and ordinary character I/O. Check the accepted CBR.2 textual CODE route. Keep ICINT20 assembly/load, ICLIB, regenerated BLIBI, program decks and test data job-private. Preserve ICINT19, canonical MR10 libraries and resident BOOT_INTCODE(CAMBCOMP). Use the existing submit/wait/report tooling and deliver a single Morkies invocation with per-job JES number, PASS/FAIL and failure diagnostics when the candidate is ready. Use `tools/checks/run-cbr3-fb80` on Morkies. The default inputs are the accepted CBR.2 panel JCL and the saved BLIBI from job 2130. The runner builds real BCPL, then submits the FB80 job with independent writer and verifier steps. It saves the exact JCL, printer reports and step summaries under `workarea/cbr3-fb80-*`. See the initial MVS result below.
 
 ## Decisions after the first FB80 run
 
@@ -66,3 +66,20 @@ MVS job 2301 in `workarea/cbr3-fb80-avzel5vf` failed JCL conversion
 before any step executed. The generated JCL used overlength temporary
 data set names for the verifier. The runner now shortens and checks the
 names and prints JES converter diagnostics from the saved report.
+
+
+## FB80 job 2302
+
+Job 2302 at `f83684fe` passed. The fixture writer, IFOX, IEWL and
+independent verifier returned RC0. GO returned the expected RC8 with
+interpreted result 23. The invalid 81-byte write emitted its diagnostic,
+and the verifier confirmed all 240 output bytes and EOF. Evidence is in
+`workarea/cbr3-fb80-37ciipl6`. The X-class registry records the private
+allocation.
+
+The next probe rebuilds from BCPL and checks diagnostics for lengths
+0, ±79, ±81 and the minimum signed word, plus recovery after a missing
+output selection and a raw write during a pending NAME card. It also
+reads an independently generated textual card after two raw input
+records. The independent output oracle still expects the same three
+cards. These checks await MVS verification.

@@ -86,20 +86,23 @@ The operand ordering follows actual ICLIB: `LIP3 LIP2` sets B from the second BC
 - X32/X35 are control-transfer mechanisms; their allocation does not imply that all stack, coroutine, bounds or exceptional behavior has been verified.
 - X0 and every number greater than 37 fall through OP7 to INTERROR in ICINT19, which records diagnostics and exits interpreted execution with −1. This is not a claim of a nonzero JES step RC.
 
-## 4. Unallocated instructions and CBR.3 candidates
+## 4. Project instructions and unallocated numbers
 
-| Number | Status | Proposed use / qualification |
+| Number | Status | Use / qualification |
 | --- | --- | --- |
 | X0 | Unsupported in ICINT19; no assignment | Do not allocate casually or treat as a no-op |
-| X38 | Unassigned; provisional candidate only | Historical READREC (GLOBAL 23), subject to interface and allocation approval |
-| X39 | Unassigned; provisional candidate only | Historical WRITEREC (GLOBAL 24), subject to interface and allocation approval |
+| X38 | Allocated to the CBR.3 ICINT20 candidate | Historical READREC (GLOBAL 23), verified for FB80 in job 2302 |
+| X39 | Allocated to the CBR.3 ICINT20 candidate | Historical WRITEREC (GLOBAL 24), verified for FB80 in job 2302 |
 | X40 | Assigned by owner to ICINT20 ordinary DD UNRDCH | See CBR.2 allocation below |
 | X41 | Assigned to ICINT20 ordinary DD SKIPREC | See allocation below |
 | X42 | ICINT20 DATE formatting | See entry below |
 | X43 | ICINT20 WRAPOUTPUT candidate | See entry below |
 | X44 and above | Unassigned in inspected dispatchers | No advance reservation or blanket availability guarantee |
 
-No instruction is allocated by this table. The order X38 READREC / X39 WRITEREC is a proposal, not an approved ABI. The owner approved the provisional architecture and operand/wrapper proposal in [CBR.0 record-I/O architecture](../milestones/cambridge-compiler-bootstrap-restoration/cbr0-record-io-architecture-20261128.md), without allocating either number. That proposal uses A=vector for X38 (A=result), A=vector and B=byte count for X39 (no BCPL result). Exact exceptional behavior and the formal allocation gate remain unresolved. CBR.3 must reconcile historical contracts, actual compiler callers, stream state, logical-record length, EOF and errors before approval. The historical CGD WRCARD calls `WRITEREC(V,80)` for the object-deck output stream; that establishes a real caller, not a complete READREC/WRITEREC specification. Preserve historical BCPL globals 23 and 24 independently of opcode selection. These services are not aliases for the optional BCPLQSAM dispatcher and must not require its registration.
+The CBR.3 entries preserve historical globals 23 and 24. X38 takes the
+vector address in A and returns the record length or EOF in A. X39
+takes the vector address in A and the signed byte count in B. See the
+approved FB80 contract and evidence below.
 
 ## 5. Allocation and implementation control — approved governing rules
 
@@ -118,7 +121,7 @@ Read-only inspection at the review baseline:
 - ICINT19 OP7: all 37 entries confirmed, with corresponding handler inspection; no dispatch above X37.
 - Retained assembler variants `icintv12.asm` through `icintv19.asm` and `icintv14-trace.asm`: direct `BE Xn` dispatch scan found X1–X37 in each, with no higher direct branch target. This is a dispatch-shape scan, not a semantic audit of all historical variants.
 - Canonical `iclib.int` and experimental `iclib-co0-candidate.int`: inspected in full; no new instruction allocation.
-- `syni.int`, `trni.int`, `cgi.int` and `blibi.int`: scan for whitespace-delimited direct Xn tokens found none greater than 37. Compact/modified forms, all archive fragments, all application decks and computed operation values were not exhaustively scanned. The subsequent [CBR.0 lexical audit](../milestones/cambridge-compiler-bootstrap-restoration/cbr0-global-and-word-representation-audit-20261129.md) scanned the tracked tree at its recorded revision, including continuation joining for recognized decks. X38 is used intentionally as an unsupported instruction in the ICINT13 MAPSTORE negative probe and its JCL copy; preserve that version-specific test and its tooling. No competing operational X38/X39 assignment was identified in the inspected scope. X38 and X39 remain provisional pending CBR.3 detailed ABI approval and generated-deck/effective-dispatch review. Preserve unsupported-instruction verification for ICINT20 using an actually unassigned opcode at the time of verification. No claim of complete semantic vacancy.
+- `syni.int`, `trni.int`, `cgi.int` and `blibi.int`: scan for whitespace-delimited direct Xn tokens found none greater than 37. Compact/modified forms, all archive fragments, all application decks and computed operation values were not exhaustively scanned. The subsequent [CBR.0 lexical audit](../milestones/cambridge-compiler-bootstrap-restoration/cbr0-global-and-word-representation-audit-20261129.md) scanned the tracked tree at its recorded revision, including continuation joining for recognized decks. X38 is used intentionally as an unsupported instruction in the ICINT13 MAPSTORE negative probe and its JCL copy; preserve that version-specific test and its tooling. No competing operational X38/X39 assignment was identified in the inspected scope. The CBR.3 FB80 entry below records the subsequent ABI approval and generated-deck/effective-dispatch review. Preserve unsupported-instruction verification for ICINT20 using an actually unassigned opcode at the time of verification. No claim of complete semantic vacancy.
 - No MVS job, compiler invocation, assembly, link-edit, live regression or installation was performed for this registry. Existing acceptance evidence is preserved at its original scope. No code, global allocation, interpreter implementation or march status is changed.
 
 ## CBR.2 allocation, 2 December 2026
@@ -203,13 +206,14 @@ its own token handling. This candidate policy awaits MVS verification
 and historical reconciliation.
 
 
-## CBR.3 private FB80 candidate
+## CBR.3 private FB80 allocation
 
 On 4 December 2026 EST the owner approved the FB80 operand, result,
 bounds and error contracts in the [CBR.3 opening record](../milestones/cambridge-compiler-bootstrap-restoration/cbr3-opening-20261203.md)
 and the provisional numbers subject to the remaining deck audit.
-The job runner audits the saved CBR.2 compiler inputs and the composed
-candidate payload before submission. X38/X39 remain provisional in the
-registry until that evidence is available. The default ICINT20 dispatch
-continues to reject both. The ICINT13 MAPSTORE negative test retains
-its version-specific X38 diagnostic expectation.
+The three saved CBR.2 compiler inputs, BLIBI and the Cambridge ICLIB
+showed no competing assignments. The composed candidate payload
+contained exactly the two intended wrappers. Job 2302 at `f83684fe`
+verified FB80 through the private dispatch. The allocation applies to
+that candidate. The default ICINT20 dispatcher and ICINT13 MAPSTORE
+negative test retain their existing behavior.

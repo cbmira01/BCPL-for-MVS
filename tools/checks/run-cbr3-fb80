@@ -135,16 +135,24 @@ def report_job(label, job, out, *, expected=None, pipeline_ok=True):
     ok = result.returncode == 0 and pipeline_ok
     if expected is not None:
         ok &= actual == {step: f"{rc:04d}" for step, rc in expected.items()}
-        for marker in (
-            "WRITEREC INVALID FB80 LENGTH DD=SYSGO",
-            "ICINT20 COMPLETION CLASS=PROGRAM PHASE=EXECUTION RC=8 RESULT=23 REASON=NONE",
-            "CBR3 PASS ALL THREE FB80 RECORDS AND EOF",
-        ):
-            ok &= any(line.strip().startswith(marker) for line in report.splitlines())
-        for line in report.splitlines():
-            if re.search(r"\bIEFC\d{3}|\bIFO\d{3}|\bIEW\d{3,4}|ICINT20 COMPLETION|"
-                         r"WRITEREC |READREC |CBR3 (?:PASS|FAIL)", line):
-                print(line.strip())
+        lines = [line.strip() for line in report.splitlines()]
+        markers = {
+            "WRITEREC INVALID FB80 LENGTH DD=SYSGO": 6,
+            "WRITEREC UNUSABLE FB80 SELECTION DD=": 1,
+            "WRITEREC PENDING TEXT RECORD   DD=SYSGO": 1,
+            "ICINT20 COMPLETION CLASS=PROGRAM PHASE=EXECUTION RC=8 RESULT=23 REASON=NONE": 1,
+            "CBR3 PASS ALL THREE FB80 RECORDS AND EOF": 1,
+        }
+        for marker, wanted in markers.items():
+            found = lines.count(marker)
+            if found != wanted:
+                print(f"Expected {wanted}, found {found}: {marker}")
+                ok = False
+        for line in lines:
+            if (line.startswith(("ICINT20 COMPLETION", "READREC ", "WRITEREC ",
+                                 "CBR3 PASS", "CBR3 FAIL"))
+                or re.search(r"\bIEFC\d{3}|\bIFO\d{3}|\bIEW\d{3,4}", line)):
+                print(line)
     print(f"{'PASS' if ok else 'FAIL'} {label} JOB {job}", flush=True)
     return ok
 
