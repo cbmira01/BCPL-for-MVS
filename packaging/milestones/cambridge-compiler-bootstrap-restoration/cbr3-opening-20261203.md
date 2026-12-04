@@ -46,3 +46,15 @@ Before acceptance add focused jobs for invalid lengths (0, ±79, ±81 and minimu
 ## Decisions after the first FB80 run
 
 Resolve V/VB payload length and RDW ownership, zero payload, tail bytes of partial words, maximum safe buffer size, windows and four-byte rounding, and the apparent −1 ambiguity for a one-byte partial segment. Determine whether rounding excludes that case. For VS/VBS distinguish QSAM spanned-record reconstruction from SETWINDOW slicing and WRITESEG accumulation. Define short fixed writes, padding, partial line interoperation, replay/newline state, trimming, carriage controls, RDW validation and recovery after a segment error before extending the ABI's supported cases. CBR.4 owns native counterparts and CBR.5 owns actual compiler object decks, link-edit and execution.
+
+## First Morkies run
+
+At `60ba19ec` the three accepted CBR.2 compiler INTIN payloads had
+identical SHA256 `a20bb154f7a685e63eac69265f61e6c207249f7066044565348be2051e94979d`.
+The regenerated BLIBI had SHA256
+`dd9a7d95475840ba8a15bc4aa8a37ac0727b29827bf0725535764b74995c15c9`.
+Both scans and the Cambridge ICLIB scan found zero opcode or global
+binding collisions. MR10 job 2300 saved `fb80.intcode` in
+`workarea/cbr3-fb80-qnrytttz`. The runner passed the parsed job number
+as text to the printer report formatter and stopped before submitting
+the FB80 job. Reuse the saved deck with `--probe-deck`.

@@ -154,8 +154,10 @@ def compile_probe(out):
     (out / "build.log").write_text(transcript)
     print(transcript.rstrip(), flush=True)
     match = re.search(r"^JOB (\d+)$", transcript, re.M)
-    if match and report_job("build", match[1], out, pipeline_ok=result.returncode == 0):
-        return out / "fb80.intcode"
+    if match:
+        job = int(match[1])
+        if report_job("build", job, out, pipeline_ok=result.returncode == 0):
+            return out / "fb80.intcode"
     raise ValueError("FB80 BCPL compilation failed")
 
 
