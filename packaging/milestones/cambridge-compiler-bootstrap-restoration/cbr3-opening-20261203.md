@@ -58,3 +58,11 @@ binding collisions. MR10 job 2300 saved `fb80.intcode` in
 `workarea/cbr3-fb80-qnrytttz`. The runner passed the parsed job number
 as text to the printer report formatter and stopped before submitting
 the FB80 job. Reuse the saved deck with `--probe-deck`.
+
+The composed candidate INTIN passed its audit at `f9cfa59f` with SHA256
+`18db34d8d64041565d090f0b32171318b6ca671ad4eecafff0bbff86f65bdfa9`.
+The only matches were the intended READREC and WRITEREC wrappers.
+MVS job 2301 in `workarea/cbr3-fb80-avzel5vf` failed JCL conversion
+before any step executed. The generated JCL used overlength temporary
+data set names for the verifier. The runner now shortens and checks the
+names and prints JES converter diagnostics from the saved report.

@@ -85,7 +85,7 @@ def dd(name, dataset, *, new=False, last=False):
     return line + "//            DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=800)\n"
 
 
-def stage(filename, steps, dds):
+def stage(filename, steps, dds, *, tag):
     path = FIXTURES / filename
     source = asm.check_source(path)
     deck = asm.make_deck(source, path.stem, asm.source_entry(source), JOB, "light", None)
@@ -94,7 +94,6 @@ def stage(filename, steps, dds):
     for original, replacement in zip(("ASM", "LKED", "GO"), steps):
         deck = re.sub(rf"(?<=//){original}(?= +EXEC)", replacement.ljust(8), deck, count=1)
         deck = re.sub(rf"(?<=[,.]){original}(?=[).])", replacement, deck)
-    tag = steps[-1]
     return deck.replace("&&OBJSET", f"&&{tag}OBJ").replace("&&GOSET", f"&&{tag}LOAD") + dds
 
 
@@ -102,17 +101,23 @@ def build_job(candidate, intin):
     deck = ic["build_deck"](candidate, intin, None, JOB, "medium").removesuffix("//\n")
     head, candidate_steps = deck.split("//ASM      EXEC ", 1)
     prepare = stage("fb80data.asm", ("DATAASM", "DATALINK", "MAKE"),
-                    dd("CARDS", "CARDS", new=True) + dd("EXPECT", "EXPECT", new=True))
+                    dd("CARDS", "CARDS", new=True) + dd("EXPECT", "EXPECT", new=True),
+                    tag="DATA")
     run = "//ASM      EXEC " + candidate_steps
     run = replace_once(run, "PGM=*.LKED.SYSLMOD,", "PGM=*.LKED.SYSLMOD,REGION=384K,")
     run = replace_once(run, "COND=((4,LT,ASM),(4,LT,LKED))",
                        "COND=((4,LT,ASM),(4,LT,LKED),(0,NE,MAKE))")
     run += dd("CARDS", "CARDS", last=True) + dd("SYSGO", "SYSGO", new=True)
     verify = stage("fb80verify.asm", ("CHKASM", "CHKLINK", "VERIFY"),
-                   dd("SYSGO", "SYSGO", last=True) + dd("EXPECT", "EXPECT", last=True))
+                   dd("SYSGO", "SYSGO", last=True) + dd("EXPECT", "EXPECT", last=True),
+                   tag="CHK")
     verify = replace_once(verify, "COND=((4,LT,CHKASM),(4,LT,CHKLINK))",
                           "COND=((4,LT,CHKASM),(4,LT,CHKLINK),(8,NE,GO))")
-    return head + prepare + run + verify + "//\n"
+    job = head + prepare + run + verify + "//\n"
+    for name in re.findall(r"^//[^\n]*\bDSN=&&([A-Z0-9]+)", job, re.M):
+        if len(name) > 8:
+            raise ValueError(f"temporary data set name exceeds eight characters: &&{name}")
+    return job
 
 
 def report_job(label, job, out, *, expected=None, pipeline_ok=True):
@@ -137,7 +142,7 @@ def report_job(label, job, out, *, expected=None, pipeline_ok=True):
         ):
             ok &= any(line.strip().startswith(marker) for line in report.splitlines())
         for line in report.splitlines():
-            if re.search(r"\bIFO\d{3}|\bIEW\d{3,4}|ICINT20 COMPLETION|"
+            if re.search(r"\bIEFC\d{3}|\bIFO\d{3}|\bIEW\d{3,4}|ICINT20 COMPLETION|"
                          r"WRITEREC |READREC |CBR3 (?:PASS|FAIL)", line):
                 print(line.strip())
     print(f"{'PASS' if ok else 'FAIL'} {label} JOB {job}", flush=True)
