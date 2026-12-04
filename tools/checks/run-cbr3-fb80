@@ -11,6 +11,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = Path("cambridge-compiler/tests/cbr3")
+Q3_FIXTURES = Path("system-extensions/bcplqsam")
 INTERPRETER = Path("cambridge-compiler/asm/icintv20.asm")
 ICLIB = Path("cambridge-compiler/source/iclib.int")
 BASELINE = Path("workarea/cbr2-panel-06vd6oc8")
@@ -85,8 +86,7 @@ def dd(name, dataset, *, new=False, last=False, lrecl=80):
     return line + f"//            DCB=(DSORG=PS,RECFM=FB,LRECL={lrecl},BLKSIZE={10*lrecl})\n"
 
 
-def stage(filename, steps, dds, *, tag):
-    path = FIXTURES / filename
+def stage(path, steps, dds, *, tag):
     source = asm.check_source(path)
     deck = asm.make_deck(source, path.stem, asm.source_entry(source), JOB, "light", None)
     deck = deck[deck.index("//ASM      EXEC "):].removesuffix("//\n")
@@ -103,7 +103,7 @@ def build_job(candidate, intin, mode=None):
     deck = ic["build_deck"](candidate, intin, None, job_name, "medium",
                             parm=mode).removesuffix("//\n")
     head, candidate_steps = deck.split("//ASM      EXEC ", 1)
-    prepare = stage("fb80data.asm", ("DATAASM", "DATALINK", "MAKE"),
+    prepare = stage(FIXTURES / "fb80data.asm", ("DATAASM", "DATALINK", "MAKE"),
                     dd("CARDS", "CARDS", new=True) + dd("EXPECT", "EXPECT", new=True)
                     + dd("BADIN", "BADIN", new=True, lrecl=81),
                     tag="DATA")
@@ -115,7 +115,7 @@ def build_job(candidate, intin, mode=None):
     run += (dd("CARDS", "CARDS", last=True) + dd("SYSGO", "SYSGO", new=True)
             + dd("EXPECT", "EXPECT") + dd("BADIN", "BADIN", last=True, lrecl=81)
             + dd("BADOUT", "BADOUT", new=True, lrecl=81))
-    verify = stage("fb80verify.asm", ("CHKASM", "CHKLINK", "VERIFY"),
+    verify = stage(FIXTURES / "fb80verify.asm", ("CHKASM", "CHKLINK", "VERIFY"),
                    dd("SYSGO", "SYSGO", last=True) + dd("EXPECT", "EXPECT", last=True),
                    tag="CHK")
     verify = replace_once(verify, "COND=((4,LT,CHKASM),(4,LT,CHKLINK))",
@@ -127,7 +127,35 @@ def build_job(candidate, intin, mode=None):
     return job_name, job
 
 
-def report_job(label, job, out, *, expected=None, pipeline_ok=True, mode=None):
+def build_vvb_fixture_job(fmt):
+    job_name = f"CBR3{fmt}RDW"
+    block_size = {"V": 1028, "VB": 2052}[fmt]
+    head = (f"//{job_name:<8} JOB (BCPL),'CBR3 QSAM FIXTURE',CLASS=A,MSGCLASS=A,\n"
+            "//             MSGLEVEL=(1,1)\n")
+    dcb = f"//            DCB=(DSORG=PS,RECFM={fmt},LRECL=1024,BLKSIZE={block_size})\n"
+    make = stage(Q3_FIXTURES / "q3-limit-writer.asm",
+                 ("DATAASM", "DATALINK", "MAKE"),
+                 "//QVDATA   DD DSN=&&VDATA,DISP=(NEW,PASS),\n"
+                 "//            UNIT=SYSDA,SPACE=(TRK,(1,1)),\n" + dcb,
+                 tag="DATA")
+    verify = stage(Q3_FIXTURES / "q3-limit-verify.asm",
+                   ("CHKASM", "CHKLINK", "VERIFY"),
+                   "//QVDATA   DD DSN=&&VDATA,DISP=(OLD,DELETE),\n" + dcb
+                   + "//QOUT    DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n",
+                   tag="CHK")
+    verify = replace_once(verify, "COND=((4,LT,CHKASM),(4,LT,CHKLINK))",
+                          "COND=((4,LT,CHKASM),(4,LT,CHKLINK),(0,NE,MAKE))")
+    return job_name, head + make + verify + "//\n"
+
+
+def submit(path, job_name):
+    offset = ic["submit_job"](path, ic["DEFAULT_READER_HOST"], ic["DEFAULT_READER_PORT"])
+    job = ic["wait_for_new_job"](job_name, offset, 120, 0.25)
+    print(f"{job_name} JOB {job}", flush=True)
+    return job
+
+
+def report_job(label, job, out, *, expected=None, pipeline_ok=True, mode=None, markers=None):
     report = ic["wait_for_job_report"](job, 180, 0.25)
     artifact = label.replace(" ", "-")
     (out / f"{artifact}.report").write_text(report)
@@ -144,36 +172,37 @@ def report_job(label, job, out, *, expected=None, pipeline_ok=True, mode=None):
     if expected is not None:
         ok &= actual == {step: f"{rc:04d}" for step, rc in expected.items()}
         lines = [line.strip() for line in report.splitlines()]
-        markers = {
-            "WRITEREC INVALID FB80 LENGTH DD=SYSGO": 6,
-            "WRITEREC UNUSABLE FB80 SELECTION DD=": 1,
-            "WRITEREC UNUSABLE FB80 SELECTION DD=BADOUT": 1,
-            "WRITEREC PENDING TEXT RECORD   DD=SYSGO": 1,
-            "CBR3 PASS ALL THREE FB80 RECORDS AND EOF": 1,
-        }
-        if mode:
-            reason = "RECORD_READ" if mode == "G" else "BYTE_ADDRESS"
-            completion = ("ICINT20 COMPLETION CLASS=INTERPRETER PHASE=EXECUTION "
-                          f"RC=12 RESULT=NONE REASON={reason}")
-            markers[completion] = 1
-            if mode == "G":
-                markers["READREC UNUSABLE FB80 SELECTION DD=BADIN"] = 1
-            operand = 39 if mode == "W" else 38
-            fault = next((line for line in lines if line.startswith(f"D={operand} P=")), None)
-            if fault:
-                print(fault)
+        if markers is None:
+            markers = {
+                "WRITEREC INVALID FB80 LENGTH DD=SYSGO": 6,
+                "WRITEREC UNUSABLE FB80 SELECTION DD=": 1,
+                "WRITEREC UNUSABLE FB80 SELECTION DD=BADOUT": 1,
+                "WRITEREC PENDING TEXT RECORD   DD=SYSGO": 1,
+                "CBR3 PASS ALL THREE FB80 RECORDS AND EOF": 1,
+            }
+            if mode:
+                reason = "RECORD_READ" if mode == "G" else "BYTE_ADDRESS"
+                completion = ("ICINT20 COMPLETION CLASS=INTERPRETER PHASE=EXECUTION "
+                              f"RC=12 RESULT=NONE REASON={reason}")
+                markers[completion] = 1
+                if mode == "G":
+                    markers["READREC UNUSABLE FB80 SELECTION DD=BADIN"] = 1
+                operand = 39 if mode == "W" else 38
+                fault = next((line for line in lines if line.startswith(f"D={operand} P=")), None)
+                if fault:
+                    print(fault)
+                else:
+                    print(f"Expected MAPSTORE fault operand D={operand}")
+                    ok = False
             else:
-                print(f"Expected MAPSTORE fault operand D={operand}")
-                ok = False
-        else:
-            markers["ICINT20 COMPLETION CLASS=PROGRAM PHASE=EXECUTION RC=8 RESULT=23 REASON=NONE"] = 1
+                markers["ICINT20 COMPLETION CLASS=PROGRAM PHASE=EXECUTION RC=8 RESULT=23 REASON=NONE"] = 1
         for marker, wanted in markers.items():
             found = lines.count(marker)
             if found != wanted:
                 print(f"Expected {wanted}, found {found}: {marker}")
                 ok = False
         for line in lines:
-            if (line.startswith(("ICINT20 COMPLETION", "READREC ", "WRITEREC ",
+            if (line in markers or line.startswith(("ICINT20 COMPLETION", "READREC ", "WRITEREC ",
                                  "CBR3 PASS", "CBR3 FAIL"))
                 or re.search(r"\bIEFC\d{3}|\bIFO\d{3}|\bIEW\d{3,4}", line)):
                 print(line)
@@ -198,6 +227,22 @@ def compile_probe(out):
     raise ValueError("FB80 BCPL compilation failed")
 
 
+def verify_vvb_fixtures(out, prepare_only):
+    passed = True
+    steps = dict.fromkeys(("DATAASM", "DATALINK", "MAKE", "CHKASM", "CHKLINK", "VERIFY"), 0)
+    markers = {"BCPLQSAM Q3 1024 V/VB IFOX RDW 7 PASS": 1}
+    for fmt in ("V", "VB"):
+        name, deck = build_vvb_fixture_job(fmt)
+        path = out / f"{name}.jcl"
+        path.write_text(deck, encoding="ascii")
+        if prepare_only:
+            print(f"Prepared {path}")
+            continue
+        job = submit(path, name)
+        passed &= report_job(f"{fmt} fixture", job, out, expected=steps, markers=markers)
+    return 0 if passed else 1
+
+
 def main():
     os.chdir(ROOT)
     parser = argparse.ArgumentParser(description=__doc__)
@@ -208,16 +253,23 @@ def main():
     parser.add_argument("--geometry", action="store_true", help="also test rejection of FB81 input")
     parser.add_argument("--text-code-only", action="store_true",
                         help="run the CBR.2 textual CODE panel on the private CBR.3 interpreter")
+    parser.add_argument("--vvb-fixtures-only", action="store_true",
+                        help="verify the independent V/VB assembler writer and reader")
     parser.add_argument("--prepare-only", action="store_true", help="generate JCL without submitting")
     args = parser.parse_args()
     if args.text_code_only and any((args.bounds, args.geometry, args.probe_deck,
                                     args.prepare_only)):
         parser.error("--text-code-only runs the compiler panel by itself")
-    if args.prepare_only and args.probe_deck is None:
-        parser.error("--prepare-only requires --probe-deck")
+    if args.vvb_fixtures_only and any((args.bounds, args.geometry, args.probe_deck,
+                                       args.text_code_only)):
+        parser.error("--vvb-fixtures-only runs the assembler fixtures by themselves")
+    if args.prepare_only and args.probe_deck is None and not args.vvb_fixtures_only:
+        parser.error("--prepare-only requires --probe-deck or --vvb-fixtures-only")
     out = Path(tempfile.mkdtemp(prefix="cbr3-fb80-", dir="workarea"))
     print(f"Reports: {out}", flush=True)
     try:
+        if args.vvb_fixtures_only:
+            return verify_vvb_fixtures(out, args.prepare_only)
         log = out / "audit.log"
         compiler_inputs = {}
         for name in ("CBNEST", "CBNOMBR", "CBCOMP"):
@@ -259,9 +311,7 @@ def main():
             if args.prepare_only:
                 print(f"Prepared {path}")
                 continue
-            offset = ic["submit_job"](path, ic["DEFAULT_READER_HOST"], ic["DEFAULT_READER_PORT"])
-            job = ic["wait_for_new_job"](job_name, offset, 120, 0.25)
-            print(f"{job_name} JOB {job}", flush=True)
+            job = submit(path, job_name)
             steps = dict.fromkeys(("DATAASM", "DATALINK", "MAKE", "ASM", "LKED",
                                    "CHKASM", "CHKLINK", "VERIFY"), 0)
             steps["GO"] = 12 if mode else 8

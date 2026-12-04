@@ -179,3 +179,21 @@ behavior for invalid windows and a short final piece before extending
 the public contract. Keep QSAM spanned records separate from BCPL
 windowing and confirm stream behavior at partial-record boundaries
 before implementing the related controls.
+
+## Combined FB80 regression and V/VB fixtures
+
+Jobs 2326–2330 at `fb379be9` passed in one run. The independent
+verifier confirmed the three valid records and EOF in each target job.
+The two bounds jobs reported BYTE_ADDRESS on the intended opcode, and
+the FB81 input job reported RECORD_READ. The build and reports are in
+`workarea/cbr3-fb80-ul_12rig`.
+
+The [Q.3 closure](../qsam/qsam-q3-closure-20261030.md) records V and VB
+success with RDW-only records and payloads up to 1020 bytes. CBR.3 can
+reuse the independent IFOX writer and verifier from Q.3. Run
+`tools/checks/run-cbr3-fb80 --vvb-fixtures-only` to exercise the exact
+writer-to-verifier fixture pair in two private MVS jobs. Each checks
+seven payload lengths (0, 1, 12, 1020, 1020, 0, 1), the RDWs, all
+payload bytes and EOF. This run establishes the fixtures for testing
+the historical interpreter services. The V/VB interpreter path still
+awaits implementation and its own target verification.
