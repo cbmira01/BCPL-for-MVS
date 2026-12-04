@@ -206,21 +206,40 @@ def main():
     parser.add_argument("--probe-deck", type=Path, help="reuse output from an earlier build")
     parser.add_argument("--bounds", action="store_true", help="also test each opcode at the allocation limit")
     parser.add_argument("--geometry", action="store_true", help="also test rejection of FB81 input")
+    parser.add_argument("--text-code-only", action="store_true",
+                        help="run the CBR.2 textual CODE panel on the private CBR.3 interpreter")
     parser.add_argument("--prepare-only", action="store_true", help="generate JCL without submitting")
     args = parser.parse_args()
+    if args.text_code_only and any((args.bounds, args.geometry, args.probe_deck,
+                                    args.prepare_only)):
+        parser.error("--text-code-only runs the compiler panel by itself")
     if args.prepare_only and args.probe_deck is None:
         parser.error("--prepare-only requires --probe-deck")
     out = Path(tempfile.mkdtemp(prefix="cbr3-fb80-", dir="workarea"))
     print(f"Reports: {out}", flush=True)
     try:
         log = out / "audit.log"
+        compiler_inputs = {}
         for name in ("CBNEST", "CBNOMBR", "CBCOMP"):
             jcl = args.cbr2_panel / f"{name}.jcl"
-            audit(jcl, inline_intin(jcl.read_text(encoding="ascii")), log)
-        audit(args.blibi, args.blibi.read_text(encoding="ascii"), log)
-        audit(ICLIB, ICLIB.read_text(encoding="ascii"), log)
+            compiler_inputs[name] = inline_intin(jcl.read_text(encoding="ascii"))
+            audit(jcl, compiler_inputs[name], log)
         candidate = out / "icint20-cbr3.asm"
         prepare_interpreter(candidate)
+        if args.text_code_only:
+            baseline = compiler_inputs["CBCOMP"]
+            if any(records != baseline for records in compiler_inputs.values()):
+                raise ValueError("saved CBR.2 compiler jobs have different INTIN payloads")
+            intin = baseline.rstrip("\n") + "\n" + "\n".join(WRAPPERS) + "\nZ\n"
+            path = out / "compiler.intcode"
+            audit(path, intin, log, candidate=True)
+            path.write_text(intin, encoding="ascii")
+            return subprocess.run([
+                "tools/checks/run-cbr2-panel", "--compiler-only", "--compiler-intin",
+                str(path), "--compiler-interpreter", str(candidate),
+            ]).returncode
+        audit(args.blibi, args.blibi.read_text(encoding="ascii"), log)
+        audit(ICLIB, ICLIB.read_text(encoding="ascii"), log)
         iclib = out / "iclib-cbr3.int"
         iclib.write_text(ICLIB.read_text().removesuffix("Z\n")
                          + "\n".join(WRAPPERS) + "\nZ\n", encoding="ascii")

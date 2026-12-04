@@ -296,15 +296,19 @@ def compile_candidate(name, source, *, nested=False, missing=False):
     compiler = bootstrap["load_tool"]("cbr2_compile", "tools/bootstrap/compile-mvs")
     config = compiler.core.load_config()
     base = compiler.build_deck(config, source, name, redact_password=False)
-    assembly = asm.make_deck(asm.check_source(interpreter), interpreter.stem,
-                             "ICINT20", name, "medium", None)
+    compiler_interpreter = args.compiler_interpreter or interpreter
+    assembly = asm.make_deck(asm.check_source(compiler_interpreter),
+                             compiler_interpreter.stem, "ICINT20", name, "medium", None)
     deck = bootstrap["candidate_deck"](base, assembly, "", 384)
     # Match CAMBPARM: end the front-end options and suppress binary SYSGO.
     go = "//GO       EXEC PGM=*.LKED.SYSLMOD,REGION=384K,TIME=(,30),"
     if deck.count(go) != 1:
         raise RuntimeError("expected one private compiler GO step")
     deck = deck.replace(go, go + "\n//             PARM='/N/',", 1)
-    intin, _ = ic["make_intin"](args.compiler_deck, [args.blibi, library])
+    if args.compiler_intin:
+        intin = ic["read_ascii"](args.compiler_intin, "compiler INTIN")
+    else:
+        intin, _ = ic["make_intin"](args.compiler_deck, [args.blibi, library])
     deck, count = re.subn(r"^//INTIN    DD  DSN=.*$", lambda _: (
         "//INTIN    DD  DATA,DLM=Z8\n" + intin + "Z8"
     ), deck, flags=re.M)
@@ -371,6 +375,10 @@ def end_to_end():
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--compiler-deck", type=Path, help="private Cambridge compiler INTCODE")
 parser.add_argument("--blibi", type=Path, help="regenerated ICINT20 BLIBI INTCODE")
+parser.add_argument("--compiler-intin", type=Path,
+                    help="complete private compiler INTIN for --compiler-only")
+parser.add_argument("--compiler-interpreter", type=Path,
+                    help="private ICINT20 source for --compiler-only")
 parser.add_argument("--date-only", action="store_true", help="run only the DATE probe")
 parser.add_argument("--date-deck", type=Path, help="reuse a saved DATE probe deck")
 parser.add_argument("--wrap-only", action="store_true", help="run only WRAPOUTPUT")
@@ -390,8 +398,12 @@ args = parser.parse_args()
 if args.compiler_only and any((args.date_only, args.wrap_only, args.member_only,
                                args.member_host_only, args.member_trace)):
     parser.error("--compiler-only cannot be combined with another selection")
-if args.compiler_only and (args.compiler_deck is None or args.blibi is None):
-    parser.error("--compiler-only requires --compiler-deck and --blibi")
+if (args.compiler_intin or args.compiler_interpreter) and not args.compiler_only:
+    parser.error("--compiler-intin and --compiler-interpreter require --compiler-only")
+if args.compiler_intin and (args.compiler_deck or args.blibi):
+    parser.error("--compiler-intin supplies the complete deck and libraries")
+if args.compiler_only and not (args.compiler_intin or args.compiler_deck and args.blibi):
+    parser.error("--compiler-only requires --compiler-intin or --compiler-deck with --blibi")
 if args.member_trace and not args.member_only:
     parser.error("--member-trace requires --member-only")
 if args.member_only and (args.date_only or args.wrap_only or args.member_host_only):
@@ -438,7 +450,7 @@ for name, check, needs_compiler in (
     if args.compiler_only and not needs_compiler:
         continue
     print(f"=== {name} ===", flush=True)
-    if needs_compiler and not args.compiler_deck:
+    if needs_compiler and not (args.compiler_deck or args.compiler_intin):
         print(f"BLOCKED {name} (requires --compiler-deck and --blibi)", flush=True)
         passed = False
         continue

@@ -116,3 +116,16 @@ selecting an FB81 output. The `--geometry` run adds an FB81 input
 case and requires READREC to report RECORD_READ with operand D=38.
 The independent verifier still requires the same three valid output
 cards and EOF. These stream and geometry checks await MVS verification.
+
+Jobs 2313–2315 at `87097e21` passed. The probe preserved each FB80
+input's position across selection, recovered after rejecting FB81
+output, and reported RECORD_READ with D=38 for FB81 input. The
+independent verifier confirmed the valid output cards and EOF in
+both target jobs. Reports are in `workarea/cbr3-fb80-aeose0kx`.
+
+Run `tools/checks/run-cbr3-fb80 --text-code-only` to replay the CBR.2
+compiler panel using the audited compiler INTIN and the private CBR.3
+ICINT20 build. Append the two approved ICLIB entries as a separate
+INTCODE module. The panel checks nested GET, the missing-member
+diagnostic, and two textual CODE compile, assemble, link and run
+cases. This regression awaits MVS verification.
