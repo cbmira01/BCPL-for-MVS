@@ -189,7 +189,7 @@ def submit(path, job_name):
 
 def report_job(label, job, out, *, expected=None, pipeline_ok=True, mode=None, markers=None):
     report = ic["wait_for_job_report"](job, 180, 0.25)
-    artifact = label.replace(" ", "-")
+    artifact = re.sub(r"[^A-Za-z0-9]+", "-", label).strip("-")
     (out / f"{artifact}.report").write_text(report)
     limit = 0 if expected is None else max(expected.values())
     result = subprocess.run(

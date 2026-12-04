@@ -226,3 +226,10 @@ verifier for both formats. The probe checks record lengths, untouched
 tail bytes, guard words, invalid write lengths and repeated EOF.
 The verifier checks every valid output byte and RDW. The interpreter
 candidate's assembly and execution await MVS verification.
+
+At `c60268ed` the MR10 build passed in job 2334 and saved
+`workarea/cbr3-fb80-a80wrm58/vvb.intcode`. JES assigned job 2335
+to the first V interpreter test. Report retrieval then stopped when
+the slash in the report label was used as a path separator. The
+runner now writes safe artifact names. The result of job 2335 remains
+unconfirmed and the saved INTCODE can be used for the retry.
