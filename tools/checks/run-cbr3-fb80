@@ -128,7 +128,7 @@ def build_job(candidate, intin, mode=None):
 
 
 def build_vvb_fixture_job(fmt):
-    job_name = f"CBR3{fmt}RDW"
+    job_name = {"V": "CBR3VRDW", "VB": "CBR3BRDW"}[fmt]
     block_size = {"V": 1028, "VB": 2052}[fmt]
     head = (f"//{job_name:<8} JOB (BCPL),'CBR3 QSAM FIXTURE',CLASS=A,MSGCLASS=A,\n"
             "//             MSGLEVEL=(1,1)\n")
@@ -149,6 +149,8 @@ def build_vvb_fixture_job(fmt):
 
 
 def submit(path, job_name):
+    if not ic["MVS_NAME"].fullmatch(job_name):
+        raise ValueError(f"invalid JES job name: {job_name}")
     offset = ic["submit_job"](path, ic["DEFAULT_READER_HOST"], ic["DEFAULT_READER_PORT"])
     job = ic["wait_for_new_job"](job_name, offset, 120, 0.25)
     print(f"{job_name} JOB {job}", flush=True)
@@ -227,11 +229,11 @@ def compile_probe(out):
     raise ValueError("FB80 BCPL compilation failed")
 
 
-def verify_vvb_fixtures(out, prepare_only):
+def verify_vvb_fixtures(out, selection, prepare_only):
     passed = True
     steps = dict.fromkeys(("DATAASM", "DATALINK", "MAKE", "CHKASM", "CHKLINK", "VERIFY"), 0)
     markers = {"BCPLQSAM Q3 1024 V/VB IFOX RDW 7 PASS": 1}
-    for fmt in ("V", "VB"):
+    for fmt in ("V", "VB") if selection == "both" else (selection,):
         name, deck = build_vvb_fixture_job(fmt)
         path = out / f"{name}.jcl"
         path.write_text(deck, encoding="ascii")
@@ -253,7 +255,7 @@ def main():
     parser.add_argument("--geometry", action="store_true", help="also test rejection of FB81 input")
     parser.add_argument("--text-code-only", action="store_true",
                         help="run the CBR.2 textual CODE panel on the private CBR.3 interpreter")
-    parser.add_argument("--vvb-fixtures-only", action="store_true",
+    parser.add_argument("--vvb-fixtures-only", nargs="?", const="both", choices=("V", "VB", "both"),
                         help="verify the independent V/VB assembler writer and reader")
     parser.add_argument("--prepare-only", action="store_true", help="generate JCL without submitting")
     args = parser.parse_args()
@@ -269,7 +271,7 @@ def main():
     print(f"Reports: {out}", flush=True)
     try:
         if args.vvb_fixtures_only:
-            return verify_vvb_fixtures(out, args.prepare_only)
+            return verify_vvb_fixtures(out, args.vvb_fixtures_only, args.prepare_only)
         log = out / "audit.log"
         compiler_inputs = {}
         for name in ("CBNEST", "CBNOMBR", "CBCOMP"):

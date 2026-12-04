@@ -197,3 +197,10 @@ seven payload lengths (0, 1, 12, 1020, 1020, 0, 1), the RDWs, all
 payload bytes and EOF. This run establishes the fixtures for testing
 the historical interpreter services. The V/VB interpreter path still
 awaits implementation and its own target verification.
+
+At `f115793d`, job 2331 passed the standalone V fixture with RC0 on
+all six steps. The VB lookup timed out after submission with the
+nine-character JOB name CBR3VBRDW. The runner now uses CBR3BRDW and
+validates JES names before submission. Retry VB by itself with
+`tools/checks/run-cbr3-fb80 --vvb-fixtures-only VB`. Reports for the
+first attempt are in `workarea/cbr3-fb80-l1nd83ll`.
