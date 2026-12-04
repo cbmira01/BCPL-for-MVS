@@ -129,3 +129,53 @@ ICINT20 build. Append the two approved ICLIB entries as a separate
 INTCODE module. The panel checks nested GET, the missing-member
 diagnostic, and two textual CODE compile, assemble, link and run
 cases. This regression awaits MVS verification.
+
+The private candidate passed the textual CODE panel at `452ac61a`.
+
+| Job | Verified result |
+| --- | --- |
+| 2321 | Nested GET compiled and saved textual CODE at RC0. |
+| 2322 | Missing-member diagnostic matched and GO returned the expected RC8. |
+| 2323 | Nested GET output assembled, linked and ran at RC0 and printed A. |
+| 2324 | Standalone probe compiled and saved textual CODE at RC0. |
+| 2325 | Standalone output assembled, linked and ran at RC0 and printed A. |
+
+The candidate compiler INTIN had SHA256
+`ac5b534e3744b3c20ea73658fcfaed0e32518bbf272afbfcaab3c32f9a4b54f4`.
+The compiler audit is in `workarea/cbr3-fb80-rwvwj_ut` and the
+target reports are in `workarea/cbr2-panel-jl2p5lfq`. Run
+`tools/checks/run-cbr3-fb80 --bounds --geometry` to exercise the
+buffer limits with the current stream-switching and FB81 fixtures
+in a single build and run.
+
+## Proposed V/VB contract for review
+
+Use the existing X38/X39 calling conventions for ordinary sequential
+V and VB with no carriage control. Accept one complete record at a
+record boundary. Use the RDW validation pattern already exercised by
+BCPLQSAM as a technical reference. Keep the RDW in the private host
+buffer and copy just the validated payload to or from the BCPL vector.
+Limit payload to effective LRECL minus four and use a bounded private
+buffer with geometry checked before transfer.
+
+READREC returns the exact payload length and leaves bytes beyond that
+length intact. Confirmed EOF returns −1. I propose using zero for an
+empty record if independent MVS fixtures establish that the target
+accepts an RDW-only record. WRITEREC uses the magnitude of the signed
+count, checks it before arithmetic or copying, and diagnoses invalid
+lengths without advancing output. Treat an invalid RDW as a read fault.
+
+Test independently supplied V and VB data with uneven lengths, embedded
+zero and high-bit bytes, the largest supported record, EOF, and an
+RDW-only record on each format. Inspect the output RDWs and payload
+bytes independently. Preserve the verified FB80 and textual CODE
+paths in the same candidate.
+
+After whole-record V/VB, review SETWINDOW and WRITESEG separately.
+A positive window rounded to a multiple of four gives a non-final
+piece at least four bytes long when it fills the window, so its
+negative count cannot collide with −1. Confirm the historical
+behavior for invalid windows and a short final piece before extending
+the public contract. Keep QSAM spanned records separate from BCPL
+windowing and confirm stream behavior at partial-record boundaries
+before implementing the related controls.
