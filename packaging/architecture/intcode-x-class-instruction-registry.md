@@ -201,3 +201,15 @@ With wrapping disabled, ordinary text output drops characters past
 record width. Newline and close still flush. INTCODE output keeps
 its own token handling. This candidate policy awaits MVS verification
 and historical reconciliation.
+
+
+## CBR.3 private FB80 candidate
+
+On 4 December 2026 EST the owner approved the FB80 operand, result,
+bounds and error contracts in the [CBR.3 opening record](../milestones/cambridge-compiler-bootstrap-restoration/cbr3-opening-20261203.md)
+and the provisional numbers subject to the remaining deck audit.
+The job runner audits the saved CBR.2 compiler inputs and the composed
+candidate payload before submission. X38/X39 remain provisional in the
+registry until that evidence is available. The default ICINT20 dispatch
+continues to reject both. The ICINT13 MAPSTORE negative test retains
+its version-specific X38 diagnostic expectation.

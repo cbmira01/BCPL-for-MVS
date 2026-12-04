@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""Audit the saved CBR.2 decks, then run the private CBR.3 FB80 probe."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = Path("cambridge-compiler/tests/cbr3")
+INTERPRETER = Path("cambridge-compiler/asm/icintv20.asm")
+ICLIB = Path("cambridge-compiler/source/iclib.int")
+BASELINE = Path("workarea/cbr2-panel-06vd6oc8")
+BLIBI = Path("workarea/cbr2-blibi-b6DYKJ/blibi.intcode")
+WRAPPERS = ("23 LIP2 X38 X4 G23L23", "24 LIP3 LIP2 X39 X4 G24L24")
+SLOTS = re.compile(r"X[IPGL]*\s*0*3[89](?!\d)|G\s*0*2[34]\s*L\s*\d", re.I)
+JOB = "CBR3FB80"
+
+ic = runpy.run_path(str(ROOT / "tools/mr10/run-intcode"))
+asm = ic["load_make_asm"]()
+
+
+def replace_once(text, old, new):
+    if text.count(old) != 1:
+        raise ValueError(f"expected exactly one anchor {old!r}")
+    return text.replace(old, new, 1)
+
+
+def inline_intin(jcl):
+    match = re.search(r"^//INTIN +DD +DATA,DLM=(\w+) *\n", jcl, re.M)
+    if not match:
+        raise ValueError("missing CBR.2 inline compiler INTIN")
+    end = re.search(rf"^{match[1]} *$", jcl[match.end():], re.M)
+    if not end:
+        raise ValueError("missing CBR.2 compiler INTIN delimiter")
+    return jcl[match.end():match.end() + end.start()]
+
+
+def audit(path, records, log, *, candidate=False):
+    logical = records.replace("/\n", "").splitlines()
+    hits = [line.strip() for line in logical
+            if not line.lstrip().startswith("/") and SLOTS.search(line)]
+    entry = (f"{path} SHA256={hashlib.sha256(records.encode('ascii')).hexdigest()}"
+             f" matches={hits}")
+    print(entry)
+    with log.open("a") as report:
+        print(entry, file=report)
+    expected = list(WRAPPERS) if candidate else []
+    if hits != expected:
+        raise ValueError(f"unexpected opcode or global binding in {path}")
+
+
+def prepare_interpreter(path):
+    source = INTERPRETER.read_text(encoding="ascii")
+    source = replace_once(source, "DYNSDLEN EQU   40",
+                          "SDCBRPS  EQU   37             ORDINARY PS JFCB\nDYNSDLEN EQU   40")
+    source = replace_once(
+        source, "         C     R2,=F'40'\n         BE    X40",
+        "         CH    R2,=H'38'\n         BE    CBRGO\n"
+        "         CH    R2,=H'39'\n         BE    CBRGO\n"
+        "         C     R2,=F'40'\n         BE    X40",
+    )
+    source = replace_once(source, "X1       L     R2,A",
+                          "CBRGO    L     R8,=A(CBRREC)\n         BR    R8\nX1       L     R2,A")
+    source = replace_once(
+        source, "         CLI   SDMEM(R6),1\n         BNE   DYFLINK",
+        "         CLI   SDMEM(R6),1\n         BE    CBRMEM\n"
+        "         L     R4,=A(GENJFCB)\n"
+        "         CLI   98(R4),X'40'\n         BNE   DYFLINK\n"
+        "         MVI   SDCBRPS(R6),1\n         B     DYFLINK\nCBRMEM   DS    0H",
+    )
+    source = replace_once(source, "         END   ICINT20\n",
+                          (FIXTURES / "record-io.asmfrag").read_text() + "         END   ICINT20\n")
+    path.write_text(source, encoding="ascii")
+
+
+def dd(name, dataset, *, new=False, last=False):
+    disp = "NEW,PASS" if new else ("OLD,DELETE" if last else "OLD,PASS")
+    line = f"//{name:<8} DD DSN=&&{dataset},DISP=({disp}),\n"
+    if new:
+        line += "//            UNIT=SYSDA,SPACE=(TRK,(1,1)),\n"
+    return line + "//            DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=800)\n"
+
+
+def stage(filename, steps, dds):
+    path = FIXTURES / filename
+    source = asm.check_source(path)
+    deck = asm.make_deck(source, path.stem, asm.source_entry(source), JOB, "light", None)
+    deck = deck[deck.index("//ASM      EXEC "):].removesuffix("//\n")
+    # Rename the three steps, their internal references and temporary libraries.
+    for original, replacement in zip(("ASM", "LKED", "GO"), steps):
+        deck = re.sub(rf"(?<=//){original}(?= +EXEC)", replacement.ljust(8), deck, count=1)
+        deck = re.sub(rf"(?<=[,.]){original}(?=[).])", replacement, deck)
+    tag = steps[-1]
+    return deck.replace("&&OBJSET", f"&&{tag}OBJ").replace("&&GOSET", f"&&{tag}LOAD") + dds
+
+
+def build_job(candidate, intin):
+    deck = ic["build_deck"](candidate, intin, None, JOB, "medium").removesuffix("//\n")
+    head, candidate_steps = deck.split("//ASM      EXEC ", 1)
+    prepare = stage("fb80data.asm", ("DATAASM", "DATALINK", "MAKE"),
+                    dd("CARDS", "CARDS", new=True) + dd("EXPECT", "EXPECT", new=True))
+    run = "//ASM      EXEC " + candidate_steps
+    run = replace_once(run, "PGM=*.LKED.SYSLMOD,", "PGM=*.LKED.SYSLMOD,REGION=384K,")
+    run = replace_once(run, "COND=((4,LT,ASM),(4,LT,LKED))",
+                       "COND=((4,LT,ASM),(4,LT,LKED),(0,NE,MAKE))")
+    run += dd("CARDS", "CARDS", last=True) + dd("SYSGO", "SYSGO", new=True)
+    verify = stage("fb80verify.asm", ("CHKASM", "CHKLINK", "VERIFY"),
+                   dd("SYSGO", "SYSGO", last=True) + dd("EXPECT", "EXPECT", last=True))
+    verify = replace_once(verify, "COND=((4,LT,CHKASM),(4,LT,CHKLINK))",
+                          "COND=((4,LT,CHKASM),(4,LT,CHKLINK),(8,NE,GO))")
+    return head + prepare + run + verify + "//\n"
+
+
+def report_job(label, job, out, *, expected=None, pipeline_ok=True):
+    report = ic["wait_for_job_report"](job, 180, 0.25)
+    (out / f"{label}.report").write_text(report)
+    limit = 0 if expected is None else max(expected.values())
+    result = subprocess.run(
+        ["tools/mvs/job-summary", "--verbose", "--max-rc", str(limit), str(job)],
+        capture_output=True, text=True,
+    )
+    summary = result.stdout + result.stderr
+    (out / f"{label}.summary").write_text(summary)
+    print(summary.rstrip())
+    actual = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", summary, re.M))
+    ok = result.returncode == 0 and pipeline_ok
+    if expected is not None:
+        ok &= actual == {step: f"{rc:04d}" for step, rc in expected.items()}
+        for marker in (
+            "WRITEREC INVALID FB80 LENGTH DD=SYSGO",
+            "ICINT20 COMPLETION CLASS=PROGRAM PHASE=EXECUTION RC=8 RESULT=23 REASON=NONE",
+            "CBR3 PASS ALL THREE FB80 RECORDS AND EOF",
+        ):
+            ok &= any(line.strip().startswith(marker) for line in report.splitlines())
+        for line in report.splitlines():
+            if re.search(r"\bIFO\d{3}|\bIEW\d{3,4}|ICINT20 COMPLETION|"
+                         r"WRITEREC |READREC |CBR3 (?:PASS|FAIL)", line):
+                print(line.strip())
+    print(f"{'PASS' if ok else 'FAIL'} {label} JOB {job}", flush=True)
+    return ok
+
+
+def compile_probe(out):
+    result = subprocess.run(
+        ["tools/mr10/compile-and-run", "--save-intcode", "--artifact-dir", str(out),
+         "--jcl", str(out / "build.jcl"), "mr10-kit-compiler/asm/icintv19.asm",
+         str(FIXTURES / "fb80.bcpl")], capture_output=True, text=True,
+    )
+    transcript = result.stdout + result.stderr
+    (out / "build.log").write_text(transcript)
+    print(transcript.rstrip(), flush=True)
+    match = re.search(r"^JOB (\d+)$", transcript, re.M)
+    if match and report_job("build", match[1], out, pipeline_ok=result.returncode == 0):
+        return out / "fb80.intcode"
+    raise ValueError("FB80 BCPL compilation failed")
+
+
+def main():
+    os.chdir(ROOT)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cbr2-panel", type=Path, default=BASELINE)
+    parser.add_argument("--blibi", type=Path, default=BLIBI)
+    parser.add_argument("--probe-deck", type=Path, help="reuse output from an earlier build")
+    parser.add_argument("--prepare-only", action="store_true", help="generate JCL without submitting")
+    args = parser.parse_args()
+    if args.prepare_only and args.probe_deck is None:
+        parser.error("--prepare-only requires --probe-deck")
+    out = Path(tempfile.mkdtemp(prefix="cbr3-fb80-", dir="workarea"))
+    print(f"Reports: {out}", flush=True)
+    try:
+        log = out / "audit.log"
+        for name in ("CBNEST", "CBNOMBR", "CBCOMP"):
+            jcl = args.cbr2_panel / f"{name}.jcl"
+            audit(jcl, inline_intin(jcl.read_text(encoding="ascii")), log)
+        audit(args.blibi, args.blibi.read_text(encoding="ascii"), log)
+        audit(ICLIB, ICLIB.read_text(encoding="ascii"), log)
+        candidate = out / "icint20-cbr3.asm"
+        prepare_interpreter(candidate)
+        iclib = out / "iclib-cbr3.int"
+        iclib.write_text(ICLIB.read_text().removesuffix("Z\n")
+                         + "\n".join(WRAPPERS) + "\nZ\n", encoding="ascii")
+        program = args.probe_deck or compile_probe(out)
+        intin, _ = ic["make_intin"](program, [args.blibi, iclib])
+        audit("candidate INTIN", intin, log, candidate=True)
+        path = out / f"{JOB}.jcl"
+        path.write_text(build_job(candidate, intin), encoding="ascii")
+        if args.prepare_only:
+            print(f"Prepared {path}")
+            return 0
+        offset = ic["submit_job"](path, ic["DEFAULT_READER_HOST"], ic["DEFAULT_READER_PORT"])
+        job = ic["wait_for_new_job"](JOB, offset, 120, 0.25)
+        print(f"{JOB} JOB {job}", flush=True)
+        steps = dict.fromkeys(("DATAASM", "DATALINK", "MAKE", "ASM", "LKED",
+                               "CHKASM", "CHKLINK", "VERIFY"), 0)
+        steps["GO"] = 8
+        return 0 if report_job("FB80", job, out, expected=steps) else 1
+    except (OSError, ValueError, RuntimeError, TimeoutError) as exc:
+        print(f"FAIL CBR.3 FB80: {exc}", flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
