@@ -204,3 +204,25 @@ nine-character JOB name CBR3VBRDW. The runner now uses CBR3BRDW and
 validates JES names before submission. Retry VB by itself with
 `tools/checks/run-cbr3-fb80 --vvb-fixtures-only VB`. Reports for the
 first attempt are in `workarea/cbr3-fb80-l1nd83ll`.
+
+The VB fixture passed in job 2333 at `2fa24c25`, with RC0 for all
+six steps and the independent seven-record verifier marker. Reports
+are in `workarea/cbr3-fb80-298ys6wv`. Jobs 2331 and 2333 establish
+that both target formats can carry an RDW-only record.
+
+The next private ICINT20 candidate supports whole records on ordinary
+V/VB DDs with effective LRECL 4–1024 and effective BLKSIZE from
+LRECL+4 through 32760. It uses a 1024-byte QSAM stage, returns 0 for
+empty records and −1 for EOF, and copies only the exact payload.
+An invalid RDW faults before any BCPL payload copy. WRITEREC checks
+the signed count against the selected stream's payload capacity.
+The legacy 80-byte character path rejects variable-record transfers
+before using its fixed buffer. V/VB character I/O and segmentation
+require separate design and tests.
+
+Run `tools/checks/run-cbr3-fb80 --vvb-only` to compile the BCPL
+probe and run it between the independent Q.3 assembler writer and
+verifier for both formats. The probe checks record lengths, untouched
+tail bytes, guard words, invalid write lengths and repeated EOF.
+The verifier checks every valid output byte and RDW. The interpreter
+candidate's assembly and execution await MVS verification.

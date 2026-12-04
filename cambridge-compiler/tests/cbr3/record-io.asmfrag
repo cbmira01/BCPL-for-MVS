@@ -1,15 +1,19 @@
-* CBR.3 private FB80 service. R8 is the extension base.
+* CBR.3 record service. R8 is the extension base.
 CBRREC   DS    0H
          USING CBRREC,R8
          L     R2,D
          CH    R2,=H'38'
          BNE   CBRWRITE
-CBRREAD  L     R2,A
+CBRREAD  L     R2,CURIN
+         BAL   R14,CBRFIND
+         LA    R3,STGENIN
+         BAL   R14,CBRVCHK
+         BZ    CBRVR
+         L     R2,A
          LA    R3,79
          BAL   R1,ICBYADR
          ST    R5,CBREND
-         L     R2,CURIN
-         BAL   R14,CBRFIND
+         L     R2,CBRSTR
          LA    R3,STGENIN
          BAL   R14,CBRFB
          BNZ   CBRRERR
@@ -35,6 +39,9 @@ CBRRES   ST    R0,A
          B     FETCH
 CBRWRITE L     R2,CUROUT
          BAL   R14,CBRFIND
+         LA    R3,STGENOUT
+         BAL   R14,CBRVCHK
+         BZ    CBRVW
          L     R3,B
          CH    R3,=H'80'
          BE    CBRWADR
@@ -57,6 +64,71 @@ CBRWADR  L     R2,A
          MVC   SDPOS(4,R2),=F'80'
          BAL   R14,PUTREC
          B     FETCH
+* V/VB use the private stage. EODAD shares the existing return link.
+CBRVR    TM    SDFLAGS+3(R2),X'02'
+         BO    CBREOF
+         ST    R2,GRCUR
+         LA    R3,CBREOF
+         ST    R3,GRRET
+         L     R2,SDDCB(R2)
+         LA    R3,CBRSTAGE
+         GET   (2),(3)
+         CLC   CBRSTAGE+2(2),=H'0'
+         BNE   CBRRDW
+         LH    R0,CBRSTAGE
+         SH    R0,=H'4'
+         BM    CBRRDW
+         C     R0,CBRMAX
+         BH    CBRRDW
+         ST    R0,CBRCOUNT
+         LTR   R0,R0
+         BZ    CBRVEND
+         BAL   R14,CBRADDR
+         LR    R0,R5
+         L     R1,CBRCOUNT
+         LA    R4,CBRSTAGE+4
+         LR    R5,R1
+         MVCL  R0,R4
+CBRVEND  L     R2,CBRSTR
+         MVI   SDREPLAY(R2),0
+         L     R0,CBRCOUNT
+         B     CBRRES
+CBRVW    ICM   R3,15,SDPOS(R2)
+         BNZ   CBRWPEND
+         L     R0,B
+         LPR   R0,R0
+         BO    CBRVLERR
+         C     R0,CBRMAX
+         BH    CBRVLERR
+         ST    R0,CBRCOUNT
+         LTR   R0,R0
+         BZ    CBRVPUT
+         BAL   R14,CBRADDR
+         LR    R4,R5
+         LA    R0,CBRSTAGE+4
+         L     R1,CBRCOUNT
+         LR    R5,R1
+         MVCL  R0,R4
+CBRVPUT  L     R0,CBRCOUNT
+         AH    R0,=H'4'
+         STH   R0,CBRSTAGE
+         XC    CBRSTAGE+2(2),CBRSTAGE+2
+         L     R2,CBRSTR
+         L     R2,SDDCB(R2)
+         LA    R3,CBRSTAGE
+         PUT   (2),(3)
+         B     FETCH
+* Validate the payload span and return its first byte address.
+CBRADDR  L     R2,A
+         L     R3,CBRCOUNT
+         BCTR  R3,0
+         BAL   R1,ICBYADR
+         SR    R5,R3
+         BR    R14
+CBRRDW   LA    R2,CBRRMSG
+         B     CBRRF
+CBRVLERR LA    R2,CBRVLMS
+         B     CBRWF
 * Accept only live descriptors owned by the dynamic stream list.
 CBRFIND  L     R4,DYNLIST
 CBRSCAN  LTR   R4,R4
@@ -70,20 +142,48 @@ CBRFOUND LR    R2,R4
          BR    R14
 * Check the descriptor and the opened DCB before accessing its buffer.
 * SDCBRPS is set from the JFCB at discovery for ordinary PS DDs.
-CBRFB    LTR   R2,R2
-         BZ    CBRBAD
-         C     R3,SDTYPE(R2)
-         BNE   CBRBAD
-         CLI   SDCBRPS(R2),1
-         BNE   CBRBAD
-         TM    SDFLAGS+3(R2),X'01'
-         BNO   CBRBAD
-         L     R5,SDDCB(R2)
+CBRFB    BAL   R1,CBRSEL
+         BNZ   CBRBAD
          CLI   36(R5),X'90'
          BNE   CBRBAD
          LH    R3,82(R5)
          CH    R3,=H'80'
          BR    R14
+CBRVCHK  BAL   R1,CBRSEL
+         BNZ   CBRBAD
+         CLI   36(R5),X'40'
+         BE    CBRVDCB
+         CLI   36(R5),X'50'
+         BNE   CBRBAD
+CBRVDCB  LH    R3,82(R5)
+         CH    R3,=H'4'
+         BL    CBRBAD
+         CH    R3,=H'1024'
+         BH    CBRBAD
+         LH    R0,62(R5)
+         CH    R0,=H'32760'
+         BH    CBRBAD
+         LA    R4,4(R3)
+         CR    R0,R4
+         BL    CBRBAD
+         SH    R3,=H'4'
+         ST    R3,CBRMAX
+         SR    R3,R3
+         BR    R14
+CBRSEL   LTR   R2,R2
+         BZ    CBRNO
+         C     R3,SDTYPE(R2)
+         BNE   CBRNO
+         CLI   SDCBRPS(R2),1
+         BNE   CBRNO
+         TM    SDFLAGS+3(R2),X'01'
+         BNO   CBRNO
+         L     R5,SDDCB(R2)
+         SR    R3,R3
+         BR    R1
+CBRNO    LA    R3,1
+         LTR   R3,R3
+         BR    R1
 CBRBAD   LA    R3,1
          LTR   R3,R3
          BR    R14
@@ -125,11 +225,18 @@ CBRRPOS  DC    AL1(34),C'READREC PARTIAL INPUT RECORD   DD='
 CBRWBAD  DC    AL1(36),C'WRITEREC UNUSABLE FB80 SELECTION DD='
 CBRWPEN  DC    AL1(34),C'WRITEREC PENDING TEXT RECORD   DD='
 CBRWLEN  DC    AL1(32),C'WRITEREC INVALID FB80 LENGTH DD='
+CBRRMSG  DC    AL1(23),C'READREC INVALID RDW DD='
+CBRVLMS  DC    AL1(32),C'WRITEREC INVALID V/VB LENGTH DD='
+CBRVTXT  DC    AL1(13),C'VARIABLE_TEXT'
 CBRWHY   DC    AL1(11),C'RECORD_READ'
          DS    0F
 CBREND   DS    F
 CBRSTR   DS    F
 CBRRET   DS    F
 CBRKEEP  DS    F
+CBRMAX   DS    F
+CBRCOUNT DS    F
          LTORG
+         DS    0D
+CBRSTAGE DS    CL1024
          DROP  R8
