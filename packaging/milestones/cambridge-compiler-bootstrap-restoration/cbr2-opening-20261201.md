@@ -4,7 +4,7 @@
 
 **Baseline:** `b0649fd096b8752f7db5cb1b4fa49910161b33f4`
 
-**Status:** OPEN by owner direction.
+**Status:** CLOSED by [owner acceptance](cbr2-formal-closure-20261203.md).
 
 The [CBR.1 closure](cbr1-formal-closure-20261201.md) established private ICINT20 execution with 32-bit words, four-byte MSB-first packing, internal ASCII and a fixed 60,000-word PROGVEC.
 
