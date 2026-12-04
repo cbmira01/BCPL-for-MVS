@@ -97,14 +97,18 @@ def stage(filename, steps, dds, *, tag):
     return deck.replace("&&OBJSET", f"&&{tag}OBJ").replace("&&GOSET", f"&&{tag}LOAD") + dds
 
 
-def build_job(candidate, intin):
-    deck = ic["build_deck"](candidate, intin, None, JOB, "medium").removesuffix("//\n")
+def build_job(candidate, intin, mode=None):
+    job_name = {"R": "CBR3RSPN", "W": "CBR3WSPN"}.get(mode, JOB)
+    go_rc = 12 if mode else 8
+    deck = ic["build_deck"](candidate, intin, None, job_name, "medium",
+                            parm=mode).removesuffix("//\n")
     head, candidate_steps = deck.split("//ASM      EXEC ", 1)
     prepare = stage("fb80data.asm", ("DATAASM", "DATALINK", "MAKE"),
                     dd("CARDS", "CARDS", new=True) + dd("EXPECT", "EXPECT", new=True),
                     tag="DATA")
     run = "//ASM      EXEC " + candidate_steps
-    run = replace_once(run, "PGM=*.LKED.SYSLMOD,", "PGM=*.LKED.SYSLMOD,REGION=384K,")
+    run = replace_once(run, "//GO       EXEC PGM=*.LKED.SYSLMOD,",
+                       "//GO       EXEC PGM=*.LKED.SYSLMOD,REGION=384K,")
     run = replace_once(run, "COND=((4,LT,ASM),(4,LT,LKED))",
                        "COND=((4,LT,ASM),(4,LT,LKED),(0,NE,MAKE))")
     run += dd("CARDS", "CARDS", last=True) + dd("SYSGO", "SYSGO", new=True)
@@ -112,24 +116,25 @@ def build_job(candidate, intin):
                    dd("SYSGO", "SYSGO", last=True) + dd("EXPECT", "EXPECT", last=True),
                    tag="CHK")
     verify = replace_once(verify, "COND=((4,LT,CHKASM),(4,LT,CHKLINK))",
-                          "COND=((4,LT,CHKASM),(4,LT,CHKLINK),(8,NE,GO))")
+                          f"COND=((4,LT,CHKASM),(4,LT,CHKLINK),({go_rc},NE,GO))")
     job = head + prepare + run + verify + "//\n"
     for name in re.findall(r"^//[^\n]*\bDSN=&&([A-Z0-9]+)", job, re.M):
         if len(name) > 8:
             raise ValueError(f"temporary data set name exceeds eight characters: &&{name}")
-    return job
+    return job_name, job
 
 
-def report_job(label, job, out, *, expected=None, pipeline_ok=True):
+def report_job(label, job, out, *, expected=None, pipeline_ok=True, mode=None):
     report = ic["wait_for_job_report"](job, 180, 0.25)
-    (out / f"{label}.report").write_text(report)
+    artifact = label.replace(" ", "-")
+    (out / f"{artifact}.report").write_text(report)
     limit = 0 if expected is None else max(expected.values())
     result = subprocess.run(
         ["tools/mvs/job-summary", "--verbose", "--max-rc", str(limit), str(job)],
         capture_output=True, text=True,
     )
     summary = result.stdout + result.stderr
-    (out / f"{label}.summary").write_text(summary)
+    (out / f"{artifact}.summary").write_text(summary)
     print(summary.rstrip())
     actual = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", summary, re.M))
     ok = result.returncode == 0 and pipeline_ok
@@ -140,9 +145,19 @@ def report_job(label, job, out, *, expected=None, pipeline_ok=True):
             "WRITEREC INVALID FB80 LENGTH DD=SYSGO": 6,
             "WRITEREC UNUSABLE FB80 SELECTION DD=": 1,
             "WRITEREC PENDING TEXT RECORD   DD=SYSGO": 1,
-            "ICINT20 COMPLETION CLASS=PROGRAM PHASE=EXECUTION RC=8 RESULT=23 REASON=NONE": 1,
             "CBR3 PASS ALL THREE FB80 RECORDS AND EOF": 1,
         }
+        if mode:
+            markers["ICINT20 COMPLETION CLASS=INTERPRETER PHASE=EXECUTION RC=12 RESULT=NONE REASON=BYTE_ADDRESS"] = 1
+            operand = {"R": 38, "W": 39}[mode]
+            fault = next((line for line in lines if line.startswith(f"D={operand} P=")), None)
+            if fault:
+                print(fault)
+            else:
+                print(f"Expected MAPSTORE fault operand D={operand}")
+                ok = False
+        else:
+            markers["ICINT20 COMPLETION CLASS=PROGRAM PHASE=EXECUTION RC=8 RESULT=23 REASON=NONE"] = 1
         for marker, wanted in markers.items():
             found = lines.count(marker)
             if found != wanted:
@@ -180,6 +195,7 @@ def main():
     parser.add_argument("--cbr2-panel", type=Path, default=BASELINE)
     parser.add_argument("--blibi", type=Path, default=BLIBI)
     parser.add_argument("--probe-deck", type=Path, help="reuse output from an earlier build")
+    parser.add_argument("--bounds", action="store_true", help="also test each opcode at the allocation limit")
     parser.add_argument("--prepare-only", action="store_true", help="generate JCL without submitting")
     args = parser.parse_args()
     if args.prepare_only and args.probe_deck is None:
@@ -201,18 +217,23 @@ def main():
         program = args.probe_deck or compile_probe(out)
         intin, _ = ic["make_intin"](program, [args.blibi, iclib])
         audit("candidate INTIN", intin, log, candidate=True)
-        path = out / f"{JOB}.jcl"
-        path.write_text(build_job(candidate, intin), encoding="ascii")
-        if args.prepare_only:
-            print(f"Prepared {path}")
-            return 0
-        offset = ic["submit_job"](path, ic["DEFAULT_READER_HOST"], ic["DEFAULT_READER_PORT"])
-        job = ic["wait_for_new_job"](JOB, offset, 120, 0.25)
-        print(f"{JOB} JOB {job}", flush=True)
-        steps = dict.fromkeys(("DATAASM", "DATALINK", "MAKE", "ASM", "LKED",
-                               "CHKASM", "CHKLINK", "VERIFY"), 0)
-        steps["GO"] = 8
-        return 0 if report_job("FB80", job, out, expected=steps) else 1
+        passed = True
+        for mode in (None, "R", "W") if args.bounds else (None,):
+            job_name, deck = build_job(candidate, intin, mode)
+            path = out / f"{job_name}.jcl"
+            path.write_text(deck, encoding="ascii")
+            if args.prepare_only:
+                print(f"Prepared {path}")
+                continue
+            offset = ic["submit_job"](path, ic["DEFAULT_READER_HOST"], ic["DEFAULT_READER_PORT"])
+            job = ic["wait_for_new_job"](job_name, offset, 120, 0.25)
+            print(f"{job_name} JOB {job}", flush=True)
+            steps = dict.fromkeys(("DATAASM", "DATALINK", "MAKE", "ASM", "LKED",
+                                   "CHKASM", "CHKLINK", "VERIFY"), 0)
+            steps["GO"] = 12 if mode else 8
+            label = {None: "FB80", "R": "READREC span", "W": "WRITEREC span"}[mode]
+            passed &= report_job(label, job, out, expected=steps, mode=mode)
+        return 0 if passed else 1
     except (OSError, ValueError, RuntimeError, TimeoutError) as exc:
         print(f"FAIL CBR.3 FB80: {exc}", flush=True)
         return 1

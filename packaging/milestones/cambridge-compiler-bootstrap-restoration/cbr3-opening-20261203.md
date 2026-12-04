@@ -83,3 +83,21 @@ output selection and a raw write during a pending NAME card. It also
 reads an independently generated textual card after two raw input
 records. The independent output oracle still expects the same three
 cards. These checks await MVS verification.
+
+Jobs 2303 and 2304 at `efc75121` passed the expanded probe.
+Job 2303 rebuilt the source under MR10. Job 2304 returned GO RC8
+with interpreted result 23 and VERIFY RC0. All six invalid length
+diagnostics appeared, along with the missing-selection and pending
+text diagnostics. The probe read translated text after two raw records,
+and the independent verifier confirmed the original three output cards.
+Reports are in `workarea/cbr3-fb80-qxto66lj`.
+
+Run `tools/checks/run-cbr3-fb80 --bounds` for the next target check.
+Two additional jobs place the record vector at STACKEND − 20 and
+exercise the full read/write sequence at that address. Each then
+passes STACKEND − 19 to one opcode. The READREC overrun is attempted
+after confirmed EOF to test the address check on that path. The
+WRITEREC overrun is attempted with length 80 on the selected output.
+Each job requires BYTE_ADDRESS for the intended X operand and
+independent verification of the three valid output cards. These
+bounds checks await MVS verification.
