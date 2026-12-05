@@ -250,3 +250,56 @@ previous record's length of four produced a zero-byte limit.
 The next candidate snapshots effective LRECL in the dynamic
 descriptor after successful OPEN and uses that value for raw
 record validation. Reports are in `workarea/cbr3-fb80-afa7ibnp`.
+
+## Whole-record V/VB verified
+
+Jobs 2340–2346 at `7152b372` passed. The V and VB jobs each logged
+three expected invalid-length diagnostics, returned result 27, and
+passed independent verification of all seven RDWs, payloads and EOF.
+The fresh FB80 build and the four target cases also passed, including
+both buffer boundaries and the FB81 rejection. Reports are in
+`workarea/cbr3-fb80-rrtcjeyv` and `workarea/cbr3-fb80-suwdo_26`.
+Rerun `tools/checks/run-cbr3-fb80 --text-code-only` to check the
+compiler path with this newer interpreter.
+
+## Proposed segmentation contract for review
+
+DOCMEMO Appendix A.2 and historical LIBHDR assign SETWINDOW to G!21
+and WRITESEG to G!25. SETWINDOW rounds up to a four-byte boundary.
+WRITESEG appends bytes without terminating the logical record.
+Apply these controls to the verified FB80, V and VB record paths.
+
+- SETWINDOW sets the selected input's READREC byte limit. Default
+  to one whole logical payload. Accept 1–1020, round up to a
+  multiple of four, and reject other values or changes during a
+  partial record with a diagnostic that preserves the prior state.
+- READREC copies up to the window, returns a negative count while
+  bytes remain, and a positive count for the last nonempty piece.
+  Empty V/VB records still return 0 and confirmed EOF returns −1.
+  A non-final piece fills the positive four-byte-aligned window,
+  so it cannot produce −1. A one-byte final piece returns +1.
+  Each input retains its own cursor and unread bytes across
+  SELECTINPUT. SKIPREC discards that suffix and leaves the next
+  logical record available. If no suffix is pending, SKIPREC
+  consumes the next record. Reject character reads with a raw
+  suffix pending so neither path silently loses data.
+- WRITESEG stages the magnitude of its byte count on the selected
+  output. WRITEREC appends its bytes and commits one record. Validate
+  the cumulative size before staging or writing. A rejected call
+  preserves the pending bytes. FB80 requires a total of exactly 80
+  at commit. V/VB accepts totals from 0 to the effective payload
+  capacity. Each output retains its own prefix across SELECTOUTPUT.
+  An unfinished raw record on close is diagnosed and discarded.
+  Verified FB80 text output still works between complete raw
+  records. A pending raw segment and character output must be
+  resolved before switching modes on the same stream.
+- Maintain pending buffers per stream, allocated when needed and
+  released on close. Add job-private cases for rounding, exact
+  window lengths, short final pieces, skip, interleaved input and
+  output, invalid lengths, and incomplete close. Check the final
+  records byte for byte with independent MVS fixtures.
+
+Physical VS/VBS spanning, variable character I/O, TRIMINPUT,
+BINARYINPUT and carriage controls remain separate scope decisions.
+The next implementation requires approval of this contract and a
+fresh dispatch and INTCODE audit before any new X-class allocation.
