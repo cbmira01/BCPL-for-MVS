@@ -338,3 +338,28 @@ data and loads their addresses through the reachable literal pool.
 This gives the added dispatch and stream code room without changing
 the interpreter's base-register convention. The target build is
 pending. The previous report batch is in `workarea/cbr3-fb80-wkta4lgh`.
+
+## Segmentation and textual CODE verified
+
+At `5959faa6`, the relocated candidate assembled and linked at RC0.
+The saved CBR.2 inputs, BLIBI and ICLIB passed the expanded audit.
+The FB80, V/VB and compiler INTIN inputs contained exactly the
+four record wrappers. Their SHA256 values were, respectively:
+
+- `8183ac8c8a87ed7f71d58d560c75b1dfc2b0f1e19f18f484f6012ece4608a259`
+- `2519669597b73e49c88b0ad6f8b198a4896bb8af72e473add10265b46a6181de`
+- `fc124245a19886fd1d8ca17fe69b1666e0b8189394d09a9ae2e3ccb9347cac80`
+
+| Jobs | Result | Reports |
+| --- | --- | --- |
+| 2353–2356 | Ordinary FB80, both buffer boundaries and FB81 input rejection passed. | `workarea/cbr3-fb80-ut6z2gba` |
+| 2357 | FB80 segmentation, independent stream positions, skip and invalid request recovery passed. The independent verifier matched the three output records and EOF. | `workarea/cbr3-fb80-ut6z2gba` |
+| 2358–2360 | The V/VB probe compiled at RC0. Both segmentation jobs reported the expected rejected length and unfinished-record diagnostics. The independent verifier matched all seven RDWs, payloads and EOF. | `workarea/cbr3-fb80-6k3xm956` |
+| 2361–2365 | Nested GET, the expected missing-member diagnostic, and two textual CODE compile–assemble–link–run cases passed. | `workarea/cbr2-panel-ljw5qozh` |
+
+The last focused run exercises whole-record V and VB without
+requesting segmentation on this candidate. Reuse the probe from job 2358 with
+`--vvb-only --probe-deck workarea/cbr3-fb80-6k3xm956/vvb.intcode`.
+CBR.3 remains open pending review of the evidence and explicit
+owner acceptance of the scope and disposition of the deferred
+controls. Candidate promotion is a separate decision.

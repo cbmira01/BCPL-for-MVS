@@ -91,14 +91,14 @@ The operand ordering follows actual ICLIB: `LIP3 LIP2` sets B from the second BC
 | Number | Status | Use / qualification |
 | --- | --- | --- |
 | X0 | Unsupported in ICINT19; no assignment | Do not allocate casually or treat as a no-op |
-| X38 | Allocated to the CBR.3 ICINT20 candidate | Historical READREC (GLOBAL 23), verified for FB80 in job 2302 |
-| X39 | Allocated to the CBR.3 ICINT20 candidate | Historical WRITEREC (GLOBAL 24), verified for FB80 in job 2302 |
+| X38 | Allocated to the CBR.3 ICINT20 candidate | Historical READREC (GLOBAL 23), verified for FB80, V and VB |
+| X39 | Allocated to the CBR.3 ICINT20 candidate | Historical WRITEREC (GLOBAL 24), verified for FB80, V and VB |
 | X40 | Assigned by owner to ICINT20 ordinary DD UNRDCH | See CBR.2 allocation below |
 | X41 | Assigned to ICINT20 ordinary DD SKIPREC | See allocation below |
 | X42 | ICINT20 DATE formatting | See entry below |
 | X43 | ICINT20 WRAPOUTPUT candidate | See entry below |
-| X44 | Provisional CBR.3 ICINT20 candidate | Historical SETWINDOW (GLOBAL 21), pending saved-deck audit and MVS verification |
-| X45 | Provisional CBR.3 ICINT20 candidate | Historical WRITESEG (GLOBAL 25), pending saved-deck audit and MVS verification |
+| X44 | Allocated to the CBR.3 ICINT20 candidate | Historical SETWINDOW (GLOBAL 21), verified in jobs 2357, 2359 and 2360 |
+| X45 | Allocated to the CBR.3 ICINT20 candidate | Historical WRITESEG (GLOBAL 25), verified in jobs 2357, 2359 and 2360 |
 | X46 and above | Unassigned in inspected dispatchers | No advance reservation or blanket availability guarantee |
 
 The CBR.3 entries preserve historical globals 23 and 24. X38 takes the
@@ -219,3 +219,23 @@ contained exactly the two intended wrappers. Job 2302 at `f83684fe`
 verified FB80 through the private dispatch. The allocation applies to
 that candidate. The default ICINT20 dispatcher and ICINT13 MAPSTORE
 negative test retain their existing behavior.
+
+## CBR.3 private segmentation allocation
+
+The owner approved the segmentation contract in the
+[CBR.3 opening record](../milestones/cambridge-compiler-bootstrap-restoration/cbr3-opening-20261203.md).
+X44 takes the requested window in A. X45 takes the vector address
+in A and the signed byte count in B. Both are procedures with
+no BCPL result. X44 updates the selected input's window.
+X45 stages raw bytes on the selected output. Rejected requests
+preserve pending state. The private wrappers are
+`21 LIP2 X44 X4 G21L21` and `25 LIP3 LIP2 X45 X4 G25L25`.
+
+The tracked literal scan and saved CBR.2 compiler, BLIBI and ICLIB
+audit found no competing uses. The generated FB80, V/VB and compiler
+INTIN inputs each contained exactly the four intended wrappers.
+Jobs 2357, 2359 and 2360 at `5959faa6` passed segmentation with
+independent record and EOF verification. Jobs 2353–2356 verified
+ordinary FB80 and rejection paths. Jobs 2361–2365 verified the
+textual compiler path at the same revision. These are private
+ICINT20 allocations.
