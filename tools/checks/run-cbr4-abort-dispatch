@@ -25,7 +25,7 @@ CASES = (
 )
 
 
-def candidate():
+def candidate(spie=False):
     source = DEBUGINT["candidate"](DEBUGINT["ASM"].read_text("ascii"), False)
     anchor = "         OI    310(8),X'04'\n"
     source = replace_once(source, anchor, anchor +
@@ -37,7 +37,8 @@ def candidate():
                           "         OI    151(8),X'04'\n")
     # Keep the witness under USING SYSV,11 and its literal pool in range.
     anchor = "* Drain live GETVEC allocations before freeing global/stack memory.\n"
-    fragment = (FIXTURES / "abort-dispatch.asmfrag").read_text("ascii")
+    name = "abort-spie.asmfrag" if spie else "abort-dispatch.asmfrag"
+    fragment = (FIXTURES / name).read_text("ascii")
     source = replace_once(source, anchor, fragment + anchor)
     require(all(len(row) <= 71 and row.isascii() for row in source.splitlines()),
             "invalid private runtime cards")
@@ -45,8 +46,8 @@ def candidate():
 
 
 def native_deck(template, mode):
-    require(mode in ("S", "R", "N"), "invalid controlled fault mode")
-    deck = PRIVATE["private_cards"](template, candidate())
+    require(mode in ("S", "R", "N", "P"), "invalid ABORT probe mode")
+    deck = PRIVATE["private_cards"](template, candidate(spie=mode == "P"))
     deck = replace_once(deck, "PARM='LIST,XREF,MAP'", "PARM='NCAL,LIST,XREF,MAP'")
     anchor = "//GO       EXEC PGM=*.LKED.SYSLMOD,TIME=(,1),\n"
     return replace_once(deck, anchor, anchor + f"//             PARM='{mode}',\n")
@@ -74,10 +75,12 @@ def run_case(folder, number, mode, rc, record, app, env):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="check cards without MVS")
+    parser.add_argument("--spie", action="store_true",
+                        help="dispatch from one real fixed-point divide interruption")
     args = parser.parse_args()
     probe = FIXTURES / "abort-dispatch.bcpl"
     COMPILER["source_records"](probe)
-    candidate()
+    candidate(spie=args.spie)
     if args.check:
         print("CBR.4 ABORT dispatch input cards PASS (host only)")
         return 0
@@ -97,7 +100,8 @@ def main():
     if app is None:
         return 1
     success = True
-    for number, mode, rc, record in CASES:
+    cases = ((916, "P", 16, "CBR4 SPIE DIVIDE INTERRUPT 9"),) if args.spie else CASES
+    for number, mode, rc, record in cases:
         try:
             success = run_case(folder, number, mode, rc, record, app, env) and success
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:

@@ -26,6 +26,22 @@ class CBR4AbortDispatchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             PROBE["native_deck"](template, "X")
 
+    def test_spie_mode_restores_the_prior_exit_before_dispatch(self):
+        historical = dr5.DebugintPrivateDeckTests()
+        historical.setUp()
+        self.addCleanup(historical.doCleanups)
+        deck = PROBE["native_deck"](historical.ordinary(), "P")
+        self.assertIn("PARM='P'", deck)
+        self.assertIn("         SPIE  C4SPEX,(9)", deck)
+        begin = deck.index("C4SPEX   LH")
+        resume = deck.index("C4SPRES  L", begin)
+        self.assertIn("         STCM  0,7,9(1)\n         BR    14", deck[begin:resume])
+        self.assertNotIn("BALR  6,4", deck[begin:resume])
+        restore = deck.index("SPIE  MF=(E,(7))", resume)
+        target = deck.index("BALR  6,4", resume)
+        self.assertLess(restore, target)
+        self.assertNotIn("C4ABACT", deck)
+
     def test_candidate_branches_through_live_g3_with_a_return_fallback(self):
         source = PROBE["candidate"]()
         begin = source.index("C4ABFLT  CLI")

@@ -1,0 +1,58 @@
+* JOB-PRIVATE SPIE WITNESS. FAULT(0) RETURNS THE DR BYTE ADDRESS.
+C4FAULT  LTR   7,7
+         BNZ   C4SPON
+         LA    7,C4SPDIV
+         L     4,0(5)
+         BCR   15,6
+C4SPON   STM   0,3,C4SPREG
+         ST    15,C4SPW
+         SPIE  C4SPEX,(9)
+         ST    1,C4SPOLD
+         SR    7,7
+C4SPDIV  DR    8,7
+C4SPNXT  B     C4SPRES
+*
+* R1 POINTS TO THE BC-MODE PIE; LEAVE R5, R11 AND R13 INTACT.
+* SAVE CODE AND LOW 24 BITS OF OLD IA, REDIRECT, RETURN TO MVS.
+C4SPEX   LH    7,6(1)
+         ST    7,C4SPIC
+         L     8,8(1)
+         N     8,=X'00FFFFFF'
+         ST    8,C4SPIA
+         LA    0,C4SPRES
+         STCM  0,7,9(1)
+         BR    14
+*
+* BACK IN THE INTERRUPTED PROGRAM. RESTORE SPIE BEFORE BCPL.
+C4SPRES  L     7,C4SPOLD
+         SPIE  MF=(E,(7))
+         LM    0,3,C4SPREG
+         L     15,C4SPW
+         L     7,C4SPIC
+         CH    7,=H'9'
+         BNE   C4SPBAD
+         L     8,C4SPIA
+         C     8,=A(C4SPNXT)
+         BNE   C4SPBAD
+         SH    8,=H'2'
+         AH    7,=H'192'
+         SLL   7,12
+         LR    9,5
+         SR    10,10
+         L     4,12(12)
+         LTR   4,4
+         BZ    C4SPBAD
+         C     4,=X'C7D3F00C'
+         BE    C4SPBAD
+         BALR  6,4
+         LA    7,100
+         B     STOPENT
+C4SPBAD  LA    7,17
+         B     STOPENT
+         DS    0F
+C4SPOLD  DC    F'0'
+C4SPIC   DC    F'0'
+C4SPIA   DC    F'0'
+C4SPREG  DS    4F
+C4SPW    DS    F
+*
