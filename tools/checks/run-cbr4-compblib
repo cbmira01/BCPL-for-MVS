@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Build BLIB and COMPBLIB from common source and verify private linkage."""
+import argparse
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+DEBUGINT = runpy.run_path(str(CHECKS / "run-cbr4-debugint"))
+CENSUS = runpy.run_path(str(CHECKS / "run-dr5-blib-trailer.py"))
+ASM = runpy.run_path(str(CENSUS["PROBE"] / "make-job.py"))
+COMMON = DEBUGINT["COMMON"]
+COMPILER = DEBUGINT["COMPILER"]
+require = DEBUGINT["require"]
+replace_once = DEBUGINT["replace_once"]
+run_job = DEBUGINT["run_job"]
+
+
+def library_compile_deck(deck):
+    # Preserve the base LIBHDR DD and append exactly one historical declaration.
+    anchor = re.search(r"(?m)^//LIBHDR +DD +DSN=[^\n]+,DISP=SHR\n", deck)
+    require(anchor is not None, "missing read-only LIBHDR DD")
+    header = anchor.group()
+    return replace_once(deck, header, header + "//         DD DATA,DLM=Z9\n"
+                        "GLOBAL $( ABORT:112 $)\nZ9\n")
+
+
+def exports(code):
+    _, _, pairs = DEBUGINT["TRAILER"]["find_trailer"](code.splitlines())
+    require(all(offset % 4 == 0 for offset, _ in pairs), "misaligned export")
+    return sorted(offset // 4 for offset, _ in pairs)
+
+
+def library_cards(code):
+    # The native application builder applies the same CG370 transport fix.
+    rows = ["".join(ch if ch.isascii() else "?" for ch in row)
+            for row in code.splitlines()]
+    require(sum(row.strip() == "CSECT" for row in rows) == 1,
+            "expected an unnamed BLIB CSECT")
+    rows = ["BLIB     CSECT" if row.strip() == "CSECT" else row for row in rows]
+    rows = ["         DC X'80000000'" if row.strip() == "DC F'-./,),(-*,('"
+            else row for row in rows]
+    return ASM["checked_asm"]("\n".join(rows), "BLIB variant")
+
+
+def candidate():
+    source = DEBUGINT["candidate"](DEBUGINT["ASM"].read_text("ascii"), False)
+    anchor = "         CLI   310(8),X'04'\n"
+    checks = (
+        "         CLI   3(8),X'01'\n"
+        "         BE    C4APPAB\n"
+        "         CLI   3(8),X'02'\n"
+        "         BNE   R1BAD\n"
+        "         CLI   112(8),X'00'\n"
+        "         BNE   R1BAD\n"
+        "         L     1,448(12)\n"
+        "         C     1,=X'C7D3F1C0'\n"
+        "         BNE   R1BAD\n"
+        "         B     C4CHKWF\n"
+        "C4APPAB  CLI   112(8),X'02'\n"
+        "         BNE   R1BAD\n"
+        "C4CHKWF  CLI   76(8),X'02'\n"
+        "         BNE   R1BAD\n"
+    )
+    return replace_once(source, anchor, checks + anchor)
+
+
+def private_deck(template, code):
+    deck = DEBUGINT["PRIVATE"]["private_cards"](template, candidate())
+    link = "//LKED     EXEC PGM=IEWL,PARM='LIST,XREF,MAP',\n"
+    # Each job assembles one library object and passes it directly to IEWL.
+    step = ASM["asm_step"]("ASMLIB", "LIBOBJ", library_cards(code))
+    deck = replace_once(deck, link, "\n".join(step) + "\n" +
+                        link.replace("LIST,XREF,MAP", "NCAL,LIST,XREF,MAP"))
+    deck = replace_once(deck, "COND=((0,NE,ASMAP),(0,NE,ASMNAT))\n",
+                        "COND=((0,NE,ASMAP),(0,NE,ASMNAT),(0,NE,ASMLIB))\n")
+    deck = replace_once(deck, "//         DD *\n",
+                        "//         DD DSN=&&LIBOBJ,DISP=(OLD,DELETE)\n//         DD *\n")
+    deck = replace_once(deck, " INCLUDE OBJ(BLIB)\n", "")
+    deck = replace_once(deck, "COND=((0,NE,ASMAP),(0,NE,ASMNAT),(0,NE,LKED))\n",
+                        "COND=((0,NE,ASMAP),(0,NE,ASMNAT),\n"
+                        "//             (0,NE,ASMLIB),(0,NE,LKED))\n")
+    require(all(len(line) <= 71 and line.isascii() for line in deck.splitlines()),
+            "invalid private native job card")
+    return deck
+
+
+def compile_unit(folder, source, name, expected, config, env, parm, override=False):
+    deck = COMPILER["build_deck"](config, source, name, False, parm, "CAMBCOMP")
+    if override:
+        deck = library_compile_deck(deck)
+    output = folder / f"{name}.asm"
+
+    def verify(report):
+        require(COMPILER["execution_code"](report) == 0, "nonzero ICINT19 result")
+        code = COMPILER["extract_code"](report)
+        actual = exports(code)
+        require(actual == expected, f"G! exports {actual}, expected {expected}")
+        output.write_text(code, encoding="latin-1")
+        return ["ICINT19 CODE=0", f"G! exports {actual}"]
+
+    if run_job(folder, name, deck, COMMON["CC_STEPS"], env, verify):
+        return output
+    return None
+
+
+def run_case(folder, compblib, library, lib_parm, config, env):
+    name, number = ("COMPBLIB", 910) if compblib else ("BLIB", 909)
+    expected_exports = sorted(112 if compblib and slot == 3 else slot
+                              for slot in CENSUS["EXPECTED"])
+    lib = compile_unit(folder, library, "CB4CLIB" if compblib else "CB4LIB",
+                       expected_exports, config, env, lib_parm, override=compblib)
+    if lib is None:
+        return False
+    app = compile_unit(folder, DEBUGINT["FIXTURES"] / f"{name.lower()}.bcpl",
+                       "CB4CAPP" if compblib else "CB4BAPP",
+                       [1, 3] if compblib else [1], config, env, DEBUGINT["PARM"])
+    if app is None:
+        return False
+    job = f"RG{number:03d}R"
+    template = folder / f"{job}-template.jcl"
+    COMMON["run"](["python3", CHECKS / "prepare-runtime-pds-regression.py",
+                   app, template, "--test-number", str(number)],
+                  folder / f"{job}-prepare.log", env)
+    deck = private_deck(template.read_text("ascii"), lib.read_text("latin-1"))
+    expected_records = [f"CBR4 {name} FORMAT 42"]
+    if compblib:
+        expected_records.append("CBR4 APPLICATION ABORT 16")
+
+    def verify_native(report):
+        severities = re.findall(r"\bHIGHEST SEVERITY WAS\s+(\d+)\b", report)
+        require(severities == ["0", "0", "0"], f"unexpected IFOX severities: {severities}")
+        records = DEBUGINT["check_receipt"](report, f"BCRG{number:04d}", expected_records)
+        go = report.rsplit("AUTHORIZATION CODE IS", 1)[1]
+        require(sum(line.strip() == "STEP ABEND USER CODE 37"
+                    for line in go.splitlines()) == 1,
+                "missing diagnostic from historical ABORT")
+        owner = "G!3 APP, G!112 COMPBLIB" if compblib else "G!3 BLIB, G!112 UNSET"
+        return [owner, *records, "STEP ABEND USER CODE 37", "GO RC=100 (expected)"]
+
+    steps = DEBUGINT["PRIVATE"]["PRIVATE_STEPS"]
+    steps = steps[:2] + [("ASMLIB", "IFOX00")] + steps[2:]
+    return run_job(folder, job, deck, steps, env, verify_native, last_rc=100)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="check input cards without MVS")
+    args = parser.parse_args()
+    for name in ("blib", "compblib"):
+        COMPILER["source_records"](DEBUGINT["FIXTURES"] / f"{name}.bcpl")
+    if args.check:
+        print("CBR.4 BLIB/COMPBLIB input cards PASS (host only)")
+        return 0
+    os.umask(0o077)
+    config = COMPILER["core"].load_config()
+    parent = ROOT / "workarea"
+    parent.mkdir(exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix="cbr4-compblib-", dir=parent))
+    print(f"CBR.4 reports: {folder}", flush=True)
+    env = dict(os.environ)
+    for name in ("BCPL_RUNTIME_CANDIDATE_MEMBER", "BCPL_TAPE_OBJECT_PDS", "R1_ACCEPTANCE"):
+        env.pop(name, None)
+    env.update(BCPL_RUNTIME_LIBRARY="OBJ", BCPL_RUNTIME_PDS="1", BCPL_RUNTIME_CANDIDATE="0")
+    demoter = ROOT / "bootstrap-toolchain/bootstrap-cambridge/make-demoted.py"
+    # Reuse the incumbent BLIB derivation, keeping all generated files in this run.
+    runpy.run_path(str(demoter))["make_blib"](folder)
+    lib_parm = folder / "blib.parm"
+    lib_parm.write_text("P2000/N".ljust(80, "/") + "\n", encoding="ascii")
+    success = True
+    for compblib in (False, True):
+        try:
+            success = run_case(folder, compblib, folder / "blib", lib_parm,
+                               config, env) and success
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            print(f"FAIL {'COMPBLIB' if compblib else 'BLIB'} setup: {error}", flush=True)
+            success = False
+    return 0 if success else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

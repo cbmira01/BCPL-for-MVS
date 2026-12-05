@@ -100,7 +100,7 @@ def check_receipt(report, entry, expected):
     return actual
 
 
-def run_job(folder, name, deck, steps, env, verify):
+def run_job(folder, name, deck, steps, env, verify, *, last_rc=0):
     path = folder / f"{name}.jcl"
     path.write_text(deck, encoding="ascii")
     for line in deck.splitlines():
@@ -115,7 +115,7 @@ def run_job(folder, name, deck, steps, env, verify):
         output = COMMON["run"](["tools/mvs/submit-jcl", "--cursor-file", cursor, path],
                                folder / f"{name}-submit.log", env)
         job = COMMON["job_id"](output)
-        COMMON["receipt"](folder, job, name, steps, env, cursor)
+        COMMON["receipt"](folder, job, name, steps, env, cursor, last_rc=last_rc)
         # Match compile-mvs: textual CODE comes from a Latin-1 printer report.
         # The shared receipt saves the original bytes before decoding them.
         diagnostics = verify(report_path.read_text(encoding="latin-1"))

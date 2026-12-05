@@ -512,7 +512,7 @@ def write_unit(name: str, historical_section: str, text: str, extra_banner=(),
     (out_dir / name).write_text("\n".join(banner) + "\n" + text, encoding="utf-8")
 
 
-def make_blib() -> None:
+def make_blib(output_dir: Path = OUT) -> None:
     """Generate the complete historical BLIB for MR10 interpretation."""
     source = HIST / "blib"
     text = source.read_text(encoding="utf-8")
@@ -532,8 +532,8 @@ def make_blib() -> None:
     for number, line in enumerate(content.splitlines(), 1):
         if len(line) > 80:
             raise SystemExit(f"demoted BLIB line {number} exceeds 80 columns")
-    OUT.mkdir(parents=True, exist_ok=True)
-    dest = OUT / "blib"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    dest = output_dir / "blib"
     dest.write_text(content, encoding="utf-8")
     print(f"  {dest.relative_to(ROOT.parent.parent)}  {dest.stat().st_size} bytes")
 

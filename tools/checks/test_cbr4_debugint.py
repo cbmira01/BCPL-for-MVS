@@ -54,7 +54,7 @@ class CBR4DebugintTests(unittest.TestCase):
             b"@@BCPL-CODE-BEGIN@@\n* ASSEMBLER COMMENT \xe9\n@@BCPL-CODE-END@@\n"
         )
 
-        def receipt(folder, job, name, steps, env, cursor):
+        def receipt(folder, job, name, steps, env, cursor, *, last_rc):
             (folder / f"{name}-report.log").write_bytes(report)
             return report.decode("utf-8", errors="replace")
 
