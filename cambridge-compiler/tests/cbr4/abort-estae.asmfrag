@@ -1,0 +1,55 @@
+* JOB-PRIVATE ESTAE. CAPTURE THE MVS COMPLETION CODE FOR ABEND 37.
+C4FAULT  STM   0,15,C4STREG
+         ESTAE C4STAEX,PURGE=NONE,ASYNCH=NO
+         LTR   15,15
+         BNZ   C4STBAD
+         ABEND 37
+         ESTAE 0
+         B     C4STBAD
+*
+* THE EXIT USES MVS LINKAGE AND DOES NOT CALL BCPL OR PERFORM I/O.
+         DROP  11
+C4STAEX  DS    0H
+         USING C4STAEX,15
+         USING SDWA,1
+         CH    0,=H'12'
+         BE    C4STPASS
+         L     2,SDWAABCC
+         N     2,=X'00FFFFFF'
+         CH    2,=H'37'
+         BNE   C4STPASS
+         ST    2,C4STCOD
+         LA    2,C4STRET
+         SETRP RC=4,RETADDR=(2),FRESDWA=YES
+         BR    14
+C4STPASS SR    15,15
+         BR    14
+         DROP  1,15
+*
+* MVS HAS FREED THE SDWA. CANCEL OUR EXIT BEFORE REENTERING BCPL.
+C4STRET  LR    10,15
+         USING C4STRET,10
+         CH    0,=H'20'
+         BNE   C4STERR
+         ESTAE 0
+         LTR   15,15
+         BNZ   C4STERR
+         LM    0,15,C4STREG
+         DROP  10
+         USING SYSV,11
+         L     7,C4STCOD
+         SR    8,8
+         LR    9,5
+         SR    10,10
+         L     4,12(12)
+         BALR  6,4
+         LA    7,100
+         B     STOPENT
+C4STERR  LA    15,17
+         BR    14
+C4STBAD  LA    7,17
+         B     STOPENT
+         DS    0F
+C4STCOD  DC    F'0'
+C4STREG  DS    16F
+*

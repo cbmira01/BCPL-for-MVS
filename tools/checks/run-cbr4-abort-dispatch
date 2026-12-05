@@ -25,7 +25,7 @@ CASES = (
 )
 
 
-def candidate(spie=False):
+def candidate(mode="S"):
     source = DEBUGINT["candidate"](DEBUGINT["ASM"].read_text("ascii"), False)
     anchor = "         OI    310(8),X'04'\n"
     source = replace_once(source, anchor, anchor +
@@ -37,17 +37,21 @@ def candidate(spie=False):
                           "         OI    151(8),X'04'\n")
     # Keep the witness under USING SYSV,11 and its literal pool in range.
     anchor = "* Drain live GETVEC allocations before freeing global/stack memory.\n"
-    name = "abort-spie.asmfrag" if spie else "abort-dispatch.asmfrag"
+    name = {"P": "abort-spie.asmfrag", "A": "abort-estae.asmfrag"}.get(
+        mode, "abort-dispatch.asmfrag")
     fragment = (FIXTURES / name).read_text("ascii")
     source = replace_once(source, anchor, fragment + anchor)
+    if mode == "A":
+        end = "         END   BCPLMAIN\n"
+        source = replace_once(source, end, "         IHASDWA\n" + end)
     require(all(len(row) <= 71 and row.isascii() for row in source.splitlines()),
             "invalid private runtime cards")
     return source
 
 
 def native_deck(template, mode):
-    require(mode in ("S", "R", "N", "P"), "invalid ABORT probe mode")
-    deck = PRIVATE["private_cards"](template, candidate(spie=mode == "P"))
+    require(mode in ("S", "R", "N", "P", "A"), "invalid ABORT probe mode")
+    deck = PRIVATE["private_cards"](template, candidate(mode))
     deck = replace_once(deck, "PARM='LIST,XREF,MAP'", "PARM='NCAL,LIST,XREF,MAP'")
     anchor = "//GO       EXEC PGM=*.LKED.SYSLMOD,TIME=(,1),\n"
     return replace_once(deck, anchor, anchor + f"//             PARM='{mode}',\n")
@@ -75,12 +79,20 @@ def run_case(folder, number, mode, rc, record, app, env):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="check cards without MVS")
-    parser.add_argument("--spie", action="store_true",
+    faults = parser.add_mutually_exclusive_group()
+    faults.add_argument("--spie", action="store_true",
                         help="dispatch from one real fixed-point divide interruption")
+    faults.add_argument("--estae", action="store_true",
+                        help="dispatch from one real MVS user ABEND")
     args = parser.parse_args()
-    probe = FIXTURES / "abort-dispatch.bcpl"
+    probe = FIXTURES / ("abort-estae.bcpl" if args.estae else "abort-dispatch.bcpl")
+    cases = CASES
+    if args.spie:
+        cases = ((916, "P", 16, "CBR4 SPIE DIVIDE INTERRUPT 9"),)
+    if args.estae:
+        cases = ((917, "A", 16, "CBR4 ESTAE USER ABEND 37"),)
     COMPILER["source_records"](probe)
-    candidate(spie=args.spie)
+    candidate(cases[0][1])
     if args.check:
         print("CBR.4 ABORT dispatch input cards PASS (host only)")
         return 0
@@ -100,7 +112,6 @@ def main():
     if app is None:
         return 1
     success = True
-    cases = ((916, "P", 16, "CBR4 SPIE DIVIDE INTERRUPT 9"),) if args.spie else CASES
     for number, mode, rc, record in cases:
         try:
             success = run_case(folder, number, mode, rc, record, app, env) and success

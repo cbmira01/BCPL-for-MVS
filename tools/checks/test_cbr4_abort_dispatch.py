@@ -42,6 +42,22 @@ class CBR4AbortDispatchTests(unittest.TestCase):
         self.assertLess(restore, target)
         self.assertNotIn("C4ABACT", deck)
 
+    def test_estae_exit_requests_retry_and_retry_cancels_before_bcpl(self):
+        historical = dr5.DebugintPrivateDeckTests()
+        historical.setUp()
+        self.addCleanup(historical.doCleanups)
+        deck = PROBE["native_deck"](historical.ordinary(), "A")
+        self.assertIn("         ABEND 37", deck)
+        self.assertIn("         IHASDWA\n         END   BCPLMAIN", deck)
+        start = deck.index("C4STAEX  DS")
+        retry = deck.index("C4STRET  LR", start)
+        exit_code = deck[start:retry]
+        self.assertIn("         L     2,SDWAABCC", exit_code)
+        self.assertIn("SETRP RC=4,RETADDR=(2),FRESDWA=YES", exit_code)
+        self.assertNotIn("BALR  6,4", exit_code)
+        self.assertLess(deck.index("ESTAE 0", retry), deck.index("LM    0,15", retry))
+        self.assertLess(deck.index("LM    0,15", retry), deck.index("BALR  6,4", retry))
+
     def test_candidate_branches_through_live_g3_with_a_return_fallback(self):
         source = PROBE["candidate"]()
         begin = source.index("C4ABFLT  CLI")
