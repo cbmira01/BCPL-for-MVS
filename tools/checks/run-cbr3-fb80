@@ -16,8 +16,9 @@ INTERPRETER = Path("cambridge-compiler/asm/icintv20.asm")
 ICLIB = Path("cambridge-compiler/source/iclib.int")
 BASELINE = Path("workarea/cbr2-panel-06vd6oc8")
 BLIBI = Path("workarea/cbr2-blibi-b6DYKJ/blibi.intcode")
-WRAPPERS = ("23 LIP2 X38 X4 G23L23", "24 LIP3 LIP2 X39 X4 G24L24")
-SLOTS = re.compile(r"X[IPGL]*\s*0*3[89](?!\d)|G\s*0*2[34]\s*L\s*\d", re.I)
+WRAPPERS = ("23 LIP2 X38 X4 G23L23", "24 LIP3 LIP2 X39 X4 G24L24",
+            "21 LIP2 X44 X4 G21L21", "25 LIP3 LIP2 X45 X4 G25L25")
+SLOTS = re.compile(r"X[IPGL]*\s*0*(?:3[89]|4[45])(?!\d)|G\s*0*2[1345]\s*L\s*\d", re.I)
 JOB = "CBR3FB80"
 
 ic = runpy.run_path(str(ROOT / "tools/mr10/run-intcode"))
@@ -59,13 +60,35 @@ def prepare_interpreter(path):
     source = replace_once(source, "DYNSDLEN EQU   40",
                           "SDCBRPS  EQU   37             ORDINARY PS JFCB\n"
                           "SDCBRL   EQU   38             LRECL AT OPEN\n"
-                          "DYNSDLEN EQU   40")
+                          "SDWIN    EQU   40             READREC WINDOW\n"
+                          "SDRAW    EQU   44             PENDING BYTE BUFFER\n"
+                          "SDREM    EQU   48             PENDING BYTE COUNT\n"
+                          "SDOFF    EQU   52             READREC SOURCE OFFSET\n"
+                          "DYNSDLEN EQU   56")
+    source = replace_once(source, "DYDCBOFF EQU   40", "DYDCBOFF EQU   DYNSDLEN")
+    source = replace_once(source, "DYFINIT XC   0(DYNILEN,R6),0(R6)",
+                          "DYFINIT XC   0(256,R6),0(R6)\n"
+                          "         XC    256(DYNILEN-256,R6),256(R6)")
+    source = replace_once(source, "         XC    0(DYNOLEN,R6),0(R6)",
+                          "         XC    0(DYNSDLEN,R6),0(R6)\n"
+                          "         XC    DYDCBOFF(DYNOLEN-DYDCBOFF,R6),DYDCBOFF(R6)")
+    source = replace_once(source, "DYUFREL  L     R5,SDTYPE(R8)",
+                          "DYUFREL  L     R1,SDRAW(R8)\n"
+                          "         LTR   R1,R1\n"
+                          "         BZ    SGRELSD\n"
+                          "         FREEMAIN R,LV=1024,A=(R1)\n"
+                          "SGRELSD  L     R5,SDTYPE(R8)")
     source = replace_once(
         source, "         C     R2,=F'40'\n         BE    X40",
         "         CH    R2,=H'38'\n         BE    CBRGO\n"
         "         CH    R2,=H'39'\n         BE    CBRGO\n"
         "         C     R2,=F'40'\n         BE    X40",
     )
+    source = replace_once(source, "         BE    X43\n         B     INTERROR",
+                          "         BE    X43\n"
+                          "         CH    R2,=H'44'\n         BE    CBRGO\n"
+                          "         CH    R2,=H'45'\n         BE    CBRGO\n"
+                          "         B     INTERROR")
     source = replace_once(source, "X1       L     R2,A",
                           "CBRGO    L     R8,=A(CBRREC)\n         BR    R8\nX1       L     R2,A")
     source = replace_once(
@@ -89,6 +112,8 @@ def prepare_interpreter(path):
     source = replace_once(source, "HWRNORM L    R2,HWRCHAR",
                           "HWRNORM CH    R5,=H'5'\n"
                           "         BNE   CBRHWR\n"
+                          "         ICM   R3,15,SDREM(R4)\n"
+                          "         BNZ   SGTXTO\n"
                           "         L     R5,SDDCB(R4)\n"
                           "         TM    36(R5),X'40'\n"
                           "         BO    CBRVERR\n"
@@ -99,8 +124,47 @@ def prepare_interpreter(path):
                           "         GET   (2),(3)\n         B     GROK\n"
                           "CBRVERR  L     R2,=A(CBRVTXT)\n"
                           "         B     INTFAULT")
+    source = replace_once(source, "X26      L     R2,CURIN\n         LTR   R2,R2\n         BZ    X26READ",
+                          "X26      L     R2,CURIN\n         LTR   R2,R2\n"
+                          "         BZ    X26READ\n"
+                          "         CLC   SDTYPE(4,R2),=F'2'\n"
+                          "         BNE   SGTXIN\n"
+                          "         ICM   R3,15,SDREM(R2)\n"
+                          "         BNZ   SGTXTI\n"
+                          "SGTXIN   DS    0H")
+    source = replace_once(source, "X41      L     R2,CURIN\n         LTR   R2,R2\n         BZ    FETCH",
+                          "X41      L     R2,CURIN\n         LTR   R2,R2\n"
+                          "         BZ    FETCH\n"
+                          "         CLC   SDTYPE(4,R2),=F'2'\n"
+                          "         BNE   SGSKOLD\n"
+                          "         ICM   R3,15,SDREM(R2)\n"
+                          "         BNZ   CBRGO\n"
+                          "         CLI   SDMEM(R2),1\n"
+                          "         BE    SGSKOLD\n"
+                          "         L     R5,SDDCB(R2)\n"
+                          "         TM    36(R5),X'40'\n"
+                          "         BO    CBRGO\n"
+                          "SGSKOLD  DS    0H")
+    source = replace_once(source, "CBRVERR  L     R2,=A(CBRVTXT)\n         B     INTFAULT",
+                          "CBRVERR  L     R2,=A(CBRVTXT)\n         B     INTFAULT\n"
+                          "SGTXTI   L     R2,=A(SGRDTXT)\n         B     INTFAULT\n"
+                          "SGTXTO   L     R2,=A(SGWRTXT)\n         B     INTFAULT")
+    source = replace_once(source, "CSGENOUT L     R2,CSCUR\n         L     R3,SDPOS(R2)",
+                          "CSGENOUT L     R2,CSCUR\n"
+                          "         ICM   R3,15,SDREM(R2)\n"
+                          "         BZ    SGCSTXT\n"
+                          "         ST    R8,SGCSBASE\n"
+                          "         L     R8,=A(CBRREC)\n"
+                          "         L     R1,=A(SGCLOSE)\n"
+                          "         BALR  R14,R1\n"
+                          "         L     R8,SGCSBASE\n"
+                          "         L     R2,CSCUR\n"
+                          "SGCSTXT  L     R3,SDPOS(R2)")
+    source = replace_once(source, "CSRET    DS    F", "SGCSBASE DS    F\nCSRET    DS    F")
     source = replace_once(source, "         END   ICINT20\n",
-                          (FIXTURES / "record-io.asmfrag").read_text() + "         END   ICINT20\n")
+                          (FIXTURES / "record-io.asmfrag").read_text()
+                          + (FIXTURES / "record-segments.asmfrag").read_text()
+                          + "         END   ICINT20\n")
     path.write_text(source, encoding="ascii")
 
 
@@ -124,8 +188,8 @@ def stage(path, steps, dds, *, tag):
 
 
 def build_job(candidate, intin, mode=None):
-    job_name = {"R": "CBR3RSPN", "W": "CBR3WSPN", "G": "CBR3GEO"}.get(mode, JOB)
-    go_rc = 12 if mode else 8
+    job_name = {"R": "CBR3RSPN", "W": "CBR3WSPN", "G": "CBR3GEO", "S": "CBR3FSEG"}.get(mode, JOB)
+    go_rc = 12 if mode in ("R", "W", "G") else 8
     deck = ic["build_deck"](candidate, intin, None, job_name, "medium",
                             parm=mode).removesuffix("//\n")
     head, candidate_steps = deck.split("//ASM      EXEC ", 1)
@@ -153,10 +217,12 @@ def build_job(candidate, intin, mode=None):
     return job_name, job
 
 
-def build_vvb_fixture_job(fmt, candidate=None, intin=None):
+def build_vvb_fixture_job(fmt, candidate=None, intin=None, segments=False):
     job_name = {"V": "CBR3VRDW", "VB": "CBR3BRDW"}[fmt]
     if candidate:
         job_name = {"V": "CBR3VIO", "VB": "CBR3VBIO"}[fmt]
+        if segments:
+            job_name = {"V": "CBR3VSEG", "VB": "CBR3BSEG"}[fmt]
     block_size = {"V": 1028, "VB": 2052}[fmt]
     head = (f"//{job_name:<8} JOB (BCPL),'CBR3 QSAM FIXTURE',CLASS=A,MSGCLASS=A,\n"
             "//             MSGLEVEL=(1,1)\n")
@@ -169,7 +235,8 @@ def build_vvb_fixture_job(fmt, candidate=None, intin=None):
     data = "VDATA"
     run = ""
     if candidate:
-        deck = ic["build_deck"](candidate, intin, None, job_name, "medium")
+        deck = ic["build_deck"](candidate, intin, None, job_name, "medium",
+                                parm="S" if segments else None)
         run = deck[deck.index("//ASM      EXEC "):].removesuffix("//\n")
         run = replace_once(run, "//GO       EXEC PGM=*.LKED.SYSLMOD,",
                            "//GO       EXEC PGM=*.LKED.SYSLMOD,REGION=384K,")
@@ -178,6 +245,9 @@ def build_vvb_fixture_job(fmt, candidate=None, intin=None):
         run += ("//QVDATA   DD DSN=&&VDATA,DISP=(OLD,DELETE),\n" + dcb
                 + "//QVOUT    DD DSN=&&VOUT,DISP=(NEW,PASS),\n"
                 "//            UNIT=SYSDA,SPACE=(TRK,(1,1)),\n" + dcb)
+        if segments:
+            run += ("//QVEXTRA  DD DSN=&&VEXTRA,DISP=(NEW,DELETE),\n"
+                    "//            UNIT=SYSDA,SPACE=(TRK,(1,1)),\n" + dcb)
         data = "VOUT"
     verify = stage(Q3_FIXTURES / "q3-limit-verify.asm",
                    ("CHKASM", "CHKLINK", "VERIFY"),
@@ -224,7 +294,7 @@ def report_job(label, job, out, *, expected=None, pipeline_ok=True, mode=None, m
                 "WRITEREC PENDING TEXT RECORD   DD=SYSGO": 1,
                 "CBR3 PASS ALL THREE FB80 RECORDS AND EOF": 1,
             }
-            if mode:
+            if mode in ("R", "W", "G"):
                 reason = "RECORD_READ" if mode == "G" else "BYTE_ADDRESS"
                 completion = ("ICINT20 COMPLETION CLASS=INTERPRETER PHASE=EXECUTION "
                               f"RC=12 RESULT=NONE REASON={reason}")
@@ -240,6 +310,9 @@ def report_job(label, job, out, *, expected=None, pipeline_ok=True, mode=None, m
                     ok = False
             else:
                 markers["ICINT20 COMPLETION CLASS=PROGRAM PHASE=EXECUTION RC=8 RESULT=23 REASON=NONE"] = 1
+                if mode == "S":
+                    markers["SETWINDOW REJECTED DD=CARDS"] = 1
+                    markers["RECORD SEGMENT LENGTH ERROR DD=SYSGO"] = 1
         for marker, wanted in markers.items():
             found = lines.count(marker)
             if found != wanted:
@@ -247,7 +320,8 @@ def report_job(label, job, out, *, expected=None, pipeline_ok=True, mode=None, m
                 ok = False
         for line in lines:
             if (line in markers or line.startswith(("ICINT20 COMPLETION", "READREC ", "WRITEREC ",
-                                 "CBR3 PASS", "CBR3 FAIL", "CBR3 RDW"))
+                                 "CBR3 PASS", "CBR3 FAIL", "CBR3 RDW", "SETWINDOW ",
+                                 "RECORD SEGMENT ", "UNFINISHED RECORD "))
                 or re.search(r"\bIEFC\d{3}|\bIFO\d{3}|\bIEW\d{3,4}", line)):
                 print(line)
     print(f"{'PASS' if ok else 'FAIL'} {label} JOB {job}", flush=True)
@@ -271,7 +345,7 @@ def compile_probe(out, probe="fb80"):
     raise ValueError(f"{probe} BCPL compilation failed")
 
 
-def verify_vvb_fixtures(out, selection, prepare_only, candidate=None, intin=None):
+def verify_vvb_fixtures(out, selection, prepare_only, candidate=None, intin=None, segments=False):
     passed = True
     steps = dict.fromkeys(("DATAASM", "DATALINK", "MAKE", "CHKASM", "CHKLINK", "VERIFY"), 0)
     markers = {"BCPLQSAM Q3 1024 V/VB IFOX RDW 7 PASS": 1}
@@ -279,8 +353,11 @@ def verify_vvb_fixtures(out, selection, prepare_only, candidate=None, intin=None
         steps.update(ASM=0, LKED=0, GO=8)
         markers["WRITEREC INVALID V/VB LENGTH DD=QVOUT"] = 3
         markers["ICINT20 COMPLETION CLASS=PROGRAM PHASE=EXECUTION RC=8 RESULT=27 REASON=NONE"] = 1
+    if segments:
+        markers["RECORD SEGMENT LENGTH ERROR DD=QVOUT"] = 1
+        markers["UNFINISHED RECORD DISCARDED DD=QVEXTRA"] = 1
     for fmt in ("V", "VB") if selection == "both" else (selection,):
-        name, deck = build_vvb_fixture_job(fmt, candidate, intin)
+        name, deck = build_vvb_fixture_job(fmt, candidate, intin, segments)
         path = out / f"{name}.jcl"
         path.write_text(deck, encoding="ascii")
         if prepare_only:
@@ -299,6 +376,7 @@ def main():
     parser.add_argument("--blibi", type=Path, default=BLIBI)
     parser.add_argument("--probe-deck", type=Path, help="reuse output from an earlier build")
     parser.add_argument("--bounds", action="store_true", help="also test each opcode at the allocation limit")
+    parser.add_argument("--segments", action="store_true", help="exercise SETWINDOW and WRITESEG")
     parser.add_argument("--geometry", action="store_true", help="also test rejection of FB81 input")
     panel = parser.add_mutually_exclusive_group()
     panel.add_argument("--text-code-only", action="store_true",
@@ -309,12 +387,12 @@ def main():
                         help="verify the independent V/VB assembler writer and reader")
     parser.add_argument("--prepare-only", action="store_true", help="generate JCL without submitting")
     args = parser.parse_args()
-    if args.text_code_only and any((args.bounds, args.geometry, args.probe_deck,
-                                    args.prepare_only)):
+    if args.text_code_only and any((args.bounds, args.geometry, args.segments,
+                                    args.probe_deck, args.prepare_only)):
         parser.error("--text-code-only runs the compiler panel by itself")
     if args.vvb_only and (args.bounds or args.geometry):
         parser.error("--vvb-only runs the variable-record tests by themselves")
-    if args.vvb_fixtures_only and any((args.bounds, args.geometry, args.probe_deck)):
+    if args.vvb_fixtures_only and any((args.bounds, args.geometry, args.segments, args.probe_deck)):
         parser.error("--vvb-fixtures-only runs the assembler fixtures by themselves")
     if args.prepare_only and args.probe_deck is None and not args.vvb_fixtures_only:
         parser.error("--prepare-only requires --probe-deck or --vvb-fixtures-only")
@@ -352,13 +430,15 @@ def main():
         intin, _ = ic["make_intin"](program, [args.blibi, iclib])
         audit("candidate INTIN", intin, log, candidate=True)
         if args.vvb_only:
-            return verify_vvb_fixtures(out, args.vvb_only, args.prepare_only, candidate, intin)
+            return verify_vvb_fixtures(out, args.vvb_only, args.prepare_only, candidate, intin, args.segments)
         passed = True
         modes = [None]
         if args.bounds:
             modes.extend(("R", "W"))
         if args.geometry:
             modes.append("G")
+        if args.segments:
+            modes.append("S")
         for mode in modes:
             job_name, deck = build_job(candidate, intin, mode)
             path = out / f"{job_name}.jcl"
@@ -369,9 +449,9 @@ def main():
             job = submit(path, job_name)
             steps = dict.fromkeys(("DATAASM", "DATALINK", "MAKE", "ASM", "LKED",
                                    "CHKASM", "CHKLINK", "VERIFY"), 0)
-            steps["GO"] = 12 if mode else 8
+            steps["GO"] = 12 if mode in ("R", "W", "G") else 8
             label = {None: "FB80", "R": "READREC span", "W": "WRITEREC span",
-                     "G": "FB81 input"}[mode]
+                     "G": "FB81 input", "S": "FB80 segments"}[mode]
             passed &= report_job(label, job, out, expected=steps, mode=mode)
         return 0 if passed else 1
     except (OSError, ValueError, RuntimeError, TimeoutError) as exc:

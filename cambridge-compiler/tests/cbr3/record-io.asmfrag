@@ -2,21 +2,34 @@
 CBRREC   DS    0H
          USING CBRREC,R8
          L     R2,D
+         CH    R2,=H'44'
+         BE    SGWINDOW
+         CH    R2,=H'41'
+         BE    SGSKIP
          CH    R2,=H'38'
          BNE   CBRWRITE
 CBRREAD  L     R2,CURIN
          BAL   R14,CBRFIND
-         LA    R3,STGENIN
+         LTR   R2,R2
+         BZ    CBRRFORM
+         ICM   R3,15,SDREM(R2)
+         BNZ   SGNEXT
+CBRRFORM LA    R3,STGENIN
          BAL   R14,CBRVCHK
          BZ    CBRVR
-         L     R2,A
-         LA    R3,79
-         BAL   R1,ICBYADR
-         ST    R5,CBREND
-         L     R2,CBRSTR
          LA    R3,STGENIN
          BAL   R14,CBRFB
          BNZ   CBRRERR
+         L     R3,SDWIN(R2)
+         LTR   R3,R3
+         BZ    CBR80RD
+         CH    R3,=H'80'
+         BL    CBRRCHK
+CBR80RD  LA    R3,80
+CBRRCHK  BCTR  R3,0
+         L     R2,A
+         BAL   R1,ICBYADR
+         L     R2,CBRSTR
          TM    SDFLAGS+3(R2),X'02'
          BO    CBREOF
          L     R3,SDPOS(R2)
@@ -27,19 +40,23 @@ CBRREAD  L     R2,CURIN
          BNZ   CBREOF
          L     R2,CBRSTR
          L     R3,SDBUF(R2)
-         L     R5,CBREND
-         SH    R5,=H'79'
-         MVC   0(80,R5),0(R3)
+         ST    R3,SGSRC
          MVC   SDPOS(4,R2),=F'81'
-         MVI   SDREPLAY(R2),0
          LA    R0,80
-         B     CBRRES
+         B     SGFRESH
 CBREOF   L     R0,=F'-1'
 CBRRES   ST    R0,A
          B     FETCH
 CBRWRITE L     R2,CUROUT
          BAL   R14,CBRFIND
-         LA    R3,STGENOUT
+         L     R3,D
+         CH    R3,=H'45'
+         BE    SGWRITE
+         LTR   R2,R2
+         BZ    CBRWFORM
+         ICM   R3,15,SDREM(R2)
+         BNZ   SGWRITE
+CBRWFORM LA    R3,STGENOUT
          BAL   R14,CBRVCHK
          BZ    CBRVW
          L     R3,B
@@ -67,13 +84,8 @@ CBRWADR  L     R2,A
 * V/VB use the private stage. EODAD shares the existing return link.
 CBRVR    TM    SDFLAGS+3(R2),X'02'
          BO    CBREOF
-         ST    R2,GRCUR
          LA    R3,CBREOF
-         ST    R3,GRRET
-         L     R2,SDDCB(R2)
-         MVC   CBRSTAGE(4),=X'FFFFFFFF'
-         LA    R3,CBRSTAGE
-         GET   (2),(3)
+         BAL   R9,SGGETV
          CLC   CBRSTAGE+2(2),=H'0'
          BNE   CBRRDW
          LH    R0,CBRSTAGE
@@ -81,19 +93,9 @@ CBRVR    TM    SDFLAGS+3(R2),X'02'
          BM    CBRRDW
          C     R0,CBRMAX
          BH    CBRRDW
-         ST    R0,CBRCOUNT
-         LTR   R0,R0
-         BZ    CBRVEND
-         BAL   R14,CBRADDR
-         LR    R0,R5
-         L     R1,CBRCOUNT
-         LA    R4,CBRSTAGE+4
-         LR    R5,R1
-         MVCL  R0,R4
-CBRVEND  L     R2,CBRSTR
-         MVI   SDREPLAY(R2),0
-         L     R0,CBRCOUNT
-         B     CBRRES
+         LA    R3,CBRSTAGE+4
+         ST    R3,SGSRC
+         B     SGFRESH
 CBRVW    ICM   R3,15,SDPOS(R2)
          BNZ   CBRWPEND
          L     R0,B
@@ -246,7 +248,4 @@ CBRRET   DS    F
 CBRKEEP  DS    F
 CBRMAX   DS    F
 CBRCOUNT DS    F
-         LTORG
-         DS    0D
-CBRSTAGE DS    CL1024
-         DROP  R8
+* Segmentation routines and private stage follow in the same USING.

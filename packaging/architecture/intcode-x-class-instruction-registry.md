@@ -97,7 +97,9 @@ The operand ordering follows actual ICLIB: `LIP3 LIP2` sets B from the second BC
 | X41 | Assigned to ICINT20 ordinary DD SKIPREC | See allocation below |
 | X42 | ICINT20 DATE formatting | See entry below |
 | X43 | ICINT20 WRAPOUTPUT candidate | See entry below |
-| X44 and above | Unassigned in inspected dispatchers | No advance reservation or blanket availability guarantee |
+| X44 | Provisional CBR.3 ICINT20 candidate | Historical SETWINDOW (GLOBAL 21), pending saved-deck audit and MVS verification |
+| X45 | Provisional CBR.3 ICINT20 candidate | Historical WRITESEG (GLOBAL 25), pending saved-deck audit and MVS verification |
+| X46 and above | Unassigned in inspected dispatchers | No advance reservation or blanket availability guarantee |
 
 The CBR.3 entries preserve historical globals 23 and 24. X38 takes the
 vector address in A and returns the record length or EOF in A. X39

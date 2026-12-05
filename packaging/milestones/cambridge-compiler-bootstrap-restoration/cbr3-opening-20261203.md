@@ -303,3 +303,27 @@ Physical VS/VBS spanning, variable character I/O, TRIMINPUT,
 BINARYINPUT and carriage controls remain separate scope decisions.
 The next implementation requires approval of this contract and a
 fresh dispatch and INTCODE audit before any new X-class allocation.
+
+## Approved segmentation candidate
+
+The owner approved the segmentation contract on 4 December 2026 EST.
+The first implementation uses provisional X44 and X45 for G!21
+SETWINDOW and G!25 WRITESEG. At `93e0b0a6` the inspected historical,
+active and private dispatchers ended at or below X43. A literal scan
+of 104 tracked INTCODE decks, extensionless MR10 decks and JCL,
+including continued tokens, found no X44/X45 or G21/G25 bindings.
+This scan does not resolve computed operands. The runner audits
+the saved compiler INTIN and BLIBI on Morkies before it submits
+jobs. The candidate INTIN must contain exactly the four intended
+record wrappers. Final opcode allocation awaits target evidence.
+
+Use `tools/checks/run-cbr3-fb80 --segments --bounds --geometry` for
+FB80 and `tools/checks/run-cbr3-fb80 --vvb-only --segments` for V
+and VB. These jobs rebuild their BCPL probes. The independent
+assembler verifiers still compare the completed records and EOF.
+The segment probes check four-byte window rounding, separate input
+positions, suffix discard through SKIPREC, short final segments,
+prefix preservation after a rejected length, and diagnosis on
+close of a staged prefix. Physical spanning and variable character
+I/O remain separate. Local JCL generation passed, and the candidate
+awaits IFOX and MVS execution.
