@@ -57,7 +57,9 @@ def audit(path, records, log, *, candidate=False):
 def prepare_interpreter(path):
     source = INTERPRETER.read_text(encoding="ascii")
     source = replace_once(source, "DYNSDLEN EQU   40",
-                          "SDCBRPS  EQU   37             ORDINARY PS JFCB\nDYNSDLEN EQU   40")
+                          "SDCBRPS  EQU   37             ORDINARY PS JFCB\n"
+                          "SDCBRL   EQU   38             LRECL AT OPEN\n"
+                          "DYNSDLEN EQU   40")
     source = replace_once(
         source, "         C     R2,=F'40'\n         BE    X40",
         "         CH    R2,=H'38'\n         BE    CBRGO\n"
@@ -73,6 +75,16 @@ def prepare_interpreter(path):
         "         CLI   98(R4),X'40'\n         BNE   DYFLINK\n"
         "         MVI   SDCBRPS(R6),1\n         B     DYFLINK\nCBRMEM   DS    0H",
     )
+    # QSAM can update the live LRECL as it transfers variable records.
+    source = replace_once(source, "         BZ    OSRETURN\n         L     R5,SDFLAGS(R2)",
+                          "         BZ    OSRETURN\n"
+                          "         L     R4,SDTYPE(R2)\n"
+                          "         CH    R4,=H'2'\n"
+                          "         BE    CBROPEN\n"
+                          "         CH    R4,=H'5'\n"
+                          "         BNE   CBRFLAGS\n"
+                          "CBROPEN  MVC   SDCBRL(2,R2),82(R5)\n"
+                          "CBRFLAGS L     R5,SDFLAGS(R2)")
     # The character path still owns an 80-byte host buffer.
     source = replace_once(source, "HWRNORM L    R2,HWRCHAR",
                           "HWRNORM CH    R5,=H'5'\n"

@@ -155,7 +155,7 @@ CBRFB    BAL   R1,CBRSEL
          BNZ   CBRBAD
          CLI   36(R5),X'90'
          BNE   CBRBAD
-         LH    R3,82(R5)
+         LH    R3,SDCBRL(R2)
          CH    R3,=H'80'
          BR    R14
 CBRVCHK  BAL   R1,CBRSEL
@@ -164,7 +164,7 @@ CBRVCHK  BAL   R1,CBRSEL
          BE    CBRVDCB
          CLI   36(R5),X'50'
          BNE   CBRBAD
-CBRVDCB  LH    R3,82(R5)
+CBRVDCB  LH    R3,SDCBRL(R2)
          CH    R3,=H'4'
          BL    CBRBAD
          CH    R3,=H'1024'

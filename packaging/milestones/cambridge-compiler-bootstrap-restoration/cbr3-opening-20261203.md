@@ -241,3 +241,12 @@ are in `workarea/cbr3-fb80-_wyw7apw`. The next run prints the two
 RDW halfwords and effective payload limit when validation fails.
 The stage header is initialized to all ones immediately before GET
 to distinguish an untouched header from one returned by QSAM.
+
+Jobs 2338 and 2339 at `2a81693e` both reported RDW length 5,
+control 0, and maximum payload 0. QSAM returned the correct RDW for
+the one-byte record after the RDW-only record. The candidate was
+reading the live DCB LRECL as the maximum on every call, so the
+previous record's length of four produced a zero-byte limit.
+The next candidate snapshots effective LRECL in the dynamic
+descriptor after successful OPEN and uses that value for raw
+record validation. Reports are in `workarea/cbr3-fb80-afa7ibnp`.
