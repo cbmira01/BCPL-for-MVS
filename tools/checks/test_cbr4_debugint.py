@@ -2,7 +2,9 @@
 import importlib.util
 from pathlib import Path
 import runpy
+import tempfile
 import unittest
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 PROBE = runpy.run_path(str(HERE / "run-cbr4-debugint"))
@@ -45,6 +47,28 @@ class CBR4DebugintTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             PROBE["check_codegen"](vacant, False)
         PROBE["check_codegen"](vacant.replace("         L  4,600(12)\n", ""), False)
+
+    def test_compile_recovery_uses_original_printer_bytes(self):
+        report = (
+            b"EXECUTION CYCLES = 99, CODE = 0\n"
+            b"@@BCPL-CODE-BEGIN@@\n* ASSEMBLER COMMENT \xe9\n@@BCPL-CODE-END@@\n"
+        )
+
+        def receipt(folder, job, name, steps, env, cursor):
+            (folder / f"{name}-report.log").write_bytes(report)
+            return report.decode("utf-8", errors="replace")
+
+        def verify(text):
+            self.assertEqual(PROBE["COMPILER"]["execution_code"](text), 0)
+            code = PROBE["COMPILER"]["extract_code"](text)
+            self.assertEqual(code.encode("latin-1"), b"* ASSEMBLER COMMENT \xe9\n")
+            return ["CODE recovered"]
+
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+                PROBE["COMMON"], {"run": lambda *args: "JOB 2368\n",
+                                  "receipt": receipt}):
+            self.assertTrue(PROBE["run_job"](Path(directory), "CB4FORM",
+                                             "//CB4FORM JOB TEST\n", [], {}, verify))
 
     def test_native_receipt_requires_map_and_exact_records(self):
         report = (

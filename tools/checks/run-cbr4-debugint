@@ -110,17 +110,19 @@ def run_job(folder, name, deck, steps, env, verify):
                     "non-temporary dataset is not read-only")
     cursor = folder / f"{name}.cursor"
     job = "unknown"
+    report_path = folder / f"{name}-report.log"
     try:
         output = COMMON["run"](["tools/mvs/submit-jcl", "--cursor-file", cursor, path],
                                folder / f"{name}-submit.log", env)
         job = COMMON["job_id"](output)
-        report = COMMON["receipt"](folder, job, name, steps, env, cursor)
-        diagnostics = verify(report)
+        COMMON["receipt"](folder, job, name, steps, env, cursor)
+        # Match compile-mvs: textual CODE comes from a Latin-1 printer report.
+        # The shared receipt saves the original bytes before decoding them.
+        diagnostics = verify(report_path.read_text(encoding="latin-1"))
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         print(f"FAIL {name} JOB {job} {error}", flush=True)
-        report_path = folder / f"{name}-report.log"
         if report_path.is_file():
-            for line in report_path.read_text(errors="replace").splitlines():
+            for line in report_path.read_text(encoding="latin-1").splitlines():
                 if re.match(r"^\s*(?:IEW\d|IEU\d|ASMA\d|IEF450I|CBR4 )", line):
                     print(line.strip())
         return False
