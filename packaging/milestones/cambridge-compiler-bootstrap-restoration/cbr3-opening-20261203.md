@@ -357,9 +357,27 @@ four record wrappers. Their SHA256 values were, respectively:
 | 2358–2360 | The V/VB probe compiled at RC0. Both segmentation jobs reported the expected rejected length and unfinished-record diagnostics. The independent verifier matched all seven RDWs, payloads and EOF. | `workarea/cbr3-fb80-6k3xm956` |
 | 2361–2365 | Nested GET, the expected missing-member diagnostic, and two textual CODE compile–assemble–link–run cases passed. | `workarea/cbr2-panel-ljw5qozh` |
 
-The last focused run exercises whole-record V and VB without
-requesting segmentation on this candidate. Reuse the probe from job 2358 with
-`--vvb-only --probe-deck workarea/cbr3-fb80-6k3xm956/vvb.intcode`.
-CBR.3 remains open pending review of the evidence and explicit
-owner acceptance of the scope and disposition of the deferred
-controls. Candidate promotion is a separate decision.
+## Whole-record V/VB confirmation and acceptance review
+
+Jobs 2366 (V) and 2367 (VB) passed on `74d9c77f` using the
+probe from job 2358 without requesting segmentation. That revision
+changed only documentation from the candidate verified in jobs
+2353–2365. Both jobs assembled and linked cleanly, issued the three
+expected invalid-length diagnostics, and returned GO RC8 with
+interpreted result 27. The independent verifier returned RC0 after
+checking all seven RDWs, all payload bytes and EOF. The candidate
+INTIN SHA256 matched the segmented V/VB run. Reports are in
+`workarea/cbr3-fb80-l_d_jjp6`.
+
+The evidence supports acceptance of the private ICINT20 candidate
+for whole and segmented FB80, V and VB records, the recorded
+X38/X39/X44/X45 assignments, and preservation of ordinary FB80
+character I/O and textual CODE. The approved V/VB ceiling is 1020
+payload bytes. The tested SKIPREC suffix-discard case is FB80.
+The V/VB unfinished-close case verifies the discard diagnostic and
+the independent byte check on the separate, completed output stream.
+
+Physical VS/VBS spanning, variable character I/O, TRIMINPUT,
+BINARYINPUT, carriage controls and SYNAD recovery remain outside the
+verified scope. CBR.3 remains open pending explicit owner acceptance.
+Candidate promotion is a separate decision.
