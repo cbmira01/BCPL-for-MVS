@@ -22,7 +22,7 @@ class CBR4CompblibTests(unittest.TestCase):
         self.addCleanup(historical.doCleanups)
         template = historical.ordinary()
         library = "         CSECT\n         DC F'-./,),(-*,('\n         END\n"
-        deck = PROBE["private_deck"](template, library)
+        deck = PROBE["private_deck"](template, (library,))
         self.assertEqual(deck.count(" DSN=&&LIBOBJ,"), 2)
         self.assertEqual(deck.count("BLIB     CSECT"), 1)
         self.assertIn("         DC X'80000000'", deck)
@@ -39,6 +39,8 @@ class CBR4CompblibTests(unittest.TestCase):
         library = "         CSECT\n         END\n"
         for libraries, count in (((), 0), ((library, library), 2)):
             with self.subTest(count=count):
+                with self.assertRaisesRegex(ValueError, "exactly one library"):
+                    PROBE["private_deck"](template, libraries)
                 deck = PROBE["negative_deck"](template, libraries)
                 self.assertEqual(deck.count("BLIB     CSECT"), count)
                 self.assertEqual(deck.count("DISP=(OLD,DELETE)\n//         DD *"), 1)
@@ -49,15 +51,23 @@ class CBR4CompblibTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             PROBE["negative_deck"](template, (library,))
 
-    def test_negative_result_requires_an_iewl_diagnostic_for_blib(self):
-        severity = "HIGHEST SEVERITY WAS 0\n"
-        for dual, message in ((False, "IEW0132 BLIB"),
-                              (True, "IEW0000 BLIB IS MULTIPLY DEFINED")):
-            with self.subTest(dual=dual):
-                report = severity * (4 if dual else 2) + message
-                self.assertEqual(PROBE["verify_negative"](report, dual), message)
-                with self.assertRaises(ValueError):
-                    PROBE["verify_negative"](report.replace("BLIB", "OTHER"), dual)
+    def test_missing_library_matches_the_two_lines_from_job_2380(self):
+        severity = "HIGHEST SEVERITY WAS 0\n" * 2
+        symbol = "IEW0461  BLIB"
+        followup = ("IEW0461 WARNING - SYMBOL PRINTED IS AN UNRESOLVED "
+                    "EXTERNAL REFERENCE; NCAL WAS SPECIFIED, OR THE REFERENCE WAS")
+        report = severity + symbol + "\n" + followup
+        self.assertEqual(PROBE["verify_negative"](report, False), f"{symbol} | {followup}")
+        for invalid in (severity + symbol, report.replace("BLIB", "OTHER"),
+                        report.replace("UNRESOLVED EXTERNAL", "DUPLICATE")):
+            with self.assertRaises(ValueError):
+                PROBE["verify_negative"](invalid, False)
+
+    def test_dual_library_link_has_no_required_iewl_diagnostic(self):
+        report = "HIGHEST SEVERITY WAS 0\n" * 4
+        self.assertIn("accepted both", PROBE["verify_negative"](report, True))
+        with self.assertRaises(ValueError):
+            PROBE["verify_negative"](report.rstrip().rsplit("\n", 1)[0], True)
 
     def test_expected_nonzero_go_keeps_preceding_steps_at_zero(self):
         receipt = PROBE["COMMON"]["receipt"]

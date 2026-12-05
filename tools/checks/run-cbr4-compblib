@@ -69,7 +69,9 @@ def candidate():
     return replace_once(source, anchor, checks + anchor)
 
 
-def private_deck(template, code):
+def private_deck(template, libraries):
+    require(len(libraries) == 1, "runnable link requires exactly one library")
+    code, = libraries
     deck = DEBUGINT["PRIVATE"]["private_cards"](template, candidate())
     link = "//LKED     EXEC PGM=IEWL,PARM='LIST,XREF,MAP',\n"
     # Each job assembles one library object and passes it directly to IEWL.
@@ -118,17 +120,18 @@ def verify_negative(report, dual):
     severities = re.findall(r"\bHIGHEST SEVERITY WAS\s+(\d+)\b", report)
     require(severities == ["0"] * (4 if dual else 2),
             f"unexpected IFOX severities: {severities}")
+    if dual:
+        return "IEWL accepted both library objects; link-only observation"
     messages = [line.strip() for line in report.splitlines()
                 if re.match(r"^\s*IEW\d", line)]
-    for line in messages:
-        words = line.upper()
-        if not re.search(r"\bBLIB\b", words):
-            continue
-        if dual and re.search(r"DUPLICAT|MULTIPLY DEFINED|ALREADY DEFINED", words):
+    for index, line in enumerate(messages):
+        if re.match(r"^IEW0132\s+BLIB\b", line):
             return line
-        if not dual and re.search(r"IEW0132|UNRESOLVED|NOT DEFINED", words):
-            return line
-    raise ValueError("missing expected IEWL BLIB diagnostic")
+        if re.fullmatch(r"IEW0461\s+BLIB", line):
+            followup = messages[index + 1:index + 2]
+            if followup and re.match(r"^IEW0461\s+WARNING.*UNRESOLVED EXTERNAL", followup[0]):
+                return f"{line} | {followup[0]}"
+    raise ValueError("missing expected IEWL unresolved BLIB diagnostic")
 
 
 def run_negative_links(folder, source_run, env):
@@ -146,7 +149,15 @@ def run_negative_links(folder, source_run, env):
         COMMON["run"](["python3", CHECKS / "prepare-runtime-pds-regression.py",
                        app, template, "--test-number", str(number)],
                       folder / f"{job}-prepare.log", env)
-        deck = negative_deck(template.read_text("ascii"), libraries)
+        cards = template.read_text("ascii")
+        try:
+            private_deck(cards, libraries)
+        except ValueError as error:
+            require(str(error) == "runnable link requires exactly one library",
+                    f"unexpected runnable-link rejection: {error}")
+        else:
+            raise ValueError("runnable builder accepted an invalid library count")
+        deck = negative_deck(cards, libraries)
         steps = DEBUGINT["PRIVATE"]["PRIVATE_STEPS"][:2]
         if libraries:
             steps += [("ASMLIB1", "IFOX00"), ("ASMLIB2", "IFOX00")]
@@ -156,10 +167,11 @@ def run_negative_links(folder, source_run, env):
             diagnostic = verify_negative(report, bool(libraries))
             summary = (folder / f"{job}-summary.log").read_text("utf-8", errors="replace")
             _, _, rc = COMMON["STEP"].findall(summary)[-1]
-            return [f"IEWL RC={rc} (expected)", diagnostic]
+            return [f"IEWL RC={rc} (expected)", diagnostic,
+                    f"runnable deck rejected {len(libraries)} library inputs"]
 
         success = run_job(folder, job, deck, steps, env, verify,
-                          last_rc=(4, 8, 12, 16)) and success
+                          last_rc=0 if libraries else (4, 8, 12, 16)) and success
     return success
 
 
@@ -200,7 +212,7 @@ def run_case(folder, compblib, library, lib_parm, config, env):
     COMMON["run"](["python3", CHECKS / "prepare-runtime-pds-regression.py",
                    app, template, "--test-number", str(number)],
                   folder / f"{job}-prepare.log", env)
-    deck = private_deck(template.read_text("ascii"), lib.read_text("latin-1"))
+    deck = private_deck(template.read_text("ascii"), (lib.read_text("latin-1"),))
     expected_records = [f"CBR4 {name} FORMAT 42"]
     if compblib:
         expected_records.append("CBR4 APPLICATION ABORT 16")

@@ -51,7 +51,7 @@ At `210d0ca5`, the owner reported four PASS results from `workarea/cbr4-debugint
 
 [The runner](../../../tools/checks/run-cbr4-compblib) derives a single BLIB source and compiles it twice through resident CAMBCOMP. The COMPBLIB job appends the historical ABORT:112 declaration to its private LIBHDR concatenation. Each native job assembles one chosen library and links it directly from a temporary FB80 object with IEWL NCAL. Both jobs use the same private BCPLMAIN source. The runner checks complete generated export lists, IFOX and IEWL evidence, runtime ownership at G!3, G!112 and G!76, and exact formatting.
 
-The ordinary probe calls historical ABORT through G!3. The COMPBLIB probe calls its own G!3 handler, then assigns STANDARDABORT at G!112 to G!3 and calls it, as the compiler does for first-phase F. Both expect historical ABORT's user-code diagnostic and STOP(100). The probes replace MAPSTORE with a no-op for this explicit call so postmortem coverage remains a separate check. Actual compiler F and automatic ABEND dispatch require their own verification. The private link jobs await MVS execution.
+The ordinary probe calls historical ABORT through G!3. The COMPBLIB probe calls its own G!3 handler, then assigns STANDARDABORT at G!112 to G!3 and calls it, as the compiler does for first-phase F. Both expect historical ABORT's user-code diagnostic and STOP(100). The probes replace MAPSTORE with a no-op for this explicit call so postmortem coverage remains a separate check. Actual compiler F and automatic ABEND dispatch require their own verification.
 
 At `a2454ea9`, the owner reported six PASS results from `workarea/cbr4-compblib-pjvf8ugo`.
 
@@ -60,7 +60,11 @@ At `a2454ea9`, the owner reported six PASS results from `workarea/cbr4-compblib-
 | 2374–2376 | BLIB exported all 21 expected globals. The ordinary app exported only G!1. Native startup bound BLIB ABORT at G!3, left G!112 unset, and used BLIB formatting. Explicit ABORT printed user code 37 and terminated with GO RC=100. |
 | 2377–2379 | The appended LIBHDR declaration moved the single ABORT export from G!3 to G!112. The compiler-like app exported G!1 and G!3. Startup preserved its G!3, bound G!112 from COMPBLIB and used the same formatting. The app handler printed 16, then reassignment to STANDARDABORT produced the user-code-37 diagnostic and GO RC=100. |
 
-The [link-only checks](../../../tools/checks/run-cbr4-compblib) reuse the three recovered CODE artifacts from that run. They present zero library inputs and then both library inputs to IEWL with NCAL. Each requires clean IFOX assembly, a nonzero IEWL RC and a BLIB-specific diagnostic. Both jobs end at link edit. Their target results are pending.
+The [link-only checks](../../../tools/checks/run-cbr4-compblib) reuse the three recovered CODE artifacts from that run. They present zero library inputs and then both library inputs to IEWL with NCAL. Both jobs require clean IFOX assembly and end at link edit.
+
+At `231fbcb9`, the owner reported both jobs from `workarea/cbr4-compblib-e_mjkhbn`. JOB 2380 reported the unresolved BLIB reference through two consecutive IEW0461 lines. The first runner required the symbol and explanation on one line and marked the receipt FAIL. JOB 2381 assembled both variants, and IEWL completed with RC=0. The first runner expected a duplicate-definition rejection and marked the receipt FAIL. No program ran in either job.
+
+The corrected checks require the split BLIB diagnostic and a nonzero IEWL RC for the missing input, and report RC=0 as the observed outcome for the dual-input link. The runnable deck generator enforces exactly one library input before submission. The link-only runner exercises both rejected runnable inputs locally, then submits the separate IEWL experiments. The dual-input result establishes linker acceptance only. It does not establish which library definition is usable at runtime.
 
 ### ABEND dispatch design for owner review
 
