@@ -3,7 +3,7 @@
 **Project:** BCPL for MVS 3.8 Reconstruction  
 **Date:** 28 November 2026 EST  
 **Review baseline:** `3db2daab9d2b016e2185e2340e05212bb675ec85`  
-**Status:** OPEN — established 28 November 2026 by owner approval; CBR.0 CLOSED (qualified), 29 November 2026; CBR.1 CLOSED, 1 December 2026; CBR.2 CLOSED, 3 December 2026 EST; CBR.3 OPEN, 3 December 2026 EST; CBR.4–CBR.9 NOT STARTED.
+**Status:** OPEN — established 28 November 2026 by owner approval; CBR.0 CLOSED (qualified), 29 November 2026; CBR.1 CLOSED, 1 December 2026; CBR.2 CLOSED, 3 December 2026 EST; CBR.3 CLOSED, 5 December 2026 EST; CBR.4–CBR.9 NOT STARTED.
 
 ## 1. Objective
 
@@ -24,7 +24,7 @@ The owner approved the proposed CBR.0–CBR.9 identifiers and sequencing on 28 N
 | CBR.0 | Architecture and Dependency Reconciliation | Milestone establishment | 1–17 | CLOSED (qualified) |
 | CBR.1 | ICINT20 and Word Representation | CBR.0 | 4, 8, 9, 11, 15 | CLOSED |
 | CBR.2 | Interpreted Library and Host Service Restoration | CBR.1 | 4, 5, 11, 13, 14, 15 | CLOSED |
-| CBR.3 | Historical Record I/O | CBR.2 | 10, 11, 15 | [OPEN](cbr3-opening-20261203.md) |
+| CBR.3 | Historical Record I/O | CBR.2 | 10, 11, 15 | [CLOSED](cbr3-formal-closure-20261205.md) |
 | CBR.4 | Native Runtime and Compiler Library Integration | CBR.3 | 1, 2, 4, 5, 13, 14 | NOT STARTED |
 | CBR.5 | CG370 Sections, Dependencies and Object Generation | CBR.3–4 | 3, 10, 11, 16 | NOT STARTED |
 | CBR.6 | Floating-Point Restoration | CBR.5 | 6, 7, 8 | NOT STARTED |
@@ -36,7 +36,7 @@ The owner approved the proposed CBR.0–CBR.9 identifiers and sequencing on 28 N
 
 Inventory the effective compiler, interpreter, BLIB/BLIBI/ICLIB dependencies, globals and X-class instructions. Inventory every `make-demoted.py` transformation and identify the relevant historical sources and acceptance test. Investigate the current bootstrap build graph, textual INTCODE packing, historical parameters, compiler library/ABORT behavior, workspace, GET, record I/O, DATE, section dependencies, floating point and instrumentation. Establish an INTCODE X-class Instruction Registry before allocating instructions. Reconcile the Global Number Registry; propose a collision-checked DEBUGINT replacement and obtain approval before assignment. Identify candidate build/install isolation and independent oracles.
 
-The owner approved the [CBR.0 global and word-representation audit](cbr0-global-and-word-representation-audit-20261129.md) on 29 November 2026. The hosted lexical inventory completed successfully at its recorded revision. The owner subsequently approved permanent DEBUGINT G!310, recorded in the [Global Number Registry](../../architecture/global-number-registry.md); G!150 is reserved for FORMTREE. Reconcile effective owners and generated decks before implementation/acceptance; X38/X39 remain provisional pending CBR.3. Use the word-representation inventory in CBR.1/2.
+The owner approved the [CBR.0 global and word-representation audit](cbr0-global-and-word-representation-audit-20261129.md) on 29 November 2026. The hosted lexical inventory completed successfully at its recorded revision. The owner subsequently approved permanent DEBUGINT G!310, recorded in the [Global Number Registry](../../architecture/global-number-registry.md); G!150 is reserved for FORMTREE. Reconcile effective owners and generated decks before implementation/acceptance; X38/X39 were carried forward for the CBR.3 allocation review. Use the word-representation inventory in CBR.1/2.
 
 The owner approved the [candidate build, installation and promotion isolation architecture](cbr0-candidate-isolation-architecture-20261129.md) on 29 November 2026: preserve MR10/ICINT19 and BOOT_INTCODE, use CAMB_OBJ/CAMB_LOAD and proposed CAMB_INTCODE for ICINT20 and restored Cambridge Compiler artifacts, retain BOOT_DEVOBJ for native runtime candidates, and require explicit dependency selection and separate promotion approval. Detailed staging and allocation remain owning-march gates. No manifest change or MVS operation is authorized.
 
@@ -70,7 +70,9 @@ Adapt machine-dependent BCPL library source following historical MR10 BLIB/BLIBI
 
 ### CBR.3 — Historical Record I/O
 
-Apply the [owner-approved record-I/O architecture](cbr0-record-io-architecture-20261128.md): historical READREC:23 and WRITEREC:24 through hand-written ICLIB, provisional X38/X39 subject to the registry allocation gate, and existing stream infrastructure. Prioritize FB80 and mixed raw-record/translated-character output; then establish supported variable-length records, segmentation and associated controls. Preserve raw binary bytes; no BCPLQSAM dependency. Resolve precise errors, EOF, lengths and capacity from evidence.
+The owner accepted CBR.3 on 5 December 2026 EST. See the [formal closure](cbr3-formal-closure-20261205.md) and the [opening and verification record](cbr3-opening-20261203.md).
+
+Apply the [owner-approved record-I/O architecture](cbr0-record-io-architecture-20261128.md): historical READREC:23 and WRITEREC:24 through hand-written ICLIB, X38/X39 as allocated in the [INTCODE X-class Instruction Registry](../../architecture/intcode-x-class-instruction-registry.md), and existing stream infrastructure. Prioritize FB80 and mixed raw-record/translated-character output; then establish supported variable-length records, segmentation and associated controls. Preserve raw binary bytes; no BCPLQSAM dependency. Resolve precise errors, EOF, lengths and capacity from evidence.
 
 **Acceptance:** MVS tests demonstrate logical records, exact lengths, EOF, recoverable errors, arbitrary byte contents and independent dataset comparison, including FB80 object-deck-shaped records. X-class allocations are approved and recorded; ordinary character I/O remains correct.
 

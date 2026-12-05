@@ -379,5 +379,5 @@ the independent byte check on the separate, completed output stream.
 
 Physical VS/VBS spanning, variable character I/O, TRIMINPUT,
 BINARYINPUT, carriage controls and SYNAD recovery remain outside the
-verified scope. CBR.3 remains open pending explicit owner acceptance.
-Candidate promotion is a separate decision.
+verified scope. The owner accepted closure on 5 December 2026 EST.
+See the [formal closure](cbr3-formal-closure-20261205.md). Candidate promotion is a separate decision.
