@@ -31,6 +31,34 @@ class CBR4CompblibTests(unittest.TestCase):
         self.assertNotIn(" INCLUDE OBJ(BCPLMAIN)", deck)
         self.assertIn("(0,NE,ASMLIB),(0,NE,LKED)", deck)
 
+    def test_negative_jobs_are_link_only_and_apply_explicit_library_counts(self):
+        historical = dr5.DebugintPrivateDeckTests()
+        historical.setUp()
+        self.addCleanup(historical.doCleanups)
+        template = historical.ordinary()
+        library = "         CSECT\n         END\n"
+        for libraries, count in (((), 0), ((library, library), 2)):
+            with self.subTest(count=count):
+                deck = PROBE["negative_deck"](template, libraries)
+                self.assertEqual(deck.count("BLIB     CSECT"), count)
+                self.assertEqual(deck.count("DISP=(OLD,DELETE)\n//         DD *"), 1)
+                self.assertNotIn("//GO       EXEC", deck)
+                self.assertNotIn(" INCLUDE OBJ(BLIB)", deck)
+                self.assertIn("PARM='NCAL,LIST,XREF,MAP'", deck)
+                self.assertIn("//LKED     EXEC PGM=IEWL", deck)
+        with self.assertRaises(ValueError):
+            PROBE["negative_deck"](template, (library,))
+
+    def test_negative_result_requires_an_iewl_diagnostic_for_blib(self):
+        severity = "HIGHEST SEVERITY WAS 0\n"
+        for dual, message in ((False, "IEW0132 BLIB"),
+                              (True, "IEW0000 BLIB IS MULTIPLY DEFINED")):
+            with self.subTest(dual=dual):
+                report = severity * (4 if dual else 2) + message
+                self.assertEqual(PROBE["verify_negative"](report, dual), message)
+                with self.assertRaises(ValueError):
+                    PROBE["verify_negative"](report.replace("BLIB", "OTHER"), dual)
+
     def test_expected_nonzero_go_keeps_preceding_steps_at_zero(self):
         receipt = PROBE["COMMON"]["receipt"]
         with tempfile.TemporaryDirectory() as folder:

@@ -89,6 +89,80 @@ def private_deck(template, code):
     return deck
 
 
+def negative_deck(template, libraries):
+    require(len(libraries) in (0, 2), "negative link requires zero or two libraries")
+    deck = DEBUGINT["PRIVATE"]["private_cards"](template, candidate())
+    deck = deck.split("//GO       EXEC", 1)[0] + "//\n"
+    link = "//LKED     EXEC PGM=IEWL,PARM='LIST,XREF,MAP',\n"
+    assembly, inputs = [], []
+    for index, code in enumerate(libraries, 1):
+        obj = f"LIBOBJ{index}"
+        assembly += ASM["asm_step"](f"ASMLIB{index}", obj, library_cards(code))
+        inputs.append(f"//         DD DSN=&&{obj},DISP=(OLD,DELETE)")
+    deck = replace_once(deck, link, "\n".join([
+        *assembly, link.replace("LIST,XREF,MAP", "NCAL,LIST,XREF,MAP").rstrip(), "",
+    ]))
+    if libraries:
+        deck = replace_once(deck, "COND=((0,NE,ASMAP),(0,NE,ASMNAT))\n",
+                            "COND=((0,NE,ASMAP),(0,NE,ASMNAT),\n"
+                            "//             (0,NE,ASMLIB1),(0,NE,ASMLIB2))\n")
+        deck = replace_once(deck, "//         DD *\n",
+                            "\n".join([*inputs, "//         DD *", ""]))
+    deck = replace_once(deck, " INCLUDE OBJ(BLIB)\n", "")
+    require(all(len(line) <= 71 and line.isascii() for line in deck.splitlines()),
+            "invalid negative link job card")
+    return deck
+
+
+def verify_negative(report, dual):
+    severities = re.findall(r"\bHIGHEST SEVERITY WAS\s+(\d+)\b", report)
+    require(severities == ["0"] * (4 if dual else 2),
+            f"unexpected IFOX severities: {severities}")
+    messages = [line.strip() for line in report.splitlines()
+                if re.match(r"^\s*IEW\d", line)]
+    for line in messages:
+        words = line.upper()
+        if not re.search(r"\bBLIB\b", words):
+            continue
+        if dual and re.search(r"DUPLICAT|MULTIPLY DEFINED|ALREADY DEFINED", words):
+            return line
+        if not dual and re.search(r"IEW0132|UNRESOLVED|NOT DEFINED", words):
+            return line
+    raise ValueError("missing expected IEWL BLIB diagnostic")
+
+
+def run_negative_links(folder, source_run, env):
+    app = source_run / "CB4BAPP.asm"
+    require(exports(app.read_text("latin-1")) == [1], "wrong ordinary probe exports")
+    ordinary = (source_run / "CB4LIB.asm").read_text("latin-1")
+    compiler = (source_run / "CB4CLIB.asm").read_text("latin-1")
+    require(exports(ordinary) == CENSUS["EXPECTED"], "wrong BLIB exports")
+    require(exports(compiler) == sorted([*CENSUS["EXPECTED"][1:], 112]),
+            "wrong COMPBLIB exports")
+    success = True
+    for number, libraries in ((911, ()), (912, (ordinary, compiler))):
+        job = f"RG{number:03d}R"
+        template = folder / f"{job}-template.jcl"
+        COMMON["run"](["python3", CHECKS / "prepare-runtime-pds-regression.py",
+                       app, template, "--test-number", str(number)],
+                      folder / f"{job}-prepare.log", env)
+        deck = negative_deck(template.read_text("ascii"), libraries)
+        steps = DEBUGINT["PRIVATE"]["PRIVATE_STEPS"][:2]
+        if libraries:
+            steps += [("ASMLIB1", "IFOX00"), ("ASMLIB2", "IFOX00")]
+        steps += [("LKED", "IEWL")]
+
+        def verify(report):
+            diagnostic = verify_negative(report, bool(libraries))
+            summary = (folder / f"{job}-summary.log").read_text("utf-8", errors="replace")
+            _, _, rc = COMMON["STEP"].findall(summary)[-1]
+            return [f"IEWL RC={rc} (expected)", diagnostic]
+
+        success = run_job(folder, job, deck, steps, env, verify,
+                          last_rc=(4, 8, 12, 16)) and success
+    return success
+
+
 def compile_unit(folder, source, name, expected, config, env, parm, override=False):
     deck = COMPILER["build_deck"](config, source, name, False, parm, "CAMBCOMP")
     if override:
@@ -149,7 +223,10 @@ def run_case(folder, compblib, library, lib_parm, config, env):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="check input cards without MVS")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--check", action="store_true", help="check input cards without MVS")
+    modes.add_argument("--link-negatives", type=Path, metavar="EVIDENCE_DIR",
+                       help="link with zero or two variants from a prior run")
     args = parser.parse_args()
     for name in ("blib", "compblib"):
         COMPILER["source_records"](DEBUGINT["FIXTURES"] / f"{name}.bcpl")
@@ -157,7 +234,6 @@ def main():
         print("CBR.4 BLIB/COMPBLIB input cards PASS (host only)")
         return 0
     os.umask(0o077)
-    config = COMPILER["core"].load_config()
     parent = ROOT / "workarea"
     parent.mkdir(exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="cbr4-compblib-", dir=parent))
@@ -166,6 +242,9 @@ def main():
     for name in ("BCPL_RUNTIME_CANDIDATE_MEMBER", "BCPL_TAPE_OBJECT_PDS", "R1_ACCEPTANCE"):
         env.pop(name, None)
     env.update(BCPL_RUNTIME_LIBRARY="OBJ", BCPL_RUNTIME_PDS="1", BCPL_RUNTIME_CANDIDATE="0")
+    if args.link_negatives:
+        return 0 if run_negative_links(folder, args.link_negatives, env) else 1
+    config = COMPILER["core"].load_config()
     demoter = ROOT / "bootstrap-toolchain/bootstrap-cambridge/make-demoted.py"
     # Reuse the incumbent BLIB derivation, keeping all generated files in this run.
     runpy.run_path(str(demoter))["make_blib"](folder)

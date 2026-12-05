@@ -52,3 +52,20 @@ At `210d0ca5`, the owner reported four PASS results from `workarea/cbr4-debugint
 [The runner](../../../tools/checks/run-cbr4-compblib) derives a single BLIB source and compiles it twice through resident CAMBCOMP. The COMPBLIB job appends the historical ABORT:112 declaration to its private LIBHDR concatenation. Each native job assembles one chosen library and links it directly from a temporary FB80 object with IEWL NCAL. Both jobs use the same private BCPLMAIN source. The runner checks complete generated export lists, IFOX and IEWL evidence, runtime ownership at G!3, G!112 and G!76, and exact formatting.
 
 The ordinary probe calls historical ABORT through G!3. The COMPBLIB probe calls its own G!3 handler, then assigns STANDARDABORT at G!112 to G!3 and calls it, as the compiler does for first-phase F. Both expect historical ABORT's user-code diagnostic and STOP(100). The probes replace MAPSTORE with a no-op for this explicit call so postmortem coverage remains a separate check. Actual compiler F and automatic ABEND dispatch require their own verification. The private link jobs await MVS execution.
+
+At `a2454ea9`, the owner reported six PASS results from `workarea/cbr4-compblib-pjvf8ugo`.
+
+| MVS jobs | Verified result |
+| --- | --- |
+| 2374–2376 | BLIB exported all 21 expected globals. The ordinary app exported only G!1. Native startup bound BLIB ABORT at G!3, left G!112 unset, and used BLIB formatting. Explicit ABORT printed user code 37 and terminated with GO RC=100. |
+| 2377–2379 | The appended LIBHDR declaration moved the single ABORT export from G!3 to G!112. The compiler-like app exported G!1 and G!3. Startup preserved its G!3, bound G!112 from COMPBLIB and used the same formatting. The app handler printed 16, then reassignment to STANDARDABORT produced the user-code-37 diagnostic and GO RC=100. |
+
+The [link-only checks](../../../tools/checks/run-cbr4-compblib) reuse the three recovered CODE artifacts from that run. They present zero library inputs and then both library inputs to IEWL with NCAL. Each requires clean IFOX assembly, a nonzero IEWL RC and a BLIB-specific diagnostic. Both jobs end at link edit. Their target results are pending.
+
+### ABEND dispatch design for owner review
+
+[DOCMEMO Appendix A.6](../../../richards-bcpltape/km10/docmemo) specifies `ABORT(CODE, ADDR, OLDSTACK, DATA)` at G!3. Historical STAE/SPIE supplied the packed completion code and, where applicable, the failing instruction address. OLDSTACK identifies the old stack level and controls whether standard ABORT attempts BACKTRACE. Historical recovery guards against recursive postmortems. The successful explicit calls above reached the library code with a controlled BCPL frame and a replacement MAPSTORE.
+
+[BCPLMAIN](../../../bootstrap-toolchain/asm/bcplmain.asm) currently handles allocation and import errors before START with direct MVS returns. Registrar failure closes runtime I/O and releases storage. IOSTOP maps to STOP(12), and checked-entry overflow takes its own diagnostic and finish path. STOP and FINISH share finalization of BCEX packages, I/O and storage. These paths have distinct existing contracts. The job-private startup witness runs after registration and observes both library bindings with live runtime state.
+
+Proposed first dispatch experiment for review. Use a single controlled fatal fault after successful startup in a job-private native program. Define the failure's completion code and the source and validity of each ABORT argument, then call the live G!3 through the native BCPL calling convention. Verify the handler's received arguments, including address and stack units. Test a returning handler and a recursive fault with a bounded fallback. Retain existing early-startup and recoverable service error behavior. Evaluate STAE/SPIE and real MVS abend interception as a separate target experiment after the controlled call and fallback are proven. The actual compiler's first-phase F remains a CBR.8 verification obligation.

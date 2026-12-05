@@ -123,9 +123,10 @@ def job_id(text):
 
 def receipt(folder, job, name, steps, env, cursor=None, *, last_rc=0):
     cursor_args = ["--cursor-file", cursor] if cursor else []
+    allowed = (last_rc,) if isinstance(last_rc, int) else last_rc
     end = time.monotonic() + 240
     while True:
-        rc, summary = command(["tools/mvs/job-summary", job, "--max-rc", str(last_rc),
+        rc, summary = command(["tools/mvs/job-summary", job, "--max-rc", str(max(allowed)),
                                *cursor_args], folder / (name + "-summary.log"), env)
         if rc != 2:
             break
@@ -136,7 +137,7 @@ def receipt(folder, job, name, steps, env, cursor=None, *, last_rc=0):
     report = run(["tools/mvs/dump-report-for-job", job, *cursor_args],
                  folder / (name + "-report.log"), env)
     require(rc == 0 and "JOB RESULT: SUCCESS" in summary and
-            f"HIGHEST RC: {last_rc:04d}" in summary,
+            any(f"HIGHEST RC: {code:04d}" in summary for code in allowed),
             f"{name} JOB {job}: JES job not successful; " +
             repr(STEP.findall(summary)) + "; records=" +
             repr(records(report.rsplit("AUTHORIZATION CODE IS", 1)[-1])))
@@ -145,8 +146,8 @@ def receipt(folder, job, name, steps, env, cursor=None, *, last_rc=0):
     actual = STEP.findall(summary)
     require(len(actual) == len(steps), "unexpected JES step count")
     for index, ((step, pgm, code), (wanted, wanted_pgm)) in enumerate(zip(actual, steps)):
-        expected = last_rc if index == len(steps) - 1 else 0
-        require(step == wanted and code == f"{expected:04d}" and
+        expected = allowed if index == len(steps) - 1 else (0,)
+        require(step == wanted and int(code) in expected and
                 (wanted == "GO" or pgm == wanted_pgm),
                 "JES step mismatch: " + repr(actual))
     return report
