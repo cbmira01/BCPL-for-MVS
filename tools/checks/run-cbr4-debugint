@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Verify the job-private CBR.4 DEBUGINT relocation on MVS."""
+import argparse
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+FIXTURES = ROOT / "cambridge-compiler/tests/cbr4"
+ASM = ROOT / "bootstrap-toolchain/asm/bcplmain.asm"
+PARM = ROOT / "bootstrap-toolchain/bootstrap-cambridge/cambridge-options.txt"
+SIGNED = ROOT / "packaging/milestones/documentation-refactoring/candidates/debugint-verification/expected.txt"
+COMMON = runpy.run_path(str(CHECKS / "run-dr5-language-verification.py"))
+PRIVATE = runpy.run_path(str(CHECKS / "run-dr5-debugint-verification.py"))
+COMPILER = runpy.run_path(str(ROOT / "tools/bootstrap/compile-mvs"))
+TRAILER = runpy.run_path(str(ROOT / "bootstrap-toolchain/regression/prepare-native-global.py"))
+require = COMMON["require"]
+replace_once = PRIVATE["replace_once"]
+
+
+def candidate(source, formtree):
+    source = replace_once(source,
+                          "         ST    1,600(12)\n"
+                          "         L     8,=A(R1OWNB)\n"
+                          "         OI    150(8),X'04'\n",
+                          "         ST    1,1240(12)\n"
+                          "         L     8,=A(R1OWNB)\n"
+                          "         OI    310(8),X'04'\n")
+    # The witness runs after the optional registrar and before START.
+    # It keeps the generated program from branching through a bad slot.
+    if formtree:
+        source = replace_once(source, "GIDONE   L     8,=A(BLIB)\n",
+                              "GIDONE   L     1,600(12)\n"
+                              "         ST    1,CB4G150\n"
+                              "         L     8,=A(BLIB)\n")
+        source = replace_once(source, "         LTORG\n*\n* From here on R10",
+                              "         DS    0F\n"
+                              "CB4G150  DC    F'0'\n"
+                              "         LTORG\n*\n* From here on R10")
+        check_150 = "         C     1,CB4G150\n"
+        compare_non_sentinel = (
+            "         C     1,=X'C7D3F258'\n"
+            "         BE    R1BAD\n"
+        )
+    else:
+        check_150 = "         C     1,=X'C7D3F258'\n"
+        compare_non_sentinel = ""
+    anchor = "         BNZ   R1BAD\n         LA    11,SYSV\n"
+    witness = (
+        "         BNZ   R1BAD\n"
+        "* JOB-PRIVATE CBR.4 GLOBAL OWNERSHIP WITNESS.\n"
+        "         L     8,=A(R1OWNB)\n"
+        f"         CLI   150(8),X'{1 if formtree else 0:02X}'\n"
+        "         BNE   R1BAD\n"
+        "         L     1,600(12)\n"
+        + check_150 +
+        "         BNE   R1BAD\n"
+        + compare_non_sentinel +
+        "         CLI   310(8),X'04'\n"
+        "         BNE   R1BAD\n"
+        "         L     1,1240(12)\n"
+        "         C     1,=A(DEBUGINT)\n"
+        "         BNE   R1BAD\n"
+        "         LA    11,SYSV\n"
+    )
+    source = replace_once(source, anchor, witness)
+    return source.replace("DEBUGINT at G!150", "DEBUGINT at G!310").replace(
+        "G!150 = provisional DEBUGINT", "G!310 = candidate DEBUGINT")
+
+
+def check_codegen(code, formtree):
+    rows = code.splitlines()
+    _, _, exports = TRAILER["find_trailer"](rows)
+    require(sorted(offset for offset, _ in exports) == ([4, 600] if formtree else [4]),
+            f"unexpected application global trailer: {exports}")
+    require(re.search(r"(?m)^\s*L\s+\d+,\s*1240\(\s*,?\s*12\s*\)", code),
+            "generated DEBUGINT call through byte offset 1240 is missing")
+    at_150 = re.search(r"(?m)^\s*L\s+\d+,\s*600\(\s*,?\s*12\s*\)", code)
+    require(bool(at_150) == formtree, "unexpected generated G!150 call reference")
+
+
+def check_receipt(report, entry, expected):
+    before, boundary, go = report.rpartition("AUTHORIZATION CODE IS")
+    require(boundary and before.count("CROSS REFERENCE TABLE") == 1,
+            "IEWL cross reference or native execution boundary missing")
+    mapping = before.split("CROSS REFERENCE TABLE", 1)[1]
+    sections, boundary, _ = mapping.partition("LOCATION  REFERS TO SYMBOL")
+    require(boundary, "missing IEWL cross reference boundary")
+    for name in (entry, "BCPLMAIN", "BLIB", "BCPLREG"):
+        pattern = rf"(?m)^ +{name}\s+[0-9A-F]+\s+[0-9A-F]+[ \t]*$"
+        require(len(re.findall(pattern, sections)) == 1,
+                f"IEWL section {name}: expected one definition")
+    actual = [line.strip() for line in go.splitlines()
+              if line.strip().startswith("CBR4 ")]
+    require(actual == expected, f"native records differ: {actual!r}")
+    return actual
+
+
+def run_job(folder, name, deck, steps, env, verify):
+    path = folder / f"{name}.jcl"
+    path.write_text(deck, encoding="ascii")
+    for line in deck.splitlines():
+        if line.startswith("//") and not line.startswith("//*") and "DSN=" in line:
+            dsn = line.split("DSN=", 1)[1].split(",", 1)[0]
+            require(dsn.startswith("&&") or line.endswith(",DISP=SHR"),
+                    "non-temporary dataset is not read-only")
+    cursor = folder / f"{name}.cursor"
+    job = "unknown"
+    try:
+        output = COMMON["run"](["tools/mvs/submit-jcl", "--cursor-file", cursor, path],
+                               folder / f"{name}-submit.log", env)
+        job = COMMON["job_id"](output)
+        report = COMMON["receipt"](folder, job, name, steps, env, cursor)
+        diagnostics = verify(report)
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+        print(f"FAIL {name} JOB {job} {error}", flush=True)
+        report_path = folder / f"{name}-report.log"
+        if report_path.is_file():
+            for line in report_path.read_text(errors="replace").splitlines():
+                if re.match(r"^\s*(?:IEW\d|IEU\d|ASMA\d|IEF450I|CBR4 )", line):
+                    print(line.strip())
+        return False
+    print(f"PASS {name} JOB {job} " + " | ".join(diagnostics), flush=True)
+    return True
+
+
+def run_case(folder, fixture, number, expected, source, config, env):
+    formtree = fixture == "formtree"
+    compile_name = "CB4FORM" if formtree else "CB4VAC"
+    native_name = f"RG{number:03d}R"
+    generated = folder / f"{fixture}.s370.asm"
+    compile_deck = COMPILER["build_deck"](config, FIXTURES / f"{fixture}.bcpl",
+                                          compile_name, False, PARM, "CAMBCOMP")
+
+    def verify_compile(report):
+        require(COMPILER["execution_code"](report) == 0, "nonzero ICINT19 result")
+        code = COMPILER["extract_code"](report)
+        generated.write_text(code, encoding="latin-1")
+        check_codegen(code, formtree)
+        return ["ICINT19 CODE=0", f"application exports {('G!1,G!150' if formtree else 'G!1')}"]
+
+    if not run_job(folder, compile_name, compile_deck, COMMON["CC_STEPS"],
+                   env, verify_compile):
+        return False
+    template = folder / f"{native_name}-template.jcl"
+    COMMON["run"](["python3", CHECKS / "prepare-runtime-pds-regression.py",
+                   generated, template, "--test-number", str(number)],
+                  folder / f"{native_name}-prepare.log", env)
+    private = candidate(source, formtree)
+    deck = PRIVATE["private_cards"](template.read_text("ascii"), private)
+    deck = replace_once(deck, "PARM='LIST,XREF,MAP'", "PARM='NCAL,LIST,XREF,MAP'")
+
+    def verify_native(report):
+        severities = re.findall(r"\bHIGHEST SEVERITY WAS\s+(\d+)\b", report)
+        require(severities == ["0", "0"], f"unexpected IFOX severities: {severities}")
+        records = check_receipt(report, f"BCRG{number:04d}", expected)
+        ownership = "G!150 APP" if formtree else "G!150 UNSET"
+        return ["IFOX/IEWL/GO RC=0", ownership + ", G!310 CORE", *records]
+
+    return run_job(folder, native_name, deck, PRIVATE["PRIVATE_STEPS"], env, verify_native)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="check cards without MVS")
+    args = parser.parse_args()
+    source = ASM.read_text("ascii")
+    for formtree in (True, False):
+        runtime = candidate(source, formtree)
+        require(all(len(line) <= 71 and line.isascii() for line in runtime.splitlines()),
+                "invalid private runtime assembler card")
+        fixture = "formtree" if formtree else "vacant"
+        COMPILER["source_records"](FIXTURES / f"{fixture}.bcpl")
+    if args.check:
+        print("CBR.4 DEBUGINT private source cards PASS (host only)")
+        return 0
+
+    os.umask(0o077)
+    config = COMPILER["core"].load_config()
+    parent = ROOT / "workarea"
+    parent.mkdir(exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix="cbr4-debugint-", dir=parent))
+    print(f"CBR.4 reports: {folder}", flush=True)
+    env = dict(os.environ)
+    for name in ("BCPL_RUNTIME_CANDIDATE_MEMBER", "BCPL_TAPE_OBJECT_PDS", "R1_ACCEPTANCE"):
+        env.pop(name, None)
+    env.update(BCPL_RUNTIME_LIBRARY="OBJ", BCPL_RUNTIME_PDS="1", BCPL_RUNTIME_CANDIDATE="0")
+    signed = SIGNED.read_text("ascii").splitlines()
+    cases = (
+        ("formtree", 907, ["CBR4 FORMTREE 73", *[
+            line.replace("RP: DR5 ", "CBR4 ", 1) for line in signed]]),
+        ("vacant", 908, ["CBR4 DEBUGINT VACANT 31"]),
+    )
+    success = True
+    for fixture, number, expected in cases:
+        try:
+            success = run_case(folder, fixture, number, expected, source, config, env) and success
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            print(f"FAIL {fixture} setup: {error}", flush=True)
+            success = False
+    return 0 if success else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
