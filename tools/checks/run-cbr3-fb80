@@ -235,7 +235,7 @@ def report_job(label, job, out, *, expected=None, pipeline_ok=True, mode=None, m
                 ok = False
         for line in lines:
             if (line in markers or line.startswith(("ICINT20 COMPLETION", "READREC ", "WRITEREC ",
-                                 "CBR3 PASS", "CBR3 FAIL"))
+                                 "CBR3 PASS", "CBR3 FAIL", "CBR3 RDW"))
                 or re.search(r"\bIEFC\d{3}|\bIFO\d{3}|\bIEW\d{3,4}", line)):
                 print(line)
     print(f"{'PASS' if ok else 'FAIL'} {label} JOB {job}", flush=True)

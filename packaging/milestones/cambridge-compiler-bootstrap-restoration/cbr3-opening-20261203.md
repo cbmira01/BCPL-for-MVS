@@ -233,3 +233,11 @@ to the first V interpreter test. Report retrieval then stopped when
 the slash in the report label was used as a path separator. The
 runner now writes safe artifact names. The result of job 2335 remains
 unconfirmed and the saved INTCODE can be used for the retry.
+
+At `95b5fa14`, jobs 2336 and 2337 assembled and linked at RC0.
+Both rejected an RDW while reading QVDATA and ended with RECORD_READ
+and RC12. The independent output verifiers were bypassed. Reports
+are in `workarea/cbr3-fb80-_wyw7apw`. The next run prints the two
+RDW halfwords and effective payload limit when validation fails.
+The stage header is initialized to all ones immediately before GET
+to distinguish an untouched header from one returned by QSAM.
