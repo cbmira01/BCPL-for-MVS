@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Verify a controlled call through live BCPL ABORT in a job-private runtime."""
+import argparse
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+LIBRARY = runpy.run_path(str(CHECKS / "run-cbr4-compblib"))
+COMMON = LIBRARY["COMMON"]
+DEBUGINT = LIBRARY["DEBUGINT"]
+COMPILER = LIBRARY["COMPILER"]
+PRIVATE = DEBUGINT["PRIVATE"]
+require = LIBRARY["require"]
+replace_once = LIBRARY["replace_once"]
+FIXTURES = DEBUGINT["FIXTURES"]
+CASES = (
+    (913, "S", 16, "CBR4 ABORT STOP 16"),
+    (914, "R", 100, "CBR4 ABORT HANDLER RETURN"),
+    (915, "N", 100, "CBR4 ABORT REENTRY"),
+)
+
+
+def candidate():
+    source = DEBUGINT["candidate"](DEBUGINT["ASM"].read_text("ascii"), False)
+    anchor = "         OI    310(8),X'04'\n"
+    source = replace_once(source, anchor, anchor +
+                          "* G!151 BELONGS TO THIS JOB-PRIVATE WITNESS.\n"
+                          "         CLI   151(8),X'00'\n"
+                          "         BNE   GTOOBIG\n"
+                          "         L     1,=A(C4FAULT)\n"
+                          "         ST    1,604(12)\n"
+                          "         OI    151(8),X'04'\n")
+    # Keep the witness under USING SYSV,11 and its literal pool in range.
+    anchor = "* Drain live GETVEC allocations before freeing global/stack memory.\n"
+    fragment = (FIXTURES / "abort-dispatch.asmfrag").read_text("ascii")
+    source = replace_once(source, anchor, fragment + anchor)
+    require(all(len(row) <= 71 and row.isascii() for row in source.splitlines()),
+            "invalid private runtime cards")
+    return source
+
+
+def native_deck(template, mode):
+    require(mode in ("S", "R", "N"), "invalid controlled fault mode")
+    deck = PRIVATE["private_cards"](template, candidate())
+    deck = replace_once(deck, "PARM='LIST,XREF,MAP'", "PARM='NCAL,LIST,XREF,MAP'")
+    anchor = "//GO       EXEC PGM=*.LKED.SYSLMOD,TIME=(,1),\n"
+    return replace_once(deck, anchor, anchor + f"//             PARM='{mode}',\n")
+
+
+def run_case(folder, number, mode, rc, record, app, env):
+    job = f"RG{number:03d}R"
+    template = folder / f"{job}-template.jcl"
+    COMMON["run"](["python3", CHECKS / "prepare-runtime-pds-regression.py",
+                   app, template, "--test-number", str(number)],
+                  folder / f"{job}-prepare.log", env)
+    deck = native_deck(template.read_text("ascii"), mode)
+
+    def verify(report):
+        severities = re.findall(r"\bHIGHEST SEVERITY WAS\s+(\d+)\b", report)
+        require(severities == ["0", "0"], f"unexpected IFOX severities: {severities}")
+        records = DEBUGINT["check_receipt"](
+            report, f"BCRG{number:04d}", ["CBR4 ABORT ARGUMENTS OK", record])
+        return [*records, f"GO RC={rc} (expected)"]
+
+    return DEBUGINT["run_job"](folder, job, deck, PRIVATE["PRIVATE_STEPS"], env,
+                                verify, last_rc=rc)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="check cards without MVS")
+    args = parser.parse_args()
+    probe = FIXTURES / "abort-dispatch.bcpl"
+    COMPILER["source_records"](probe)
+    candidate()
+    if args.check:
+        print("CBR.4 ABORT dispatch input cards PASS (host only)")
+        return 0
+
+    os.umask(0o077)
+    config = COMPILER["core"].load_config()
+    parent = ROOT / "workarea"
+    parent.mkdir(exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix="cbr4-abort-dispatch-", dir=parent))
+    print(f"CBR.4 reports: {folder}", flush=True)
+    env = dict(os.environ)
+    for name in ("BCPL_RUNTIME_CANDIDATE_MEMBER", "BCPL_TAPE_OBJECT_PDS", "R1_ACCEPTANCE"):
+        env.pop(name, None)
+    env.update(BCPL_RUNTIME_LIBRARY="OBJ", BCPL_RUNTIME_PDS="1", BCPL_RUNTIME_CANDIDATE="0")
+    app = LIBRARY["compile_unit"](folder, probe, "CB4ABAPP", [1], config, env,
+                                  DEBUGINT["PARM"])
+    if app is None:
+        return 1
+    success = True
+    for number, mode, rc, record in CASES:
+        try:
+            success = run_case(folder, number, mode, rc, record, app, env) and success
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            print(f"FAIL RG{number:03d}R setup: {error}", flush=True)
+            success = False
+    return 0 if success else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

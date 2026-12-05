@@ -1,0 +1,26 @@
+* JOB-PRIVATE CONTROLLED FAULT. FAULT(0) RETURNS ITS BYTE ADDRESS.
+* R5 IS THE INTERRUPTED BCPL FRAME, R15 IS THE NEXT FRAME.
+C4FAULT  LTR   7,7
+         BNZ   C4ABFLT
+         LA    7,C4ABFLT
+         L     4,0(5)
+         BCR   15,6
+C4ABFLT  CLI   C4ABACT,X'00'
+         BNE   C4ABEND
+         MVI   C4ABACT,X'01'
+         L     4,12(12)
+         LTR   4,4
+         BZ    C4ABEND
+         C     4,=X'C7D3F00C'
+         BE    C4ABEND
+         L     7,=X'000D3000'
+         LA    8,C4ABFLT
+         LR    9,5
+         LA    10,77
+         BALR  6,4
+* A RETURNING HANDLER OR REENTRY TERMINATES THROUGH PRIVATE STOP.
+C4ABEND  LA    7,100
+         B     STOPENT
+C4ABACT  DC    X'00'
+         DS    0H
+*
