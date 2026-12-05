@@ -65,6 +65,17 @@ def prepare_interpreter(path):
                           "SDREM    EQU   48             PENDING BYTE COUNT\n"
                           "SDOFF    EQU   52             READREC SOURCE OFFSET\n"
                           "DYNSDLEN EQU   56")
+    # Keep the DCB templates beyond the directly addressed stream fields.
+    start = source.index("DYNIDCBT DCB ")
+    end = source.index("         DS    0F\nMEMQUAL", start)
+    templates = source[start:end]
+    source = source[:start] + source[end:]
+    source = replace_once(source, "ATOETAB  DC", templates + "ATOETAB  DC")
+    for label, template, size in (("DYFQSAM ", "DYNIDCBT", "DYNIDCBL"),
+                                  ("        ", "DYNODCBT", "DYNODCBL")):
+        source = replace_once(source, f"{label} MVC   0({size},R5),{template}",
+                              f"{label} L     R4,=A({template})\n"
+                              f"         MVC   0({size},R5),0(R4)")
     source = replace_once(source, "DYDCBOFF EQU   40", "DYDCBOFF EQU   DYNSDLEN")
     source = replace_once(source, "DYFINIT XC   0(DYNILEN,R6),0(R6)",
                           "DYFINIT XC   0(256,R6),0(R6)\n"

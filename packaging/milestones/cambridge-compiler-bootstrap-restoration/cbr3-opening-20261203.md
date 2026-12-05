@@ -327,3 +327,14 @@ prefix preservation after a rejected length, and diagnosis on
 close of a staged prefix. Physical spanning and variable character
 I/O remain separate. Local JCL generation passed, and the candidate
 awaits IFOX and MVS execution.
+
+At `18740fa2` job 2347 compiled the FB80 probe at RC0. The saved
+CBR.2 jobs and BLIBI passed the expanded audit, and the emitted
+candidate INTIN contained exactly the four intended wrappers.
+Jobs 2348–2352 then failed IFOX with one IFO209 at statement 384
+before the interpreter could execute. The revised generator moves
+the two copied DCB templates out of the directly addressed stream
+data and loads their addresses through the reachable literal pool.
+This gives the added dispatch and stream code room without changing
+the interpreter's base-register convention. The target build is
+pending. The previous report batch is in `workarea/cbr3-fb80-wkta4lgh`.
