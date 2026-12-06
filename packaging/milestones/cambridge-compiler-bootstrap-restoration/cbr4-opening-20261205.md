@@ -141,3 +141,11 @@ At `2ac95e20`, the owner reported PASS for JOBs 2412–2414 from `workarea/cbr4-
 `tools/checks/run-cbr4-date` binds DATE at G!29 in a job-private BCPLMAIN. Its TIME DEC conversion follows the tested ICINT20 day-of-year algorithm and writes native EBCDIC directly. DATE returns the word address of a job-local three-word counted string. The contents can be replaced by the next DATE call. An out-of-year day returns zero. The native object uses the MVS TIME macro and has no BCPLTIME dependency.
 
 The live test compares exact output with the JES job date, including day padding, and verifies all three packed EBCDIC words. Fixed TIME words check the 1900 and 2000 leap-day distinction, the last day of leap year 2000, and invalid day 366 in 2001. The fixture prints both the BCPL string and its raw words. Compiler-generated header integration remains for the compiler path in a later march.
+
+At `e2917f4a`, the owner reported PASS for JOBs 2415–2420 from `workarea/cbr4-date-73qbo6dd`. The live result matched the JES date (`   6 DEC 26`) and packed words `0B404040 F640C4C5 C340F2F6`. The fixed inputs produced 1 March 1900, 29 February 2000 and 31 December 2000. The invalid day returned zero.
+
+### Native member input candidate
+
+`tools/checks/run-cbr4-member` exercises the [approved member-input architecture](cbr0-member-input-architecture-20261128.md) through FINDINPUT at G!42. A job-private BCPLIO normalizes the two parts of a qualified name separately and checks the existing DD for PDS FB80 with an 80-byte block size before OPEN. It follows the ICINT20 BPAM sequence of BLDL, FIND and synchronous READ/CHECK. Each member open, including a repeated open of the same member, owns a separate DCB, buffer and handle. Plain DDNAME lookup continues through the existing QSAM path, and member reads share BCPLIO's character, newline, EOF and UNRDCH processing.
+
+The probe builds a temporary PDS with IEBGENER and requires RC=0 from ICINT19, IFOX, IEWL, IEBGENER and GO. It checks malformed names, missing DD/member, sequential DD rejection, interleaved reads of distinct and repeated members, independent replay and EOF, and closing and reopening a member while retaining the ordinary input position. The final open member exercises normal runtime cleanup. Target results are pending. Nested GET and compiler diagnostics require separate compiler evidence.

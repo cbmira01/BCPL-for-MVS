@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Verify native FINDINPUT member streams on MVS with a job-private BCPLIO."""
+import argparse
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+LIBRARY = runpy.run_path(str(CHECKS / "run-cbr4-compblib"))
+COMMON = LIBRARY["COMMON"]
+DEBUGINT = LIBRARY["DEBUGINT"]
+COMPILER = LIBRARY["COMPILER"]
+FIXTURES = DEBUGINT["FIXTURES"]
+require = LIBRARY["require"]
+replace_once = LIBRARY["replace_once"]
+IO_ASM = ROOT / "bootstrap-toolchain/asm/bcplio.asm"
+NUMBER = 942
+JOB = f"RG{NUMBER:03d}R"
+MEMBERS = (("FIRST", ("CD", "E")), ("SECOND", ("XY",)))
+STEPS = (("ASMAP", "IFOX00"), ("ASMFIO", "IFOX00"), ("LKED", "IEWL"),
+         ("MEM0", "IEBGENER"), ("MEM1", "IEBGENER"), ("GO", None))
+EXPECTED = [
+    "CBR4 MEMBER REJECTS BAD LOOKUPS",
+    "CBR4 MEMBER INDEPENDENT POSITION REPLAY AND EOF",
+    "CBR4 MEMBER REOPEN AND PARENT RESTORE",
+]
+
+
+def candidate(source):
+    old = "         BNZ   FZERO\n"
+    source = replace_once(source, old, """         BZ    FPLAIN
+         L     15,=A(MFFIND)
+         BALR  14,15
+         LR    7,15
+         B     FRET
+FPLAIN   DS    0H
+""")
+    source = replace_once(source, "FZERO    SR    7,7\n", "")
+    old = """* The live descriptor is saved for the QSAM EODAD exit.
+         ST    2,INDESC
+         L     1,20(2)
+         LR    0,3
+         GET   (1),(0)
+"""
+    source = replace_once(source, old, """* Both access methods feed the same logical character stream.
+         ST    2,INDESC
+         CLI   28(2),1
+         BE    RDYMEM
+         L     1,20(2)
+         LR    0,3
+         GET   (1),(0)
+         B     RDYRECD
+RDYMEM   L     2,20(2)
+         L     15,=A(MFREAD)
+         BALR  14,15
+         LTR   0,0
+         BNZ   INDYEOD
+RDYRECD  DS    0H
+""")
+    old = "         CLC   8(8,8),HAKEY\n"
+    source = replace_once(source, old,
+                          "         CLI   28(8),1\n         BE    HASKIP\n" + old)
+    old = "* QSAM region, +20 DCB, +24 state, +28 reserved.\n"
+    source = replace_once(source, old,
+                          "* I/O region, +20 DCB, +24 state, +28 BPAM flag byte.\n")
+    anchor = "         END   BCPLIO\n"
+    fragment = (FIXTURES / "native-member.asmfrag").read_text("ascii")
+    return replace_once(source, anchor, fragment + anchor)
+
+
+def fixture_cards():
+    cards = []
+    for index, (name, records) in enumerate(MEMBERS):
+        cards += [
+            f"//MEM{index}     EXEC PGM=IEBGENER,COND=(0,NE)",
+            "//SYSPRINT DD SYSOUT=*",
+            "//SYSIN    DD DUMMY",
+            f"//SYSUT2   DD DSN=&&MEMLIB({name}),",
+        ]
+        if index == 0:
+            cards += [
+                "//            DISP=(NEW,PASS),UNIT=SYSDA,",
+                "//            SPACE=(TRK,(1,1,2)),",
+                "//            DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)",
+            ]
+        else:
+            cards += ["//            DISP=(OLD,PASS)"]
+        cards += ["//SYSUT1   DD *", *records, "/*"]
+    return "\n".join(cards) + "\n"
+
+
+def native_deck(template, source):
+    rows = LIBRARY["ASM"]["checked_asm"](source, "private BCPLIO")
+    require(any(row.startswith("BCPLIO ") for row in rows)
+            and "//ASMFIO " not in template, "expected ordinary BCPLIO link")
+    step = LIBRARY["ASM"]["asm_step"]("ASMFIO", "IOOBJ", rows)
+    step[0] = "//ASMFIO   EXEC PGM=IFOX00,REGION=512K,COND=(0,NE,ASMAP),"
+    link = "//LKED     EXEC PGM=IEWL,PARM='LIST,XREF,MAP',\n"
+    deck = replace_once(template, link, "\n".join(step) + "\n"
+                        + link.replace("LIST,XREF,MAP", "NCAL,LIST,XREF,MAP"))
+    deck = replace_once(deck, "COND=(0,NE,ASMAP)\n",
+                        "COND=((0,NE,ASMAP),(0,NE,ASMFIO))\n")
+    deck = replace_once(deck, "//         DD *\n",
+                        "//         DD DSN=&&IOOBJ,DISP=(OLD,DELETE)\n//         DD *\n")
+    deck = replace_once(deck, " INCLUDE OBJ(BCPLIO)\n", "")
+    go = "//GO       EXEC "
+    deck = replace_once(deck, go, fixture_cards() + go)
+    deck = replace_once(deck, "COND=((0,NE,ASMAP),(0,NE,LKED))", "COND=(0,NE)")
+    anchor = "//SYSUDUMP DD SYSOUT=*\n"
+    deck = replace_once(deck, anchor, """//BCPIN    DD DATA,DLM=ZZ
+ABZ
+ZZ
+//SEQIN    DD DATA,DLM=ZZ
+SEQ
+ZZ
+//MEMLIB   DD DSN=&&MEMLIB,DISP=(OLD,DELETE),
+//            DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)
+""" + anchor)
+    require(all(len(card) <= 71 and card.isascii() for card in deck.splitlines()),
+            "invalid private member job card")
+    return deck
+
+
+def verify(report):
+    severities = re.findall(r"\bHIGHEST SEVERITY WAS\s+(\d+)\b", report)
+    require(severities == ["0", "0"], f"unexpected IFOX severities: {severities}")
+    mapping = report.split("CROSS REFERENCE TABLE", 1)[-1]
+    sections = mapping.split("LOCATION  REFERS TO SYMBOL", 1)[0]
+    require(len(re.findall(r"(?m)^ +BCPLIO\s+[0-9A-F]+\s+[0-9A-F]+[ \t]*$", sections))
+            == 1, "IEWL section BCPLIO: expected one definition")
+    return DEBUGINT["check_receipt"](report, f"BCRG{NUMBER:04d}", EXPECTED)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="check source cards without MVS")
+    args = parser.parse_args()
+    probe = FIXTURES / "native-member.bcpl"
+    COMPILER["source_records"](probe)
+    source = candidate(IO_ASM.read_text("ascii"))
+    LIBRARY["ASM"]["checked_asm"](source, "private BCPLIO")
+    if args.check:
+        print("CBR.4 member input cards PASS (host only)")
+        return 0
+
+    os.umask(0o077)
+    config = COMPILER["core"].load_config()
+    parent = ROOT / "workarea"
+    parent.mkdir(exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix="cbr4-member-", dir=parent))
+    print(f"CBR.4 reports: {folder}", flush=True)
+    env = dict(os.environ)
+    for name in ("BCPL_RUNTIME_CANDIDATE_MEMBER", "BCPL_TAPE_OBJECT_PDS", "R1_ACCEPTANCE"):
+        env.pop(name, None)
+    env.update(BCPL_RUNTIME_LIBRARY="OBJ", BCPL_RUNTIME_PDS="1", BCPL_RUNTIME_CANDIDATE="0")
+    app = LIBRARY["compile_unit"](folder, probe, "CB4MBAPP", [1], config, env,
+                                  DEBUGINT["PARM"])
+    if app is None:
+        return 1
+    try:
+        template = folder / f"{JOB}-template.jcl"
+        COMMON["run"](["python3", CHECKS / "prepare-runtime-pds-regression.py",
+                       app, template, "--test-number", str(NUMBER)],
+                      folder / f"{JOB}-prepare.log", env)
+        deck = native_deck(template.read_text("ascii"), source)
+        if DEBUGINT["run_job"](folder, JOB, deck, STEPS, env, verify):
+            return 0
+        report = folder / f"{JOB}-report.log"
+        if report.is_file():
+            for line in report.read_text("latin-1").splitlines():
+                if re.match(r"^\s*(?:\d+\s+IFO\d{3}|IEC\d{3}[A-Z]|IEB\d{3}[A-Z])", line):
+                    print(line.strip())
+        return 1
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+        print(f"FAIL {JOB} setup: {error}", flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
