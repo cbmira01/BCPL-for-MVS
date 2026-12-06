@@ -10,11 +10,14 @@ MFFIND   BALR  11,0
          BL    MFFAIL
          CH    3,MFMAX
          BH    MFFAIL
-         CLI   0(3,4),C')'
+* CLI uses a base register only. Form the character address first.
+         LA    2,0(3,4)
+         CLI   0(2),C')'
          BNE   MFFAIL
          LA    4,1(4)
          SR    5,5
-MFSCAN   CLI   0(5,4),C'('
+MFSCAN   LA    2,0(5,4)
+         CLI   0(2),C'('
          BE    MFSPLIT
          LA    5,1(5)
          CR    5,3
