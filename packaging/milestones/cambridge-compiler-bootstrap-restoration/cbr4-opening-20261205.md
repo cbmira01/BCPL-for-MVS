@@ -192,3 +192,28 @@ Jobs 2432 and 2434 passed assembly, link-edit and GO, but VCHK returned
 2200 and 3472. Its final register restore loaded the incoming R15 over
 the result. The verifier now restores R14 and R0–R12 without overwriting
 R15. Exact FB132 readback and EOF for both jobs remain pending.
+
+At `8f66aa24`, the owner reported PASS for jobs 2437–2442 from
+`workarea/cbr4-wrap-8n8fmduc`. Job 2438 verified five SYSPRINT, two
+BCPALT and three REPORT records byte for byte, then EOF on each DD.
+Regression 109 job 2440 verified one SYSPRINT and two BCPALT records
+and EOF. Job 2442 confirmed STOP(12) with wrapping disabled. These
+results accept the job-private WRAPOUTPUT candidate and regression 109
+record-boundary coverage on MVS.
+
+### Native SKIPREC and UNRDCH candidate
+
+`tools/checks/run-cbr4-skiprec` links private BCPLMAIN and BCPLIO
+objects. BCPLMAIN binds historical SKIPREC at G!26 and retains
+UNRDCH at G!15. BCPLIO shares the existing RDCH record fetch and
+tracks boundaries from the stream state. SKIPREC discards replay and
+the remainder of the selected record. A queued synthetic newline
+completes that boundary and leaves the next record current. After a
+consumed newline without replay, SKIPREC skips the next record.
+FINDPARM supplies one logical record. Other streams retain their own
+state.
+
+The BCPL probe covers both fixed input DDs, a dynamic DD, an FB80 PDS
+member and FINDPARM. It checks initial and mid-record skips, the two
+newline cases, EOF, one-character replay, and isolation of queued replay
+across streams. MVS verification is pending.

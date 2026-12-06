@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""Verify native SKIPREC and UNRDCH on fixed, dynamic, member and PARM input."""
+import argparse
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+MEMBER = runpy.run_path(str(CHECKS / "run-cbr4-member"))
+LIBRARY = MEMBER["LIBRARY"]
+DEBUGINT = MEMBER["DEBUGINT"]
+COMMON = MEMBER["COMMON"]
+COMPILER = MEMBER["COMPILER"]
+ASM = LIBRARY["ASM"]
+require = MEMBER["require"]
+replace_once = MEMBER["replace_once"]
+NUMBER = 945
+JOB = f"RG{NUMBER:03d}R"
+STEPS = (("ASMAP", "IFOX00"), ("ASMFIO", "IFOX00"), ("ASMNAT", "IFOX00"),
+         ("LKED", "IEWL"), ("MEM0", "IEBGENER"), ("GO", None))
+RECORDS = ("A", "BC", "D", "E", "F", "G")
+EXPECTED = ["CBR4 SKIPREC " + name for name in
+            ("BCPIN", "BCPINB", "DYNIN", "MEMLIB(FIRST)", "FINDPARM REPLAY AND EOF")]
+
+
+def main_candidate(source):
+    source = replace_once(source, "         EXTRN IOENDRD\n",
+                          "         EXTRN IOENDRD,IOSKIP\n")
+    anchor = "         OI    15(8),X'04'\n"
+    return replace_once(source, anchor, anchor + """         L     1,=A(IOSKIP)
+         ST    1,104(12)
+         L     8,=A(R1OWNB)
+         OI    26(8),X'04'
+""")
+
+
+def skip_file(source, label, push, seen, eof, newline, finish, get, entry=""):
+    """Reuse RDCH's record fetch and newline-completion paths."""
+    source = replace_once(source, f"{entry:<9}CLI   {push},X'01'\n",
+                          f"{entry:<9}CLI   SKIPMODE,X'01'\n"
+                          f"         BE    {label}\n"
+                          f"         CLI   {push},X'01'\n")
+    source = replace_once(source, f"         {get}\n", f"{label}G".ljust(9) + get + "\n")
+    # A queued replay with no newline pending is either the synthetic
+    # newline itself or EOF. Clearing it cannot consume the next record.
+    # MVI preserves the condition code from CLI.
+    return source, f"""{label:<9} MVI   {seen},X'00'
+         CLI   {push},X'01'
+         MVI   {push},X'00'
+         BNE   {label}N
+         CLI   {newline},X'00'
+         BE    SKIPRET
+{label + 'N':<9} CLI   {eof},X'01'
+         BE    SKIPRET
+         CLI   {newline},X'01'
+         BE    {finish}
+         B     {label}G
+"""
+
+
+def io_candidate(source):
+    source = MEMBER["candidate"](source)
+    source = replace_once(source, "         ENTRY IOENDRD,IONORM\n",
+                          "         ENTRY IOENDRD,IONORM,IOSKIP\n")
+    anchor = "         STM   0,15,IINSAVE\n         L     14,INCURR\n         LTR   14,14\n"
+    source = replace_once(source, anchor, """         STM   0,15,IINSAVE
+         MVI   SKIPMODE,X'00'
+RDSELECT L     14,INCURR
+         LTR   14,14
+""")
+    source = replace_once(source, "IINRES DC    F'0'\n",
+                          "IINRES DC    F'0'\nSKIPMODE DC    X'00'\n         DS    0F\n")
+    source = replace_once(source, "RDPM     CLI   PMPUSH,X'01'\n", """RDPM     CLI   SKIPMODE,X'01'
+         BE    SKIPPARM
+         CLI   PMPUSH,X'01'
+""")
+    source = replace_once(source, "RDRETURN ST    7,IINRES\n", """RDRETURN CLI   SKIPMODE,X'01'
+         BE    SKIPRET
+         ST    7,IINRES
+""")
+    source = replace_once(source, "RD2RET   ST    7,IINRES\n", """RD2RET   CLI   SKIPMODE,X'01'
+         BE    SKIPRET
+         ST    7,IINRES
+""")
+    source = replace_once(source, "RDYRET   ST    7,248(3)\n", """RDYRET   CLI   SKIPMODE,X'01'
+         BE    SKIPRET
+         ST    7,248(3)
+""")
+    blocks = []
+    for args in (
+        ("SKIP1", "INPUSH", "INSEEN", "INEOF", "INNL", "RDGETCH",
+         "RDNEWLN", "GET   BCPIN,INBUF", "LA    3,INBUF", ""),
+        ("SKIP2", "IN2PUSH", "IN2SEEN", "IN2EOF", "IN2NL", "RD2CHAR",
+         "RD2NL", "GET   BCPIN2,IN2BUF", "LA    3,IN2BUF", "RD2START"),
+        ("SKIPD", "245(3)", "246(3)", "247(3)", "244(3)", "RDYCHAR",
+         "RDYNL", "ST    2,INDESC", "LA    2,0(3,14)", ""),
+    ):
+        label, push, seen, eof, newline, char, finish, get, first, entry = args
+        source, block = skip_file(source, label, push, seen, eof, newline,
+                                  finish, get, entry)
+        # Both buffered and newly fetched records reach this character path.
+        source = replace_once(source, f"{char:<9}{first}\n",
+                              f"{char:<9}CLI   SKIPMODE,X'01'\n"
+                              f"         BE    {finish}\n         {first}\n")
+        blocks.append(block)
+    anchor = "* UNRDCH repeats the last RDCH result once for this selected stream.\n"
+    return replace_once(source, anchor, "".join(blocks) + """SKIPPARM L     14,PMLEN
+         ST    14,PMPOS
+         MVI   PMNL,X'01'
+         MVI   PMPUSH,X'00'
+         MVI   PMSEEN,X'00'
+SKIPRET  LM    0,15,IINSAVE
+         L     10,IINBASE
+         L     4,0(5)
+         BCR   15,6
+*
+* SKIPREC shares RDCH's selected-stream dispatch and record fetch.
+IOSKIP   LR    4,10
+         BALR  10,0
+         USING *,10
+         L     10,SKRDBAS
+         DROP  10
+         USING IORDCH+4,10
+         ST    4,IINBASE
+         STM   0,15,IINSAVE
+         MVI   SKIPMODE,X'01'
+         B     RDSELECT
+         DROP  10
+         DS    0F
+SKRDBAS  DC    A(IORDCH+4)
+*
+""" + anchor)
+
+
+def native_deck(template, io, main):
+    deck = MEMBER["private_io_deck"](template, io)
+    main_cards = ASM["checked_asm"](main, "private BCPLMAIN")
+    step = ASM["asm_step"]("ASMNAT", "NATOBJ", main_cards)
+    step[0] = "//ASMNAT   EXEC PGM=IFOX00,REGION=512K,COND=(0,NE,ASMAP),"
+    link = "//LKED     EXEC PGM=IEWL,PARM='NCAL,LIST,XREF,MAP',\n"
+    deck = replace_once(deck, link + "//             COND=((0,NE,ASMAP),(0,NE,ASMFIO))\n",
+                        "\n".join(step) + "\n" + link + "//             COND=(0,NE)\n")
+    deck = replace_once(deck, "//         DD *\n INCLUDE OBJ(BCPLMAIN)\n",
+                        "//         DD DSN=&&NATOBJ,DISP=(OLD,DELETE)\n//         DD *\n")
+    go = "//GO       EXEC PGM=*.LKED.SYSLMOD,TIME=(,1),\n"
+    deck = replace_once(deck, go, MEMBER["fixture_cards"]((("FIRST", RECORDS),))
+                        + go + "//             PARM='XYZ',\n")
+    deck = replace_once(deck, "//             COND=((0,NE,ASMAP),(0,NE,LKED))\n",
+                        "//             COND=(0,NE)\n")
+    inputs = []
+    for dd, delimiter in (("BCPIN", "Z1"), ("BCPINB", "Z2"), ("DYNIN", "Z3")):
+        inputs += [f"//{dd:<8} DD DATA,DLM={delimiter}", *RECORDS, delimiter]
+    inputs += ["//MEMLIB   DD DSN=&&MEMLIB,DISP=(OLD,DELETE),",
+               "//            DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)"]
+    anchor = "//SYSUDUMP DD SYSOUT=*\n"
+    deck = replace_once(deck, anchor, "\n".join(inputs) + "\n" + anchor)
+    require(all(card.isascii() and len(card) <= 71 for card in deck.splitlines()),
+            "invalid SKIPREC job card")
+    return deck
+
+
+def verify(report):
+    severities = re.findall(r"\bHIGHEST SEVERITY WAS\s+(\d+)\b", report)
+    require(severities == ["0"] * 3, f"unexpected IFOX severities: {severities}")
+    records = DEBUGINT["check_receipt"](report, f"BCRG{NUMBER:04d}", EXPECTED)
+    sections = report.split("CROSS REFERENCE TABLE", 1)[1].split(
+        "LOCATION  REFERS TO SYMBOL", 1)[0]
+    require(len(re.findall(r"(?m)^ +BCPLIO\s+[0-9A-F]+\s+[0-9A-F]+[ \t]*$",
+                           sections)) == 1, "IEWL BCPLIO: expected one definition")
+    return records
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="check cards without MVS")
+    args = parser.parse_args()
+    probe = MEMBER["FIXTURES"] / "native-skiprec.bcpl"
+    try:
+        COMPILER["source_records"](probe)
+        source = io_candidate(MEMBER["IO_ASM"].read_text("ascii"))
+        main_source = main_candidate(DEBUGINT["ASM"].read_text("ascii"))
+        ASM["checked_asm"](source, "private BCPLIO")
+        ASM["checked_asm"](main_source, "private BCPLMAIN")
+        if args.check:
+            print("CBR.4 SKIPREC cards PASS (host only)")
+            return 0
+
+        os.umask(0o077)
+        config = COMPILER["core"].load_config()
+        parent = ROOT / "workarea"
+        parent.mkdir(exist_ok=True)
+        folder = Path(tempfile.mkdtemp(prefix="cbr4-skiprec-", dir=parent))
+        print(f"CBR.4 reports: {folder}", flush=True)
+        env = dict(os.environ)
+        for key in ("BCPL_RUNTIME_CANDIDATE_MEMBER", "BCPL_TAPE_OBJECT_PDS",
+                    "R1_ACCEPTANCE"):
+            env.pop(key, None)
+        env.update(BCPL_RUNTIME_LIBRARY="OBJ", BCPL_RUNTIME_PDS="1",
+                   BCPL_RUNTIME_CANDIDATE="0")
+        app = LIBRARY["compile_unit"](folder, probe, "CB4SKAPP", [1], config, env,
+                                      DEBUGINT["PARM"])
+        if app is None:
+            return 1
+        template = folder / f"{JOB}-template.jcl"
+        COMMON["run"](["python3", CHECKS / "prepare-runtime-pds-regression.py",
+                       app, template, "--test-number", str(NUMBER)],
+                      folder / f"{JOB}-prepare.log", env)
+        deck = native_deck(template.read_text("ascii"), source, main_source)
+        if DEBUGINT["run_job"](folder, JOB, deck, STEPS, env, verify):
+            return 0
+        report = folder / f"{JOB}-report.log"
+        if report.is_file():
+            for line in MEMBER["failure_diagnostics"](report.read_text("latin-1")):
+                print(line)
+        return 1
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        print(f"FAIL {JOB} setup: {error}", flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

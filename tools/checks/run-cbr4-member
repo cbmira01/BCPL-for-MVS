@@ -72,9 +72,9 @@ RDYRECD  DS    0H
     return replace_once(source, anchor, fragment + anchor)
 
 
-def fixture_cards():
+def fixture_cards(members=MEMBERS):
     cards = []
-    for index, (name, records) in enumerate(MEMBERS):
+    for index, (name, records) in enumerate(members):
         cards += [
             f"//MEM{index}     EXEC PGM=IEBGENER,COND=(0,NE)",
             "//SYSPRINT DD SYSOUT=*",
