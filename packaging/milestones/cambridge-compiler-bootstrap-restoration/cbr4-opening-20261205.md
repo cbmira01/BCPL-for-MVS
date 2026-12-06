@@ -155,3 +155,5 @@ At `8f5ddd6f`, the owner reported that JOB 2421 compiled the BCPL probe successf
 At `aaa68c4a`, the owner reported that JOB 2423 compiled successfully and JOB 2424 returned RC=0 for both assemblies, link-edit and both IEBGENER steps. JES reported a failed job with no GO completion. The runner now prints JES allocation and JCL diagnostics from the saved report on failure.
 
 The full JOB 2424 report confirmed GO allocated all DDs and abended with S0C1. Code review found that MFFIND called helpers that replace R10, then returned to IOFINDIN, whose FRET still uses R10 as its base. The candidate now saves and restores that base on all member-lookup returns, following the existing DIFIND convention. The rerun will verify whether this accounts for the observed abend.
+
+At `e0653275`, JOB 2425 compiled successfully. JOB 2426 reached GO and printed `CBR4 MEMBER REJECTS BAD LOOKUPS`. It returned RC=19, indicating that at least one of the three expected successful opens returned zero. The candidate now records which stage rejected each lookup, and the BCPL probe prints the first valid name that fails. Successful open, read and cleanup remain pending on MVS.

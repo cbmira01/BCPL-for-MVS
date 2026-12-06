@@ -47,19 +47,19 @@ MFSPLIT  LTR   5,5
          L     15,=A(IONORM)
          BALR  14,15
          LTR   15,15
-         BNZ   MFFAIL
+         BNZ   MFDDERR
          LA    1,MFMRAW
          LA    2,MFMEMBER
          L     15,=A(IONORM)
          BALR  14,15
          LTR   15,15
-         BNZ   MFFAIL
+         BNZ   MFMERR
          LA    2,MFDD
          LA    3,1
          L     15,=A(DALLOC)
          BALR  14,15
          LTR   15,15
-         BZ    MFFAIL
+         BZ    MFALERR
          ST    15,MFDESC
          MVI   28(15),1
          L     2,20(15)
@@ -69,42 +69,66 @@ MFSPLIT  LTR   5,5
 * Validate the DD's existing PDS attributes before attempting OPEN.
          RDJFCB ((2))
          LTR   15,15
-         BNZ   MFFREE
+         BNZ   MFJFERR
          TM    MFJFCB+98,X'02'
-         BNO   MFFREE
+         BNO   MFPOERR
          CLI   MFJFCB+100,X'90'
-         BNE   MFFREE
+         BNE   MFFBERR
          CLC   MFJFCB+102(4),MFFB80
-         BNE   MFFREE
+         BNE   MFGEERR
          L     2,MFDCB
          OPEN  ((2),(INPUT))
          L     2,MFDCB
          TM    48(2),X'10'
-         BZ    MFFREE
+         BZ    MFOPERR
          L     1,MFDESC
          LA    0,1
          ST    0,24(1)
          LA    3,MFLIST
          BLDL  (2),(3)
          LTR   15,15
-         BNZ   MFCLOSE
+         BNZ   MFBLERR
          L     2,MFDCB
          LA    3,MFTTR
          FIND  (2),(3),C
          LTR   15,15
-         BNZ   MFCLOSE
+         BNZ   MFFNERR
          L     1,MFDESC
          L     15,=A(HNEW)
          BALR  14,15
          LTR   15,15
          BNZ   MFDONE
+         WTO   'CBR4MB LOOKUP FAILED HNEW'
 MFCLOSE  L     1,MFDESC
          L     15,=A(DQCLOSE)
          BALR  14,15
 MFFREE   L     1,MFDESC
          L     15,=A(DREL)
          BALR  14,15
-MFFAIL   SR    15,15
+         B     MFZERO
+MFFAIL   WTO   'CBR4MB LOOKUP FAILED QUALIFIED NAME'
+         B     MFZERO
+MFDDERR  WTO   'CBR4MB LOOKUP FAILED DDNAME'
+         B     MFZERO
+MFMERR   WTO   'CBR4MB LOOKUP FAILED MEMBER NAME'
+         B     MFZERO
+MFALERR  WTO   'CBR4MB LOOKUP FAILED DALLOC'
+         B     MFZERO
+MFJFERR  WTO   'CBR4MB LOOKUP FAILED RDJFCB'
+         B     MFFREE
+MFPOERR  WTO   'CBR4MB LOOKUP FAILED JFCB DSORG'
+         B     MFFREE
+MFFBERR  WTO   'CBR4MB LOOKUP FAILED JFCB RECFM'
+         B     MFFREE
+MFGEERR  WTO   'CBR4MB LOOKUP FAILED JFCB LENGTHS'
+         B     MFFREE
+MFOPERR  WTO   'CBR4MB LOOKUP FAILED OPEN'
+         B     MFFREE
+MFBLERR  WTO   'CBR4MB LOOKUP FAILED BLDL'
+         B     MFCLOSE
+MFFNERR  WTO   'CBR4MB LOOKUP FAILED FIND'
+         B     MFCLOSE
+MFZERO   SR    15,15
 MFDONE   L     10,MFBASE
          L     14,MFRET
          BR    14
