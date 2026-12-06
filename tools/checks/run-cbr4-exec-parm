@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Verify native EXEC PARM, START and FINDPARM with a job-private runtime."""
+import argparse
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+LIBRARY = runpy.run_path(str(CHECKS / "run-cbr4-compblib"))
+COMMON = LIBRARY["COMMON"]
+DEBUGINT = LIBRARY["DEBUGINT"]
+COMPILER = LIBRARY["COMPILER"]
+PRIVATE = DEBUGINT["PRIVATE"]
+FIXTURES = DEBUGINT["FIXTURES"]
+require = LIBRARY["require"]
+replace_once = LIBRARY["replace_once"]
+
+CASES = (
+    (918, None, "", 0),
+    (919, "P3000/CK", "P3000/CK", 0),
+    (920, "$$ P3000/CK $TAIL", " P3000/CK $TAIL", 0),
+    (921, "$D", None, 88),
+    (922, "$D$P3000/CK", None, 88),
+)
+
+
+def candidate():
+    source = DEBUGINT["candidate"](DEBUGINT["ASM"].read_text("ascii"), False)
+    allocation = "         L     9,DYNLEN\n"
+    source = replace_once(source, allocation, "         BAL   14,C4PDEC\n" + allocation)
+    bindings = "         OI    30(8),X'04'\n"
+    source = replace_once(source, bindings, bindings +
+                          "         LA    1,C4PSTR\n"
+                          "         SRL   1,2\n"
+                          "         ST    1,180(12)\n"
+                          "         OI    45(8),X'04'\n")
+    source = replace_once(source, "         L     1,PARMLIST\n",
+                          "         LA    1,C4PIOP\n")
+    source = replace_once(source, "* START receives no arguments.  Clear argument registers and linkage.\n",
+                          "* START receives PARMS in R7. Clear the other argument registers.\n")
+    source = replace_once(source, "         SR    6,6\n         SR    7,7\n",
+                          "         SR    6,6\n         L     7,180(12)\n")
+    anchor = "* Put literals used by startup inside the startup base-register region.\n"
+    helper = (FIXTURES / "exec-parm.asmfrag").read_text("ascii")
+    return replace_once(source, anchor, helper + anchor)
+
+
+def native_deck(template, parm):
+    deck = PRIVATE["private_cards"](template, candidate())
+    deck = replace_once(deck, "PARM='LIST,XREF,MAP'", "PARM='NCAL,LIST,XREF,MAP'")
+    if parm is not None:
+        require(parm.isascii() and parm.isprintable() and "'" not in parm
+                and len(parm) <= 52, "invalid GO PARM fixture")
+        anchor = "//GO       EXEC PGM=*.LKED.SYSLMOD,TIME=(,1),\n"
+        deck = replace_once(deck, anchor, anchor + f"//             PARM='{parm}',\n")
+    anchor = "//SYSUDUMP DD SYSOUT=*\n"
+    return replace_once(deck, anchor, "//BCPIN    DD DATA,DLM=ZZ\nAB\nZZ\n" + anchor)
+
+
+def run_case(folder, number, parm, expected, rc, app, env):
+    job = f"RG{number:03d}R"
+    template = folder / f"{job}-template.jcl"
+    COMMON["run"](["python3", CHECKS / "prepare-runtime-pds-regression.py",
+                   app, template, "--test-number", str(number)],
+                  folder / f"{job}-prepare.log", env)
+    deck = native_deck(template.read_text("ascii"), parm)
+
+    def verify(report):
+        severities = re.findall(r"\bHIGHEST SEVERITY WAS\s+(\d+)\b", report)
+        require(severities == ["0", "0"], f"unexpected IFOX severities: {severities}")
+        records = ["CBR4 START", f"CBR4 EXEC PARM <{expected}>"]
+        if expected is None:
+            records = []
+        DEBUGINT["check_receipt"](report, f"BCRG{number:04d}", records)
+        return records if records else ["GO RC=88 (expected)", "START never reached"]
+
+    return DEBUGINT["run_job"](folder, job, deck, PRIVATE["PRIVATE_STEPS"], env,
+                                verify, last_rc=rc)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="check source cards without MVS")
+    args = parser.parse_args()
+    probe = FIXTURES / "exec-parm.bcpl"
+    COMPILER["source_records"](probe)
+    require(all(len(row) <= 71 and row.isascii() for row in candidate().splitlines()),
+            "invalid private runtime cards")
+    if args.check:
+        print("CBR.4 EXEC PARM input cards PASS (host only)")
+        return 0
+
+    os.umask(0o077)
+    config = COMPILER["core"].load_config()
+    parent = ROOT / "workarea"
+    parent.mkdir(exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix="cbr4-exec-parm-", dir=parent))
+    print(f"CBR.4 reports: {folder}", flush=True)
+    env = dict(os.environ)
+    for name in ("BCPL_RUNTIME_CANDIDATE_MEMBER", "BCPL_TAPE_OBJECT_PDS", "R1_ACCEPTANCE"):
+        env.pop(name, None)
+    env.update(BCPL_RUNTIME_LIBRARY="OBJ", BCPL_RUNTIME_PDS="1", BCPL_RUNTIME_CANDIDATE="0")
+    app = LIBRARY["compile_unit"](folder, probe, "CB4PMAPP", [1], config, env,
+                                  DEBUGINT["PARM"])
+    if app is None:
+        return 1
+    success = True
+    for number, parm, expected, rc in CASES:
+        try:
+            success = run_case(folder, number, parm, expected, rc, app, env) and success
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            print(f"FAIL RG{number:03d}R setup: {error}", flush=True)
+            success = False
+    return 0 if success else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

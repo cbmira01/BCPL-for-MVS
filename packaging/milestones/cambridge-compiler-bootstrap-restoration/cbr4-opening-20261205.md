@@ -99,3 +99,11 @@ At `f36cd1dc`, the owner reported PASS for JOBs 2388–2389 from `workarea/cbr4-
 The retry routine cancels the probe's ESTAE, restores the saved BCPL registers and calls live G!3. The BCPL handler checks CODE=37 from the SDWA, ADDR=0 for this user ABEND, OLDSTACK against the saved frame link, and DATA=0. It prints `CBR4 ESTAE USER ABEND 37` and calls STOP(16). Acceptance applies to this controlled root-stack case with ESTAE. The legacy STAE macro, I/O failures and arbitrary interrupted contexts remain outside this probe.
 
 References: [OS/VS2 MVS Supervisor Services and Macros, ESTAE and retry](https://bitsavers.org/pdf/ibm/370/OS_VS2/Release_3.0_1975/GC28-0683-1_OS_VS2_Supervisor_Services_and_Macro_Instructions_Rel_3_Jun75.pdf#page=65), [IBM MVS/370 data areas, SDWA](https://bitsavers.trailing-edge.com/pdf/ibm/370/MVS/LC28-1389-0_MVS_370_System_Programming_Library_Debugging_Handbook_Volume_5_Data_Areas_S-Z_Jul1985.pdf#page=69).
+
+At `b36e8e4d`, the owner reported PASS for JOBs 2390–2391 from `workarea/cbr4-abort-dispatch-kr8r_p_z`. The ESTAE path delivered all four expected arguments to live G!3. The handler printed `CBR4 ESTAE USER ABEND 37` and ended at GO RC=16.
+
+### Native EXEC PARM candidate
+
+[The runner](../../../tools/checks/run-cbr4-exec-parm) checks the first part of the [approved EXEC PARM architecture](cbr0-exec-parm-architecture-20261128.md). Before GETMAIN the private BCPLMAIN decodes the MVS halfword length. An initial `$$` is removed. The candidate accepts an absent or plain field or an empty runtime directive field. A leading dollar followed by an incomplete field or any nonempty directive field returns RC=88 before START. Nonempty directives remain pending, including the approved native stack directive nS.
+
+For accepted input, the candidate copies the payload into a word-aligned native counted string, publishes its word address as G!45, and passes it to START in R7. A second copy in the original halfword-length shape feeds the existing BCPLIO FINDPARM stream through IOINIT. The MVS probe checks exact contents, shared START and G!45 identity, FINDPARM newline and EOF, UNRDCH replay, reopen and independent BCPIN position. The candidate uses the existing root stack size. The verified ABORT probes and installed runtime remain separate from this parameter experiment.
