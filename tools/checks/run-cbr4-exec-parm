@@ -28,10 +28,32 @@ CASES = (
 )
 
 
+# Test with an explicit region so the allocation-failure case is independent
+# of the job class default. Stack sizes in expected records are in KiB.
+STACK_CASES = (
+    (923, None, "", 0, 64, 1024),
+    (924, "$128S$", "", 0, 128, 1024),
+    (925, "$256S$ P3000/CK $TAIL", " P3000/CK $TAIL", 0, 256, 1024),
+    (926, "$63S$", None, 88, None, 1024),
+    (927, "$1025S$", None, 88, None, 1024),
+    (928, "$256S", None, 88, None, 1024),
+    (929, "$1024S$", None, 24, None, 192),
+)
+
+
 def candidate():
     source = DEBUGINT["candidate"](DEBUGINT["ASM"].read_text("ascii"), False)
     allocation = "         L     9,DYNLEN\n"
-    source = replace_once(source, allocation, "         BAL   14,C4PDEC\n" + allocation)
+    source = replace_once(source, allocation,
+                          "         BAL   14,C4PDEC\n"
+                          "         L     9,C4STACK\n"
+                          "         LA    9,GVBYTES(9)\n"
+                          "         LA    9,256(9)\n"
+                          "         ST    9,DYNLEN\n")
+    source = replace_once(source, "         A     1,=F'65536'\n",
+                          "         A     1,C4STACK\n")
+    source = replace_once(source, "         L     0,=F'8192'\n",
+                          "         L     0,C4STACK\n         SRL   0,3\n")
     bindings = "         OI    30(8),X'04'\n"
     source = replace_once(source, bindings, bindings +
                           "         LA    1,C4PSTR\n"
@@ -49,34 +71,39 @@ def candidate():
     return replace_once(source, anchor, helper + anchor)
 
 
-def native_deck(template, parm):
+def native_deck(template, parm, region=None):
     deck = PRIVATE["private_cards"](template, candidate())
     deck = replace_once(deck, "PARM='LIST,XREF,MAP'", "PARM='NCAL,LIST,XREF,MAP'")
+    go = "//GO       EXEC PGM=*.LKED.SYSLMOD,TIME=(,1),\n"
+    go_with_region = go if region is None else go.rstrip() + f"REGION={region}K,\n"
+    deck = replace_once(deck, go, go_with_region)
     if parm is not None:
         require(parm.isascii() and parm.isprintable() and "'" not in parm
                 and len(parm) <= 52, "invalid GO PARM fixture")
-        anchor = "//GO       EXEC PGM=*.LKED.SYSLMOD,TIME=(,1),\n"
-        deck = replace_once(deck, anchor, anchor + f"//             PARM='{parm}',\n")
+        deck = replace_once(deck, go_with_region,
+                            go_with_region + f"//             PARM='{parm}',\n")
     anchor = "//SYSUDUMP DD SYSOUT=*\n"
     return replace_once(deck, anchor, "//BCPIN    DD DATA,DLM=ZZ\nAB\nZZ\n" + anchor)
 
 
-def run_case(folder, number, parm, expected, rc, app, env):
+def run_case(folder, app, env, number, parm, expected, rc, stack=None, region=None):
     job = f"RG{number:03d}R"
     template = folder / f"{job}-template.jcl"
     COMMON["run"](["python3", CHECKS / "prepare-runtime-pds-regression.py",
                    app, template, "--test-number", str(number)],
                   folder / f"{job}-prepare.log", env)
-    deck = native_deck(template.read_text("ascii"), parm)
+    deck = native_deck(template.read_text("ascii"), parm, region)
 
     def verify(report):
         severities = re.findall(r"\bHIGHEST SEVERITY WAS\s+(\d+)\b", report)
         require(severities == ["0", "0"], f"unexpected IFOX severities: {severities}")
         records = ["CBR4 START", f"CBR4 EXEC PARM <{expected}>"]
+        if stack is not None:
+            records.append(f"CBR4 ROOT STACK KIB {stack}")
         if expected is None:
             records = []
         DEBUGINT["check_receipt"](report, f"BCRG{number:04d}", records)
-        return records if records else ["GO RC=88 (expected)", "START never reached"]
+        return records if records else [f"GO RC={rc} (expected)", "START never reached"]
 
     return DEBUGINT["run_job"](folder, job, deck, PRIVATE["PRIVATE_STEPS"], env,
                                 verify, last_rc=rc)
@@ -85,8 +112,9 @@ def run_case(folder, number, parm, expected, rc, app, env):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="check source cards without MVS")
+    parser.add_argument("--stack", action="store_true", help="verify native nS allocation")
     args = parser.parse_args()
-    probe = FIXTURES / "exec-parm.bcpl"
+    probe = FIXTURES / ("native-stack.bcpl" if args.stack else "exec-parm.bcpl")
     COMPILER["source_records"](probe)
     require(all(len(row) <= 71 and row.isascii() for row in candidate().splitlines()),
             "invalid private runtime cards")
@@ -104,16 +132,17 @@ def main():
     for name in ("BCPL_RUNTIME_CANDIDATE_MEMBER", "BCPL_TAPE_OBJECT_PDS", "R1_ACCEPTANCE"):
         env.pop(name, None)
     env.update(BCPL_RUNTIME_LIBRARY="OBJ", BCPL_RUNTIME_PDS="1", BCPL_RUNTIME_CANDIDATE="0")
-    app = LIBRARY["compile_unit"](folder, probe, "CB4PMAPP", [1], config, env,
+    name = "CB4STAPP" if args.stack else "CB4PMAPP"
+    app = LIBRARY["compile_unit"](folder, probe, name, [1], config, env,
                                   DEBUGINT["PARM"])
     if app is None:
         return 1
     success = True
-    for number, parm, expected, rc in CASES:
+    for case in STACK_CASES if args.stack else CASES:
         try:
-            success = run_case(folder, number, parm, expected, rc, app, env) and success
+            success = run_case(folder, app, env, *case) and success
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
-            print(f"FAIL RG{number:03d}R setup: {error}", flush=True)
+            print(f"FAIL RG{case[0]:03d}R setup: {error}", flush=True)
             success = False
     return 0 if success else 1
 

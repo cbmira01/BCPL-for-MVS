@@ -1,6 +1,8 @@
 * PRIVATE STARTUP ADAPTER FOR THE EXISTING BCPLIO PARM STREAM.
 * R10 IS THE STARTUP BASE. R14 RETURNS; R1-R5 ARE SCRATCH.
-C4PDEC   SR    3,3
+C4PDEC   L     1,=F'65536'
+         ST    1,C4STACK
+         SR    3,3
          L     2,PARMLIST
          LTR   2,2
          BZ    C4PMAKE
@@ -16,13 +18,41 @@ C4PDEC   SR    3,3
          LA    2,2(2)
          CLI   0(2),C'$'
          BNE   C4PMAKE
-* THIS PROBE ACCEPTS AN EMPTY DIRECTIVE FIELD ONLY.
-         CH    3,=H'2'
-         BL    C4PBAD
-         CLI   1(2),C'$'
+* KEEP THE EMPTY FIELD. THE ONLY NONEMPTY FIELD IS DECIMAL NS.
+         BCT   3,C4PFIELD
+         B     C4PBAD
+C4PFIELD LA    2,1(2)
+         CLI   0(2),C'$'
+         BE    C4PSKIP
+         SR    4,4
+C4PDIGIT CLI   0(2),C'0'
+         BL    C4PSTOK
+         CLI   0(2),C'9'
+         BH    C4PSTOK
+         SR    1,1
+         IC    1,0(2)
+         SH    1,=H'240'
+         MH    4,=H'10'
+         AR    4,1
+* BOUND EACH DIGIT BEFORE ANOTHER MULTIPLY.
+         CH    4,=H'1024'
+         BH    C4PBAD
+         LA    2,1(2)
+         BCT   3,C4PDIGIT
+         B     C4PBAD
+C4PSTOK  CLI   0(2),C'S'
          BNE   C4PBAD
-         SH    3,=H'2'
-         LA    2,2(2)
+         CH    4,=H'64'
+         BL    C4PBAD
+         BCT   3,C4PCLOS
+         B     C4PBAD
+C4PCLOS  LA    2,1(2)
+         CLI   0(2),C'$'
+         BNE   C4PBAD
+         SLL   4,10
+         ST    4,C4STACK
+C4PSKIP  BCTR  3,0
+         LA    2,1(2)
 C4PMAKE  STC   3,C4PSTR
          STH   3,C4PIOL
          LTR   3,3
@@ -45,6 +75,7 @@ C4PBAD   L     13,4(13)
          LA    15,88
          BR    14
          DS    0F
+C4STACK  DC    F'0'
 C4PSTR   DC    104X'00'
 C4PIOP   DC    A(0)
 C4PIOL   DC    H'0'
