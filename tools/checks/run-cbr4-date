@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Verify native DATE and its three packed EBCDIC words on MVS."""
+import argparse
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+LIBRARY = runpy.run_path(str(CHECKS / "run-cbr4-compblib"))
+COMMON = LIBRARY["COMMON"]
+DEBUGINT = LIBRARY["DEBUGINT"]
+COMPILER = LIBRARY["COMPILER"]
+PRIVATE = DEBUGINT["PRIVATE"]
+FIXTURES = DEBUGINT["FIXTURES"]
+require = LIBRARY["require"]
+replace_once = LIBRARY["replace_once"]
+
+CASES = (
+    (937, None, None),
+    (938, "0000060F", "   1 MAR 00"),
+    (939, "0100060F", "  29 FEB 00"),
+    (940, "0100366F", "  31 DEC 00"),
+    (941, "0101366F", None),
+)
+
+
+def candidate(word):
+    source = DEBUGINT["candidate"](DEBUGINT["ASM"].read_text("ascii"), False)
+    anchor = "         OI    30(8),X'04'\n"
+    source = replace_once(source, anchor, anchor +
+                          "         L     1,=A(C4DATE)\n"
+                          "         ST    1,116(12)\n"
+                          "         OI    29(8),X'04'\n")
+    fragment = (FIXTURES / "native-date.asmfrag").read_text("ascii")
+    if word is not None:
+        require(re.fullmatch(r"[0-9A-F]{8}", word), "invalid test TIME word")
+        fragment = replace_once(fragment, "         TIME  DEC\n", f"         L     1,=X'{word}'\n")
+    anchor = "* Drain live GETVEC allocations before freeing global/stack memory.\n"
+    return replace_once(source, anchor, fragment + anchor)
+
+
+def native_deck(template, word):
+    deck = PRIVATE["private_cards"](template, candidate(word))
+    return replace_once(deck, "PARM='LIST,XREF,MAP'", "PARM='NCAL,LIST,XREF,MAP'")
+
+
+def date_records(date):
+    if date is None:
+        return ["CBR4 DATE UNAVAILABLE"]
+    require(len(date) == 11, "expected 11 DATE characters")
+    raw = b"\x0b" + date.encode("cp037")
+    words = " ".join(raw[i:i + 4].hex().upper() for i in (0, 4, 8))
+    return [f"CBR4 DATE >{date}<", f"CBR4 DATE WORDS {words}"]
+
+
+def live_date(summary):
+    match = re.search(r"(?m)^(\d{1,2}) ([A-Z]{3}) (\d{2})(?:\s|$)", summary)
+    require(match is not None, "could not read JES job date for live DATE comparison")
+    day, month, year = match.groups()
+    return f"  {int(day):2d} {month} {year}"
+
+
+def run_case(folder, app, env, number, word, expected):
+    job = f"RG{number:03d}R"
+    template = folder / f"{job}-template.jcl"
+    COMMON["run"](["python3", CHECKS / "prepare-runtime-pds-regression.py",
+                   app, template, "--test-number", str(number)],
+                  folder / f"{job}-prepare.log", env)
+    deck = native_deck(template.read_text("ascii"), word)
+
+    def verify(report):
+        severities = re.findall(r"\bHIGHEST SEVERITY WAS\s+(\d+)\b", report)
+        require(severities == ["0", "0"], f"unexpected IFOX severities: {severities}")
+        date = expected
+        if word is None:
+            summary = (folder / f"{job}-summary.log").read_text("utf-8", errors="replace")
+            date = live_date(summary)
+        return DEBUGINT["check_receipt"](report, f"BCRG{number:04d}", date_records(date))
+
+    return DEBUGINT["run_job"](folder, job, deck, PRIVATE["PRIVATE_STEPS"], env, verify)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="check source cards without MVS")
+    args = parser.parse_args()
+    probe = FIXTURES / "native-date.bcpl"
+    COMPILER["source_records"](probe)
+    for _, word, _ in CASES:
+        LIBRARY["ASM"]["checked_asm"](candidate(word), "private BCPLMAIN")
+    if args.check:
+        print("CBR.4 DATE input cards PASS (host only)")
+        return 0
+
+    os.umask(0o077)
+    config = COMPILER["core"].load_config()
+    parent = ROOT / "workarea"
+    parent.mkdir(exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix="cbr4-date-", dir=parent))
+    print(f"CBR.4 reports: {folder}", flush=True)
+    env = dict(os.environ)
+    for name in ("BCPL_RUNTIME_CANDIDATE_MEMBER", "BCPL_TAPE_OBJECT_PDS", "R1_ACCEPTANCE"):
+        env.pop(name, None)
+    env.update(BCPL_RUNTIME_LIBRARY="OBJ", BCPL_RUNTIME_PDS="1", BCPL_RUNTIME_CANDIDATE="0")
+    app = LIBRARY["compile_unit"](folder, probe, "CB4DTAPP", [1], config, env,
+                                  DEBUGINT["PARM"])
+    if app is None:
+        return 1
+
+    success = True
+    for case in CASES:
+        try:
+            success = run_case(folder, app, env, *case) and success
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            print(f"FAIL RG{case[0]:03d}R setup: {error}", flush=True)
+            success = False
+    return 0 if success else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

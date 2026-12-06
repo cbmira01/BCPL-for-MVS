@@ -133,3 +133,11 @@ At `f838faa0`, the owner reported PASS for JOBs 2406–2411 from `workarea/cbr4-
 `tools/checks/run-cbr4-aptovec --coroutine` compiles the probe with checked `/CN` entries and links the two private runtime objects with the installed COROUTIN and BCPLCO. It uses the existing coroutine application bindings and adds a probe-only G!301 witness that reads APLIMIT and STKLIM. The BCPL fixture compares these limits with G!54/G!55 on a 128 KiB root and a 4 KiB worker.
 
 The first case exercises a small worker vector, returns to the root, verifies the restored limits, deletes the worker and exercises N=20000 on the root. The second presents N=20000 to the worker and requires the controlled STACK OVERFLOW record before callback entry. Both use job-private executable objects.
+
+At `2ac95e20`, the owner reported PASS for JOBs 2412–2414 from `workarea/cbr4-aptovec-npbocgpu`. The positive run verified the root and worker extents and both active limits, returned to the root, deleted the worker and succeeded with N=20000. The worker-only N=20000 test produced STACK OVERFLOW before callback entry. Both programs used checked entries.
+
+### Native DATE candidate
+
+`tools/checks/run-cbr4-date` binds DATE at G!29 in a job-private BCPLMAIN. Its TIME DEC conversion follows the tested ICINT20 day-of-year algorithm and writes native EBCDIC directly. DATE returns the word address of a job-local three-word counted string. The contents can be replaced by the next DATE call. An out-of-year day returns zero. The native object uses the MVS TIME macro and has no BCPLTIME dependency.
+
+The live test compares exact output with the JES job date, including day padding, and verifies all three packed EBCDIC words. Fixed TIME words check the 1900 and 2000 leap-day distinction, the last day of leap year 2000, and invalid day 366 in 2001. The fixture prints both the BCPL string and its raw words. Compiler-generated header integration remains for the compiler path in a later march.
