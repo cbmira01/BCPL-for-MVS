@@ -125,3 +125,11 @@ At `246d62e4`, the owner reported PASS for JOBs 2398–2405 from `workarea/cbr4-
 `tools/checks/run-cbr4-aptovec` links private BCPLMAIN and BCPLAPT objects. APTOVEC uses the current APLIMIT and incoming next-frame address W. It subtracts the 20-byte frame and vector overhead and 16-byte call clearance from the available bytes. Dividing the remainder by four gives the largest legal maximum subscript N. The count comparison is unsigned, so negative and very large values are rejected before the candidate scales N or writes to the new frame. The existing BCPL linkage, vector representation and STOP path are retained.
 
 MVS acceptance for this probe is a successful N=0 call on the default stack, and a successful N=20000 call on a 128 KiB root stack with correct writes at both vector endpoints. N=20000 on 64 KiB, N=−1 and N=1073741824 must each produce the established STACK OVERFLOW record without reaching the callback. The 64/128 KiB comparison tests the root limit change. Coroutine switching with a distinct worker limit remains a separate test.
+
+At `f838faa0`, the owner reported PASS for JOBs 2406–2411 from `workarea/cbr4-aptovec-isyixpqj`. The probes returned 42 for N=0 on the default stack and for N=20000 on a 128 KiB root stack. N=20000 on 64 KiB, N=−1 and N=1073741824 produced the expected STACK OVERFLOW record without entering the callback.
+
+### APTOVEC coroutine limit probe
+
+`tools/checks/run-cbr4-aptovec --coroutine` compiles the probe with checked `/CN` entries and links the two private runtime objects with the installed COROUTIN and BCPLCO. It uses the existing coroutine application bindings and adds a probe-only G!301 witness that reads APLIMIT and STKLIM. The BCPL fixture compares these limits with G!54/G!55 on a 128 KiB root and a 4 KiB worker.
+
+The first case exercises a small worker vector, returns to the root, verifies the restored limits, deletes the worker and exercises N=20000 on the root. The second presents N=20000 to the worker and requires the controlled STACK OVERFLOW record before callback entry. Both use job-private executable objects.

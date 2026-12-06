@@ -29,7 +29,10 @@ CASES = (
 )
 
 
-def candidate():
+CO_CASES = ((935, "O", True), (936, "X", False))
+
+
+def candidate(coroutine=False):
     source = (ROOT / "bootstrap-toolchain/asm/bcplapt.asm").read_text("ascii")
     start = source.index("APTOVEC  STM")
     end = source.index("         LR    14,7\n", start)
@@ -37,20 +40,58 @@ def candidate():
     source = source[:start] + fragment + source[end:]
     source = replace_once(source, "APMAXN   DC    F'16380'\n", "")
     source = replace_once(source, "         DROP  10\n", "         DROP  4\n")
+    if coroutine:
+        source = replace_once(source, "         EXTRN STKOVFL\n",
+                              "         ENTRY C4APGET\n"
+                              "         EXTRN STKOVFL,STKLIM\n")
+        end = "         END   BCPLAPT\n"
+        source = replace_once(source, end, """
+* TEST-ONLY WITNESS: RETURN THE LIVE BYTE LIMIT IF BOTH AGREE.
+C4APGET  DS    0H
+         USING C4APGET,4
+         L     8,=A(APLIMIT)
+         L     7,0(8)
+         L     8,=A(STKLIM)
+         C     7,0(8)
+         BE    C4APRET
+         SR    7,7
+C4APRET  L     4,0(5)
+         BCR   15,6
+         LTORG
+         DROP  4
+""" + end)
     return LIBRARY["ASM"]["checked_asm"](source, "private BCPLAPT")
 
 
-def native_deck(template, stack, mode):
+def bind_coroutines(code):
+    installed = runpy.run_path(str(ROOT / "tools/coroutines/verify-installed-production.py"))
+    driver = installed["load"]("cbr4_co", installed["BASE"])
+    adapter = installed["load"]("cbr4_co_adapter", installed["ADAPTER"])
+    adapter.configure(driver)
+    rows = driver.generated_application(code)
+    start, last, maximum, pairs = driver.trailer(rows)
+    offset = 301 * 4
+    require(offset not in dict(pairs), "G!301 is already exported")
+    rows[start] = f"         DC F'{max(maximum, offset)}'"
+    rows[last:last] = [f"         DC F'{offset}'", "         DC A(C4APGET)"]
+    code = "\n".join(rows) + "\n"
+    code = replace_once(code, "CO3APP   CSECT\n",
+                        "         CSECT\n         EXTRN C4APGET\n")
+    return replace_once(code, "         END   CO3APP\n", "         END\n")
+
+
+def native_deck(template, stack, mode, coroutine=False):
     parm = mode if stack is None else f"${stack}S${mode}"
     deck = PARM["native_deck"](template, parm, 1024)
     link = "//LKED     EXEC PGM=IEWL,PARM='NCAL,LIST,XREF,MAP',\n"
-    assembly = LIBRARY["ASM"]["asm_step"]("ASMAPT", "APTOBJ", candidate())
+    assembly = LIBRARY["ASM"]["asm_step"]("ASMAPT", "APTOBJ", candidate(coroutine))
     deck = replace_once(deck, link, "\n".join([*assembly, link.rstrip(), ""]))
     deck = replace_once(deck, "COND=((0,NE,ASMAP),(0,NE,ASMNAT))\n",
                         "COND=((0,NE,ASMAP),(0,NE,ASMNAT),(0,NE,ASMAPT))\n")
     deck = replace_once(deck, "//         DD *\n",
                         "//         DD DSN=&&APTOBJ,DISP=(OLD,DELETE)\n//         DD *\n")
-    deck = replace_once(deck, " INCLUDE OBJ(BCPLAPT)\n", "")
+    libraries = " INCLUDE OBJ(COROUTIN)\n INCLUDE OBJ(BCPLCO)\n" if coroutine else ""
+    deck = replace_once(deck, " INCLUDE OBJ(BCPLAPT)\n", libraries)
     deck = replace_once(deck, "COND=((0,NE,ASMAP),(0,NE,ASMNAT),(0,NE,LKED))\n",
                         "COND=((0,NE,ASMAP),(0,NE,ASMNAT),\n"
                         "//             (0,NE,ASMAPT),(0,NE,LKED))\n")
@@ -59,16 +100,13 @@ def native_deck(template, stack, mode):
     return deck
 
 
-def run_case(folder, app, env, number, stack, mode, count, accepts):
+def run_case(folder, app, env, number, stack, mode, accepts, expected, coroutine=False):
     job = f"RG{number:03d}R"
     template = folder / f"{job}-template.jcl"
     COMMON["run"](["python3", CHECKS / "prepare-runtime-pds-regression.py",
                    app, template, "--test-number", str(number)],
                   folder / f"{job}-prepare.log", env)
-    deck = native_deck(template.read_text("ascii"), stack, mode)
-    expected = [f"CBR4 APTOVEC CALL {count}"]
-    if accepts:
-        expected.extend([f"CBR4 APTOVEC ENTER {count}", "CBR4 APTOVEC RESULT 42"])
+    deck = native_deck(template.read_text("ascii"), stack, mode, coroutine)
 
     def verify(report):
         severities = re.findall(r"\bHIGHEST SEVERITY WAS\s+(\d+)\b", report)
@@ -76,8 +114,10 @@ def run_case(folder, app, env, number, stack, mode, count, accepts):
         records = DEBUGINT["check_receipt"](report, f"BCRG{number:04d}", expected)
         head, go = report.rsplit("AUTHORIZATION CODE IS", 1)
         mapping = head.split("CROSS REFERENCE TABLE", 1)[1]
-        require(re.search(r"(?m)^ +BCPLAPT\s+[0-9A-F]+\s+[0-9A-F]+[ \t]*$", mapping),
-                "private BCPLAPT missing from IEWL map")
+        modules = ("BCPLAPT", "BCPLCO", "CO3LIB") if coroutine else ("BCPLAPT",)
+        for module in modules:
+            require(re.search(rf"(?m)^ +{module}\s+[0-9A-F]+\s+[0-9A-F]+[ \t]*$", mapping),
+                    f"{module} missing from IEWL map")
         overflow = sum(line.strip() == "STACK OVERFLOW" for line in go.splitlines())
         require(overflow == (0 if accepts else 1), f"unexpected overflow records: {overflow}")
         return records if accepts else [*records, "STACK OVERFLOW", "callee not entered"]
@@ -90,10 +130,12 @@ def run_case(folder, app, env, number, stack, mode, count, accepts):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="check source cards without MVS")
+    parser.add_argument("--coroutine", action="store_true",
+                        help="verify different root and worker limits with BCPLCO")
     args = parser.parse_args()
-    probe = FIXTURES / "aptovec-limit.bcpl"
+    probe = FIXTURES / ("aptovec-coroutine.bcpl" if args.coroutine else "aptovec-limit.bcpl")
     COMPILER["source_records"](probe)
-    candidate()
+    candidate(args.coroutine)
     if args.check:
         print("CBR.4 APTOVEC input cards PASS (host only)")
         return 0
@@ -108,12 +150,37 @@ def main():
     for name in ("BCPL_RUNTIME_CANDIDATE_MEMBER", "BCPL_TAPE_OBJECT_PDS", "R1_ACCEPTANCE"):
         env.pop(name, None)
     env.update(BCPL_RUNTIME_LIBRARY="OBJ", BCPL_RUNTIME_PDS="1", BCPL_RUNTIME_CANDIDATE="0")
-    app = LIBRARY["compile_unit"](folder, probe, "CB4APAPP", [1], config, env, DEBUGINT["PARM"])
+    name, options = "CB4APAPP", DEBUGINT["PARM"]
+    if args.coroutine:
+        name = "CB4COAPP"
+        options = (ROOT / "packaging/milestones/coroutines/candidates/co3-delete-reuse"
+                   / "cambridge-parm.txt")
+    app = LIBRARY["compile_unit"](folder, probe, name, [1], config, env, options)
     if app is None:
         return 1
 
+    if args.coroutine:
+        bound = folder / "coroutine-bound.asm"
+        bound.write_text(bind_coroutines(app.read_text("latin-1")), encoding="ascii")
+        app = bound
+        cases = []
+        for number, mode, accepts in CO_CASES:
+            expected = ["CBR4 COROUTINE ROOT LIMIT 32768",
+                        "CBR4 COROUTINE WORKER LIMIT 1024"]
+            if accepts:
+                expected += ["CBR4 COROUTINE CALLBACK 32", "CBR4 COROUTINE ROOT RESTORED",
+                             "CBR4 COROUTINE CALLBACK 20000", "CBR4 COROUTINE ROOT APTOVEC OK"]
+            cases.append((number, 128, mode, accepts, expected, True))
+    else:
+        cases = []
+        for number, stack, mode, count, accepts in CASES:
+            expected = [f"CBR4 APTOVEC CALL {count}"]
+            if accepts:
+                expected += [f"CBR4 APTOVEC ENTER {count}", "CBR4 APTOVEC RESULT 42"]
+            cases.append((number, stack, mode, accepts, expected))
+
     success = True
-    for case in CASES:
+    for case in cases:
         try:
             success = run_case(folder, app, env, *case) and success
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
