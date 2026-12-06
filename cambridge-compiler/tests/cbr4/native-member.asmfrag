@@ -36,9 +36,10 @@ MFSPLIT  LTR   5,5
          BH    MFFAIL
          STC   5,MFDDRAW
          STC   3,MFMRAW
-         LR    0,5
-         BCTR  0,0
-         EX    0,MFDDCP
+* EX needs a nonzero register number to supply the MVC length.
+         LR    2,5
+         BCTR  2,0
+         EX    2,MFDDCP
          LA    4,1(5,4)
          BCTR  3,0
          EX    3,MFMCP
