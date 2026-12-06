@@ -1,0 +1,23 @@
+* R4 IS THE BCPL ENTRY ADDRESS. KEEP THE CALLER FRAME UNTOUCHED
+* UNTIL THE ACTIVE STACK CAN HOLD 20 BYTES PLUS 4*N PLUS 16.
+APTOVEC  DS    0H
+         USING APTOVEC,4
+         L     14,APLIMIT
+         CLR   14,15
+         BL    APERROR
+         SLR   14,15
+         CL    14,=F'36'
+         BL    APERROR
+         SL    14,=F'36'
+         SRL   14,2
+* UNSIGNED COMPARE REJECTS NEGATIVE COUNTS AS WELL AS LARGE COUNTS.
+         CLR   8,14
+         BH    APERROR
+         STM   4,6,0(15)
+         ST    10,12(15)
+         LR    5,15
+         LR    14,8
+         SLL   14,2
+         LA    14,20(14)
+         LR    4,15
+         AR    4,14

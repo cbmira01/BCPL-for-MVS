@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Verify the job-private BCPLAPT active-stack bound with real BCPL calls."""
+import argparse
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+PARM = runpy.run_path(str(CHECKS / "run-cbr4-exec-parm"))
+LIBRARY = PARM["LIBRARY"]
+COMMON = PARM["COMMON"]
+DEBUGINT = PARM["DEBUGINT"]
+COMPILER = PARM["COMPILER"]
+PRIVATE = PARM["PRIVATE"]
+FIXTURES = PARM["FIXTURES"]
+require = PARM["require"]
+replace_once = PARM["replace_once"]
+
+CASES = (
+    (930, None, "Z", 0, True),
+    (931, 128, "L", 20000, True),
+    (932, 64, "L", 20000, False),
+    (933, 128, "N", -1, False),
+    (934, 128, "H", 1073741824, False),
+)
+
+
+def candidate():
+    source = (ROOT / "bootstrap-toolchain/asm/bcplapt.asm").read_text("ascii")
+    start = source.index("APTOVEC  STM")
+    end = source.index("         LR    14,7\n", start)
+    fragment = (FIXTURES / "aptovec-limit.asmfrag").read_text("ascii")
+    source = source[:start] + fragment + source[end:]
+    source = replace_once(source, "APMAXN   DC    F'16380'\n", "")
+    source = replace_once(source, "         DROP  10\n", "         DROP  4\n")
+    return LIBRARY["ASM"]["checked_asm"](source, "private BCPLAPT")
+
+
+def native_deck(template, stack, mode):
+    parm = mode if stack is None else f"${stack}S${mode}"
+    deck = PARM["native_deck"](template, parm, 1024)
+    link = "//LKED     EXEC PGM=IEWL,PARM='NCAL,LIST,XREF,MAP',\n"
+    assembly = LIBRARY["ASM"]["asm_step"]("ASMAPT", "APTOBJ", candidate())
+    deck = replace_once(deck, link, "\n".join([*assembly, link.rstrip(), ""]))
+    deck = replace_once(deck, "COND=((0,NE,ASMAP),(0,NE,ASMNAT))\n",
+                        "COND=((0,NE,ASMAP),(0,NE,ASMNAT),(0,NE,ASMAPT))\n")
+    deck = replace_once(deck, "//         DD *\n",
+                        "//         DD DSN=&&APTOBJ,DISP=(OLD,DELETE)\n//         DD *\n")
+    deck = replace_once(deck, " INCLUDE OBJ(BCPLAPT)\n", "")
+    deck = replace_once(deck, "COND=((0,NE,ASMAP),(0,NE,ASMNAT),(0,NE,LKED))\n",
+                        "COND=((0,NE,ASMAP),(0,NE,ASMNAT),\n"
+                        "//             (0,NE,ASMAPT),(0,NE,LKED))\n")
+    require(all(len(line) <= 71 and line.isascii() for line in deck.splitlines()),
+            "invalid private BCPLAPT job card")
+    return deck
+
+
+def run_case(folder, app, env, number, stack, mode, count, accepts):
+    job = f"RG{number:03d}R"
+    template = folder / f"{job}-template.jcl"
+    COMMON["run"](["python3", CHECKS / "prepare-runtime-pds-regression.py",
+                   app, template, "--test-number", str(number)],
+                  folder / f"{job}-prepare.log", env)
+    deck = native_deck(template.read_text("ascii"), stack, mode)
+    expected = [f"CBR4 APTOVEC CALL {count}"]
+    if accepts:
+        expected.extend([f"CBR4 APTOVEC ENTER {count}", "CBR4 APTOVEC RESULT 42"])
+
+    def verify(report):
+        severities = re.findall(r"\bHIGHEST SEVERITY WAS\s+(\d+)\b", report)
+        require(severities == ["0", "0", "0"], f"unexpected IFOX severities: {severities}")
+        records = DEBUGINT["check_receipt"](report, f"BCRG{number:04d}", expected)
+        head, go = report.rsplit("AUTHORIZATION CODE IS", 1)
+        mapping = head.split("CROSS REFERENCE TABLE", 1)[1]
+        require(re.search(r"(?m)^ +BCPLAPT\s+[0-9A-F]+\s+[0-9A-F]+[ \t]*$", mapping),
+                "private BCPLAPT missing from IEWL map")
+        overflow = sum(line.strip() == "STACK OVERFLOW" for line in go.splitlines())
+        require(overflow == (0 if accepts else 1), f"unexpected overflow records: {overflow}")
+        return records if accepts else [*records, "STACK OVERFLOW", "callee not entered"]
+
+    steps = PRIVATE["PRIVATE_STEPS"]
+    steps = steps[:2] + [("ASMAPT", "IFOX00")] + steps[2:]
+    return DEBUGINT["run_job"](folder, job, deck, steps, env, verify)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="check source cards without MVS")
+    args = parser.parse_args()
+    probe = FIXTURES / "aptovec-limit.bcpl"
+    COMPILER["source_records"](probe)
+    candidate()
+    if args.check:
+        print("CBR.4 APTOVEC input cards PASS (host only)")
+        return 0
+
+    os.umask(0o077)
+    config = COMPILER["core"].load_config()
+    parent = ROOT / "workarea"
+    parent.mkdir(exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix="cbr4-aptovec-", dir=parent))
+    print(f"CBR.4 reports: {folder}", flush=True)
+    env = dict(os.environ)
+    for name in ("BCPL_RUNTIME_CANDIDATE_MEMBER", "BCPL_TAPE_OBJECT_PDS", "R1_ACCEPTANCE"):
+        env.pop(name, None)
+    env.update(BCPL_RUNTIME_LIBRARY="OBJ", BCPL_RUNTIME_PDS="1", BCPL_RUNTIME_CANDIDATE="0")
+    app = LIBRARY["compile_unit"](folder, probe, "CB4APAPP", [1], config, env, DEBUGINT["PARM"])
+    if app is None:
+        return 1
+
+    success = True
+    for case in CASES:
+        try:
+            success = run_case(folder, app, env, *case) and success
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            print(f"FAIL RG{case[0]:03d}R setup: {error}", flush=True)
+            success = False
+    return 0 if success else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

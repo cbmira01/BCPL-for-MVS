@@ -117,3 +117,11 @@ At `58ffdef5`, the owner reported PASS for JOBs 2392–2397 from `workarea/cbr4-
 The requested size drives conditional GETMAIN, the checked stack limit, marker initialization, the end of the reserved clearance and the recorded FREEMAIN length. The probe reads G!54/G!55 and checks the final marker pair, the clearance guard and the published initialization marker. Positive jobs exercise 64, 128 and 256 KiB. Negative jobs exercise below-range, above-range and unterminated fields. A valid 1024 KiB request with GO REGION=192K expects the existing allocation-failure RC=24 before START.
 
 The installed runtime keeps its existing behavior. This experiment addresses root allocation and startup. BCPLAPT's fixed APMAXN bound, checked-entry boundary tests and coroutine switching with different active limits remain follow-on work.
+
+At `246d62e4`, the owner reported PASS for JOBs 2398–2405 from `workarea/cbr4-exec-parm-1ssj7sob`. The target verified the 64, 128 and 256 KiB root extents and end markers. The 256 KiB request preserved the exact application suffix ` P3000/CK $TAIL`. Three invalid directives ended before START with RC=88. The valid 1024 KiB request with REGION=192K ended before START with RC=24.
+
+### APTOVEC active-stack candidate
+
+`tools/checks/run-cbr4-aptovec` links private BCPLMAIN and BCPLAPT objects. APTOVEC uses the current APLIMIT and incoming next-frame address W. It subtracts the 20-byte frame and vector overhead and 16-byte call clearance from the available bytes. Dividing the remainder by four gives the largest legal maximum subscript N. The count comparison is unsigned, so negative and very large values are rejected before the candidate scales N or writes to the new frame. The existing BCPL linkage, vector representation and STOP path are retained.
+
+MVS acceptance for this probe is a successful N=0 call on the default stack, and a successful N=20000 call on a 128 KiB root stack with correct writes at both vector endpoints. N=20000 on 64 KiB, N=−1 and N=1073741824 must each produce the established STACK OVERFLOW record without reaching the callback. The 64/128 KiB comparison tests the root limit change. Coroutine switching with a distinct worker limit remains a separate test.
