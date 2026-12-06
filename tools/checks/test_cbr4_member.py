@@ -32,6 +32,19 @@ class CBR4MemberTests(unittest.TestCase):
             self.assertGreater(index, previous)
             previous = index
 
+    def test_failed_go_prints_jes_and_allocation_messages(self):
+        report = """  IEF142I RG942R MEM1 - STEP WAS EXECUTED - COND CODE 0000
+  09.13.27 JOB 2424 IEF212I RG942R GO MEMLIB - DATA SET NOT FOUND
+  IEF272I RG942R GO - STEP WAS NOT EXECUTED.
+  2532  IFO216      ILLEGAL OPERAND FORMAT NEAR OPERAND COLUMN 6
+  IEF404I RG942R - ENDED - TIME=09.13.27
+"""
+        self.assertEqual(list(PROBE["failure_diagnostics"](report)), [
+            "09.13.27 JOB 2424 IEF212I RG942R GO MEMLIB - DATA SET NOT FOUND",
+            "IEF272I RG942R GO - STEP WAS NOT EXECUTED.",
+            "2532  IFO216      ILLEGAL OPERAND FORMAT NEAR OPERAND COLUMN 6",
+        ])
+
     def test_cannot_overlay_a_deck_twice(self):
         builder = dr5.DebugintPrivateDeckTests()
         builder.setUp()
