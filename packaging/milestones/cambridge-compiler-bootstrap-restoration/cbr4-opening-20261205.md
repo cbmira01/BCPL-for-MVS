@@ -184,3 +184,11 @@ BCPALT records A and B and SYSPRINT record Z. A separate assembler
 checker reads each output DD, compares all 132 bytes of every expected
 record, and checks EOF. A third native job expects STOP(12) when a
 133rd character is written after restoring FALSE. MVS receipts are pending.
+
+At `e1bcd509`, the owner reported jobs 2431–2436 from
+`workarea/cbr4-wrap-tr_wkam_`. All three BCPL compiles passed, and job
+2436 confirmed STOP(12) on the 133rd character with wrapping disabled.
+Jobs 2432 and 2434 passed assembly, link-edit and GO, but VCHK returned
+2200 and 3472. Its final register restore loaded the incoming R15 over
+the result. The verifier now restores R14 and R0–R12 without overwriting
+R15. Exact FB132 readback and EOF for both jobs remain pending.

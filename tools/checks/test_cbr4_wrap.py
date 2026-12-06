@@ -33,3 +33,14 @@ class CBR4WrapTests(unittest.TestCase):
         overflow = WRAP["native_deck"](template, source, None)
         self.assertNotIn("//VCHK ", overflow)
         self.assertIn("//SYSPRINT DD SYSOUT=*,", overflow)
+
+    def test_verifier_preserves_return_code_during_register_restore(self):
+        rows = WRAP["verifier"]({"SYSPRINT": ["Z"]})
+        failure_exit = rows.index("BAD      L     13,OLDSAVE+4")
+        self.assertEqual(rows[failure_exit - 1], "         SR    8,8")
+        self.assertEqual(rows[failure_exit + 1:failure_exit + 5], [
+            "         LR    15,8",
+            "         L     14,12(13)",
+            "         LM    0,12,20(13)",
+            "         BR    14",
+        ])
