@@ -93,7 +93,7 @@ def fixture_cards():
     return "\n".join(cards) + "\n"
 
 
-def native_deck(template, source):
+def private_io_deck(template, source):
     rows = LIBRARY["ASM"]["checked_asm"](source, "private BCPLIO")
     require(any(row.startswith("BCPLIO ") for row in rows)
             and "//ASMFIO " not in template, "expected ordinary BCPLIO link")
@@ -107,6 +107,11 @@ def native_deck(template, source):
     deck = replace_once(deck, "//         DD *\n",
                         "//         DD DSN=&&IOOBJ,DISP=(OLD,DELETE)\n//         DD *\n")
     deck = replace_once(deck, " INCLUDE OBJ(BCPLIO)\n", "")
+    return deck
+
+
+def native_deck(template, source):
+    deck = private_io_deck(template, source)
     go = "//GO       EXEC "
     deck = replace_once(deck, go, fixture_cards() + go)
     deck = replace_once(deck, "COND=((0,NE,ASMAP),(0,NE,LKED))", "COND=(0,NE)")

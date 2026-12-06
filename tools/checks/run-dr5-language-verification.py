@@ -143,12 +143,13 @@ def receipt(folder, job, name, steps, env, cursor=None, *, last_rc=0):
             repr(records(report.rsplit("AUTHORIZATION CODE IS", 1)[-1])))
     # GO's displayed program field varies with the passed load module;
     # check exact ordered step identities and zero RC, plus fixed programs.
+    # A None program also allows a passed load module in a named check step.
     actual = STEP.findall(summary)
     require(len(actual) == len(steps), "unexpected JES step count")
     for index, ((step, pgm, code), (wanted, wanted_pgm)) in enumerate(zip(actual, steps)):
         expected = allowed if index == len(steps) - 1 else (0,)
         require(step == wanted and int(code) in expected and
-                (wanted == "GO" or pgm == wanted_pgm),
+                (wanted == "GO" or wanted_pgm is None or pgm == wanted_pgm),
                 "JES step mismatch: " + repr(actual))
     return report
 

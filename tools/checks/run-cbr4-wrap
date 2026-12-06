@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Verify native WRAPOUTPUT and regression 109 with a job-private BCPLIO."""
+import argparse
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+MEMBER = runpy.run_path(str(CHECKS / "run-cbr4-member"))
+LIBRARY = MEMBER["LIBRARY"]
+COMMON = MEMBER["COMMON"]
+DEBUGINT = MEMBER["DEBUGINT"]
+COMPILER = MEMBER["COMPILER"]
+FIXTURES = MEMBER["FIXTURES"]
+require = MEMBER["require"]
+replace_once = MEMBER["replace_once"]
+ASM = LIBRARY["ASM"]
+REG109 = ROOT / "tests/bootstrap/109-wrapoutput-record"
+BASE_STEPS = (("ASMAP", "IFOX00"), ("ASMFIO", "IFOX00"), ("LKED", "IEWL"),
+              ("GO", None))
+FB132 = "DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)"
+
+
+def candidate(source):
+    source = replace_once(source, "         ST    1,IOPARM\n",
+                          "         ST    1,IOPARM\n"
+                          "         XC    IOWRMODE(4),IOWRMODE\n")
+    source = replace_once(source, "IOLF     DC    F'10'\n",
+                          "IOLF     DC    F'10'\nIOWRMODE DC    F'0'\n")
+    start = source.index("* WRAPOUTPUT:")
+    end = source.index("* ENDWRITE:", start)
+    source = source[:start] + """* WRAPOUTPUT takes a BCPL Boolean and returns the previous one.
+IOWRAP   LR    4,10
+         BALR  10,0
+         USING *,10
+         ST    4,IOOSAVE+40
+         STM   0,9,IOOSAVE
+         L     1,IOWRMODE
+         ST    7,IOWRMODE
+         ST    1,IOOSAVE+28
+         LM    0,9,IOOSAVE
+         L     4,0(5)
+         L     10,IOOSAVE+40
+         BCR   15,6
+         DROP  10
+*
+""" + source[end:]
+
+    # Newline and a wrapped character use the same PUT. Only a
+    # wrapped character then enters the reset buffer at position zero.
+    for prefix, reset in (("IOW", "MVC   IOBUF+1(131),IOBUF"),
+                          ("IOW2", "MVC   IO2BUF+1(131),IO2BUF"),
+                          ("IOWD", "MVC   1(131,3),0(3)")):
+        put = prefix + "PUT"
+        store = prefix + "STOR"
+        compare = "         C     14,IOMAX\n         BNL   IOWFULL\n"
+        # All three branches have the same width comparison, in order.
+        pending = source.index(compare)
+        source = source[:pending] + source[pending:].replace(compare, f"""         C     14,IOMAX
+         BL    {store}
+         CLI   IOWRMODE,X'00'
+         BE    IOWFULL
+         B     {put}
+{store:<8} DS    0H
+""", 1)
+        source = replace_once(source, f"         {reset}\n         B     IOWRET\n",
+                              f"""         {reset}
+         L     7,IOSAVE+28
+         C     7,IOLF
+         BE    IOWRET
+         SR    14,14
+         B     {store}
+""")
+    return source
+
+
+def output_cards(dd, dataset):
+    return [
+        f"//{dd:<8} DD DSN=&&{dataset},UNIT=SYSDA,",
+        "//             SPACE=(TRK,(1,1)),DISP=(NEW,PASS),",
+        f"//             {FB132}",
+    ]
+
+
+def verifier(records_by_dd):
+    """Compare every FB132 byte and independently require EOF on each DD."""
+    rows = ["CB4WCHK  CSECT", "         STM   14,12,12(13)",
+            "         LR    12,15", "         USING CB4WCHK,12",
+            "         ST    13,OLDSAVE+4", "         LA    13,NEWSAVE"]
+    data = ["         DS    0F", "OLDSAVE  DS    18F", "NEWSAVE  DS    18F",
+            "DONE     DC    X'00'", "BUF      DS    CL132"]
+    check = 0
+    for index, (dd, expected) in enumerate(records_by_dd.items(), 1):
+        dcb = f"DCB{index}"
+        data.append(f"{dcb:<8} DCB   DDNAME={dd},DSORG=PS,MACRF=GM,EODAD=EOD{index}")
+        rows += [f"         OPEN  ({dcb},(INPUT))", "         MVI   DONE,X'00'"]
+        for record in expected:
+            check += 1
+            name = f"EXP{check}"
+            require(record and len(record) <= 132 and re.fullmatch("[A-Z]+", record),
+                    "expected verifier text must use uppercase EBCDIC letters")
+            rows += [f"         LA    8,{check}", f"         GET   {dcb},BUF",
+                     f"         CLC   BUF(132),{name}", "         BNE   BAD"]
+            if len(set(record)) == 1:
+                data.append(f"{name:<8} DC    {len(record)}C'{record[0]}'")
+            else:
+                data.append(f"{name:<8} DC    C'{record}'")
+            if len(record) < 132:
+                data.append(f"         DC    {132 - len(record)}C' '")
+        check += 1
+        rows += [f"         LA    8,{check}", "         MVI   DONE,X'01'",
+                 f"         GET   {dcb},BUF", "         B     BAD",
+                 f"EOD{index:<5} CLI   DONE,X'01'", "         BNE   BAD",
+                 f"         CLOSE ({dcb})"]
+    rows += ["         SR    8,8", "BAD      L     13,OLDSAVE+4",
+             "         LR    15,8", "         LM    14,12,12(13)",
+             "         BR    14", "         LTORG", *data, "         END   CB4WCHK"]
+    return rows
+
+
+def native_deck(template, source, expected):
+    deck = MEMBER["private_io_deck"](template, source)
+    link = "//             COND=((0,NE,ASMAP),(0,NE,LKED))\n"
+    deck = replace_once(deck, link,
+                        "//             COND=((0,NE,ASMAP),(0,NE,ASMFIO),\n"
+                        "//             (0,NE,LKED))\n")
+    if expected is not None:
+        datasets = {dd: f"OUT{index}" for index, dd in enumerate(expected, 1)}
+        require("SYSPRINT" in datasets and deck.endswith("\n//\n"), "missing output DD")
+        marker = f"//SYSPRINT DD SYSOUT=*,{FB132}\n"
+        deck = replace_once(deck, marker, "\n".join(
+            card for dd, dataset in datasets.items()
+            for card in output_cards(dd, dataset)) + "\n")
+        rows = ASM["checked_asm"]("\n".join(verifier(expected)) + "\n", "FB132 verifier")
+        step = ASM["asm_step"]("VASM", "VOBJ", rows)
+        step[0] = "//VASM     EXEC PGM=IFOX00,REGION=512K,COND=(0,NE),"
+        tail = [
+            *step,
+            "//VLINK    EXEC PGM=IEWL,PARM='NCAL,LIST',COND=(0,NE)",
+            "//SYSLIN   DD DSN=&&VOBJ,DISP=(OLD,DELETE)",
+            "//         DD *", " ENTRY CB4WCHK", " NAME CB4WCHK(R)", "/*",
+            "//SYSLMOD  DD DSN=&&VLD(CB4WCHK),UNIT=SYSDA,",
+            "//             SPACE=(1024,(50,20,1)),DISP=(NEW,PASS)",
+            "//SYSUT1   DD UNIT=SYSDA,SPACE=(1024,(50,20))",
+            "//SYSPRINT DD SYSOUT=*",
+            "//VCHK     EXEC PGM=*.VLINK.SYSLMOD,COND=(0,NE)",
+            *(f"//{dd:<8} DD DSN=&&{dataset},DISP=(OLD,DELETE)"
+              for dd, dataset in datasets.items()),
+            "//SYSUDUMP DD SYSOUT=*", "//",
+        ]
+        deck = deck[:-3] + "\n".join(tail) + "\n"
+    require(all(card.isascii() and len(card) <= 71 for card in deck.splitlines()),
+            "invalid WRAPOUTPUT job card")
+    return deck
+
+
+def verify(report, expected):
+    severities = re.findall(r"\bHIGHEST SEVERITY WAS\s+(\d+)\b", report)
+    require(severities == ["0"] * (2 if expected is None else 3),
+            f"unexpected IFOX severities: {severities}")
+    _, boundary, mapping = report.partition("CROSS REFERENCE TABLE")
+    sections, end, _ = mapping.partition("LOCATION  REFERS TO SYMBOL")
+    require(boundary and end, "missing application IEWL map")
+    for name in ("BCPLIO", "BCPLMAIN", "BLIB", "BCPLREG"):
+        require(len(re.findall(rf"(?m)^ +{name}\s+[0-9A-F]+\s+[0-9A-F]+[ \t]*$",
+                               sections)) == 1, f"IEWL {name}: expected one definition")
+    if expected is None:
+        return ["wrapping disabled: 133rd character returned STOP(12)"]
+    return [f"{dd}: {len(records)} exact FB132 records and EOF"
+            for dd, records in expected.items()]
+
+
+def run_case(folder, probe, label, number, expected, source, config, env):
+    job = f"RG{number:03d}R"
+    app = LIBRARY["compile_unit"](folder, probe, label, [1], config, env,
+                                  DEBUGINT["PARM"])
+    if app is None:
+        return False
+    template = folder / f"{job}-template.jcl"
+    COMMON["run"](["python3", CHECKS / "prepare-runtime-pds-regression.py",
+                   app, template, "--test-number", str(number)],
+                  folder / f"{job}-prepare.log", env)
+    deck = native_deck(template.read_text("ascii"), source, expected)
+    steps = BASE_STEPS
+    if expected is not None:
+        steps += (("VASM", "IFOX00"), ("VLINK", "IEWL"), ("VCHK", None))
+    result = DEBUGINT["run_job"](folder, job, deck, steps, env,
+                                 lambda report: verify(report, expected),
+                                 last_rc=12 if expected is None else 0)
+    report = folder / f"{job}-report.log"
+    if not result and report.is_file():
+        for line in MEMBER["failure_diagnostics"](report.read_text("latin-1")):
+            print(line)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="validate cards without MVS")
+    args = parser.parse_args()
+    try:
+        source = candidate(MEMBER["IO_ASM"].read_text("ascii"))
+        ASM["checked_asm"](source, "private BCPLIO")
+        probe = FIXTURES / "native-wrap.bcpl"
+        overflow = FIXTURES / "native-wrap-overflow.bcpl"
+        regression = replace_once((REG109 / "source.bcpl").read_text("ascii"),
+                                  " WRAPOUTPUT()\n", " WRCH(10)\n")
+        regression = replace_once(regression, " WRAPOUTPUT:33;", "")
+        expected = {
+            "SYSPRINT": ["ST", "P" * 132, "Q" * 132, "Q", "Z"],
+            "BCPALT": ["A" * 132, "BCD"],
+            "REPORT": ["D" * 132, "E", "F" * 132],
+        }
+        regression_expected = {
+            "SYSPRINT": (REG109 / "expected.txt").read_text("ascii").splitlines(),
+            "BCPALT": (REG109 / "expected-alt.txt").read_text("ascii").splitlines(),
+        }
+        for fixture in (probe, overflow):
+            COMPILER["source_records"](fixture)
+        for records in (expected, regression_expected):
+            ASM["checked_asm"]("\n".join(verifier(records)) + "\n", "FB132 verifier")
+        if args.check:
+            print("CBR.4 WRAPOUTPUT cards PASS (host only)")
+            return 0
+
+        os.umask(0o077)
+        config = COMPILER["core"].load_config()
+        parent = ROOT / "workarea"
+        parent.mkdir(exist_ok=True)
+        folder = Path(tempfile.mkdtemp(prefix="cbr4-wrap-", dir=parent))
+        print(f"CBR.4 reports: {folder}", flush=True)
+        regression_source = folder / "regression-109.bcpl"
+        regression_source.write_text(regression, encoding="ascii")
+        env = dict(os.environ)
+        for name in ("BCPL_RUNTIME_CANDIDATE_MEMBER", "BCPL_TAPE_OBJECT_PDS",
+                     "R1_ACCEPTANCE"):
+            env.pop(name, None)
+        env.update(BCPL_RUNTIME_LIBRARY="OBJ", BCPL_RUNTIME_PDS="1",
+                   BCPL_RUNTIME_CANDIDATE="0")
+        cases = ((probe, "CB4WRAPP", 943, expected),
+                 (regression_source, "CB4WR109", 109, regression_expected),
+                 (overflow, "CB4WROVF", 944, None))
+        success = True
+        for case in cases:
+            try:
+                success = run_case(folder, *case, source, config, env) and success
+            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+                print(f"FAIL RG{case[2]:03d}R setup: {error}", flush=True)
+                success = False
+        return 0 if success else 1
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+        print(f"FAIL CBR.4 WRAPOUTPUT setup: {error}", flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

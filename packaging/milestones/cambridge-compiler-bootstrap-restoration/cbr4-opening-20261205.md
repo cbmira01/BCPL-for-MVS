@@ -161,3 +161,26 @@ At `e0653275`, JOB 2425 compiled successfully. JOB 2426 reached GO and printed `
 At `3a031bf6`, JOB 2427 compiled successfully and JOB 2428 traced `memlib(first)` to DDNAME normalization before RDJFCB. The DDNAME copy used EX with a zero register field, so its MVC copied only one byte regardless of the count. The candidate now uses R2 for the count minus one, preserving the full DDNAME for normalization. The trace remains enabled for the MVS rerun.
 
 At `69abd94d`, the owner reported PASS for JOBs 2429–2430 from `workarea/cbr4-member-805km_oq`. JOB 2429 compiled under ICINT19 with only G!1 exported. JOB 2430 passed both IFOX steps, IEWL, both IEBGENER steps and GO. It verified rejection of bad lookups, distinct handles and independent position, UNRDCH and EOF across distinct and repeated PDS member opens, plus reopening a member and restoring the ordinary input stream. This qualifies the job-private FINDINPUT candidate for the tested FB80 PDS fixture. Nested GET and missing-member compiler diagnostics remain compiler verification work.
+
+### Native WRAPOUTPUT candidate
+
+The owner approved a job-private BCPLIO candidate for WRAPOUTPUT at
+G!33. The setter returns the previous BCPL Boolean and leaves buffered
+characters in place. The per-run setting starts FALSE. With wrapping
+enabled, a data character past column 132 starts a continuation record.
+An explicit newline after exactly 132 characters writes one record.
+With wrapping disabled, the existing STOP(12) overflow path applies.
+These native defaults preserve the incumbent overflow handling, while
+the CBR.2 interpreted probe verified initially enabled wrapping with
+truncation when disabled.
+
+`tools/checks/run-cbr4-wrap` compiles BCPL using resident CAMBCOMP, then
+assembles and links with IFOX and IEWL using temporary BCPLIO objects.
+It checks previous-state returns, toggles across output selections, and
+continuation, newline, close and FINISH on SYSPRINT, BCPALT and a dynamic
+output DD. Its private regression 109 source substitutes a logical newline
+for the old no-argument WRAPOUTPUT call and keeps the original expected
+BCPALT records A and B and SYSPRINT record Z. A separate assembler
+checker reads each output DD, compares all 132 bytes of every expected
+record, and checks EOF. A third native job expects STOP(12) when a
+133rd character is written after restoring FALSE. MVS receipts are pending.
