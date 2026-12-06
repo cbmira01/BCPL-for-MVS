@@ -217,3 +217,12 @@ The BCPL probe covers both fixed input DDs, a dynamic DD, an FB80 PDS
 member and FINDPARM. It checks initial and mid-record skips, the two
 newline cases, EOF, one-character replay, and isolation of queued replay
 across streams. MVS verification is pending.
+
+At `7bd80c50`, job 2443 compiled cleanly. Job 2444 reached IFOX RC=8
+in ASMFIO with IFO209 addressability errors. IEWL and GO were bypassed.
+The revised candidate places SKIPREC past the existing BCPLIO code,
+data and literal pools. It uses address literals for the existing
+input state and calls RDCH to fetch when no record is buffered.
+Dynamic RDCH now returns without overwriting BCPIN's saved replay byte.
+The probe queues replay on BCPIN and FINDPARM across the other inputs to
+check the two streams independently. Assembly and execution are pending.

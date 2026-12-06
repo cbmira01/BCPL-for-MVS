@@ -1,0 +1,85 @@
+*
+* Use address literals to reach the existing input state. Keep the
+* SKIPREC code after BCPLIO's existing code, data, and literal pools.
+IOSKIP   LR    4,10
+         BALR  10,0
+         USING *,10
+         ST    4,SKBASE
+         STM   0,15,SKSAVE
+         L     1,=A(INCURR)
+         L     1,0(1)
+         LTR   1,1
+         BZ    SKRET
+         LR    2,1
+         SLL   2,2
+         C     2,=A(PMCTRL)
+         BE    SKPARM
+         C     2,=A(INCTRL)
+         BE    SKFIRST
+         C     2,=A(IN2CTRL)
+         BE    SKSECOND
+         LR    9,10
+         L     15,=A(HLOOK)
+         BALR  14,15
+         LR    10,9
+         LTR   15,15
+         BZ    SKRET
+         CLI   7(15),X'01'
+         BNE   SKRET
+         CLI   27(15),X'01'
+         BNE   SKRET
+         L     2,16(15)
+         LA    3,240(2)
+         LA    11,244(2)
+         LA    7,245(2)
+         LA    8,246(2)
+         LA    9,247(2)
+         LA    2,236(2)
+         B     SKACTIVE
+SKFIRST  LA    1,SKFIX1
+         B     SKFIX
+SKSECOND LA    1,SKFIX2
+SKFIX    LM    2,3,0(1)
+         LM    7,9,8(1)
+         L     11,20(1)
+*
+* R2=position, R3=length, R7=replay, R8=seen, R9=EOF, R11=newline.
+* Replay queued after the synthetic newline completes that boundary.
+SKACTIVE CLI   0(7),X'01'
+         MVI   0(7),X'00'
+         MVI   0(8),X'00'
+         BNE   SKLEFT
+         CLI   0(11),X'00'
+         BE    SKRET
+SKLEFT   CLI   0(9),X'01'
+         BE    SKRET
+         CLI   0(11),X'01'
+         BE    SKCUR
+* No record is buffered. RDCH loads at most one logical record.
+* RDCH preserves the state-address registers except R7.
+         LA    6,SKAFTER
+         L     15,=A(IORDCH)
+         BR    15
+SKAFTER  MVI   0(8),X'00'
+         CLI   0(9),X'01'
+         BE    SKRET
+SKCUR    MVC   0(4,2),0(3)
+         MVI   0(11),X'00'
+         B     SKRET
+SKPARM   L     2,=A(PMPOS)
+         L     3,=A(PMLEN)
+         MVC   0(4,2),0(3)
+         L     11,=A(PMNL)
+         MVI   0(11),X'01'
+         XC    1(2,11),1(11)
+SKRET    LM    0,15,SKSAVE
+         L     10,SKBASE
+         L     4,0(5)
+         BCR   15,6
+         DS    0F
+SKFIX1   DC    A(INPOS,INRECLEN,INPUSH,INSEEN,INEOF,INNL)
+SKFIX2   DC    A(IN2POS,IN2LEN,IN2PUSH,IN2SEEN,IN2EOF,IN2NL)
+SKBASE   DS    F
+SKSAVE   DS    16F
+         LTORG
+         DROP  10

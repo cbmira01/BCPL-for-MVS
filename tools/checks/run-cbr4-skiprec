@@ -24,7 +24,7 @@ STEPS = (("ASMAP", "IFOX00"), ("ASMFIO", "IFOX00"), ("ASMNAT", "IFOX00"),
          ("LKED", "IEWL"), ("MEM0", "IEBGENER"), ("GO", None))
 RECORDS = ("A", "BC", "D", "E", "F", "G")
 EXPECTED = ["CBR4 SKIPREC " + name for name in
-            ("BCPIN", "BCPINB", "DYNIN", "MEMLIB(FIRST)", "FINDPARM REPLAY AND EOF")]
+            ("BCPINB", "DYNIN", "MEMLIB(FIRST)", "BCPIN", "FINDPARM REPLAY AND EOF")]
 
 
 def main_candidate(source):
@@ -38,102 +38,29 @@ def main_candidate(source):
 """)
 
 
-def skip_file(source, label, push, seen, eof, newline, finish, get, entry=""):
-    """Reuse RDCH's record fetch and newline-completion paths."""
-    source = replace_once(source, f"{entry:<9}CLI   {push},X'01'\n",
-                          f"{entry:<9}CLI   SKIPMODE,X'01'\n"
-                          f"         BE    {label}\n"
-                          f"         CLI   {push},X'01'\n")
-    source = replace_once(source, f"         {get}\n", f"{label}G".ljust(9) + get + "\n")
-    # A queued replay with no newline pending is either the synthetic
-    # newline itself or EOF. Clearing it cannot consume the next record.
-    # MVI preserves the condition code from CLI.
-    return source, f"""{label:<9} MVI   {seen},X'00'
-         CLI   {push},X'01'
-         MVI   {push},X'00'
-         BNE   {label}N
-         CLI   {newline},X'00'
-         BE    SKIPRET
-{label + 'N':<9} CLI   {eof},X'01'
-         BE    SKIPRET
-         CLI   {newline},X'01'
-         BE    {finish}
-         B     {label}G
-"""
-
-
 def io_candidate(source):
     source = MEMBER["candidate"](source)
     source = replace_once(source, "         ENTRY IOENDRD,IONORM\n",
                           "         ENTRY IOENDRD,IONORM,IOSKIP\n")
-    anchor = "         STM   0,15,IINSAVE\n         L     14,INCURR\n         LTR   14,14\n"
-    source = replace_once(source, anchor, """         STM   0,15,IINSAVE
-         MVI   SKIPMODE,X'00'
-RDSELECT L     14,INCURR
-         LTR   14,14
+    # Dynamic RDCH has already saved its result on its own stream.
+    # Share only the return path, keeping BCPIN's replay value intact.
+    source = replace_once(source, """RDRETURN ST    7,IINRES
+         ST    7,INLAST
+         MVI   INSEEN,X'01'
+""", """RDRETURN ST    7,INLAST
+         MVI   INSEEN,X'01'
+RDSAVE   ST    7,IINRES
 """)
-    source = replace_once(source, "IINRES DC    F'0'\n",
-                          "IINRES DC    F'0'\nSKIPMODE DC    X'00'\n         DS    0F\n")
-    source = replace_once(source, "RDPM     CLI   PMPUSH,X'01'\n", """RDPM     CLI   SKIPMODE,X'01'
-         BE    SKIPPARM
-         CLI   PMPUSH,X'01'
+    source = replace_once(source, """RDYRET   ST    7,248(3)
+         MVI   246(3),X'01'
+         B     RDRETURN
+""", """RDYRET   ST    7,248(3)
+         MVI   246(3),X'01'
+         B     RDSAVE
 """)
-    source = replace_once(source, "RDRETURN ST    7,IINRES\n", """RDRETURN CLI   SKIPMODE,X'01'
-         BE    SKIPRET
-         ST    7,IINRES
-""")
-    source = replace_once(source, "RD2RET   ST    7,IINRES\n", """RD2RET   CLI   SKIPMODE,X'01'
-         BE    SKIPRET
-         ST    7,IINRES
-""")
-    source = replace_once(source, "RDYRET   ST    7,248(3)\n", """RDYRET   CLI   SKIPMODE,X'01'
-         BE    SKIPRET
-         ST    7,248(3)
-""")
-    blocks = []
-    for args in (
-        ("SKIP1", "INPUSH", "INSEEN", "INEOF", "INNL", "RDGETCH",
-         "RDNEWLN", "GET   BCPIN,INBUF", "LA    3,INBUF", ""),
-        ("SKIP2", "IN2PUSH", "IN2SEEN", "IN2EOF", "IN2NL", "RD2CHAR",
-         "RD2NL", "GET   BCPIN2,IN2BUF", "LA    3,IN2BUF", "RD2START"),
-        ("SKIPD", "245(3)", "246(3)", "247(3)", "244(3)", "RDYCHAR",
-         "RDYNL", "ST    2,INDESC", "LA    2,0(3,14)", ""),
-    ):
-        label, push, seen, eof, newline, char, finish, get, first, entry = args
-        source, block = skip_file(source, label, push, seen, eof, newline,
-                                  finish, get, entry)
-        # Both buffered and newly fetched records reach this character path.
-        source = replace_once(source, f"{char:<9}{first}\n",
-                              f"{char:<9}CLI   SKIPMODE,X'01'\n"
-                              f"         BE    {finish}\n         {first}\n")
-        blocks.append(block)
-    anchor = "* UNRDCH repeats the last RDCH result once for this selected stream.\n"
-    return replace_once(source, anchor, "".join(blocks) + """SKIPPARM L     14,PMLEN
-         ST    14,PMPOS
-         MVI   PMNL,X'01'
-         MVI   PMPUSH,X'00'
-         MVI   PMSEEN,X'00'
-SKIPRET  LM    0,15,IINSAVE
-         L     10,IINBASE
-         L     4,0(5)
-         BCR   15,6
-*
-* SKIPREC shares RDCH's selected-stream dispatch and record fetch.
-IOSKIP   LR    4,10
-         BALR  10,0
-         USING *,10
-         L     10,SKRDBAS
-         DROP  10
-         USING IORDCH+4,10
-         ST    4,IINBASE
-         STM   0,15,IINSAVE
-         MVI   SKIPMODE,X'01'
-         B     RDSELECT
-         DROP  10
-         DS    0F
-SKRDBAS  DC    A(IORDCH+4)
-*
-""" + anchor)
+    fragment = (MEMBER["FIXTURES"] / "native-skiprec.asmfrag").read_text("ascii")
+    anchor = "         END   BCPLIO\n"
+    return replace_once(source, anchor, fragment + anchor)
 
 
 def native_deck(template, io, main):
