@@ -153,3 +153,5 @@ The probe builds a temporary PDS with IEBGENER and requires RC=0 from ICINT19, I
 At `8f5ddd6f`, the owner reported that JOB 2421 compiled the BCPL probe successfully and JOB 2422 stopped at ASMFIO RC=12 with two IFO216 errors. The qualified-name parser used indexed addresses in two CLI operands. The corrected candidate forms those addresses with LA before comparing each parenthesis. IEWL, IEBGENER and GO results are pending.
 
 At `aaa68c4a`, the owner reported that JOB 2423 compiled successfully and JOB 2424 returned RC=0 for both assemblies, link-edit and both IEBGENER steps. JES reported a failed job with no GO completion. The runner now prints JES allocation and JCL diagnostics from the saved report on failure.
+
+The full JOB 2424 report confirmed GO allocated all DDs and abended with S0C1. Code review found that MFFIND called helpers that replace R10, then returned to IOFINDIN, whose FRET still uses R10 as its base. The candidate now saves and restores that base on all member-lookup returns, following the existing DIFIND convention. The rerun will verify whether this accounts for the observed abend.

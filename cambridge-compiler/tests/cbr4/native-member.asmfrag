@@ -1,8 +1,10 @@
 * Private BPAM FINDINPUT path. R1 -> counted name; R15 -> handle.
 * Each successful lookup owns a DCB, even for a repeated member.
+* Preserve R10 for IOFINDIN's FRET after nested I/O calls.
 MFFIND   BALR  11,0
          USING *,11
          ST    14,MFRET
+         ST    10,MFBASE
          LR    4,1
          SR    3,3
          IC    3,0(4)
@@ -103,12 +105,14 @@ MFFREE   L     1,MFDESC
          L     15,=A(DREL)
          BALR  14,15
 MFFAIL   SR    15,15
-MFDONE   L     14,MFRET
+MFDONE   L     10,MFBASE
+         L     14,MFRET
          BR    14
 MFDDCP   MVC   MFDDRAW+1(1),0(4)
 MFMCP    MVC   MFMRAW+1(1),0(4)
          DS    0F
 MFRET    DS    F
+MFBASE   DS    F
 MFDESC   DS    F
 MFDCB    DS    F
 MFMIN    DC    H'4'

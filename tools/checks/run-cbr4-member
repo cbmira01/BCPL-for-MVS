@@ -144,12 +144,14 @@ FAILURE_MESSAGE = re.compile(
     r"\b(?:IEF\d{3}I|IEFC\d{3}I|IEC\d{3}[A-Z]|IEB\d{3}[A-Z]|IEA995I)\b"
 )
 IFOX_ERROR = re.compile(r"^\s*\d+\s+IFO\d{3}\b")
+DUMP_PSW = re.compile(r"\bPSW AT (?:TIME OF (?:ERROR|ABEND)|ENTRY)\b", re.I)
 
 
 def failure_diagnostics(report):
     for line in report.splitlines():
         match = FAILURE_MESSAGE.search(line)
-        if (match and match.group() not in ROUTINE_MESSAGES) or IFOX_ERROR.match(line):
+        if ((match and match.group() not in ROUTINE_MESSAGES)
+                or IFOX_ERROR.match(line) or DUMP_PSW.search(line)):
             yield line.strip()
 
 
