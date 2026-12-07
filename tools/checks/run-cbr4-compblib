@@ -47,8 +47,9 @@ def library_cards(code):
     return ASM["checked_asm"]("\n".join(rows), "BLIB variant")
 
 
-def candidate():
-    source = DEBUGINT["candidate"](DEBUGINT["ASM"].read_text("ascii"), False)
+def candidate(source=None):
+    if source is None:
+        source = DEBUGINT["candidate"](DEBUGINT["ASM"].read_text("ascii"), False)
     anchor = "         CLI   310(8),X'04'\n"
     checks = (
         "         CLI   3(8),X'01'\n"

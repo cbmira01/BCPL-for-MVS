@@ -279,3 +279,38 @@ additional cases cover the last legal vector, both operations one word
 past the span limit, FB81 input rejection, partial character input,
 and a write past column 80 with wrapping disabled. Each case saves a
 separate report. MVS evidence is pending and V/VB remains a later step.
+
+At `cab976f3`, the owner reported PASS for jobs 2449–2456 from
+`workarea/cbr4-fb80-hcm8wbcl`. Job 2449 compiled the probe. Job 2450
+verified the three FB80 output records and EOF with an independent
+checker, and covered exact input, guard words and recoverable write
+rejections. Jobs 2451–2456 verified the last legal span, each one-word
+overrun, FB81 input rejection, partial character input rejection and
+the FB80 character limit. This accepts whole-record FB80 on ordinary
+sequential DDs with vectors in usable root stack storage.
+
+### Combined native acceptance candidate
+
+`tools/checks/run-cbr4-integration` builds BLIB and COMPBLIB from the
+same source and links each separately against identical private
+BCPLMAIN, BCPLIO and BCPLAPT sources. The two application probes verify
+START/PARMS identity, FINDPARM replay, a 128 KiB root stack, APTOVEC at
+20000 words, DATE against the JES date, and WRAPOUTPUT save and restore.
+The compiler-like application calls its G!150 FORMTREE before
+reassigning G!3 to STANDARDABORT at G!112. The shared startup witness
+checks the effective owner tags for G!3, G!76, G!112, G!150 and G!310.
+A separate job reuses the ordinary application and verifies RC=88 for
+an unterminated EXEC PARM field.
+
+The same runtime with ordinary BLIB reruns the exact-byte FB80
+positive case and the native SKIPREC/UNRDCH case including an FB80 PDS
+member. Two jobs link the installed coroutine objects read-only and
+check root-to-worker limit changes, restoration, and overflow. The
+batch also runs the independent, read-only BCEX/BCRG registrar contract
+probe. The previous controlled ABORT, SPIE and ESTAE receipts apply
+to their private experiments. Integrated MVS results are pending.
+
+Native V/VB, segmentation and additional vector storage classes need
+separate scope and evidence. Interpreted CBR.3 acceptance covers its
+own V/VB and segmentation. CBR.5 owns direct binary SYSGO verification
+and CBR.8 owns actual compiler first-phase F verification.

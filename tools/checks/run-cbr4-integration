@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+"""Batch the CBR.4 job-private Core Runtime integration and registrar checks."""
+import argparse
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+FB80 = runpy.run_path(str(CHECKS / "run-cbr4-fb80"))
+APT = runpy.run_path(str(CHECKS / "run-cbr4-aptovec"))
+DATE = runpy.run_path(str(CHECKS / "run-cbr4-date"))
+SKIP = FB80["SKIP"]
+LIBRARY = FB80["LIBRARY"]
+DEBUGINT = FB80["DEBUGINT"]
+COMPILER = FB80["COMPILER"]
+COMMON = FB80["COMMON"]
+ASM = FB80["ASM"]
+FIXTURES = FB80["FIXTURES"]
+require = FB80["require"]
+replace_once = FB80["replace_once"]
+IO_STEPS = (("ASMAP", "IFOX00"), ("ASMFIO", "IFOX00"), ("ASMNAT", "IFOX00"))
+NEW_STEPS = (("ASMAPT", "IFOX00"), ("ASMLIB", "IFOX00"))
+END_STEPS = (("LKED", "IEWL"), ("GO", None))
+GO = "//GO       EXEC PGM=*.LKED.SYSLMOD,TIME=(,1),"
+LINK = "//LKED     EXEC PGM=IEWL,PARM='NCAL,LIST,XREF,MAP',\n"
+CO_EXPECTED = ["CBR4 COROUTINE ROOT LIMIT 32768", "CBR4 COROUTINE WORKER LIMIT 1024"]
+CO_SUCCESS = ["CBR4 COROUTINE CALLBACK 32", "CBR4 COROUTINE ROOT RESTORED",
+              "CBR4 COROUTINE CALLBACK 20000", "CBR4 COROUTINE ROOT APTOVEC OK"]
+
+
+def core():
+    main = LIBRARY["candidate"](APT["PARM"]["candidate"]())
+    # Capture G!150 after application import. One runtime must accept
+    # either a vacant slot or the original application-owned FORMTREE.
+    main = replace_once(main, "GIDONE   L     8,=A(BLIB)\n", """GIDONE   L     1,600(12)
+         ST    1,C4IN150
+         L     8,=A(BLIB)
+""")
+    pool = "         LTORG\n*\n* From here on R10"
+    main = replace_once(main, pool, "C4IN150  DC    F'0'\n" + pool)
+    main = replace_once(main, """         CLI   150(8),X'00'
+         BNE   R1BAD
+         L     1,600(12)
+         C     1,=X'C7D3F258'
+         BNE   R1BAD
+""", """         L     1,600(12)
+         CLI   150(8),X'01'
+         BE    C4INAPP
+         CLI   150(8),X'00'
+         BNE   R1BAD
+         C     1,=X'C7D3F258'
+         BNE   R1BAD
+C4INAPP  C     1,C4IN150
+         BNE   R1BAD
+""")
+    main = DATE["candidate"](None, main)
+    main = FB80["main_candidate"](main)
+    io = FB80["io_candidate"](FB80["MEMBER"]["IO_ASM"].read_text("ascii"))
+    ASM["checked_asm"](main, "integrated BCPLMAIN")
+    ASM["checked_asm"](io, "integrated BCPLIO")
+    return io, main, APT["candidate"](coroutine=True)
+
+
+def application(source):
+    if "STOP:30" not in source:
+        source = replace_once(source, "MAPSTORE:78", "MAPSTORE:78; STOP:30")
+    code = replace_once(source, "LET START() BE\n$( ", """GLOBAL $( SELECTINPUT:11; RDCH:13; UNRDCH:15; DATE:29; WRAPOUTPUT:33
+          FINDPARM:39; APTOVEC:40; PARMS:45; ENDREAD:46
+          STACKBASE:54; STACKEND:55; GETBYTE:85 $)
+
+LET START(ARG) BE
+$( CHECKCORE(ARG)
+   """)
+    if "STANDARDABORT:112" in source:
+        code = replace_once(code, "GLOBAL $( START:1; ABORT:3; STANDARDABORT:112",
+                            "GLOBAL $( FORMTREE:150 $)\n\n"
+                            "GLOBAL $( START:1; ABORT:3; STANDARDABORT:112")
+        code = replace_once(code, "$( CHECKCORE(ARG)\n",
+                            "$( CHECKCORE(ARG)\n   UNLESS FORMTREE()=73 DO STOP(48)\n")
+        code += "\nAND FORMTREE() = 73\n"
+    return code + "\n" + (FIXTURES / "integrated-core.bcplfrag").read_text("ascii")
+
+
+def with_objects(deck, apt, library, *, coroutine=False):
+    """Pass one distinct library and the common private APTOVEC to IEWL."""
+    steps = (ASM["asm_step"]("ASMAPT", "APTOBJ", apt)
+             + ASM["asm_step"]("ASMLIB", "LIBOBJ", LIBRARY["library_cards"](library)))
+    # The deck's link and GO already require every prior step at RC zero.
+    deck = replace_once(deck, LINK, "\n".join(steps) + "\n" + LINK)
+    deck = replace_once(deck, "//         DD *\n",
+                        "//         DD DSN=&&APTOBJ,DISP=(OLD,DELETE)\n"
+                        "//         DD DSN=&&LIBOBJ,DISP=(OLD,DELETE)\n"
+                        "//         DD *\n")
+    deck = replace_once(deck, " INCLUDE OBJ(BLIB)\n", "")
+    coroutine_objects = " INCLUDE OBJ(COROUTIN)\n INCLUDE OBJ(BCPLCO)\n"
+    deck = replace_once(deck, " INCLUDE OBJ(BCPLAPT)\n",
+                        coroutine_objects if coroutine else "")
+    return deck
+
+
+def with_parm(deck, parm):
+    return replace_once(deck, GO + "\n", GO + "REGION=1024K,\n"
+                        + f"//             PARM='{parm}',\n")
+
+
+def template(folder, generated, number, env):
+    job = f"RG{number:03d}R"
+    path = folder / f"{job}-template.jcl"
+    COMMON["run"](["python3", CHECKS / "prepare-runtime-pds-regression.py",
+                   generated, path, "--test-number", str(number)],
+                  folder / f"{job}-prepare.log", env)
+    return path.read_text("ascii")
+
+
+def markers(report, number, expected):
+    records = DEBUGINT["check_receipt"](report, f"BCRG{number:04d}", expected)
+    mapping = report.split("CROSS REFERENCE TABLE", 1)[1].split("LOCATION  REFERS TO SYMBOL", 1)[0]
+    for symbol in ("BCPLIO", "BCPLAPT", "RGINIT", "RGFINI"):
+        require(len(re.findall(rf"(?m)^ +{symbol}\s+[0-9A-F]+\s+[0-9A-F]+\s*$",
+                               mapping)) == 1, f"expected one IEWL {symbol}")
+    return records
+
+
+def submit(folder, number, deck, steps, env, verify, rc=0):
+    job = f"RG{number:03d}R"
+    require(all(card.isascii() and len(card) <= 80 for card in deck.splitlines()),
+            "invalid integration job cards")
+    result = DEBUGINT["run_job"](folder, job, deck, steps, env, verify, last_rc=rc)
+    report = folder / f"{job}-report.log"
+    if not result and report.is_file():
+        for line in FB80["MEMBER"]["failure_diagnostics"](report.read_text("latin-1")):
+            print(line)
+    return result
+
+
+def check_library(folder, generated, number, sources, library, env, compiler_variant):
+    io, main, apt = sources
+    deck = SKIP["private_runtime_deck"](template(folder, generated, number, env), io, main)
+    deck = with_parm(with_objects(deck, apt, library), "$128S$XY")
+    name = "COMPBLIB" if compiler_variant else "BLIB"
+
+    def verify(report):
+        observed = DATE["live_date"]((folder / f"RG{number:03d}R-summary.log")
+                                      .read_text("utf-8", errors="replace"))
+        expected = ["CBR4 INTEGRATED PARMS STACK APTOVEC OK",
+                    f"CBR4 INTEGRATED DATE >{observed}<", f"CBR4 {name} FORMAT 42"]
+        if compiler_variant:
+            expected.append("CBR4 APPLICATION ABORT 16")
+        records = markers(report, number, expected)
+        go = report.rsplit("AUTHORIZATION CODE IS", 1)[1]
+        require(sum(line.strip() == "STEP ABEND USER CODE 37" for line in go.splitlines()) == 1,
+                "missing standard ABORT diagnostic")
+        return [*records, "STEP ABEND USER CODE 37", "GO RC=100 (expected)"]
+
+    success = submit(folder, number, deck, IO_STEPS + NEW_STEPS + END_STEPS,
+                     env, verify, 100)
+    if compiler_variant:
+        return success
+
+    # Reuse the ordinary application to check rejection before START.
+    number = 960
+    deck = SKIP["private_runtime_deck"](template(folder, generated, number, env), io, main)
+    deck = with_parm(with_objects(deck, apt, library), "$128S")
+
+    def verify_rejection(report):
+        markers(report, number, [])
+        return ["malformed EXEC PARM rejected before START (GO RC=88)"]
+
+    return submit(folder, number, deck, IO_STEPS + NEW_STEPS + END_STEPS, env,
+                  verify_rejection, 88) and success
+
+
+def check_fb80(folder, generated, sources, library, env):
+    number = 956
+    io, main, apt = sources
+    deck = FB80["native_deck"](template(folder, generated, number, env), io, main, "B")
+    deck = with_objects(deck, apt, library)
+    steps = FB80["BASE_STEPS"][:-2] + NEW_STEPS + END_STEPS + FB80["CHECK_STEPS"]
+    return submit(folder, number, deck, steps, env, lambda report: FB80["verify"](report, "B"))
+
+
+def check_skip(folder, generated, sources, library, env):
+    number = 957
+    io, main, apt = sources
+    deck = SKIP["native_deck"](template(folder, generated, number, env), io, main)
+    deck = with_objects(deck, apt, library)
+    steps = IO_STEPS + NEW_STEPS + SKIP["STEPS"][3:]
+    return submit(folder, number, deck, steps, env,
+                  lambda report: markers(report, number, SKIP["EXPECTED"]))
+
+
+def check_coroutine(folder, generated, number, sources, library, env, success):
+    io, main, apt = sources
+    deck = SKIP["private_runtime_deck"](template(folder, generated, number, env), io, main)
+    deck = with_objects(deck, apt, library, coroutine=True)
+    deck = with_parm(deck, "$128S$O" if success else "$128S$X")
+
+    def verify(report):
+        records = markers(report, number, CO_EXPECTED + (CO_SUCCESS if success else []))
+        go = report.rsplit("AUTHORIZATION CODE IS", 1)[1]
+        overflow = sum(line.strip() == "STACK OVERFLOW" for line in go.splitlines())
+        require(overflow == int(not success), f"unexpected overflow records: {overflow}")
+        return records if success else [*records, "STACK OVERFLOW", "callee not entered"]
+
+    return submit(folder, number, deck, IO_STEPS + NEW_STEPS + END_STEPS, env, verify)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="check source cards without MVS")
+    args = parser.parse_args()
+    sources = core()
+    applications = {name: application((FIXTURES / f"{name.lower()}.bcpl").read_text("ascii"))
+                    for name in ("BLIB", "COMPBLIB")}
+    require(all(row.isascii() and len(row) <= 80 for code in applications.values()
+                for row in code.splitlines()), "invalid combined BCPL source card")
+    if args.check:
+        print("CBR.4 integrated runtime cards PASS (host only)")
+        return 0
+
+    os.umask(0o077)
+    parent = ROOT / "workarea"
+    parent.mkdir(exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix="cbr4-integration-", dir=parent))
+    print(f"CBR.4 integration reports: {folder}", flush=True)
+    env = dict(os.environ)
+    for name in ("BCPL_RUNTIME_CANDIDATE_MEMBER", "BCPL_TAPE_OBJECT_PDS", "R1_ACCEPTANCE"):
+        env.pop(name, None)
+    env.update(BCPL_RUNTIME_LIBRARY="OBJ", BCPL_RUNTIME_PDS="1", BCPL_RUNTIME_CANDIDATE="0")
+    config = COMPILER["core"].load_config()
+    runpy.run_path(str(ROOT / "bootstrap-toolchain/bootstrap-cambridge/make-demoted.py"))[
+        "make_blib"](folder)
+    lib_parm = folder / "blib.parm"
+    lib_parm.write_text("P2000/N".ljust(80, "/") + "\n", encoding="ascii")
+
+    def compile_unit(path, label, globals_, parm=DEBUGINT["PARM"], override=False):
+        return LIBRARY["compile_unit"](folder, path, label, globals_, config, env, parm, override)
+
+    results = {}
+
+    def run_case(label, action):
+        try:
+            results[label] = bool(action())
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            print(f"FAIL {label} setup: {error}", flush=True)
+            results[label] = False
+
+    def native_probe(label, source, action, parm=DEBUGINT["PARM"]):
+        app = compile_unit(FIXTURES / source, label, [1], parm)
+        return app is not None and action(app)
+
+    def variant(name, number, compiler_variant):
+        expected = LIBRARY["CENSUS"]["EXPECTED"]
+        if compiler_variant:
+            expected = sorted(112 if slot == 3 else slot for slot in expected)
+        lib = compile_unit(folder / "blib", "C4INCLIB" if compiler_variant else "C4INBLIB",
+                           expected, lib_parm, compiler_variant)
+        path = folder / f"{name}.bcpl"
+        path.write_text(applications[name], encoding="ascii")
+        app = compile_unit(path, f"C4IA{number}", [1, 3, 150] if compiler_variant else [1])
+        if lib is None or app is None:
+            return False
+        payload = lib.read_text("latin-1")
+        libraries[name] = payload
+        return check_library(folder, app, number, sources, payload, env, compiler_variant)
+
+    libraries = {}
+    run_case("BLIB", lambda: variant("BLIB", 954, False))
+    run_case("COMPBLIB", lambda: variant("COMPBLIB", 955, True))
+    if "BLIB" in libraries:
+        ordinary = libraries["BLIB"]
+        run_case("FB80", lambda: native_probe("C4INFB80", "native-fb80.bcpl",
+                     lambda app: check_fb80(folder, app, sources, ordinary, env)))
+        run_case("SKIPREC and member input", lambda: native_probe("C4INSKIP", "native-skiprec.bcpl",
+                     lambda app: check_skip(folder, app, sources, ordinary, env)))
+
+        def coroutine(app):
+            bound = folder / "coroutine-bound.asm"
+            bound.write_text(APT["bind_coroutines"](app.read_text("latin-1")), encoding="ascii")
+            for number, label, success in ((958, "Coroutine switch", True),
+                                           (959, "Coroutine overflow", False)):
+                run_case(label, lambda: check_coroutine(folder, bound, number, sources,
+                                                        ordinary, env, success))
+            return results["Coroutine switch"] and results["Coroutine overflow"]
+
+        co_options = (ROOT / "packaging/milestones/coroutines/candidates/co3-delete-reuse"
+                      / "cambridge-parm.txt")
+        run_case("Coroutine probe", lambda: native_probe("C4INCORO", "aptovec-coroutine.bcpl",
+                                                         coroutine, co_options))
+    else:
+        for label in ("FB80", "SKIPREC and member input", "Coroutine probe"):
+            results[label] = False
+            print(f"SKIP {label}: ordinary BLIB artifact unavailable", flush=True)
+
+    run_case("BCEX/BCRG", lambda: subprocess.run(
+        [CHECKS / "run-dr5-registrar-fix.py", "--installed-only"], cwd=ROOT, env=env
+    ).returncode == 0)
+
+    for label, passed in results.items():
+        print(f"{'PASS' if passed else 'FAIL'} {label}")
+    return 0 if all(results.values()) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

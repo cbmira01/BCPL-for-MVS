@@ -28,8 +28,9 @@ CASES = (
 )
 
 
-def candidate(word):
-    source = DEBUGINT["candidate"](DEBUGINT["ASM"].read_text("ascii"), False)
+def candidate(word, source=None):
+    if source is None:
+        source = DEBUGINT["candidate"](DEBUGINT["ASM"].read_text("ascii"), False)
     anchor = "         OI    30(8),X'04'\n"
     source = replace_once(source, anchor, anchor +
                           "         L     1,=A(C4DATE)\n"
