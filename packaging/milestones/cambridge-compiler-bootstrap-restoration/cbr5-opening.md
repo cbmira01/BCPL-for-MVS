@@ -216,3 +216,38 @@ Generator M must leave the private direct deck without a NAME card.
 Two named compile steps in the same job isolate the listing switch.
 With CODE and SYSGO omitted, only `/LN/` should list its CSECT on
 SYSPRINT. Reuse job 2478's saved compiler INTIN for the batch.
+
+## Jobs 2479–2480 and IEWL entry selection
+
+Replaying job 2479 passed both named object decks and both application
+runs. IFOX put R15 in the RX index field (prefix
+`90ECD00C584F000C07F4`), while direct CG370 used the base field
+(`90ECD00C5840F00C07F4`).
+
+Job 2480 passed independent inspection of both unnamed PC decks and
+the L/N control. The textual link returned RC0, then RUNT abended
+S0C1 with a PSW instruction address of 4. JES skipped the direct link
+and run. The report directory is `workarea/cbr5-object-s82jbuqm`.
+
+With no explicit ENTRY, IEWL can use the first END that supplies an
+entry point before applying its first-section default. The generated
+private deck leaves the field blank, and the installed Core Runtime
+assembly sources include explicit END entries. That makes the default
+entry choice for this input unreliable. See the IBM [Linkage Editor
+User's Guide](https://bitsavers.org/pdf/ibm/370/MVS/GC26-4061-1_MVS_370_Linkage_Editor_Users_Guide_Dec85.pdf#page=127).
+
+The private execution checks now use temporary link-input copies with
+an explicit END entry at offset zero of PC ESDID 1. The raw object
+records remain independently inspected, including the generator's
+original END and private NAME suppression. The FB80 reader prints the
+patched END fields so the checker can verify the sole change to the
+link copy. Both IEWL steps precede native execution. The direct
+execution step may run after a textual abend if its own inputs passed.
+
+The same JES job compiles two named sections from one source stream
+with generator L and M. Each declares the other with NEEDS. The
+checker expects ordered CSECT and EXTRN lines, separate ESD/TXT/RLD/END
+groups, and an EBCDIC NAME card after each END. It also verifies that
+each additional declaration has no relocation. This batch inspects
+the multi-section listing and direct object output. Link-edit
+behavior for that multi-section input remains a later check.

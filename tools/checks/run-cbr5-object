@@ -22,7 +22,8 @@ JOB = "CBR5OBJ"
 SECTION = "CBR5APP"
 STEPS = ("ASM", "LKED", "TEXT", "DIRECT", "ASAPP", "HEXASM", "HEXLINK",
          "HEXT", "HEXD", "LINKT", "RUNT", "LINKD", "RUND")
-CONTROL_STEPS = ("LISTING", "SILENT")
+CONTROL_STEPS = ("LISTING", "SILENT", "MULTI")
+MULTI_SECTIONS = (("CBR5APP", "CBR5TWO"), ("CBR5TWO", "CBR5APP"))
 DIAGNOSTIC = re.compile(
     r"^\s*(?:ICINT20 COMPLETION|COMPILATION (?:SUCCESSFUL|FAILED)|NO SYSGO|"
     r"WRITEREC |(?:\d+ +)?(?:IEFC|IFO|IEW(?!0000)|IEC)\d{3,4})|"
@@ -55,6 +56,10 @@ def app_compiler_steps(interpreter, intin, config, *, private=False):
         cases += [
             ("LISTING", "/LN/", 'SECTION "CBR5LIST"\n' + body, ""),
             ("SILENT", "/N/", 'SECTION "CBR5NONE"\n' + body, ""),
+            ("MULTI", "/LM/", ".\n".join(
+                f'SECTION "{section}"\nNEEDS "{dependency}"\n' + body
+                for section, dependency in MULTI_SECTIONS
+            ), CBR3["dd"]("SYSGO", "MULTI", new=True)),
         ]
     steps = []
     for name, parm, program, output in cases:
@@ -80,19 +85,27 @@ def app_assembly():
             + CBR3["dd"]("SYSIN", "CODE", last=True))
 
 
-def hex_steps():
+def hex_steps(*, private=False):
     dump = CBR3["stage"](FIXTURES / "dump-fb80.asm",
                          ("HEXASM", "HEXLINK", "HEXT"), "", tag="HEX")
     at = dump.index("//HEXT")
     link, run = dump[:at], dump[at:]
     steps = []
-    for arm, dependency, dataset in (("T", "ASAPP", "TEXTOBJ"), ("D", "DIRECT", "DIRECT")):
+    cases = [("T", "ASAPP", "TEXTOBJ"), ("D", "DIRECT", "DIRECT")]
+    if private:
+        cases.append(("M", "MULTI", "MULTI"))
+    for arm, dependency, dataset in cases:
         cards = run.replace("//HEXT", f"//HEX{arm}", 1)
-        cards = cards.replace("PGM=*.HEXLINK.SYSLMOD,", f"PGM=*.HEXLINK.SYSLMOD,PARM='{arm}',")
+        private_entry = private and arm in ("T", "D")
+        parm = arm + "P" if private_entry else arm
+        cards = cards.replace("PGM=*.HEXLINK.SYSLMOD,", f"PGM=*.HEXLINK.SYSLMOD,PARM='{parm}',")
         cond = "COND=((4,LT,HEXASM),(4,LT,HEXLINK))"
         extra = f",(0,NE,{dependency})" + (",\n//             (0,NE,TEXT)" if arm == "T" else "")
         cards = cards.replace(cond, cond[:-1] + extra + ")")
-        steps.append(cards + CBR3["dd"]("CARDS", dataset))
+        cards += CBR3["dd"]("CARDS", dataset)
+        if private_entry:
+            cards += CBR3["dd"]("ENTRYOBJ", f"ENTRY{arm}", new=True)
+        steps.append(cards)
     return link + "".join(steps)
 
 
@@ -102,12 +115,14 @@ def native_steps(config, *, private=False):
     objects = ("BCPLMAIN", "BCPLIO", "BCPLBYTE", "BCPLAPT", "BCPLMEM",
                "BLIB", "BCPLRGS", "BCPLREG")
     entry = "" if private else f" ENTRY {SECTION}\n"
-    steps = []
+    links, runs = [], []
     for arm, dataset, condition in (
         ("T", "TEXTOBJ", "((0,NE,TEXT),(0,NE,ASAPP),(0,NE,HEXT))"),
         ("D", "DIRECT", "((0,NE,DIRECT),(0,NE,HEXD))"),
     ):
-        steps.append(
+        if private:
+            dataset = f"ENTRY{arm}"
+        links.append(
             f"//LINK{arm}    EXEC PGM=IEWL,PARM='NCAL,LIST,XREF,MAP',\n"
             f"//             COND={condition}\n"
             f"//OBJ      DD DSN={dsn},DISP=SHR\n"
@@ -118,12 +133,17 @@ def native_steps(config, *, private=False):
             "//             SPACE=(1024,(50,20,1)),DISP=(NEW,PASS)\n"
             "//SYSUT1   DD UNIT=SYSDA,SPACE=(1024,(50,20))\n"
             "//SYSPRINT DD SYSOUT=*\n"
+        )
+        run_condition = f"{condition[:-1]},(0,NE,LINK{arm}))"
+        if private and arm == "D":
+            run_condition = f"{run_condition[:-1]},EVEN)"
+        runs.append(
             f"//RUN{arm}     EXEC PGM=*.LINK{arm}.SYSLMOD,TIME=(,1),\n"
-            f"//             COND={condition[:-1]},(0,NE,LINK{arm}))\n"
+            f"//             COND={run_condition}\n"
             "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
             "//SYSUDUMP DD SYSOUT=*\n"
         )
-    return "".join(steps)
+    return "".join(links + runs if private else (links[0], runs[0], links[1], runs[1]))
 
 
 def require(condition, message):
@@ -156,7 +176,7 @@ def check_prefix(image, *, direct):
             f"unexpected module prefix {prefix.hex().upper()}")
 
 
-def check_object(cards, *, direct, jes_date, private=False):
+def check_object(cards, *, direct, jes_date, section_name=SECTION, needs=()):
     # IBM object-deck columns, with zero-based offsets in the host reader.
     order = ("ESD", "TXT", "RLD", "END")
     tags = [card[1:4].decode("cp037") for card in cards]
@@ -201,13 +221,19 @@ def check_object(cards, *, direct, jes_date, private=False):
                 same = bool(flag & 1)
                 i += 4
             require(not same, "RLD continuation past record")
-    name_expected, kind_expected = ("", 4) if private else (SECTION, 0)
+    kind_expected = 0 if section_name else 4
     sections = [(i, size) for i, (name, kind, origin, size) in esd.items()
-                if name == name_expected and kind == kind_expected and origin == 0]
+                if name == section_name and kind == kind_expected and origin == 0]
     externals = [i for i, (name, kind, _, _) in esd.items()
                  if name == "BCPLMAIN" and kind == 2]
     require(len(sections) == len(externals) == 1, f"unexpected ESD symbols {esd}")
+    declared = {name: i for i, (name, kind, _, _) in esd.items()
+                if kind == 2 and name != "BCPLMAIN"}
+    require(len(esd) == len(needs) + 2 and set(declared) == set(needs),
+            f"unexpected NEEDS declarations {declared}; expected {needs}")
     section, size = sections[0]
+    if not section_name:
+        require(section == 1, f"private link copy expects PC ESDID 1, found {section}")
     if not direct and size == 0 and cards[-1][28] == 0:
         size = number(cards[-1][29:32])
     require(size > 28 and max(text, default=0) < size, f"TXT exceeds SD length {size}")
@@ -224,7 +250,7 @@ def check_object(cards, *, direct, jes_date, private=False):
     require(jes_date and module_date.strip().lstrip("0") == jes_date.lstrip("0"),
             f"module DATE {module_date!r} differs from JES date {jes_date!r}")
     name_length = image[28]
-    require(name_length == 8 and image[29:37] == name_expected.ljust(8).encode("cp037"),
+    require(name_length == 8 and image[29:37] == section_name.ljust(8).encode("cp037"),
             f"invalid module header name {image[28:37].hex()}")
     require(bytes.fromhex("01F0") in image[37:], "missing counted EBCDIC string 0")
     require(all(r in esd and p == section and address + 4 <= size
@@ -233,19 +259,58 @@ def check_object(cards, *, direct, jes_date, private=False):
                              (section, module_end - 4, "START")):
         require(any((r, p, a) == (ref, section, addr) and (f & 0xCE) == 0x0C
                     for r, p, f, a in relocations), f"missing four-byte {title} relocation")
+    require(not any(r in declared.values() for r, _, _, _ in relocations),
+            "declaration-only NEEDS has a relocation")
     if direct:
         blank = bytes([0x40])
         require(cards[-1][4:72] == blank * 68, "unexpected CG370 END entry fields")
-        require(all(card[72:76] == name_expected[:4].ljust(4).encode("cp037")
+        require(all(card[72:76] == section_name[:4].ljust(4).encode("cp037")
                     and card[76:80] == f"{i:04}".encode("cp037")
                     for i, card in enumerate(cards, 1)), "invalid CG370 deck sequence fields")
     counts = {tag: tags.count(tag) for tag in order}
-    return (f"{counts} {'PC' if private else 'SD'}={section} ER={externals[0]} "
+    return (f"{counts} {'SD' if section_name else 'PC'}={section} ER={externals[0]} "
             f"size={size} prefix={image[:10].hex().upper()}")
 
 
+def check_private_entry(cards, report, arm):
+    # The reader prints the original FB80 deck followed by a first-half
+    # witness from the private link copy. Only END's address and ESD ID change.
+    entries = re.findall(rf"(?m)^\s*CBR5 {arm} 3 ([0-9A-F]{{80}})\s*$", report)
+    expected = bytearray(cards[-1][:40])
+    expected[5:8] = bytes(3)
+    expected[14:16] = b"\0\x01"
+    require(entries == [expected.hex().upper()],
+            f"private link copy did not select PC ESDID 1 at offset zero: {entries}")
+
+
+def check_multiple(report, jes_date, out):
+    cards = cards_from_report(report, "M")
+    if out is not None:
+        (out / "M.fb80").write_bytes(b"".join(cards))
+    listings = re.findall(r"(?m)^ *(CBR5APP|CBR5TWO) +CSECT[ \t]*$", report)
+    require(listings == [section for section, _ in MULTI_SECTIONS],
+            f"unexpected listing section order {listings}")
+    references = re.findall(r"(?m)^ +EXTRN +(CBR5APP|CBR5TWO)[ \t]*$", report)
+    require(references == [dependency for _, dependency in MULTI_SECTIONS],
+            f"unexpected listing NEEDS order {references}")
+    start = 0
+    for section, dependency in MULTI_SECTIONS:
+        end = next((i for i in range(start, len(cards))
+                    if cards[i][:4] == bytes.fromhex("02C5D5C4")), None)
+        require(end is not None, f"no END for {section}")
+        check_object(cards[start:end + 1], direct=True, jes_date=jes_date,
+                     section_name=section, needs=(dependency,))
+        expected_name = f" NAME {section}(R)".ljust(80).encode("cp037")
+        require(cards[end + 1:end + 2] == [expected_name],
+                f"missing or invalid NAME after {section}")
+        start = end + 2
+    require(start == len(cards), "extra records after second NAME")
+
+
 def expected_steps(private):
-    return STEPS[:4] + CONTROL_STEPS + STEPS[4:] if private else STEPS
+    if private:
+        return STEPS[:4] + CONTROL_STEPS + STEPS[4:9] + ("HEXM", "LINKT", "LINKD", "RUNT", "RUND")
+    return STEPS
 
 
 def check_receipt(job, report, receipt, out=None, *, private):
@@ -262,7 +327,10 @@ def check_receipt(job, report, receipt, out=None, *, private):
             cards = cards_from_report(report, arm)
             if out is not None:
                 (out / f"{arm}.fb80").write_bytes(b"".join(cards))
-            details = check_object(cards, direct=arm == "D", jes_date=jes_date, private=private)
+            details = check_object(cards, direct=arm == "D", jes_date=jes_date,
+                                   section_name="" if private else SECTION)
+            if private:
+                check_private_entry(cards, report, arm)
             print(f"PASS JOB {job} {arm} object: {details}")
         except ValueError as error:
             print(f"FAIL JOB {job} {arm} object: {error}")
@@ -282,6 +350,12 @@ def check_receipt(job, report, receipt, out=None, *, private):
     else:
         print(f"PASS JOB {job} native output: both programs printed A0")
     if private:
+        try:
+            check_multiple(report, jes_date, out)
+            print(f"PASS JOB {job} multiple sections, NEEDS declarations, and NAME cards")
+        except ValueError as error:
+            print(f"FAIL JOB {job} multiple sections: {error}")
+            ok = False
         listing = re.findall(r"(?m)^\s*CBR5(?:LIST|NONE) +CSECT\s*$", report)
         if [line.strip().split()[0] for line in listing] == ["CBR5LIST"]:
             print(f"PASS JOB {job} L/N: only /LN/ listed a CSECT on SYSPRINT")
@@ -300,7 +374,7 @@ def main():
     parser.add_argument("--rebuild-cg370", action="store_true",
                         help="build and substitute the private CBR.5 CG370 sections")
     parser.add_argument("--private", action="store_true",
-                        help="compare unnamed sections and test the SYSPRINT listing switches")
+                        help="batch private linkage, listing switches, and multiple sections")
     parser.add_argument("--replay", type=Path,
                         help="verify an existing report directory without a new JES job")
     parser.add_argument("--prepare-only", action="store_true", help="write JCL without submitting")
@@ -334,7 +408,8 @@ def main():
         interpreter = out / "icint20.asm"
         CBR3["prepare_interpreter"](interpreter)
         deck = (app_compiler_steps(interpreter, intin, config, private=args.private)
-                + app_assembly() + hex_steps() + native_steps(config, private=args.private)
+                + app_assembly() + hex_steps(private=args.private)
+                + native_steps(config, private=args.private)
                 + "//\n")
         actual_steps = tuple(re.findall(r"^//(\w+) +EXEC ", deck, re.M))
         require(actual_steps == expected_steps(args.private), f"unexpected JCL steps {actual_steps}")
