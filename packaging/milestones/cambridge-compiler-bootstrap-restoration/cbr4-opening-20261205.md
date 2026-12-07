@@ -308,7 +308,8 @@ member. Two jobs link the installed coroutine objects read-only and
 check root-to-worker limit changes, restoration, and overflow. The
 batch also runs the independent, read-only BCEX/BCRG registrar contract
 probe. The previous controlled ABORT, SPIE and ESTAE receipts apply
-to their private experiments. Integrated MVS results are pending.
+to their private experiments. The completed integrated MVS results
+are recorded below.
 
 Native V/VB, segmentation and additional vector storage classes need
 separate scope and evidence. Interpreted CBR.3 acceptance covers its
@@ -329,3 +330,30 @@ source file without execute permission. No registrar job was submitted.
 The runner now invokes it through Python. Use
 `tools/checks/run-cbr4-integration --registrar-only` for the outstanding
 read-only registrar run. The passing integrated jobs remain valid.
+
+At `71f185cb`, the owner reported DR5RGIN job 2471 PASS for all 18
+installed registrar cases and finalization. The report and result
+record are in `workarea/dr5-registrar-fix/run-u4mgp_1a`. Together with
+jobs 2457–2470, this completes the combined MVS acceptance batch.
+
+### CBR.4 acceptance review
+
+The job-private Core Runtime meets the CBR.4 acceptance criteria at
+the tested scope. Both links kept their expected global ownership.
+The native member and parameter stream probes, coroutine bounds,
+exact FB80 record handling and independent BCEX/BCRG check passed.
+The integrated BCPL probes were compiled through textual CODE and
+assembled and linked by IFOX and IEWL.
+
+The native READREC and WRITEREC evidence covers whole FB80 records on
+ordinary sequential DDs and usable root-stack vectors. Native V/VB,
+segmentation and additional vector storage classes require separate
+scope and evidence. The controlled ABORT, SPIE and ESTAE jobs qualify
+their specific dispatch cases. Native nested GET and missing-member
+compiler diagnostics still need compiler-level evidence. CBR.3
+qualifies those two cases on its interpreter-hosted path. CBR.5 owns
+direct binary SYSGO verification. Actual compiler first-phase F
+verification belongs to CBR.8.
+
+CBR.4 is ready for owner review and qualified closure at this scope.
+Production promotion and opening CBR.5 remain separate owner decisions.
