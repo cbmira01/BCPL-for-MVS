@@ -44,3 +44,20 @@ class CBR4WrapTests(unittest.TestCase):
             "         LM    0,12,20(13)",
             "         BR    14",
         ])
+
+    def test_mixed_width_datasets_and_full_record_oracles(self):
+        builder = dr5.DebugintPrivateDeckTests()
+        builder.setUp()
+        self.addCleanup(builder.doCleanups)
+        source = WRAP["candidate"](WRAP["MEMBER"]["IO_ASM"].read_text("ascii"))
+        deck = WRAP["native_deck"](builder.ordinary(), source, WRAP["FB80_TEXT"],
+                                   WRAP["FB80_DD"])
+        go = deck.split("//GO ", 1)[1].split("//VASM ", 1)[0]
+        self.assertIn("//SYSGO    DD DSN=&&OUT2,UNIT=SYSDA,", go)
+        self.assertIn("DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)", go)
+        self.assertEqual(go.count("DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)"), 2)
+        vasm = deck.split("//VASM ", 1)[1].split("//VLINK ", 1)[0]
+        self.assertEqual(vasm.count("CLC   BUF(80),EXP"), 2)
+        self.assertEqual(vasm.count("CLC   BUF(132),EXP"), 3)
+        self.assertIn("DC    80C'A'", vasm)
+        self.assertIn("DC    C' NAME PROBE(R)'\n         DC    66C' '", vasm)

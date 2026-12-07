@@ -226,3 +226,29 @@ input state and calls RDCH to fetch when no record is buffered.
 Dynamic RDCH now returns without overwriting BCPIN's saved replay byte.
 The probe queues replay on BCPIN and FINDPARM across the other inputs to
 check the two streams independently. Assembly and execution are pending.
+
+At `4adefc99`, the owner reported PASS for jobs 2445–2446 from
+`workarea/cbr4-skiprec-_wq7b5za`. Job 2445 compiled cleanly. Job 2446
+verified SKIPREC and UNRDCH on BCPINB, the dynamic DYNIN DD,
+MEMLIB(FIRST), BCPIN and FINDPARM. It preserved queued replay on BCPIN
+and FINDPARM across the other inputs. This accepts the job-private
+candidate within the tested native stream scope.
+
+### Native FB80 record I/O
+
+The first native record-I/O probe checks the character path that will
+share the selected output stream with WRITEREC. The current dynamic
+BCPLIO buffer is 132 bytes. With `--fb80-text-only`, the private probe
+switches between blocked FB80 SYSGO and FB132 REPORT with a partial
+record pending. It writes the full 80 and 132 columns, a WRITEF NAME
+card on SYSGO and a close-flushed REPORT record. A separate QSAM
+checker compares both datasets and SYSPRINT byte for byte through EOF.
+This establishes the baseline for mixed character and raw output.
+MVS verification is pending.
+
+The first READREC and WRITEREC implementation should use validated FB80
+geometry on ordinary sequential DDs, preserve raw bytes across selection
+and leave EOF distinct from an invalid request. Follow the CBR.3
+whole-record contract for valid counts and clean record boundaries.
+Resolve native vector-span checking and define the width limit on the
+same character-output stream before exercising raw transfers.

@@ -23,6 +23,12 @@ REG109 = ROOT / "tests/bootstrap/109-wrapoutput-record"
 BASE_STEPS = (("ASMAP", "IFOX00"), ("ASMFIO", "IFOX00"), ("LKED", "IEWL"),
               ("GO", None))
 FB132 = "DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)"
+FB80_DD = {"SYSGO": 80}
+FB80_TEXT = {
+    "SYSPRINT": ["Z"],
+    "SYSGO": ["A" * 80, " NAME PROBE(R)"],
+    "REPORT": ["B" * 132, "C"],
+}
 
 
 def candidate(source):
@@ -78,16 +84,19 @@ IOWRAP   LR    4,10
     return source
 
 
-def output_cards(dd, dataset):
+def output_cards(dd, dataset, width):
+    require(width in (80, 132), "verifier supports FB80 and FB132")
+    block = 800 if width == 80 else 132
     return [
         f"//{dd:<8} DD DSN=&&{dataset},UNIT=SYSDA,",
         "//             SPACE=(TRK,(1,1)),DISP=(NEW,PASS),",
-        f"//             {FB132}",
+        f"//             DCB=(RECFM=FB,LRECL={width},BLKSIZE={block})",
     ]
 
 
-def verifier(records_by_dd):
-    """Compare every FB132 byte and independently require EOF on each DD."""
+def verifier(records_by_dd, widths=None):
+    """Compare every byte and independently require EOF on each output DD."""
+    widths = widths or {}
     rows = ["CB4WCHK  CSECT", "         STM   14,12,12(13)",
             "         LR    12,15", "         USING CB4WCHK,12",
             "         ST    13,OLDSAVE+4", "         LA    13,NEWSAVE"]
@@ -96,21 +105,22 @@ def verifier(records_by_dd):
     check = 0
     for index, (dd, expected) in enumerate(records_by_dd.items(), 1):
         dcb = f"DCB{index}"
+        width = widths.get(dd, 132)
         data.append(f"{dcb:<8} DCB   DDNAME={dd},DSORG=PS,MACRF=GM,EODAD=EOD{index}")
         rows += [f"         OPEN  ({dcb},(INPUT))", "         MVI   DONE,X'00'"]
         for record in expected:
             check += 1
             name = f"EXP{check}"
-            require(record and len(record) <= 132 and re.fullmatch("[A-Z]+", record),
-                    "expected verifier text must use uppercase EBCDIC letters")
+            require(record and len(record) <= width and re.fullmatch("[A-Z ()]+", record),
+                    "unsupported record for the text verifier")
             rows += [f"         LA    8,{check}", f"         GET   {dcb},BUF",
-                     f"         CLC   BUF(132),{name}", "         BNE   BAD"]
+                     f"         CLC   BUF({width}),{name}", "         BNE   BAD"]
             if len(set(record)) == 1:
                 data.append(f"{name:<8} DC    {len(record)}C'{record[0]}'")
             else:
                 data.append(f"{name:<8} DC    C'{record}'")
-            if len(record) < 132:
-                data.append(f"         DC    {132 - len(record)}C' '")
+            if len(record) < width:
+                data.append(f"         DC    {width - len(record)}C' '")
         check += 1
         rows += [f"         LA    8,{check}", "         MVI   DONE,X'01'",
                  f"         GET   {dcb},BUF", "         B     BAD",
@@ -124,7 +134,8 @@ def verifier(records_by_dd):
     return rows
 
 
-def native_deck(template, source, expected):
+def native_deck(template, source, expected, widths=None):
+    widths = widths or {}
     deck = MEMBER["private_io_deck"](template, source)
     link = "//             COND=((0,NE,ASMAP),(0,NE,LKED))\n"
     deck = replace_once(deck, link,
@@ -136,8 +147,8 @@ def native_deck(template, source, expected):
         marker = f"//SYSPRINT DD SYSOUT=*,{FB132}\n"
         deck = replace_once(deck, marker, "\n".join(
             card for dd, dataset in datasets.items()
-            for card in output_cards(dd, dataset)) + "\n")
-        rows = ASM["checked_asm"]("\n".join(verifier(expected)) + "\n", "FB132 verifier")
+            for card in output_cards(dd, dataset, widths.get(dd, 132))) + "\n")
+        rows = ASM["checked_asm"]("\n".join(verifier(expected, widths)) + "\n", "record verifier")
         step = ASM["asm_step"]("VASM", "VOBJ", rows)
         step[0] = "//VASM     EXEC PGM=IFOX00,REGION=512K,COND=(0,NE),"
         tail = [
@@ -160,7 +171,7 @@ def native_deck(template, source, expected):
     return deck
 
 
-def verify(report, expected):
+def verify(report, expected, widths=None):
     severities = re.findall(r"\bHIGHEST SEVERITY WAS\s+(\d+)\b", report)
     require(severities == ["0"] * (2 if expected is None else 3),
             f"unexpected IFOX severities: {severities}")
@@ -172,11 +183,12 @@ def verify(report, expected):
                                sections)) == 1, f"IEWL {name}: expected one definition")
     if expected is None:
         return ["wrapping disabled: 133rd character returned STOP(12)"]
-    return [f"{dd}: {len(records)} exact FB132 records and EOF"
+    widths = widths or {}
+    return [f"{dd}: {len(records)} exact FB{widths.get(dd, 132)} records and EOF"
             for dd, records in expected.items()]
 
 
-def run_case(folder, probe, label, number, expected, source, config, env):
+def run_case(folder, probe, label, number, expected, source, config, env, widths=None):
     job = f"RG{number:03d}R"
     app = LIBRARY["compile_unit"](folder, probe, label, [1], config, env,
                                   DEBUGINT["PARM"])
@@ -186,12 +198,12 @@ def run_case(folder, probe, label, number, expected, source, config, env):
     COMMON["run"](["python3", CHECKS / "prepare-runtime-pds-regression.py",
                    app, template, "--test-number", str(number)],
                   folder / f"{job}-prepare.log", env)
-    deck = native_deck(template.read_text("ascii"), source, expected)
+    deck = native_deck(template.read_text("ascii"), source, expected, widths)
     steps = BASE_STEPS
     if expected is not None:
         steps += (("VASM", "IFOX00"), ("VLINK", "IEWL"), ("VCHK", None))
     result = DEBUGINT["run_job"](folder, job, deck, steps, env,
-                                 lambda report: verify(report, expected),
+                                 lambda report: verify(report, expected, widths),
                                  last_rc=12 if expected is None else 0)
     report = folder / f"{job}-report.log"
     if not result and report.is_file():
@@ -203,6 +215,8 @@ def run_case(folder, probe, label, number, expected, source, config, env):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="validate cards without MVS")
+    parser.add_argument("--fb80-text-only", action="store_true",
+                        help="verify native character output on FB80 SYSGO and FB132")
     args = parser.parse_args()
     try:
         source = candidate(MEMBER["IO_ASM"].read_text("ascii"))
@@ -225,8 +239,12 @@ def main():
             COMPILER["source_records"](fixture)
         for records in (expected, regression_expected):
             ASM["checked_asm"]("\n".join(verifier(records)) + "\n", "FB132 verifier")
+        fb80_probe = FIXTURES / "native-fb80-text.bcpl"
+        COMPILER["source_records"](fb80_probe)
+        ASM["checked_asm"]("\n".join(verifier(FB80_TEXT, FB80_DD)) + "\n",
+                           "mixed-width text verifier")
         if args.check:
-            print("CBR.4 WRAPOUTPUT cards PASS (host only)")
+            print("CBR.4 output cards PASS (host only)")
             return 0
 
         os.umask(0o077)
@@ -235,14 +253,17 @@ def main():
         parent.mkdir(exist_ok=True)
         folder = Path(tempfile.mkdtemp(prefix="cbr4-wrap-", dir=parent))
         print(f"CBR.4 reports: {folder}", flush=True)
-        regression_source = folder / "regression-109.bcpl"
-        regression_source.write_text(regression, encoding="ascii")
         env = dict(os.environ)
         for name in ("BCPL_RUNTIME_CANDIDATE_MEMBER", "BCPL_TAPE_OBJECT_PDS",
                      "R1_ACCEPTANCE"):
             env.pop(name, None)
         env.update(BCPL_RUNTIME_LIBRARY="OBJ", BCPL_RUNTIME_PDS="1",
                    BCPL_RUNTIME_CANDIDATE="0")
+        if args.fb80_text_only:
+            return 0 if run_case(folder, fb80_probe, "CB4F80TX", 946, FB80_TEXT,
+                                 source, config, env, FB80_DD) else 1
+        regression_source = folder / "regression-109.bcpl"
+        regression_source.write_text(regression, encoding="ascii")
         cases = ((probe, "CB4WRAPP", 943, expected),
                  (regression_source, "CB4WR109", 109, regression_expected),
                  (overflow, "CB4WROVF", 944, None))
