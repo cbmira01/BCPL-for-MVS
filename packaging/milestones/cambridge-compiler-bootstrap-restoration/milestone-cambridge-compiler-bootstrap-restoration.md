@@ -3,7 +3,7 @@
 **Project:** BCPL for MVS 3.8 Reconstruction  
 **Date:** 28 November 2026 EST  
 **Review baseline:** `3db2daab9d2b016e2185e2340e05212bb675ec85`  
-**Status:** OPEN — established 28 November 2026 by owner approval; CBR.0 CLOSED (qualified), 29 November 2026; CBR.1 CLOSED, 1 December 2026; CBR.2 CLOSED, 3 December 2026 EST; CBR.3 CLOSED, 5 December 2026 EST; CBR.4 OPEN, 5 December 2026 EST; CBR.5–CBR.9 NOT STARTED.
+**Status:** OPEN — established 28 November 2026 by owner approval; CBR.0 CLOSED (qualified), 29 November 2026; CBR.1 CLOSED, 1 December 2026; CBR.2 CLOSED, 3 December 2026 EST; CBR.3 CLOSED, 5 December 2026 EST; CBR.4 CLOSED (qualified), 7 December 2026 EST; CBR.5–CBR.9 NOT STARTED.
 
 ## 1. Objective
 
@@ -25,7 +25,7 @@ The owner approved the proposed CBR.0–CBR.9 identifiers and sequencing on 28 N
 | CBR.1 | ICINT20 and Word Representation | CBR.0 | 4, 8, 9, 11, 15 | CLOSED |
 | CBR.2 | Interpreted Library and Host Service Restoration | CBR.1 | 4, 5, 11, 13, 14, 15 | CLOSED |
 | CBR.3 | Historical Record I/O | CBR.2 | 10, 11, 15 | [CLOSED](cbr3-formal-closure-20261205.md) |
-| CBR.4 | Native Runtime and Compiler Library Integration | CBR.3 | 1, 2, 4, 5, 13, 14 | [OPEN](cbr4-opening-20261205.md) |
+| CBR.4 | Native Runtime and Compiler Library Integration | CBR.3 | 1, 2, 4, 5, 13, 14 | [CLOSED (qualified)](cbr4-formal-qualified-closure-20261207.md) |
 | CBR.5 | CG370 Sections, Dependencies and Object Generation | CBR.3–4 | 3, 10, 11, 16 | NOT STARTED |
 | CBR.6 | Floating-Point Restoration | CBR.5 | 6, 7, 8 | NOT STARTED |
 | CBR.7 | Checking and Counting | CBR.4–6 | 4, 12 | NOT STARTED |
@@ -78,7 +78,7 @@ Apply the [owner-approved record-I/O architecture](cbr0-record-io-architecture-2
 
 ### CBR.4 — Native Runtime and Compiler Library Integration
 
-The owner opened CBR.4 on 5 December 2026 EST. See the [opening and initial inventory](cbr4-opening-20261205.md). The combined MVS acceptance batch is complete and the [acceptance review](cbr4-opening-20261205.md#cbr4-acceptance-review) is ready for owner closure at the tested scope.
+The owner opened CBR.4 on 5 December 2026 EST. See the [opening and initial inventory](cbr4-opening-20261205.md). The owner accepted the tested scope on 7 December 2026 EST. See the [qualified closure](cbr4-formal-qualified-closure-20261207.md) and the [MVS acceptance review](cbr4-opening-20261205.md#cbr4-acceptance-review).
 
 Relocate callable DEBUGINT from G!150 to the owner-approved permanent G!310 registry allocation, reserving FORMTREE:150. Apply the [owner-approved COMPBLIB architecture](cbr0-compblib-architecture-20261128.md): separate BLIB and COMPBLIB build variants from common source, with ordinary BLIB behavior preserved. Prefer a common Core Runtime with library selection at link-edit time, subject to detailed implementation design. Reconcile STANDARDABORT:112, first-phase F, global initialization and the runtime ABEND dispatch contract before implementation. Apply the [owner-approved EXEC PARM architecture](cbr0-exec-parm-architecture-20261128.md) to native initialization and parameter services. Restore required native runtime services, including historical FINDPARM, DATE and the [owner-approved member-input architecture](cbr0-member-input-architecture-20261128.md) as applicable; apply the [owner-approved historical runtime services architecture](cbr0-historical-runtime-services-20261128.md), correcting the incompatible WRAPOUTPUT contract, preserving and verifying UNRDCH, and implementing SKIPREC. Apply the [owner-approved native stack architecture](cbr0-native-stack-architecture-20261128.md), including the project-specific nS directive, distinct from first-phase compiler Pnnn; measure safe limits. Restore native READREC and WRITEREC under the [owner-approved record-I/O architecture](cbr0-record-io-architecture-20261128.md). Preserve the accepted coroutine and BCEX/BCRG contracts.
 

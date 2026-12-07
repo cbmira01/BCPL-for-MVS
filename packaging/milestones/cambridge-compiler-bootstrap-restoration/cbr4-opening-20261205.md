@@ -2,7 +2,7 @@
 
 **Project:** BCPL for MVS 3.8 Reconstruction
 
-**Status:** OPEN by owner approval, 5 December 2026 EST.
+**Status:** Opened by owner approval on 5 December 2026 EST. See the [qualified closure](cbr4-formal-qualified-closure-20261207.md).
 
 **Verified GitHub main:** `7249576574d6eda029e17bbb5e851c9db837d27c`, which records [CBR.3 formal closure](cbr3-formal-closure-20261205.md).
 
@@ -355,5 +355,5 @@ qualifies those two cases on its interpreter-hosted path. CBR.5 owns
 direct binary SYSGO verification. Actual compiler first-phase F
 verification belongs to CBR.8.
 
-CBR.4 is ready for owner review and qualified closure at this scope.
-Production promotion and opening CBR.5 remain separate owner decisions.
+The owner accepted this tested scope on 7 December 2026 EST. See the
+[qualified closure](cbr4-formal-qualified-closure-20261207.md).
