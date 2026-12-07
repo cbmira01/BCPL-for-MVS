@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Exercise multi-section static linkage and unresolved references on MVS."""
+
+import argparse
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+OBJECT = runpy.run_path(str(ROOT / "tools/checks/run-cbr5-object"))
+CBR3 = OBJECT["CBR3"]
+COMPILER = OBJECT["COMPILER"]
+ASM = OBJECT["ASM"]
+FIXTURES = OBJECT["FIXTURES"]
+require = OBJECT["require"]
+JOB = "CBR5STAT"
+RUNTIME = ("BCPLMAIN", "BCPLIO", "BCPLBYTE", "BCPLAPT", "BCPLMEM",
+           "BLIB", "BCPLRGS", "BCPLREG")
+SECTIONS = (("CBR5APP", "CBR5TWO", "0"), ("CBR5TWO", "CBR5APP", "1"))
+STEPS = ("ASM", "LKED", "MULTI", "SINGLE", "DECL", "ASBRIDGE",
+         "HEXASM", "HEXLINK", "HEXM", "HEXS", "HEXU", "HEXB",
+         "LINKA", "LINKB", "LINKDECL", "LINKMISS", "RUNA", "RUNB")
+
+
+def sources():
+    first, body = (FIXTURES / "named.bcpl").read_text("ascii").split("\n", 1)
+    require(first == 'SECTION "CBR5APP"', "unexpected named BCPL fixture")
+    require(body.count("WRCH('A')") == body.count('WRITES("0")') == 1,
+            "unexpected named BCPL fixture output")
+    second = body.replace("WRCH('A')", "WRCH('B')").replace('WRITES("0")', 'WRITES("1")')
+    multi = ".\n".join(f'SECTION "{section}"\nNEEDS "{dependency}"\n' + program
+                        for (section, dependency, _), program in zip(SECTIONS, (body, second)))
+    return multi, first + "\n" + body, first + '\nNEEDS "CBR5GAP"\n' + body
+
+
+def bridge_step():
+    path = FIXTURES / "static-entries.asm"
+    source = ASM.check_source(path)
+    template = ASM.make_deck(source, path.stem, "CBR5BRG", JOB, "heavy", None)
+    assembly = template[template.index("//ASM "):template.index("//LKED ")]
+    allocation = assembly.index("//SYSGO ")
+    source_at = assembly.index("//SYSIN ", allocation)
+    return (assembly[:allocation].replace("//ASM ", "//ASBRIDGE ", 1)
+            + CBR3["dd"]("SYSGO", "BRIDGE", new=True) + assembly[source_at:])
+
+
+def link_steps(config):
+    core = COMPILER.core
+    objects = core.full_dsn(config, config["datasets"]["BOOT_OBJ"])
+    links = []
+    for step, compile_step, hex_step, dataset, entry, bridge in (
+        ("LINKA", "MULTI", "HEXM", "MULTI", "CBR5GO1", True),
+        ("LINKB", "MULTI", "HEXM", "MULTI", "CBR5GO2", True),
+        ("LINKDECL", "DECL", "HEXU", "DECL", "CBR5APP", False),
+        ("LINKMISS", "SINGLE", "HEXS", "SINGLE", "CBR5GO1", True),
+    ):
+        conditions = f"(0,NE,{compile_step}),(0,NE,{hex_step})"
+        if bridge:
+            conditions += ",(0,NE,ASBRIDGE)"
+        links.append(
+            f"//{step:<8} EXEC PGM=IEWL,PARM='NCAL,LIST,XREF,MAP',\n"
+            f"//             COND=({conditions})\n"
+            f"//OBJ      DD DSN={objects},DISP=SHR\n"
+            + CBR3["dd"]("SYSLIN", dataset)
+            + ("//         DD DSN=&&BRIDGE,DISP=(OLD,PASS)\n" if bridge else "")
+            + "//         DD *\n" + "".join(f" INCLUDE OBJ({name})\n" for name in RUNTIME)
+            + f" ENTRY {entry}\n NAME {step}(R)\n/*\n"
+            f"//SYSLMOD  DD DSN=&&{step}({step}),UNIT=SYSDA,\n"
+            "//             SPACE=(1024,(50,20,1)),DISP=(NEW,PASS)\n"
+            "//SYSUT1   DD UNIT=SYSDA,SPACE=(1024,(50,20))\n"
+            "//SYSPRINT DD SYSOUT=*\n"
+        )
+    for arm in ("A", "B"):
+        even = ",EVEN" if arm == "B" else ""
+        links.append(
+            f"//RUN{arm}     EXEC PGM=*.LINK{arm}.SYSLMOD,TIME=(,1),\n"
+            "//             COND=((0,NE,MULTI),(0,NE,HEXM),\n"
+            f"//             (0,NE,ASBRIDGE),(0,NE,LINK{arm}){even})\n"
+            "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
+            "//SYSUDUMP DD SYSOUT=*\n"
+        )
+    return "".join(links)
+
+
+def build_deck(interpreter, intin, config):
+    cases = [(name, "/", program, CBR3["dd"]("SYSGO", name, new=True))
+             for name, program in zip(("MULTI", "SINGLE", "DECL"), sources())]
+    hex_cases = (("M", "MULTI", "MULTI"), ("S", "SINGLE", "SINGLE"),
+                 ("U", "DECL", "DECL"), ("B", "ASBRIDGE", "BRIDGE"))
+    return (OBJECT["compiler_steps"](interpreter, intin, config, cases, job=JOB)
+            + bridge_step() + OBJECT["render_hex_steps"](hex_cases) + link_steps(config)
+            + "//\n")
+
+
+def unresolved(report, symbol):
+    lines = [line.strip() for line in report.splitlines() if re.match(r"^\s*IEW\d", line)]
+    for i, line in enumerate(lines):
+        if re.match(rf"^IEW0132\s+{symbol}\b", line):
+            return line
+        if re.fullmatch(rf"IEW0461\s+{symbol}", line) and i + 1 < len(lines):
+            if re.match(r"^IEW0461\s+.*UNRESOLVED EXTERNAL", lines[i + 1]):
+                return f"{line} | {lines[i + 1]}"
+    return None
+
+
+def inspect_bridge(cards):
+    symbols = {}
+    relocations = []
+    for card in cards:
+        require(card[0] == 2, "missing bridge object record marker")
+        tag = card[1:4].decode("cp037")
+        if tag not in ("ESD", "RLD"):
+            continue
+        count = OBJECT["number"](card[10:12])
+        require(0 < count <= 56, f"invalid bridge {tag} length {count}")
+        data = card[16:16 + count]
+        if tag == "ESD":
+            for index, (name, kind, _, _) in OBJECT["esd_entries"](card, data):
+                require(index not in symbols, f"duplicate bridge ESD ID {index}")
+                symbols[index] = name, kind
+        else:
+            relocations.extend(OBJECT["relocation_entries"](data))
+    actual = {(symbols.get(ref), symbols.get(pos), flag & 0xFE, address)
+              for ref, pos, flag, address in relocations}
+    # Two six-byte code entries are followed by two fullword-aligned
+    # V constants at displacements 12 and 16 in CBR5BRG.
+    expected = {(("CBR5APP", 2), ("CBR5BRG", 0), 0x1C, 12),
+                (("CBR5TWO", 2), ("CBR5BRG", 0), 0x1C, 16)}
+    require(actual == expected and len(relocations) == 2, f"unexpected bridge RLD entries {actual}")
+
+
+def inspect(job, report, receipt, out):
+    require("JOB RESULT: SUCCESS" in receipt, "job did not finish within the expected RC range")
+    steps = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M))
+    require(set(steps) == set(STEPS), f"unexpected executed steps {steps}")
+    require(all(steps[step] == "0000" for step in STEPS if step not in ("LINKDECL", "LINKMISS")),
+            f"unexpected positive step RCs {steps}")
+    dates = re.findall(r"^(\d{2} [A-Z]{3} \d{2})(?= +\d{2}\.)", receipt, re.M)
+    date = dates[0] if len(dates) == 1 else None
+    for arm, sections in (("M", SECTIONS), ("S", (("CBR5APP", "", "0"),)),
+                          ("U", (("CBR5APP", "CBR5GAP", "0"),))):
+        cards = OBJECT["cards_from_report"](report, arm)
+        (out / f"{arm}.fb80").write_bytes(b"".join(cards))
+        OBJECT["check_sections"](cards, date, sections)
+        print(f"PASS JOB {job} {arm} object and relocation records")
+
+    bridge = OBJECT["cards_from_report"](report, "B")
+    (out / "B.fb80").write_bytes(b"".join(bridge))
+    inspect_bridge(bridge)
+    print(f"PASS JOB {job} bridge has two V relocations for CBR5APP and CBR5TWO")
+
+    entries = []
+    for mapping in report.split("CROSS REFERENCE TABLE")[1:]:
+        definitions, boundary, references = mapping.partition("LOCATION  REFERS TO SYMBOL")
+        if not boundary:
+            continue
+        locations = {name: int(origin, 16) for name, origin, size in re.findall(
+            r"(?m)^ +(CBR5BRG|CBR5APP|CBR5TWO|BCPLMAIN) +([0-9A-F]+) +([0-9A-F]+)[ \t]*$",
+            definitions) if int(size, 16)}
+        if len(locations) != 4:
+            continue
+        entry = re.search(r"(?m)^ *ENTRY ADDRESS +([0-9A-F]+)\b", references)
+        require(entry, "missing IEWL entry address for a positive static link")
+        bridge = locations["CBR5BRG"]
+        entries.append(int(entry[1], 16) - bridge)
+        for symbol, offset in (("CBR5APP", 12), ("CBR5TWO", 16)):
+            xref = re.findall(rf"(?m)^ *([0-9A-F]+) +{symbol} +{symbol}\b", references)
+            require(bridge + offset in (int(location, 16) for location in xref),
+                    f"IEWL map does not resolve the bridge word for {symbol}")
+    require(sorted(entries) == [0, 6], f"unexpected IEWL offsets into bridge {entries}")
+    output = [line.strip() for line in report.splitlines() if line.strip() in ("A0", "B1")]
+    require(sorted(output) == ["A0", "B1"], f"expected both static entry outputs, found {output}")
+    print(f"PASS JOB {job} static entries selected A0 and B1")
+
+    declared = unresolved(report, "CBR5GAP")
+    decl_rc = steps["LINKDECL"]
+    require((decl_rc == "0000" and declared is None)
+            or (decl_rc in ("0004", "0008", "0012") and declared),
+            f"unexpected declaration-only RC and diagnostic {decl_rc} {declared}")
+    print(f"PASS JOB {job} declaration-only NEEDS: IEWL RC={decl_rc}"
+          + (f" {declared}" if declared else " without an unresolved-symbol diagnostic"))
+    missing = unresolved(report, "CBR5TWO")
+    require(steps["LINKMISS"] in ("0004", "0008", "0012") and missing,
+            f"expected unresolved CBR5TWO with LINKMISS RC={steps['LINKMISS']}")
+    print(f"PASS JOB {job} missing relocation target: {missing}")
+
+
+def main():
+    os.chdir(ROOT)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--compiler-intin", type=Path, required=True)
+    parser.add_argument("--prepare-only", action="store_true")
+    args = parser.parse_args()
+    out = Path(tempfile.mkdtemp(prefix="cbr5-static-", dir="workarea"))
+    print(f"Reports: {out}", flush=True)
+    job = None
+    try:
+        intin = args.compiler_intin.read_text("ascii")
+        CBR3["audit"](args.compiler_intin, intin, out / "audit.log", candidate=True)
+        interpreter = out / "icint20.asm"
+        CBR3["prepare_interpreter"](interpreter)
+        deck = build_deck(interpreter, intin, COMPILER.core.load_config())
+        steps = tuple(re.findall(r"^//(\w+) +EXEC ", deck, re.M))
+        require(steps == STEPS, f"unexpected JCL steps {steps}")
+        require(all(len(line) <= (71 if line.startswith("//") else 80)
+                    for line in deck.splitlines()), "overlong JCL record")
+        jcl = out / f"{JOB}.jcl"
+        jcl.write_text(deck, "ascii")
+        if args.prepare_only:
+            print(f"Prepared {jcl}")
+            return 0
+        job = CBR3["submit"](jcl, JOB)
+        report = CBR3["ic"]["wait_for_job_report"](job, 180, 0.25)
+        (out / "jes.report").write_text(report)
+        summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "12", str(job)],
+                                 capture_output=True, text=True)
+        receipt = summary.stdout + summary.stderr
+        (out / "jes.summary").write_text(receipt)
+        print(receipt.rstrip())
+        for line in dict.fromkeys(line.strip() for line in report.splitlines()
+                                  if OBJECT["DIAGNOSTIC"].search(line)):
+            print(line)
+        inspect(job, report, receipt, out)
+        print(f"PASS {JOB} JOB {job}", flush=True)
+        return 0
+    except (OSError, RuntimeError, ValueError) as error:
+        label = f" JOB {job}" if job is not None else ""
+        print(f"FAIL {JOB}{label}: {error}", flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

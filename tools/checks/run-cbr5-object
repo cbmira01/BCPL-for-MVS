@@ -39,12 +39,6 @@ def inline(name, data):
 
 def app_compiler_steps(interpreter, intin, config, *, private=False):
     source = FIXTURES / "named.bcpl"
-    template = COMPILER.build_deck(config, source, JOB, False)
-    asm = ASM.make_deck(ASM.check_source(interpreter), interpreter.stem,
-                        "ICINT20", JOB, "medium", None)
-    compiler = BOOT["candidate_deck"](template, asm, "", 384)
-    head = compiler[:compiler.index("//GO       EXEC")]
-    deps = compiler[compiler.index("//LIBHDR"):compiler.index("//CODE ")]
     declaration, body = source.read_text("ascii").split("\n", 1)
     require(declaration == f'SECTION "{SECTION}"', "unexpected CBR.5 fixture section")
     application = body if private else declaration + "\n" + body
@@ -61,6 +55,16 @@ def app_compiler_steps(interpreter, intin, config, *, private=False):
                 for section, dependency in MULTI_SECTIONS
             ), CBR3["dd"]("SYSGO", "MULTI", new=True)),
         ]
+    return compiler_steps(interpreter, intin, config, cases, job=JOB)
+
+
+def compiler_steps(interpreter, intin, config, cases, *, job):
+    template = COMPILER.build_deck(config, FIXTURES / "named.bcpl", job, False)
+    asm = ASM.make_deck(ASM.check_source(interpreter), interpreter.stem,
+                        "ICINT20", job, "medium", None)
+    compiler = BOOT["candidate_deck"](template, asm, "", 384)
+    head = compiler[:compiler.index("//GO       EXEC")]
+    deps = compiler[compiler.index("//LIBHDR"):compiler.index("//CODE ")]
     steps = []
     for name, parm, program, output in cases:
         steps.append(
@@ -86,14 +90,18 @@ def app_assembly():
 
 
 def hex_steps(*, private=False):
+    cases = [("T", "ASAPP", "TEXTOBJ"), ("D", "DIRECT", "DIRECT")]
+    if private:
+        cases.append(("M", "MULTI", "MULTI"))
+    return render_hex_steps(cases, private=private)
+
+
+def render_hex_steps(cases, *, private=False):
     dump = CBR3["stage"](FIXTURES / "dump-fb80.asm",
                          ("HEXASM", "HEXLINK", "HEXT"), "", tag="HEX")
     at = dump.index("//HEXT")
     link, run = dump[:at], dump[at:]
     steps = []
-    cases = [("T", "ASAPP", "TEXTOBJ"), ("D", "DIRECT", "DIRECT")]
-    if private:
-        cases.append(("M", "MULTI", "MULTI"))
     for arm, dependency, dataset in cases:
         cards = run.replace("//HEXT", f"//HEX{arm}", 1)
         private_entry = private and arm in ("T", "D")
@@ -176,7 +184,36 @@ def check_prefix(image, *, direct):
             f"unexpected module prefix {prefix.hex().upper()}")
 
 
-def check_object(cards, *, direct, jes_date, section_name=SECTION, needs=()):
+def esd_entries(card, data):
+    require(len(data) % 16 == 0, "partial ESD item")
+    index = number(card[14:16])
+    for offset in range(0, len(data), 16):
+        item = data[offset:offset + 16]
+        if item[8] == 1:  # An LD labels an existing section and consumes no ESD ID.
+            continue
+        yield index, (item[:8].decode("cp037").rstrip(), item[8],
+                      number(item[9:12]), number(item[13:16]))
+        index += 1
+
+
+def relocation_entries(data):
+    same = False
+    offset = 0
+    while offset < len(data):
+        if not same:
+            require(offset + 4 <= len(data), "partial RLD IDs")
+            ref = number(data[offset:offset + 2])
+            position = number(data[offset + 2:offset + 4])
+            offset += 4
+        require(offset + 4 <= len(data), "partial RLD address")
+        flag = data[offset]
+        yield ref, position, flag, number(data[offset + 1:offset + 4])
+        same = bool(flag & 1)
+        offset += 4
+    require(not same, "RLD continuation past record")
+
+
+def check_object(cards, *, direct, jes_date, section_name=SECTION, needs=(), literal="0"):
     # IBM object-deck columns, with zero-based offsets in the host reader.
     order = ("ESD", "TXT", "RLD", "END")
     tags = [card[1:4].decode("cp037") for card in cards]
@@ -194,33 +231,16 @@ def check_object(cards, *, direct, jes_date, section_name=SECTION, needs=()):
         require(0 < length <= 56, f"{tag} invalid data length {length}")
         data = card[16:16 + length]
         if tag == "ESD":
-            require(length % 16 == 0, "partial ESD item")
-            index = number(card[14:16])
-            for i in range(0, length, 16):
-                item = data[i:i + 16]
+            for index, item in esd_entries(card, data):
                 require(index not in esd, f"duplicate ESD ID {index}")
-                esd[index] = (item[:8].decode("cp037").rstrip(), item[8],
-                              number(item[9:12]), number(item[13:16]))
-                index += 1
+                esd[index] = item
         elif tag == "TXT":
             start = number(card[5:8])
             for offset, byte in enumerate(data, start):
                 require(offset not in text, f"overlapping TXT at {offset}")
                 text[offset] = byte
         else:
-            same = False
-            i = 0
-            while i < length:
-                if not same:
-                    require(i + 4 <= length, "partial RLD IDs")
-                    ids = number(data[i:i + 2]), number(data[i + 2:i + 4])
-                    i += 4
-                require(i + 4 <= length, "partial RLD address")
-                flag = data[i]
-                relocations.append((*ids, flag, number(data[i + 1:i + 4])))
-                same = bool(flag & 1)
-                i += 4
-            require(not same, "RLD continuation past record")
+            relocations.extend(relocation_entries(data))
     kind_expected = 0 if section_name else 4
     sections = [(i, size) for i, (name, kind, origin, size) in esd.items()
                 if name == section_name and kind == kind_expected and origin == 0]
@@ -252,7 +272,9 @@ def check_object(cards, *, direct, jes_date, section_name=SECTION, needs=()):
     name_length = image[28]
     require(name_length == 8 and image[29:37] == section_name.ljust(8).encode("cp037"),
             f"invalid module header name {image[28:37].hex()}")
-    require(bytes.fromhex("01F0") in image[37:], "missing counted EBCDIC string 0")
+    literal_bytes = literal.encode("cp037")
+    require(bytes([len(literal_bytes)]) + literal_bytes in image[37:],
+            f"missing counted EBCDIC string {literal!r}")
     require(all(r in esd and p == section and address + 4 <= size
                 for r, p, flag, address in relocations), "invalid RLD IDs or address")
     for ref, addr, title in ((externals[0], 12, "BCPLMAIN"),
@@ -293,18 +315,25 @@ def check_multiple(report, jes_date, out):
     references = re.findall(r"(?m)^ +EXTRN +(CBR5APP|CBR5TWO)[ \t]*$", report)
     require(references == [dependency for _, dependency in MULTI_SECTIONS],
             f"unexpected listing NEEDS order {references}")
+    check_sections(cards, jes_date, [(section, dependency, "0")
+                                     for section, dependency in MULTI_SECTIONS], names=True)
+
+
+def check_sections(cards, jes_date, sections, *, names=False):
     start = 0
-    for section, dependency in MULTI_SECTIONS:
+    for section, dependency, literal in sections:
         end = next((i for i in range(start, len(cards))
                     if cards[i][:4] == bytes.fromhex("02C5D5C4")), None)
         require(end is not None, f"no END for {section}")
         check_object(cards[start:end + 1], direct=True, jes_date=jes_date,
-                     section_name=section, needs=(dependency,))
-        expected_name = f" NAME {section}(R)".ljust(80).encode("cp037")
-        require(cards[end + 1:end + 2] == [expected_name],
-                f"missing or invalid NAME after {section}")
-        start = end + 2
-    require(start == len(cards), "extra records after second NAME")
+                     section_name=section, needs=(dependency,) if dependency else (),
+                     literal=literal)
+        start = end + 1
+        if names:
+            expected_name = f" NAME {section}(R)".ljust(80).encode("cp037")
+            require(cards[start:start + 1] == [expected_name], f"missing or invalid NAME after {section}")
+            start += 1
+    require(start == len(cards), "extra records after final section")
 
 
 def expected_steps(private):

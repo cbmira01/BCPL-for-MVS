@@ -251,3 +251,31 @@ groups, and an EBCDIC NAME card after each END. It also verifies that
 each additional declaration has no relocation. This batch inspects
 the multi-section listing and direct object output. Link-edit
 behavior for that multi-section input remains a later check.
+
+## Job 2481 and static-link evidence
+
+Job 2481 passed all 17 steps at RC0. Both raw unnamed decks had one
+PC definition and the expected BCPLMAIN and START relocations. Both
+temporary link copies selected PC ESDID 1 at offset zero, and both
+linked applications printed `A0`. The L/N listing control and the
+two-section L/M case passed, including separate record groups,
+matching EXTRN and ER declarations, and the two translated NAME
+cards. Reports and FB80 bytes are in `workarea/cbr5-object-9092b7xc`
+on Morkies.
+
+The [static link batch](../../../tools/checks/run-cbr5-static) compiles
+two named sections with distinct START routines in one direct FB80
+stream. The [IFOX entry bridge](../../../cambridge-compiler/tests/cbr5/static-entries.asm)
+contains a V relocation for each section. Two IEWL links select the
+bridge's two entry labels and must resolve both V constants. The
+executions independently expect `A0` and `B1`. On entry, BCPLMAIN
+imports the selected application's START trailer. The experiment
+requires no merged application global table.
+
+The same batch places a declaration-only `NEEDS "CBR5GAP"` in a
+separate input and records IEWL's treatment. A second link-only test
+includes the bridge with CBR5APP but omits the actual V target
+CBR5TWO. It requires an unresolved-symbol diagnostic. This exercises
+a real secondary external relocation without assigning new behavior
+to the historical NEEDS syntax. The candidate INTIN from job 2478
+is reused. MVS results are pending.
