@@ -22,10 +22,11 @@ JOB = "CBR5OBJ"
 SECTION = "CBR5APP"
 STEPS = ("ASM", "LKED", "TEXT", "DIRECT", "ASAPP", "HEXASM", "HEXLINK",
          "HEXT", "HEXD", "LINKT", "RUNT", "LINKD", "RUND")
+CONTROL_STEPS = ("LISTING", "SILENT")
 DIAGNOSTIC = re.compile(
-    r"ICINT20 COMPLETION|COMPILATION (SUCCESSFUL|FAILED)|NO SYSGO|"
-    r"(?i:unresolved external)|\b(?:IEFC|IFO|IEW|IEC)\d{3,4}|"
-    r"WRITEREC |\bABEND\b"
+    r"^\s*(?:ICINT20 COMPLETION|COMPILATION (?:SUCCESSFUL|FAILED)|NO SYSGO|"
+    r"WRITEREC |(?:\d+ +)?(?:IEFC|IFO|IEW(?!0000)|IEC)\d{3,4})|"
+    r"(?i:unresolved external)|\bABEND\b"
 )
 
 
@@ -35,7 +36,7 @@ def inline(name, data):
     return f"//{name:<8} DD DATA,DLM=Z8\n{data.rstrip()}\nZ8\n"
 
 
-def app_compiler_steps(interpreter, intin, config):
+def app_compiler_steps(interpreter, intin, config, *, private=False):
     source = FIXTURES / "named.bcpl"
     template = COMPILER.build_deck(config, source, JOB, False)
     asm = ASM.make_deck(ASM.check_source(interpreter), interpreter.stem,
@@ -43,17 +44,26 @@ def app_compiler_steps(interpreter, intin, config):
     compiler = BOOT["candidate_deck"](template, asm, "", 384)
     head = compiler[:compiler.index("//GO       EXEC")]
     deps = compiler[compiler.index("//LIBHDR"):compiler.index("//CODE ")]
+    declaration, body = source.read_text("ascii").split("\n", 1)
+    require(declaration == f'SECTION "{SECTION}"', "unexpected CBR.5 fixture section")
+    application = body if private else declaration + "\n" + body
+    cases = [
+        ("TEXT", "/LN/", application, CBR3["dd"]("CODE", "CODE", new=True)),
+        ("DIRECT", "/M/" if private else "/", application, CBR3["dd"]("SYSGO", "DIRECT", new=True)),
+    ]
+    if private:
+        cases += [
+            ("LISTING", "/LN/", 'SECTION "CBR5LIST"\n' + body, ""),
+            ("SILENT", "/N/", 'SECTION "CBR5NONE"\n' + body, ""),
+        ]
     steps = []
-    for name, parm, output in (
-        ("TEXT", "/LN/", CBR3["dd"]("CODE", "CODE", new=True)),
-        ("DIRECT", "/", CBR3["dd"]("SYSGO", "DIRECT", new=True)),
-    ):
+    for name, parm, program, output in cases:
         steps.append(
             f"//{name:<8} EXEC PGM=*.LKED.SYSLMOD,REGION=384K,TIME=(,30),\n"
             f"//             PARM='{parm}',COND=((0,NE,ASM),(0,NE,LKED))\n"
             "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
             "//SYSUDUMP DD SYSOUT=*\n"
-            + inline("INTIN", intin) + inline("SYSIN", source.read_text("ascii"))
+            + inline("INTIN", intin) + inline("SYSIN", program)
             + deps + output
         )
     return head + "".join(steps)
@@ -86,11 +96,12 @@ def hex_steps():
     return link + "".join(steps)
 
 
-def native_steps(config):
+def native_steps(config, *, private=False):
     core = COMPILER.core
     dsn = core.full_dsn(config, config["datasets"]["BOOT_OBJ"])
     objects = ("BCPLMAIN", "BCPLIO", "BCPLBYTE", "BCPLAPT", "BCPLMEM",
                "BLIB", "BCPLRGS", "BCPLREG")
+    entry = "" if private else f" ENTRY {SECTION}\n"
     steps = []
     for arm, dataset, condition in (
         ("T", "TEXTOBJ", "((0,NE,TEXT),(0,NE,ASAPP),(0,NE,HEXT))"),
@@ -102,7 +113,7 @@ def native_steps(config):
             f"//OBJ      DD DSN={dsn},DISP=SHR\n"
             + CBR3["dd"]("SYSLIN", dataset, last=True)
             + "//         DD *\n" + "".join(f" INCLUDE OBJ({name})\n" for name in objects)
-            + f" ENTRY {SECTION}\n NAME RUN{arm}(R)\n/*\n"
+            + entry + f" NAME RUN{arm}(R)\n/*\n"
             f"//SYSLMOD  DD DSN=&&LOAD{arm}(RUN{arm}),UNIT=SYSDA,\n"
             "//             SPACE=(1024,(50,20,1)),DISP=(NEW,PASS)\n"
             "//SYSUT1   DD UNIT=SYSDA,SPACE=(1024,(50,20))\n"
@@ -132,7 +143,20 @@ def cards_from_report(report, arm):
             for i in range(0, len(halves), 2)]
 
 
-def check_object(cards, *, direct, jes_date):
+def check_prefix(image, *, direct):
+    # STM 14,12,12(13), L 4,12 using R15, and BCR 15,4.
+    # The listing spells the RX address 12(15). A single register in
+    # either RX slot computes the same address with the other slot zero.
+    prefix = image[:10]
+    loads = (bytes.fromhex("5840F00C"),)
+    if not direct:
+        loads += (bytes.fromhex("584F000C"),)
+    require(prefix[:4] == bytes.fromhex("90ECD00C")
+            and prefix[4:8] in loads and prefix[8:] == bytes.fromhex("07F4"),
+            f"unexpected module prefix {prefix.hex().upper()}")
+
+
+def check_object(cards, *, direct, jes_date, private=False):
     # IBM object-deck columns, with zero-based offsets in the host reader.
     order = ("ESD", "TXT", "RLD", "END")
     tags = [card[1:4].decode("cp037") for card in cards]
@@ -177,17 +201,20 @@ def check_object(cards, *, direct, jes_date):
                 same = bool(flag & 1)
                 i += 4
             require(not same, "RLD continuation past record")
+    name_expected, kind_expected = ("", 4) if private else (SECTION, 0)
     sections = [(i, size) for i, (name, kind, origin, size) in esd.items()
-                if name == SECTION and kind == 0 and origin == 0]
+                if name == name_expected and kind == kind_expected and origin == 0]
     externals = [i for i, (name, kind, _, _) in esd.items()
                  if name == "BCPLMAIN" and kind == 2]
     require(len(sections) == len(externals) == 1, f"unexpected ESD symbols {esd}")
     section, size = sections[0]
+    if not direct and size == 0 and cards[-1][28] == 0:
+        size = number(cards[-1][29:32])
     require(size > 28 and max(text, default=0) < size, f"TXT exceeds SD length {size}")
     require(all(number(card[14:16]) == section for tag, card in zip(tags, cards)
                 if tag == "TXT"), "TXT refers to a different section")
     image = bytes(text.get(i, 0) for i in range(size))
-    require(image[:10] == bytes.fromhex("90ECD00C5840F00C07F4"), "module prefix mismatch")
+    check_prefix(image, direct=direct)
     module_end = number(image[10:12])
     require(28 < module_end <= size and image[module_end - 8:module_end - 4] == b"\0\0\0\4",
             f"missing START trailer at module end {module_end}")
@@ -197,7 +224,7 @@ def check_object(cards, *, direct, jes_date):
     require(jes_date and module_date.strip().lstrip("0") == jes_date.lstrip("0"),
             f"module DATE {module_date!r} differs from JES date {jes_date!r}")
     name_length = image[28]
-    require(name_length == 8 and image[29:37] == SECTION.ljust(8).encode("cp037"),
+    require(name_length == 8 and image[29:37] == name_expected.ljust(8).encode("cp037"),
             f"invalid module header name {image[28:37].hex()}")
     require(bytes.fromhex("01F0") in image[37:], "missing counted EBCDIC string 0")
     require(all(r in esd and p == section and address + 4 <= size
@@ -209,10 +236,60 @@ def check_object(cards, *, direct, jes_date):
     if direct:
         blank = bytes([0x40])
         require(cards[-1][4:72] == blank * 68, "unexpected CG370 END entry fields")
-        require(all(card[72:76] == SECTION[:4].encode("cp037")
+        require(all(card[72:76] == name_expected[:4].ljust(4).encode("cp037")
                     and card[76:80] == f"{i:04}".encode("cp037")
                     for i, card in enumerate(cards, 1)), "invalid CG370 deck sequence fields")
-    return f"{dict((tag, tags.count(tag)) for tag in order)} SD={section} ER={externals[0]} size={size}"
+    counts = {tag: tags.count(tag) for tag in order}
+    return (f"{counts} {'PC' if private else 'SD'}={section} ER={externals[0]} "
+            f"size={size} prefix={image[:10].hex().upper()}")
+
+
+def expected_steps(private):
+    return STEPS[:4] + CONTROL_STEPS + STEPS[4:] if private else STEPS
+
+
+def check_receipt(job, report, receipt, out=None, *, private):
+    print(receipt.rstrip())
+    for line in dict.fromkeys(line.strip() for line in report.splitlines()
+                              if DIAGNOSTIC.search(line)):
+        print(line)
+    steps = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M))
+    ok = "JOB RESULT: SUCCESS" in receipt and steps == dict.fromkeys(expected_steps(private), "0000")
+    dates = re.findall(r"^(\d{2} [A-Z]{3} \d{2})(?= +\d{2}\.)", receipt, re.M)
+    jes_date = dates[0] if len(dates) == 1 else None
+    for arm in ("T", "D"):
+        try:
+            cards = cards_from_report(report, arm)
+            if out is not None:
+                (out / f"{arm}.fb80").write_bytes(b"".join(cards))
+            details = check_object(cards, direct=arm == "D", jes_date=jes_date, private=private)
+            print(f"PASS JOB {job} {arm} object: {details}")
+        except ValueError as error:
+            print(f"FAIL JOB {job} {arm} object: {error}")
+            ok = False
+    maps = re.findall(r"CROSS REFERENCE TABLE(.*?)LOCATION  REFERS TO SYMBOL", report, re.S)
+    symbols = ("BCPLMAIN",) if private else (SECTION, "BCPLMAIN")
+    if len(maps) != 2 or any(
+        len(re.findall(rf"(?m)^ +{symbol} +[0-9A-F]+ +[0-9A-F]+[ \t]*$", mapping)) != 1
+        for mapping in maps for symbol in symbols
+    ):
+        print(f"FAIL JOB {job} IEWL maps: expected {' and '.join(symbols)} in both")
+        ok = False
+    output = [line.strip() for line in report.splitlines() if line.strip() == "A0"]
+    if len(output) != 2:
+        print(f"FAIL JOB {job} native output: expected two A0 lines, found {len(output)}")
+        ok = False
+    else:
+        print(f"PASS JOB {job} native output: both programs printed A0")
+    if private:
+        listing = re.findall(r"(?m)^\s*CBR5(?:LIST|NONE) +CSECT\s*$", report)
+        if [line.strip().split()[0] for line in listing] == ["CBR5LIST"]:
+            print(f"PASS JOB {job} L/N: only /LN/ listed a CSECT on SYSPRINT")
+        else:
+            print(f"FAIL JOB {job} L/N: expected only CBR5LIST on SYSPRINT, found {listing!r}")
+            ok = False
+    print(f"{'PASS' if ok else 'FAIL'} {JOB} JOB {job}", flush=True)
+    return ok
 
 
 def main():
@@ -222,12 +299,25 @@ def main():
                         help="complete private INTIN (defaults to the CBR.3 textual control build)")
     parser.add_argument("--rebuild-cg370", action="store_true",
                         help="build and substitute the private CBR.5 CG370 sections")
+    parser.add_argument("--private", action="store_true",
+                        help="compare unnamed sections and test the SYSPRINT listing switches")
+    parser.add_argument("--replay", type=Path,
+                        help="verify an existing report directory without a new JES job")
     parser.add_argument("--prepare-only", action="store_true", help="write JCL without submitting")
     args = parser.parse_args()
-    out = Path(tempfile.mkdtemp(prefix="cbr5-object-", dir="workarea"))
-    print(f"Reports: {out}", flush=True)
+    if args.replay and (args.compiler_intin or args.rebuild_cg370 or args.prepare_only):
+        parser.error("--replay uses the saved report directory")
+    out = None if args.replay else Path(tempfile.mkdtemp(prefix="cbr5-object-", dir="workarea"))
+    print(f"Reports: {args.replay or out}", flush=True)
     job = None
     try:
+        if args.replay:
+            report = (args.replay / "jes.report").read_text()
+            receipt = (args.replay / "jes.summary").read_text()
+            match = re.search(rf"(?m)^JOB +(\d+) +{JOB}\s*$", receipt)
+            require(match, f"saved report does not identify a {JOB} job")
+            job = int(match[1])
+            return 0 if check_receipt(job, report, receipt, private=args.private) else 1
         path = args.compiler_intin or CBR3["BASELINE"] / "CBCOMP.jcl"
         intin = path.read_text("ascii")
         if not args.compiler_intin:
@@ -243,10 +333,11 @@ def main():
             CBR3["audit"](out / "compiler.intcode", intin, out / "audit.log", candidate=True)
         interpreter = out / "icint20.asm"
         CBR3["prepare_interpreter"](interpreter)
-        deck = (app_compiler_steps(interpreter, intin, config) + app_assembly()
-                + hex_steps() + native_steps(config) + "//\n")
+        deck = (app_compiler_steps(interpreter, intin, config, private=args.private)
+                + app_assembly() + hex_steps() + native_steps(config, private=args.private)
+                + "//\n")
         actual_steps = tuple(re.findall(r"^//(\w+) +EXEC ", deck, re.M))
-        require(actual_steps == STEPS, f"unexpected JCL steps {actual_steps}")
+        require(actual_steps == expected_steps(args.private), f"unexpected JCL steps {actual_steps}")
         require(all(len(line) <= (71 if line.startswith("//") else 80)
                     for line in deck.splitlines()), "overlong JCL record")
         jcl = out / f"{JOB}.jcl"
@@ -262,36 +353,7 @@ def main():
                                  capture_output=True, text=True)
         receipt = summary.stdout + summary.stderr
         (out / "jes.summary").write_text(receipt)
-        print(receipt.rstrip())
-        for line in dict.fromkeys(line.strip() for line in report.splitlines()
-                                  if DIAGNOSTIC.search(line)):
-            print(line)
-        steps = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M))
-        ok = summary.returncode == 0 and steps == dict.fromkeys(STEPS, "0000")
-        dates = re.findall(r"^(\d{2} [A-Z]{3} \d{2})(?= +\d{2}\.)", receipt, re.M)
-        jes_date = dates[0] if len(dates) == 1 else None
-        for arm in ("T", "D"):
-            try:
-                cards = cards_from_report(report, arm)
-                (out / f"{arm}.fb80").write_bytes(b"".join(cards))
-                details = check_object(cards, direct=arm == "D", jes_date=jes_date)
-                print(f"PASS JOB {job} {arm} object: {details}")
-            except ValueError as error:
-                print(f"FAIL JOB {job} {arm} object: {error}")
-                ok = False
-        maps = re.findall(r"CROSS REFERENCE TABLE(.*?)LOCATION  REFERS TO SYMBOL", report, re.S)
-        if len(maps) != 2 or any(
-            len(re.findall(rf"(?m)^ +{symbol} +[0-9A-F]+ +[0-9A-F]+[ \t]*$", mapping)) != 1
-            for mapping in maps for symbol in (SECTION, "BCPLMAIN")
-        ):
-            print(f"FAIL JOB {job} IEWL maps: expected {SECTION} and BCPLMAIN in both")
-            ok = False
-        output = [line.strip() for line in report.splitlines() if line.strip() == "A0"]
-        if len(output) != 2:
-            print(f"FAIL JOB {job} native output: expected two A0 lines, found {len(output)}")
-            ok = False
-        print(f"{'PASS' if ok else 'FAIL'} {JOB} JOB {job}", flush=True)
-        return 0 if ok else 1
+        return 0 if check_receipt(job, report, receipt, out, private=args.private) else 1
     except (OSError, RuntimeError, ValueError, COMPILER.core.DspalError) as error:
         label = f" JOB {job}" if job is not None else ""
         print(f"FAIL {JOB}{label}: {error}", flush=True)

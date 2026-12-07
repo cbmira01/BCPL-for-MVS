@@ -190,3 +190,29 @@ outputs. It identifies the corresponding baseline INTCODE modules by
 their historical global bindings and checks the exported global set
 of each replacement. The rebuilt INTIN and build reports are saved
 before the paired object job runs. MVS verification is pending.
+
+## Jobs 2478–2479 and unnamed-section coverage
+
+Job 2478 rebuilt the three private CG370 sections and matched their
+global exports. The resulting INTIN SHA-256 was
+`3a697b0ca0249148a9aae21ebc79b88d7775616d57648c4a5253cb0f07fb6c21`.
+In job 2479, both compiler, IFOX, IEWL and native execution paths
+returned RC0. Both linked programs printed `A0`. Independent inspection
+passed the direct deck, including one ESD, three TXT, one RLD and one
+END record. The textual deck failed the prefix oracle before the rest
+of its fields were checked. Reports and both FB80 decks are in
+`workarea/cbr5-object-1rru6scq` on Morkies.
+
+The prefix check now accepts the two equivalent encodings of
+`L 4,12` using R15 for the IFOX path. It still requires the historical
+CG370 encoding on the direct path. The STM, BCR and both relocation
+checks remain mandatory. Replay job 2479 from the saved reports to
+identify the observed bytes and finish the independent check.
+
+The next case uses the same BCPL body with SECTION omitted. It
+checks the private-code ESD on both paths. IEWL selects the initial
+section of each input without an explicit ENTRY control statement.
+Generator M must leave the private direct deck without a NAME card.
+Two named compile steps in the same job isolate the listing switch.
+With CODE and SYSGO omitted, only `/LN/` should list its CSECT on
+SYSPRINT. Reuse job 2478's saved compiler INTIN for the batch.
