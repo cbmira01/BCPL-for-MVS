@@ -1,0 +1,9 @@
+SECTION "CBR5APP"
+GET "LIBHDR"
+
+LET START() BE
+$( WRCH('A')
+   WRITES("0")
+   NEWLINE()
+   FINISH
+$)
