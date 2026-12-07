@@ -162,3 +162,31 @@ emits hex from both object datasets and leaves them intact for IEWL.
 The host checker follows IBM's [object deck format](https://www.ibm.com/docs/en/hla-and-tf/1.6.0?topic=output-object-deck)
 and checks the module prefix, date, name and START trailer against
 BCPL and MVS expectations. The paired job awaits MVS evidence.
+
+## Job 2477 and private CG370 candidate
+
+Job 2477 ran both compiler steps at RC0. IFOX rejected the textual
+CODE with IFO016 (invalid name field). The MVS FB80 reader recovered
+six direct cards; all four record types had ASCII identifiers. For
+example, ESD arrived as `02 45 53 44` and IEWL rejected the direct deck
+at RC12 with IEW0222, IEW0123 and IEW0143. This establishes that those
+ASCII bytes were written to the FB80 dataset. No application ran.
+The reports and direct deck are in `workarea/cbr5-object-y2wnd8n2`
+on Morkies.
+
+The job-private candidate keeps generator names in host ASCII after
+reading their target-encoded OCODE operands. CGSTART can then print
+SECTION and NEEDS through the normal ICINT20 text path and compare
+external-reference keys in one representation. CGA encodes a copy of
+the counted date and the module header name for the target. CGD
+encodes ESD names, deck identifiers, blanks and sequence fields as
+EBCDIC. Existing instruction and numeric fields, application literal
+encoding, driver options and raw FB80 transport are used as before.
+The NAME card still follows normal character I/O.
+
+The runner's `--rebuild-cg370` option builds CGA, CGB and CGD together
+using the CAMBBLD MR10 compile steps with private inputs and temporary
+outputs. It identifies the corresponding baseline INTCODE modules by
+their historical global bindings and checks the exported global set
+of each replacement. The rebuilt INTIN and build reports are saved
+before the paired object job runs. MVS verification is pending.

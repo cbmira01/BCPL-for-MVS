@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CHECKS = ROOT / "tools/checks"
 FIXTURES = ROOT / "cambridge-compiler/tests/cbr5"
 CBR3 = runpy.run_path(str(CHECKS / "run-cbr3-fb80"))
+CANDIDATE = runpy.run_path(str(CHECKS / "cbr5-compiler.py"))
 BOOT = runpy.run_path(str(CHECKS / "run-icint20-bootstrap-panel"))
 COMPILER = BOOT["load_tool"]("cbr5_compile", "tools/bootstrap/compile-mvs")
 ASM = CBR3["asm"]
@@ -219,6 +220,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--compiler-intin", type=Path,
                         help="complete private INTIN (defaults to the CBR.3 textual control build)")
+    parser.add_argument("--rebuild-cg370", action="store_true",
+                        help="build and substitute the private CBR.5 CG370 sections")
     parser.add_argument("--prepare-only", action="store_true", help="write JCL without submitting")
     args = parser.parse_args()
     out = Path(tempfile.mkdtemp(prefix="cbr5-object-", dir="workarea"))
@@ -231,9 +234,15 @@ def main():
             intin = (CBR3["inline_intin"](intin).rstrip("\n") + "\n"
                      + "\n".join(CBR3["WRAPPERS"]) + "\nZ\n")
         CBR3["audit"](path, intin, out / "audit.log", candidate=True)
+        config = COMPILER.core.load_config()
+        if args.rebuild_cg370:
+            intin = CANDIDATE["build"](out, intin, COMPILER.core, config, CBR3,
+                                       prepare_only=args.prepare_only)
+            if intin is None:
+                return 0
+            CBR3["audit"](out / "compiler.intcode", intin, out / "audit.log", candidate=True)
         interpreter = out / "icint20.asm"
         CBR3["prepare_interpreter"](interpreter)
-        config = COMPILER.core.load_config()
         deck = (app_compiler_steps(interpreter, intin, config) + app_assembly()
                 + hex_steps() + native_steps(config) + "//\n")
         actual_steps = tuple(re.findall(r"^//(\w+) +EXEC ", deck, re.M))
