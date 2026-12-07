@@ -179,12 +179,12 @@ def prepare_interpreter(path):
     path.write_text(source, encoding="ascii")
 
 
-def dd(name, dataset, *, new=False, last=False, lrecl=80):
+def dd(name, dataset, *, new=False, last=False, lrecl=80, records_per_block=10):
     disp = "NEW,PASS" if new else ("OLD,DELETE" if last else "OLD,PASS")
     line = f"//{name:<8} DD DSN=&&{dataset},DISP=({disp}),\n"
     if new:
         line += "//            UNIT=SYSDA,SPACE=(TRK,(1,1)),\n"
-    return line + f"//            DCB=(DSORG=PS,RECFM=FB,LRECL={lrecl},BLKSIZE={10*lrecl})\n"
+    return line + f"//            DCB=(DSORG=PS,RECFM=FB,LRECL={lrecl},BLKSIZE={records_per_block*lrecl})\n"
 
 
 def stage(path, steps, dds, *, tag):

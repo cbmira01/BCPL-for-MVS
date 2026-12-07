@@ -279,3 +279,28 @@ CBR5TWO. It requires an unresolved-symbol diagnostic. This exercises
 a real secondary external relocation without assigning new behavior
 to the historical NEEDS syntax. The candidate INTIN from job 2478
 is reused. MVS results are pending.
+
+## Job 2482 and NAME member selection
+
+Job 2482 assembled, link-edited and ran both positive static entries
+at RC0. Independent inspection passed all three Cambridge object
+streams and both V relocations in the IFOX bridge. Both link-only
+tests returned RC4. IEWL identified CBR5GAP in the declaration-only
+case and CBR5TWO when the bridge's actual relocation target was
+omitted. Neither link-only case had an execution step.
+
+The host verifier rejected the XREF row it expected for CBR5TWO.
+The saved report is in `workarea/cbr5-static-jfs5hauo`. The revised
+replay verifies the exact FB80 relocations independently, the
+definitions and the two selected entry addresses in the IEWL maps,
+and the two distinct execution outputs. It retains the full XREF
+reports. Acceptance of the replay is pending.
+
+The NAME member batch gives IEWL the two original compiler-produced
+NAME cards. The SYSLIN input places the runtime includes and explicit
+ENTRY before each named object deck. IEWL must produce two members
+in a single temporary load PDS, then JES must load CBR5APP and CBR5TWO
+by name and obtain `A0` and `B1`. The job independently checks the
+two original FB80 streams. See the IBM
+[Linkage Editor User's Guide](https://bitsavers.org/pdf/ibm/370/MVS/GC26-4061-1_MVS_370_Linkage_Editor_Users_Guide_Dec85.pdf#page=129)
+for NAME-delimited input. MVS results are pending.

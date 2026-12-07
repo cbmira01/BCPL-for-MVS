@@ -96,7 +96,7 @@ def hex_steps(*, private=False):
     return render_hex_steps(cases, private=private)
 
 
-def render_hex_steps(cases, *, private=False):
+def render_hex_steps(cases, *, private=False, records_per_block=10):
     dump = CBR3["stage"](FIXTURES / "dump-fb80.asm",
                          ("HEXASM", "HEXLINK", "HEXT"), "", tag="HEX")
     at = dump.index("//HEXT")
@@ -110,7 +110,7 @@ def render_hex_steps(cases, *, private=False):
         cond = "COND=((4,LT,HEXASM),(4,LT,HEXLINK))"
         extra = f",(0,NE,{dependency})" + (",\n//             (0,NE,TEXT)" if arm == "T" else "")
         cards = cards.replace(cond, cond[:-1] + extra + ")")
-        cards += CBR3["dd"]("CARDS", dataset)
+        cards += CBR3["dd"]("CARDS", dataset, records_per_block=records_per_block)
         if private_entry:
             cards += CBR3["dd"]("ENTRYOBJ", f"ENTRY{arm}", new=True)
         steps.append(cards)
