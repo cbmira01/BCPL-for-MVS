@@ -252,3 +252,30 @@ and leave EOF distinct from an invalid request. Follow the CBR.3
 whole-record contract for valid counts and clean record boundaries.
 Resolve native vector-span checking and define the width limit on the
 same character-output stream before exercising raw transfers.
+
+At `1f153aa2`, the owner reported PASS for jobs 2447–2448 from
+`workarea/cbr4-wrap-xcgkcekj`. Job 2448 verified both FB80 SYSGO
+records, both FB132 REPORT records and the FB132 SYSPRINT record, with
+exact bytes and EOF on each DD.
+
+`tools/checks/run-cbr4-fb80` compiles one real BCPL probe and submits
+seven native cases. Its private BCPLMAIN binds READREC at G!23 and
+WRITEREC at G!24. Private BCPLIO includes the tested WRAPOUTPUT and
+SKIPREC candidates. It uses the existing dynamic stream selection,
+validates an ordinary PS DD and the opened FB80 DCB, and applies the
+80-column character limit on that output. Raw operations accept clean
+record boundaries. READREC returns 80 per record and leaves the
+destination intact at EOF. WRITEREC accepts 80 and −80; it diagnoses
+invalid counts and pending text and leaves output position intact.
+The initial span check covers the usable root stack and excludes its
+256-byte clearance. The BCPL caller supplies all 20 words. Heap,
+coroutine-stack and static vectors are outside this probe's scope.
+
+The positive case checks raw bytes, guard words, independent stream
+positions, a WRITEF NAME record between raw writes, and exact EOF.
+The CBR.3 assembler fixtures independently generate source and expected
+records. Their verifier compares all output bytes and EOF. The six
+additional cases cover the last legal vector, both operations one word
+past the span limit, FB81 input rejection, partial character input,
+and a write past column 80 with wrapping disabled. Each case saves a
+separate report. MVS evidence is pending and V/VB remains a later step.

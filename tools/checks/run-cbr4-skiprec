@@ -63,7 +63,7 @@ RDSAVE   ST    7,IINRES
     return replace_once(source, anchor, fragment + anchor)
 
 
-def native_deck(template, io, main):
+def private_runtime_deck(template, io, main):
     deck = MEMBER["private_io_deck"](template, io)
     main_cards = ASM["checked_asm"](main, "private BCPLMAIN")
     step = ASM["asm_step"]("ASMNAT", "NATOBJ", main_cards)
@@ -73,11 +73,15 @@ def native_deck(template, io, main):
                         "\n".join(step) + "\n" + link + "//             COND=(0,NE)\n")
     deck = replace_once(deck, "//         DD *\n INCLUDE OBJ(BCPLMAIN)\n",
                         "//         DD DSN=&&NATOBJ,DISP=(OLD,DELETE)\n//         DD *\n")
+    return replace_once(deck, "//             COND=((0,NE,ASMAP),(0,NE,LKED))\n",
+                        "//             COND=(0,NE)\n")
+
+
+def native_deck(template, io, main):
+    deck = private_runtime_deck(template, io, main)
     go = "//GO       EXEC PGM=*.LKED.SYSLMOD,TIME=(,1),\n"
     deck = replace_once(deck, go, MEMBER["fixture_cards"]((("FIRST", RECORDS),))
                         + go + "//             PARM='XYZ',\n")
-    deck = replace_once(deck, "//             COND=((0,NE,ASMAP),(0,NE,LKED))\n",
-                        "//             COND=(0,NE)\n")
     inputs = []
     for dd, delimiter in (("BCPIN", "Z1"), ("BCPINB", "Z2"), ("DYNIN", "Z3")):
         inputs += [f"//{dd:<8} DD DATA,DLM={delimiter}", *RECORDS, delimiter]

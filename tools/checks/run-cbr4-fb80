@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Run the native FB80 READREC and WRITEREC acceptance panel."""
+import argparse
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+SKIP = runpy.run_path(str(CHECKS / "run-cbr4-skiprec"))
+WRAP = runpy.run_path(str(CHECKS / "run-cbr4-wrap"))
+CBR3 = runpy.run_path(str(CHECKS / "run-cbr3-fb80"))
+MEMBER = SKIP["MEMBER"]
+LIBRARY = SKIP["LIBRARY"]
+DEBUGINT = SKIP["DEBUGINT"]
+ASM = SKIP["ASM"]
+COMMON = SKIP["COMMON"]
+COMPILER = SKIP["COMPILER"]
+FIXTURES = MEMBER["FIXTURES"]
+require = SKIP["require"]
+replace_once = SKIP["replace_once"]
+
+BASE_STEPS = (("DATAASM", "IFOX00"), ("DATALINK", "IEWL"), ("MAKE", None),
+              ("ASMAP", "IFOX00"), ("ASMFIO", "IFOX00"), ("ASMNAT", "IFOX00"),
+              ("LKED", "IEWL"), ("GO", None))
+CHECK_STEPS = (("CHKASM", "IFOX00"), ("CHKLINK", "IEWL"), ("VERIFY", None))
+EXPECTED = {
+    "B": {
+        "CBR4 WRITEREC INVALID FB80 LENGTH": 6,
+        "CBR4 WRITEREC UNUSABLE FB80 SELECTION": 1,
+        "CBR4 WRITEREC PENDING TEXT RECORD": 1,
+        "CBR4 FB80 RAW COUNTS GUARDS AND EOF": 1,
+        "CBR3 PASS ALL THREE FB80 RECORDS AND EOF": 1,
+    },
+    "E": {"CBR4 FB80 LAST LEGAL ROOT STACK SPAN": 1},
+    "R": {"CBR4 READREC VECTOR OUTSIDE ROOT STACK": 1},
+    "W": {"CBR4 WRITEREC VECTOR OUTSIDE ROOT STACK": 1},
+    "G": {"CBR4 READREC UNUSABLE FB80 SELECTION": 1},
+    "P": {"CBR4 READREC PARTIAL TEXT RECORD": 1},
+    "T": {"CBR4 FB80 TEXT COLUMN EIGHTY": 1},
+}
+
+
+def io_candidate(source):
+    source = WRAP["candidate"](SKIP["io_candidate"](source))
+    source = replace_once(source, "         ENTRY IOENDRD,IONORM,IOSKIP\n",
+                          "         ENTRY IOENDRD,IONORM,IOSKIP,IOREADR,IOWRITR\n")
+    # Keep text output on the same selected stream. Use the opened
+    # dynamic DCB width for FB80; other character streams keep FB132.
+    source = replace_once(source, "         C     14,IOMAX\n         BL    IOWDSTOR\n", """
+         L     1,20(2)
+         CLI   36(1),X'90'
+         BNE   IOWD132
+         LH    1,82(1)
+         CH    1,=H'80'
+         BE    IOWDCMP
+IOWD132  L     1,IOMAX
+IOWDCMP  CR    14,1
+         BL    IOWDSTOR
+""".lstrip("\n"))
+    fragment = (FIXTURES / "native-fb80.asmfrag").read_text("ascii")
+    anchor = "         END   BCPLIO\n"
+    return replace_once(source, anchor, fragment + anchor)
+
+
+def main_candidate(source):
+    source = SKIP["main_candidate"](source)
+    source = replace_once(source, "         EXTRN IOENDRD,IOSKIP\n",
+                          "         EXTRN IOENDRD,IOSKIP,IOREADR,IOWRITR\n")
+    anchor = "         OI    26(8),X'04'\n"
+    return replace_once(source, anchor, anchor + """         L     1,=A(IOREADR)
+         ST    1,92(12)
+         L     8,=A(R1OWNB)
+         OI    23(8),X'04'
+         L     1,=A(IOWRITR)
+         ST    1,96(12)
+         L     8,=A(R1OWNB)
+         OI    24(8),X'04'
+""")
+
+
+def native_deck(template, io, main, mode):
+    deck = SKIP["private_runtime_deck"](template, io, main)
+    dd = CBR3["dd"]
+    fixture_paths = CBR3["FIXTURES"]
+    prepare = CBR3["stage"](fixture_paths / "fb80data.asm",
+                           ("DATAASM", "DATALINK", "MAKE"),
+                           dd("CARDS", "CARDS", new=True) + dd("EXPECT", "EXPECT", new=True)
+                           + dd("BADIN", "BADIN", new=True, lrecl=81), tag="DATA")
+    require(mode in EXPECTED and deck.endswith("\n//\n"), "invalid FB80 job parameters")
+    deck = replace_once(deck, "//ASMAP    EXEC PGM=IFOX00,REGION=256K,\n",
+                        prepare + "//ASMAP    EXEC PGM=IFOX00,REGION=256K,COND=(0,NE),\n")
+    go = "//GO       EXEC PGM=*.LKED.SYSLMOD,TIME=(,1),\n"
+    deck = replace_once(deck, go, go + f"//             PARM='{mode}',\n")
+    deck = deck[:-3] + (dd("CARDS", "CARDS", last=True)
+                       + dd("EXPECT", "EXPECT", last=mode != "B")
+                       + dd("BADIN", "BADIN", last=True, lrecl=81)
+                       + dd("BADOUT", "BADOUT", new=True, lrecl=81)
+                       + dd("SYSGO", "SYSGO", new=True))
+    if mode == "B":
+        checker = CBR3["stage"](fixture_paths / "fb80verify.asm",
+                              ("CHKASM", "CHKLINK", "VERIFY"),
+                              dd("SYSGO", "SYSGO", last=True)
+                              + dd("EXPECT", "EXPECT", last=True), tag="CHK")
+        deck += replace_once(checker, "//CHKASM        EXEC PGM=IFOX00,\n",
+                             "//CHKASM        EXEC PGM=IFOX00,COND=(0,NE),\n")
+    deck += "//\n"
+    require(all(card.isascii() and len(card) <= 80 for card in deck.splitlines()),
+            "invalid FB80 job card")
+    return deck
+
+
+def diagnostic_lines(report):
+    for line in report.splitlines():
+        if "'" in line:
+            continue
+        line = line.strip()
+        match = re.search(r"(?:^|\bJOB\s+\d+\s+)(CBR[34] .+)$", line)
+        if match:
+            yield match[1]
+
+
+def verify(report, mode):
+    maps = [part.partition("LOCATION  REFERS TO SYMBOL")[0]
+            for part in report.split("CROSS REFERENCE TABLE")[1:]
+            if "LOCATION  REFERS TO SYMBOL" in part]
+    application = [part for part in maps if re.search(r"(?m)^ +BCPLMAIN\s", part)]
+    require(len(application) == 1, "expected one application IEWL map")
+    sections = application[0]
+    for name in ("BCPLIO", "BCPLMAIN", "BLIB", "BCPLREG"):
+        require(len(re.findall(rf"(?m)^ +{name}\s+[0-9A-F]+\s+[0-9A-F]+[ \t]*$",
+                               sections)) == 1, f"IEWL {name}: expected one definition")
+    actual = list(diagnostic_lines(report))
+    for marker, count in EXPECTED[mode].items():
+        require(actual.count(marker) == count, f"expected {count} instances of {marker}")
+    return [f"{marker} ({count} times)" if count > 1 else marker
+            for marker, count in EXPECTED[mode].items()]
+
+
+def run_case(folder, generated, mode, number, io, main, env):
+    job = f"RG{number:03d}R"
+    template = folder / f"{job}-template.jcl"
+    COMMON["run"](["python3", CHECKS / "prepare-runtime-pds-regression.py",
+                   generated, template, "--test-number", str(number)],
+                  folder / f"{job}-prepare.log", env)
+    steps = BASE_STEPS + (CHECK_STEPS if mode == "B" else ())
+    deck = native_deck(template.read_text("ascii"), io, main, mode)
+    result = DEBUGINT["run_job"](folder, job, deck, steps, env,
+                                 lambda report: verify(report, mode),
+                                 last_rc=0 if mode in ("B", "E") else 12)
+    report = folder / f"{job}-report.log"
+    if not result and report.is_file():
+        contents = report.read_text("latin-1")
+        for line in MEMBER["failure_diagnostics"](contents):
+            print(line)
+        for line in diagnostic_lines(contents):
+            print(line)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="check cards without MVS")
+    args = parser.parse_args()
+    try:
+        probe = FIXTURES / "native-fb80.bcpl"
+        COMPILER["source_records"](probe)
+        io = io_candidate(MEMBER["IO_ASM"].read_text("ascii"))
+        main = main_candidate(DEBUGINT["ASM"].read_text("ascii"))
+        ASM["checked_asm"](io, "private BCPLIO")
+        ASM["checked_asm"](main, "private BCPLMAIN")
+        if args.check:
+            print("CBR.4 native FB80 cards PASS (host only)")
+            return 0
+
+        os.umask(0o077)
+        config = COMPILER["core"].load_config()
+        parent = ROOT / "workarea"
+        parent.mkdir(exist_ok=True)
+        folder = Path(tempfile.mkdtemp(prefix="cbr4-fb80-", dir=parent))
+        print(f"CBR.4 reports: {folder}", flush=True)
+        env = dict(os.environ)
+        for key in ("BCPL_RUNTIME_CANDIDATE_MEMBER", "BCPL_TAPE_OBJECT_PDS",
+                    "R1_ACCEPTANCE"):
+            env.pop(key, None)
+        env.update(BCPL_RUNTIME_LIBRARY="OBJ", BCPL_RUNTIME_PDS="1",
+                   BCPL_RUNTIME_CANDIDATE="0")
+        generated = LIBRARY["compile_unit"](folder, probe, "CB4F80IO", [1], config, env,
+                                            DEBUGINT["PARM"])
+        if generated is None:
+            return 1
+        passes = 0
+        for number, mode in enumerate(EXPECTED, 947):
+            try:
+                passes += run_case(folder, generated, mode, number, io, main, env)
+            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+                print(f"FAIL RG{number:03d}R setup: {error}", flush=True)
+        print(f"CBR.4 native FB80: {passes}/{len(EXPECTED)} cases passed", flush=True)
+        return 0 if passes == len(EXPECTED) else 1
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+        print(f"FAIL CBR.4 native FB80 setup: {error}", flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

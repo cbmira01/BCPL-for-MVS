@@ -1,0 +1,173 @@
+*
+* CBR.4 job-private FB80 services. R7=word address, R8=write length.
+IOREADR  LR    4,10
+         BALR  10,0
+RCBEGIN  EQU   *
+         USING RCBEGIN,10
+         ST    4,RCBASE
+         STM   0,15,RCSAVE
+         B     RCREAD
+         DROP  10
+IOWRITR  LR    4,10
+         BALR  10,0
+         USING *,10
+         L     10,RCANCH
+         DROP  10
+         USING RCBEGIN,10
+         ST    4,RCBASE
+         STM   0,15,RCSAVE
+         B     RCWRITE
+         DS    0F
+RCANCH   DC    A(RCBEGIN)
+RCREAD   BAL   14,RCSPAN
+         BNZ   RCRSPAN
+         L     1,=A(INCURR)
+         L     1,0(1)
+         LA    2,1
+         BAL   14,RCSELECT
+         LTR   15,15
+         BNZ   RCRGEOM
+         CLI   244(3),X'00'
+         BNE   RCRPEND
+         CLI   247(3),X'01'
+         BE    RCREOF
+* RDCH fills the existing raw buffer. Its trimming is metadata only.
+* Discard replay first, and consume the fetched record and boundary.
+         XC    245(2,3),245(3)
+         ST    3,RCBUF
+         LA    6,RCRPOST
+         L     15,=A(IORDCH)
+         BR    15
+RCRPOST  L     3,RCBUF
+         XC    245(2,3),245(3)
+         CLI   247(3),X'01'
+         BE    RCREOF
+         MVC   236(4,3),240(3)
+         MVI   244(3),X'00'
+         L     1,RCVEC
+         MVC   0(80,1),0(3)
+         LA    7,80
+         B     RCRSET
+RCREOF   L     7,=F'-1'
+RCRSET   ST    7,RCSAVE+28
+         B     RCRET
+RCWRITE  CH    8,=H'80'
+         BE    RCWSPAN
+         CH    8,=H'-80'
+         BNE   RCWLEN
+RCWSPAN  BAL   14,RCSPAN
+         BNZ   RCWBOUND
+         L     1,=A(IOCURH)
+         L     1,0(1)
+         LA    2,2
+         BAL   14,RCSELECT
+         LTR   15,15
+         BNZ   RCWGEOM
+         ICM   0,15,236(3)
+         BNZ   RCWPEND
+* The move-mode PUT consumes the selected DCB's 80-byte record.
+* DQPUT accepts a full buffer, so stage the raw bytes in that buffer.
+         L     1,RCVEC
+         MVC   0(80,3),0(1)
+         ST    3,RCBUF
+         LR    1,2
+         LR    2,3
+         LR    9,10
+         L     15,=A(DQPUT)
+         BALR  14,15
+         LR    10,9
+         LTR   15,15
+         BNZ   RCWPUT
+         L     3,RCBUF
+         MVI   0(3),C' '
+         MVC   1(131,3),0(3)
+         B     RCRET
+*
+* Validate an 80-byte span in the root stack's usable storage. BCPL
+* must supply a vector of at least 20 words at that address.
+RCSPAN   C     7,216(12)
+         BL    RCSBAD
+         L     0,220(12)
+         SH    0,=H'84'
+         CR    7,0
+         BH    RCSBAD
+         LR    1,7
+         SLL   1,2
+         ST    1,RCVEC
+         SR    0,0
+         BR    14
+RCSBAD   LA    0,1
+         LTR   0,0
+         BR    14
+*
+* R1=selected handle, R2=direction. On success R2=descriptor,
+* R3=region, R15=0. Verify ordinary PS and the opened FB80 DCB.
+RCSELECT ST    14,RCSELRET
+         LR    9,10
+         L     15,=A(HLOOK)
+         BALR  14,15
+         LR    10,9
+         LTR   15,15
+         BZ    RCSELERR
+         C     2,4(15)
+         BNE   RCSELERR
+         CLI   27(15),X'01'
+         BNE   RCSELERR
+         CLI   28(15),X'00'
+         BNE   RCSELERR
+         LR    2,15
+         LA    1,8(2)
+         L     15,=A(DDVERIFY)
+         BALR  14,15
+         LR    10,9
+         LTR   15,15
+         BNZ   RCSELERR
+         L     1,=A(DVJFCB)
+         CLI   98(1),X'40'
+         BNE   RCSELERR
+         L     1,20(2)
+         CLI   36(1),X'90'
+         BNE   RCSELERR
+         LH    0,82(1)
+         CH    0,=H'80'
+         BNE   RCSELERR
+         L     3,16(2)
+         SR    15,15
+         B     RCSELDN
+RCSELERR LA    15,8
+RCSELDN  L     14,RCSELRET
+         BR    14
+*
+RCWLEN   WTO   'CBR4 WRITEREC INVALID FB80 LENGTH'
+         B     RCRET
+RCWPEND  WTO   'CBR4 WRITEREC PENDING TEXT RECORD'
+         B     RCRET
+RCWGEOM  WTO   'CBR4 WRITEREC UNUSABLE FB80 SELECTION'
+         B     RCRET
+RCRPEND  WTO   'CBR4 READREC PARTIAL TEXT RECORD'
+         B     RCFATAL
+RCRGEOM  WTO   'CBR4 READREC UNUSABLE FB80 SELECTION'
+         B     RCFATAL
+RCRSPAN  WTO   'CBR4 READREC VECTOR OUTSIDE ROOT STACK'
+         B     RCFATAL
+RCWBOUND WTO   'CBR4 WRITEREC VECTOR OUTSIDE ROOT STACK'
+         B     RCFATAL
+RCWPUT   WTO   'CBR4 WRITEREC PUT FAILED'
+RCFATAL  LM    0,15,RCSAVE
+         L     10,RCBASE
+         L     4,0(5)
+         LA    7,12
+         L     15,120(12)
+         BR    15
+RCRET    LM    0,15,RCSAVE
+         L     10,RCBASE
+         L     4,0(5)
+         BCR   15,6
+         DS    0F
+RCBASE   DS    F
+RCVEC    DS    F
+RCBUF    DS    F
+RCSELRET DS    F
+RCSAVE   DS    16F
+         LTORG
+         DROP  10
