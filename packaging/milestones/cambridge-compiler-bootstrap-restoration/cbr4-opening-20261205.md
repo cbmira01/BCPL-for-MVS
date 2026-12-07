@@ -314,3 +314,18 @@ Native V/VB, segmentation and additional vector storage classes need
 separate scope and evidence. Interpreted CBR.3 acceptance covers its
 own V/VB and segmentation. CBR.5 owns direct binary SYSGO verification
 and CBR.8 owns actual compiler first-phase F verification.
+
+At `819bf6d8`, the owner reported jobs 2457–2470 from
+`workarea/cbr4-integration-m6o831pw`. All submitted jobs passed.
+
+| Jobs | Integrated evidence |
+| --- | --- |
+| 2457–2463 | Both library export sets and private links passed. The programs verified PARMS, root stack, APTOVEC, DATE and WRAPOUTPUT. The compiler-like application retained and called its FORMTREE and ABORT before reassignment to STANDARDABORT. The unterminated EXEC PARM returned RC=88 before START. |
+| 2464–2467 | The combined runtime passed exact FB80 readback and the SKIPREC and UNRDCH checks across fixed, dynamic, member and parameter input. |
+| 2468–2470 | The coroutine worker and root limits switched and restored. The worker overflow case reached the expected diagnostic before entering the APTOVEC callback. |
+
+The BCEX/BCRG script failed to launch because it is a regular Python
+source file without execute permission. No registrar job was submitted.
+The runner now invokes it through Python. Use
+`tools/checks/run-cbr4-integration --registrar-only` for the outstanding
+read-only registrar run. The passing integrated jobs remain valid.

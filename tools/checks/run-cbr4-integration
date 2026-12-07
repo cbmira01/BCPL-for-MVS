@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import runpy
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -209,16 +210,29 @@ def check_coroutine(folder, generated, number, sources, library, env, success):
     return submit(folder, number, deck, IO_STEPS + NEW_STEPS + END_STEPS, env, verify)
 
 
+def registrar(*, check=False):
+    mode = "--check" if check else "--installed-only"
+    return subprocess.run([sys.executable, CHECKS / "run-dr5-registrar-fix.py", mode],
+                          cwd=ROOT).returncode == 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="check source cards without MVS")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="check source cards without MVS")
+    mode.add_argument("--registrar-only", action="store_true",
+                      help="run only the read-only BCEX/BCRG check")
     args = parser.parse_args()
+    if args.registrar_only:
+        return 0 if registrar() else 1
     sources = core()
     applications = {name: application((FIXTURES / f"{name.lower()}.bcpl").read_text("ascii"))
                     for name in ("BLIB", "COMPBLIB")}
     require(all(row.isascii() and len(row) <= 80 for code in applications.values()
                 for row in code.splitlines()), "invalid combined BCPL source card")
     if args.check:
+        if not registrar(check=True):
+            return 1
         print("CBR.4 integrated runtime cards PASS (host only)")
         return 0
 
@@ -296,9 +310,7 @@ def main():
             results[label] = False
             print(f"SKIP {label}: ordinary BLIB artifact unavailable", flush=True)
 
-    run_case("BCEX/BCRG", lambda: subprocess.run(
-        [CHECKS / "run-dr5-registrar-fix.py", "--installed-only"], cwd=ROOT, env=env
-    ).returncode == 0)
+    run_case("BCEX/BCRG", registrar)
 
     for label, passed in results.items():
         print(f"{'PASS' if passed else 'FAIL'} {label}")
