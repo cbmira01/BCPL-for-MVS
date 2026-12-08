@@ -347,3 +347,27 @@ physical source-record continuation and parser recursion separately
 from generated section length. It also prints syntax, translation and
 generator diagnostics so an early error can be distinguished from
 CG370 diagnostic 317. Results are pending.
+
+## Job 2485 and isolated size checks
+
+The job 2484 replay passed the independent eight-byte name,
+repeated NEEDS and second ESD checks. The replay also identified
+the original multiline-string syntax error in its size inputs.
+IFOX's IFO196 and RC8 for the repeated EXTRN are now established
+as the expected textual result.
+
+In job 2485, the revised single-record input compiled the SMALL
+section to 2,890 words at RC0. The larger input abended S322 before
+reporting a section length or diagnostic 317. JES bypassed the
+remaining IFOX and FB80 inspection steps. The report is in
+`workarea/cbr5-limits-20yl802w` on Morkies.
+
+The runner now submits the dependency and below-limit checks before
+an independent above-limit job, and saves both reports separately.
+Both size cases use the same listing options and inputs near the
+historical ceiling, chosen from the measured size of the 140-literal
+input. The above-limit job has a one-minute step limit and prints
+SYN and TRN phase measurements along with CG370 diagnostics.
+Acceptance still requires IFOX to assemble the below-limit output
+and CG370 to report diagnostic 317 and RC8 after measuring the
+above-limit section.

@@ -58,7 +58,7 @@ def app_compiler_steps(interpreter, intin, config, *, private=False):
     return compiler_steps(interpreter, intin, config, cases, job=JOB)
 
 
-def compiler_steps(interpreter, intin, config, cases, *, job):
+def compiler_steps(interpreter, intin, config, cases, *, job, time_limit="(,30)"):
     template = COMPILER.build_deck(config, FIXTURES / "named.bcpl", job, False)
     asm = ASM.make_deck(ASM.check_source(interpreter), interpreter.stem,
                         "ICINT20", job, "medium", None)
@@ -68,7 +68,7 @@ def compiler_steps(interpreter, intin, config, cases, *, job):
     steps = []
     for name, parm, program, output in cases:
         steps.append(
-            f"//{name:<8} EXEC PGM=*.LKED.SYSLMOD,REGION=384K,TIME=(,30),\n"
+            f"//{name:<8} EXEC PGM=*.LKED.SYSLMOD,REGION=384K,TIME={time_limit},\n"
             f"//             PARM='{parm}',COND=((0,NE,ASM),(0,NE,LKED))\n"
             "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
             "//SYSUDUMP DD SYSOUT=*\n"

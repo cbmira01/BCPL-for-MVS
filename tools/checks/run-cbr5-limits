@@ -16,12 +16,14 @@ CBR3 = OBJECT["CBR3"]
 COMPILER = OBJECT["COMPILER"]
 require = OBJECT["require"]
 JOB = "CBR5LIM"
+OVER_JOB = "CBR5OVER"
 SECTION = "CBR5EDGE"
 NEEDS = ("CBR5RPT1", "CBR5RPT2", "CBR5RPT3", "CBR5RPT1")
-STEPS = ("ASM", "LKED", "DEPS", "DEPTEXT", "UNIQ", "SMALL", "LARGE",
+STEPS = ("ASM", "LKED", "DEPS", "DEPTEXT", "UNIQ", "SMALL",
          "ASDEPS", "ASUNIQ", "ASSMALL", "HEXASM", "HEXLINK", "HEXM")
+OVER_STEPS = ("ASM", "LKED", "LARGE")
 MAX_SECTION_WORDS = 4095
-SMALL_COUNT, LARGE_COUNT = 140, 256
+SMALL_COUNT, LARGE_COUNT = 195, 204
 LITERAL_LENGTH = 60
 LITERAL_WORDS = (LITERAL_LENGTH + 4) // 4
 
@@ -46,17 +48,19 @@ def size_source(section, count):
     return "\n".join(rows) + "\n"
 
 
+def size_output():
+    return ("//CODE     DD DSN=&&SMALCODE,UNIT=SYSDA,DISP=(NEW,PASS),\n"
+            "//             SPACE=(TRK,(30,10)),\n"
+            "//             DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=800)\n")
+
+
 def build_deck(interpreter, intin, config):
     cases = (
         ("DEPS", "/L/", dependency_source(), CBR3["dd"]("SYSGO", "DEPS", new=True)),
         ("DEPTEXT", "/LN/", dependency_source(), CBR3["dd"]("CODE", "DEPCODE", new=True)),
         ("UNIQ", "/LN/", dependency_source(repeated=False),
          CBR3["dd"]("CODE", "UNIQCODE", new=True)),
-        ("SMALL", "/LN/", size_source("CBR5SMAL", SMALL_COUNT),
-         "//CODE     DD DSN=&&SMALCODE,UNIT=SYSDA,DISP=(NEW,PASS),\n"
-         "//             SPACE=(TRK,(30,10)),\n"
-         "//             DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=800)\n"),
-        ("LARGE", "/N/", size_source("CBR5OVER", LARGE_COUNT), ""),
+        ("SMALL", "/LN/", size_source("CBR5SMAL", SMALL_COUNT), size_output()),
     )
     return (OBJECT["compiler_steps"](interpreter, intin, config, cases, job=JOB)
             + OBJECT["app_assembly"](step="ASDEPS", compile_step="DEPTEXT",
@@ -66,6 +70,12 @@ def build_deck(interpreter, intin, config):
             + OBJECT["app_assembly"](step="ASSMALL", compile_step="SMALL",
                                      source_ds="SMALCODE", object_ds="SMALOBJ", listing="light")
             + OBJECT["render_hex_steps"]((("M", "DEPS", "DEPS"),)) + "//\n")
+
+
+def build_oversize_deck(interpreter, intin, config):
+    cases = (("LARGE", "/LN/", size_source("CBR5OVER", LARGE_COUNT), size_output()),)
+    return (OBJECT["compiler_steps"](interpreter, intin, config, cases,
+                                    job=OVER_JOB, time_limit="(1,0)") + "//\n")
 
 
 def verify_dependencies(job, report, receipt, out, steps):
@@ -95,30 +105,73 @@ def inspect(job, report, receipt, out, *, dependencies_only=False):
         return
     require(set(steps) == set(STEPS) and "JOB RESULT: SUCCESS" in receipt,
             f"unexpected executed steps {steps}")
-    require(all(steps[step] == "0000" for step in STEPS if step not in ("ASDEPS", "LARGE")),
+    require(all(steps[step] == "0000" for step in STEPS if step != "ASDEPS"),
             f"unexpected positive step RCs {steps}")
     print(f"PASS JOB {job} IFOX accepted the distinct EXTRN control")
-    lengths = [int(length) for length in re.findall(r"(?m)^ *Length = (\d+) words\s*$", report)]
-    require(len(lengths) == 5, f"unexpected section lengths {lengths}")
-    small, large = lengths[-2:]
-    require(SMALL_COUNT * LITERAL_WORDS <= small <= MAX_SECTION_WORDS < large,
-            f"unexpected section sizes below and above the limit {(small, large)}")
-    require(steps["LARGE"] == "0008"
-            and re.search(r"(?m)^ *CG error 317 at address \d+: *Code exceeds 4K words", report),
-            f"missing expected CG370 size diagnostic with LARGE RC={steps['LARGE']}")
-    print(f"PASS JOB {job} section limit: IFOX accepted {small} words; "
-          f"CG370 rejected {large} words with error 317")
+    lengths = section_lengths(report)
+    require(len(lengths) == 4, f"unexpected section lengths {lengths}")
+    small = lengths[-1]
+    require(SMALL_COUNT * LITERAL_WORDS <= small <= MAX_SECTION_WORDS,
+            f"unexpected below-limit section size {small}")
+    print(f"PASS JOB {job} below the section limit: IFOX accepted {small} words")
+
+
+def section_lengths(report):
+    return [int(length) for length in re.findall(r"(?m)^ *Length = (\d+) words\s*$", report)]
+
+
+def inspect_oversize(job, report, receipt, out):
+    steps = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M))
+    require("JOB RESULT: SUCCESS" in receipt
+            and steps == {"ASM": "0000", "LKED": "0000", "LARGE": "0008"},
+            f"unexpected above-limit step results {steps}")
+    lengths = section_lengths(report)
+    require(len(lengths) == 1 and lengths[0] > MAX_SECTION_WORDS,
+            f"unexpected above-limit section size {lengths}")
+    require(re.search(r"(?m)^ *CG error 317 at address \d+: *Code exceeds 4K words", report),
+            "missing expected CG370 size diagnostic with LARGE RC8")
+    print(f"PASS JOB {job} CG370 rejected {lengths[0]} words with error 317")
 
 
 def print_diagnostics(report):
     patterns = re.compile(
-        r"^\s*(?:Section |Length = |(?:CG|Compiler) error |"
+        r"^\s*(?:Section |Tree size |OCODE size = |Length = |(?:CG|Compiler) error |"
         r"(?:Syntax error|Error) near line |COMPILATION ABORTED|"
         r"INSUFFICIENT REGION SIZE|(?:\d+ +)?IFO196 +)"
     )
     for line in report.splitlines():
         if patterns.match(line):
             print(line.strip())
+
+
+def run_job(out, job_name, deck, expected, verify, *, prepare_only):
+    job = None
+    try:
+        steps = tuple(re.findall(r"^//(\w+) +EXEC ", deck, re.M))
+        require(steps == expected, f"unexpected JCL steps {steps}")
+        require(all(len(line) <= (71 if line.startswith("//") else 80)
+                    for line in deck.splitlines()), "overlong JCL record")
+        jcl = out / f"{job_name}.jcl"
+        jcl.write_text(deck, "ascii")
+        if prepare_only:
+            print(f"Prepared {jcl}")
+            return True
+        job = CBR3["submit"](jcl, job_name)
+        report = CBR3["ic"]["wait_for_job_report"](job, 180, 0.25)
+        (out / "jes.report").write_text(report)
+        summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "8", str(job)],
+                                 capture_output=True, text=True)
+        receipt = summary.stdout + summary.stderr
+        (out / "jes.summary").write_text(receipt)
+        STATIC["print_receipt"](report, receipt)
+        print_diagnostics(report)
+        verify(job, report, receipt, out)
+        print(f"PASS {job_name} JOB {job}", flush=True)
+        return True
+    except (OSError, RuntimeError, ValueError) as error:
+        label = f" JOB {job}" if job is not None else ""
+        print(f"FAIL {job_name}{label}: {error}", flush=True)
+        return False
 
 
 def main():
@@ -150,28 +203,16 @@ def main():
         CBR3["audit"](args.compiler_intin, intin, out / "audit.log", candidate=True)
         interpreter = out / "icint20.asm"
         CBR3["prepare_interpreter"](interpreter)
-        deck = build_deck(interpreter, intin, COMPILER.core.load_config())
-        steps = tuple(re.findall(r"^//(\w+) +EXEC ", deck, re.M))
-        require(steps == STEPS, f"unexpected JCL steps {steps}")
-        require(all(len(line) <= (71 if line.startswith("//") else 80)
-                    for line in deck.splitlines()), "overlong JCL record")
-        jcl = out / f"{JOB}.jcl"
-        jcl.write_text(deck, "ascii")
-        if args.prepare_only:
-            print(f"Prepared {jcl}")
-            return 0
-        job = CBR3["submit"](jcl, JOB)
-        report = CBR3["ic"]["wait_for_job_report"](job, 180, 0.25)
-        (out / "jes.report").write_text(report)
-        summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "8", str(job)],
-                                 capture_output=True, text=True)
-        receipt = summary.stdout + summary.stderr
-        (out / "jes.summary").write_text(receipt)
-        STATIC["print_receipt"](report, receipt)
-        print_diagnostics(report)
-        inspect(job, report, receipt, out)
-        print(f"PASS {JOB} JOB {job}", flush=True)
-        return 0
+        config = COMPILER.core.load_config()
+        positive = out / "dependencies-and-below"
+        oversize = out / "above-limit"
+        positive.mkdir()
+        oversize.mkdir()
+        passed = run_job(positive, JOB, build_deck(interpreter, intin, config),
+                         STEPS, inspect, prepare_only=args.prepare_only)
+        above_passed = run_job(oversize, OVER_JOB, build_oversize_deck(interpreter, intin, config),
+                               OVER_STEPS, inspect_oversize, prepare_only=args.prepare_only)
+        return 0 if passed and above_passed else 1
     except (OSError, RuntimeError, ValueError) as error:
         label = f" JOB {job}" if job is not None else ""
         print(f"FAIL {JOB}{label}: {error}", flush=True)
