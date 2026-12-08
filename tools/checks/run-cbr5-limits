@@ -174,31 +174,52 @@ def run_job(out, job_name, deck, expected, verify, *, prepare_only):
         return False
 
 
+def replay_job(out, job_name, verify):
+    print(f"Reports: {out}", flush=True)
+    job = None
+    try:
+        report = (out / "jes.report").read_text()
+        receipt = (out / "jes.summary").read_text()
+        match = re.search(rf"(?m)^JOB +(\d+) +{job_name}\s*$", receipt)
+        require(match, f"saved report does not identify a {job_name} job")
+        job = int(match[1])
+        STATIC["print_receipt"](report, receipt)
+        print_diagnostics(report)
+        verify(job, report, receipt, None)
+        print(f"PASS {job_name} JOB {job} replay", flush=True)
+        return True
+    except (OSError, RuntimeError, ValueError) as error:
+        label = f" JOB {job}" if job is not None else ""
+        print(f"FAIL {job_name}{label}: {error}", flush=True)
+        return False
+
+
 def main():
     os.chdir(ROOT)
     parser = argparse.ArgumentParser(description=__doc__)
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument("--compiler-intin", type=Path)
+    inputs.add_argument("--replay", type=Path,
+                        help="verify both saved reports from a completed limits batch")
     inputs.add_argument("--replay-dependencies", type=Path,
                         help="check the name and dependency cases from a saved report")
     parser.add_argument("--prepare-only", action="store_true")
     args = parser.parse_args()
-    if args.prepare_only and args.replay_dependencies:
+    if args.prepare_only and not args.compiler_intin:
         parser.error("--prepare-only requires --compiler-intin")
-    out = args.replay_dependencies or Path(tempfile.mkdtemp(prefix="cbr5-limits-", dir="workarea"))
-    print(f"Reports: {out}", flush=True)
-    job = None
-    try:
-        if args.replay_dependencies:
-            report = (out / "jes.report").read_text()
-            receipt = (out / "jes.summary").read_text()
-            match = re.search(rf"(?m)^JOB +(\d+) +{JOB}\s*$", receipt)
-            require(match, f"saved report does not identify a {JOB} job")
-            job = int(match[1])
-            print_diagnostics(report)
-            inspect(job, report, receipt, None, dependencies_only=True)
-            return 0
+    if args.replay_dependencies:
+        def verify_dependencies_only(job, report, receipt, out):
+            inspect(job, report, receipt, out, dependencies_only=True)
 
+        return 0 if replay_job(args.replay_dependencies, JOB, verify_dependencies_only) else 1
+    if args.replay:
+        below = replay_job(args.replay / "dependencies-and-below", JOB, inspect)
+        above = replay_job(args.replay / "above-limit", OVER_JOB, inspect_oversize)
+        return 0 if below and above else 1
+
+    out = Path(tempfile.mkdtemp(prefix="cbr5-limits-", dir="workarea"))
+    print(f"Reports: {out}", flush=True)
+    try:
         intin = args.compiler_intin.read_text("ascii")
         CBR3["audit"](args.compiler_intin, intin, out / "audit.log", candidate=True)
         interpreter = out / "icint20.asm"
@@ -214,8 +235,7 @@ def main():
                                OVER_STEPS, inspect_oversize, prepare_only=args.prepare_only)
         return 0 if passed and above_passed else 1
     except (OSError, RuntimeError, ValueError) as error:
-        label = f" JOB {job}" if job is not None else ""
-        print(f"FAIL {JOB}{label}: {error}", flush=True)
+        print(f"FAIL {JOB}: {error}", flush=True)
         return 1
 
 

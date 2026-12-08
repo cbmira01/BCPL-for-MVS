@@ -86,7 +86,7 @@ Relocate callable DEBUGINT from G!150 to the owner-approved permanent G!310 regi
 
 ### CBR.5 — CG370 Sections, Dependencies and Object Generation
 
-The owner opened CBR.5. See the [opening and first MVS test proposal](cbr5-opening.md).
+The owner opened CBR.5. The [MVS acceptance review](cbr5-opening.md#cbr5-acceptance-review) records the completed job-private checks. Formal closure awaits owner acceptance.
 
 Apply the [owner-approved CG370 architecture](cbr0-cg370-architecture-20261128.md): preserve and exercise historical SECTION and NEEDS processing, audit ASCII-host/EBCDIC-target boundaries, and document static-build adaptations. Verify textual CODE via IFOX and direct binary SYSGO via IEWL, preserving generator L and N semantics. Inspect ESD, TXT, RLD and END records independently and verify binary transport. Test multiple sections, named control sections, external symbols, relocations, static linkage and unresolved-dependency diagnostics. Treat historical dependencies such as `$LOAD$` explicitly: defer dynamic load-and-go and overlays without silently stubbing reachable requirements. External source splitting remains acceptable for MR10 bootstrap generation.
 

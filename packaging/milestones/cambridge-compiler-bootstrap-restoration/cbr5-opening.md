@@ -371,3 +371,34 @@ SYN and TRN phase measurements along with CG370 diagnostics.
 Acceptance still requires IFOX to assemble the below-limit output
 and CG370 to report diagnostic 317 and RC8 after measuring the
 above-limit section.
+
+## CBR.5 acceptance review
+
+Morkies verified the final limits batch at `83c4cdb6`. Job 2486
+confirmed eight-byte section and dependency names, two ESD cards,
+and IFOX's RC8 with IFO196 for repeated EXTRN. The distinct EXTRN
+control assembled at RC0. CG370 produced 4,018 words for SMALL and
+IFOX assembled the listing at RC0. Job 2487 measured 4,202 words for
+LARGE and stopped with CG370 diagnostic 317 and RC8. Both results
+bracket the historical 4,095-word check. The reports are in
+`workarea/cbr5-limits-bfg7s2df/dependencies-and-below` and
+`workarea/cbr5-limits-bfg7s2df/above-limit`.
+
+| Scope | MVS evidence |
+| --- | --- |
+| Compiler provenance | Job 2478 rebuilt CGA, CGB and CGD with preserved global exports. The job-private INTIN for the acceptance runs had SHA-256 `3a697b0ca0249148a9aae21ebc79b88d7775616d57648c4a5253cb0f07fb6c21`. |
+| Named and private objects | Job 2479 passed both named paths, and job 2481 passed both private paths. Independent checks decoded ESD, TXT, RLD and END and verified EBCDIC headers, dates and literal bytes. Both linked programs printed `A0` in each job. Private execution used temporary link copies with explicit PC entries. |
+| Output switches and section boundaries | Job 2481 verified the L/N listing control, two sections in one source stream, their declarations and separate record groups, and NAME emission for named sections with suppression for private code. |
+| Static linking and unresolved references | Job 2482 verified the two V relocations in the IFOX bridge, the IEWL entry offsets and outputs `A0` and `B1`. Under NCAL, both a declaration-only ER and an actual missing relocation target produced IEW0461 and RC4 in their respective link-only cases. |
+| NAME member behavior | Job 2483 verified that IEWL used the compiler's NAME cards and that JES ran the two resulting temporary load members by name. |
+| Historical limits | Jobs 2484 and 2486 established name clipping, duplicate declaration emission, ESD continuation and IFOX duplicate rejection. Jobs 2486–2487 verified the below-limit and above-limit cases. |
+
+The evidence meets the CBR.5 criteria at the job-private scope.
+The textual and direct object paths produce equivalent results
+for the tested applications. Further native compiler construction,
+source reconciliation, the static `$LOAD$` dependency audit and
+actual compiler first-phase F belong to CBR.8. Assess the historical
+first-phase A option alongside that representation reconciliation.
+Dynamic loading, overlays, and load-and-go remain outside this
+milestone. Promotion of the job-private candidate remains a separate
+decision. CBR.5 awaits owner acceptance and formal closure.
