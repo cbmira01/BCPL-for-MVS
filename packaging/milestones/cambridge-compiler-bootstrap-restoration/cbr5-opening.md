@@ -304,3 +304,28 @@ by name and obtain `A0` and `B1`. The job independently checks the
 two original FB80 streams. See the IBM
 [Linkage Editor User's Guide](https://bitsavers.org/pdf/ibm/370/MVS/GC26-4061-1_MVS_370_Linkage_Editor_Users_Guide_Dec85.pdf#page=129)
 for NAME-delimited input. MVS results are pending.
+
+## Jobs 2482–2483 verification and historical limits
+
+The saved job 2482 replay passed. The IEWL maps selected bridge
+offsets 0 and 6, and the applications printed `A0` and `B1`.
+IEW0461 and RC4 occurred both for the declaration-only CBR5GAP and
+for the actual missing CBR5TWO relocation target. Independent RLD
+inspection distinguishes those cases.
+
+Job 2483 passed at RC0 throughout. IEWL used the compiler's
+`NAME CBR5APP(R)` and `NAME CBR5TWO(R)` records. JES found both
+members in the temporary load PDS and ran them by name. The
+reports and FB80 captures are in `workarea/cbr5-static-m45eqgd9`
+on Morkies.
+
+The last planned evidence batch addresses the limits called out by
+CBR.0. [run-cbr5-limits](../../../tools/checks/run-cbr5-limits) exercises
+an overlength section and dependency name, three distinct explicit
+NEEDS declarations plus a repeat, and the transition to a second ESD
+card. It compares CG370's listing and direct object records, and
+observes IFOX's treatment of the repeated EXTRN. Two other inputs
+put generated text below and above CG370's ceiling of 4,095 words.
+The below-limit listing must assemble. The above-limit case must
+return RC8 and report CG370 diagnostic 317. The candidate INTIN
+from job 2478 is reused. Results are pending and CBR.5 remains open.

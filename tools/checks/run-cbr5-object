@@ -78,15 +78,15 @@ def compiler_steps(interpreter, intin, config, cases, *, job):
     return head + "".join(steps)
 
 
-def app_assembly():
-    template = ASM.make_deck("         END\n", "ASAPP", SECTION, JOB, "heavy", None)
+def app_assembly(*, step="ASAPP", compile_step="TEXT", source_ds="CODE", object_ds="TEXTOBJ"):
+    template = ASM.make_deck("         END\n", step, SECTION, JOB, "heavy", None)
     cards = template[template.index("//ASM "):template.index("//SYSIN    DD  *")]
     cards = cards[:cards.index("//SYSGO ")]
-    cards = cards.replace("//ASM ", "//ASAPP ", 1)
+    cards = cards.replace("//ASM ", f"//{step:<8} ", 1)
     cards = cards.replace("EXEC PGM=IFOX00,\n",
-                          "EXEC PGM=IFOX00,COND=(0,NE,TEXT),\n", 1)
-    return (cards + CBR3["dd"]("SYSGO", "TEXTOBJ", new=True)
-            + CBR3["dd"]("SYSIN", "CODE", last=True))
+                          f"EXEC PGM=IFOX00,COND=(0,NE,{compile_step}),\n", 1)
+    return (cards + CBR3["dd"]("SYSGO", object_ds, new=True)
+            + CBR3["dd"]("SYSIN", source_ds, last=True))
 
 
 def hex_steps(*, private=False):
@@ -247,9 +247,9 @@ def check_object(cards, *, direct, jes_date, section_name=SECTION, needs=(), lit
     externals = [i for i, (name, kind, _, _) in esd.items()
                  if name == "BCPLMAIN" and kind == 2]
     require(len(sections) == len(externals) == 1, f"unexpected ESD symbols {esd}")
-    declared = {name: i for i, (name, kind, _, _) in esd.items()
+    declared = {i: name for i, (name, kind, _, _) in esd.items()
                 if kind == 2 and name != "BCPLMAIN"}
-    require(len(esd) == len(needs) + 2 and set(declared) == set(needs),
+    require(len(esd) == len(needs) + 2 and sorted(declared.values()) == sorted(needs),
             f"unexpected NEEDS declarations {declared}; expected {needs}")
     section, size = sections[0]
     if not section_name:
@@ -281,7 +281,7 @@ def check_object(cards, *, direct, jes_date, section_name=SECTION, needs=(), lit
                              (section, module_end - 4, "START")):
         require(any((r, p, a) == (ref, section, addr) and (f & 0xCE) == 0x0C
                     for r, p, f, a in relocations), f"missing four-byte {title} relocation")
-    require(not any(r in declared.values() for r, _, _, _ in relocations),
+    require(not any(r in declared for r, _, _, _ in relocations),
             "declaration-only NEEDS has a relocation")
     if direct:
         blank = bytes([0x40])
