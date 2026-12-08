@@ -18,24 +18,30 @@ require = OBJECT["require"]
 JOB = "CBR5LIM"
 SECTION = "CBR5EDGE"
 NEEDS = ("CBR5RPT1", "CBR5RPT2", "CBR5RPT3", "CBR5RPT1")
-STEPS = ("ASM", "LKED", "DEPS", "DEPTEXT", "SMALL", "LARGE", "ASDEPS", "ASSMALL",
-         "HEXASM", "HEXLINK", "HEXM")
+STEPS = ("ASM", "LKED", "DEPS", "DEPTEXT", "UNIQ", "SMALL", "LARGE",
+         "ASDEPS", "ASUNIQ", "ASSMALL", "HEXASM", "HEXLINK", "HEXM")
 MAX_SECTION_WORDS = 4095
+SMALL_COUNT, LARGE_COUNT = 140, 256
+LITERAL_LENGTH = 60
+LITERAL_WORDS = (LITERAL_LENGTH + 4) // 4
 
 
-def dependency_source():
+def dependency_source(*, repeated=True):
     _, body = (OBJECT["FIXTURES"] / "named.bcpl").read_text("ascii").split("\n", 1)
-    names = (*NEEDS[:3], NEEDS[3] + "SUFFIX")
+    names = (*NEEDS[:3], NEEDS[3] + "SUFFIX") if repeated else NEEDS[:3]
     return f'SECTION "{SECTION}SUFFIX"\n' + "".join(f'NEEDS "{name}"\n' for name in names) + body
 
 
 def size_source(section, count):
     rows = [f'SECTION "{section}"', 'GET "LIBHDR"', "LET START() BE", "$("]
-    for index in range(count):
-        # Four continued 60-character pieces make one 240-byte literal.
-        value = f"{index:03d}" + "X" * 237
-        parts = [value[offset:offset + 60] for offset in range(0, len(value), 60)]
-        rows.append('   WRITES("' + "*\n          *".join(parts) + '")')
+    # SYN reads a command sequence recursively. Keep each block small
+    # so the probe measures generated words rather than parser stack depth.
+    for first in range(0, count, 10):
+        rows.append("   $(")
+        for index in range(first, min(first + 10, count)):
+            value = f"{index:03d}".ljust(LITERAL_LENGTH, "X")
+            rows.append(f'   WRITES("{value}");')
+        rows.append("   $);")
     rows.extend(("   FINISH", "$)"))
     return "\n".join(rows) + "\n"
 
@@ -44,23 +50,28 @@ def build_deck(interpreter, intin, config):
     cases = (
         ("DEPS", "/L/", dependency_source(), CBR3["dd"]("SYSGO", "DEPS", new=True)),
         ("DEPTEXT", "/LN/", dependency_source(), CBR3["dd"]("CODE", "DEPCODE", new=True)),
-        ("SMALL", "/LN/", size_source("CBR5SMAL", 58), CBR3["dd"]("CODE", "SMALCODE", new=True)),
-        ("LARGE", "/N/", size_source("CBR5OVER", 70), ""),
+        ("UNIQ", "/LN/", dependency_source(repeated=False),
+         CBR3["dd"]("CODE", "UNIQCODE", new=True)),
+        ("SMALL", "/LN/", size_source("CBR5SMAL", SMALL_COUNT),
+         "//CODE     DD DSN=&&SMALCODE,UNIT=SYSDA,DISP=(NEW,PASS),\n"
+         "//             SPACE=(TRK,(30,10)),\n"
+         "//             DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=800)\n"),
+        ("LARGE", "/N/", size_source("CBR5OVER", LARGE_COUNT), ""),
     )
     return (OBJECT["compiler_steps"](interpreter, intin, config, cases, job=JOB)
             + OBJECT["app_assembly"](step="ASDEPS", compile_step="DEPTEXT",
                                      source_ds="DEPCODE", object_ds="DEPOBJ")
+            + OBJECT["app_assembly"](step="ASUNIQ", compile_step="UNIQ",
+                                     source_ds="UNIQCODE", object_ds="UNIQOBJ")
             + OBJECT["app_assembly"](step="ASSMALL", compile_step="SMALL",
-                                     source_ds="SMALCODE", object_ds="SMALOBJ")
+                                     source_ds="SMALCODE", object_ds="SMALOBJ", listing="light")
             + OBJECT["render_hex_steps"]((("M", "DEPS", "DEPS"),)) + "//\n")
 
 
-def inspect(job, report, receipt, out):
-    steps = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M))
-    require(set(steps) == set(STEPS) and "JOB RESULT: SUCCESS" in receipt,
-            f"unexpected executed steps {steps}")
-    require(all(steps[step] == "0000" for step in STEPS if step not in ("ASDEPS", "LARGE")),
-            f"unexpected positive step RCs {steps}")
+def verify_dependencies(job, report, receipt, out, steps):
+    require(all(steps.get(step) == "0000" for step in
+                ("ASM", "LKED", "DEPS", "DEPTEXT", "HEXASM", "HEXLINK", "HEXM")),
+            f"dependency compile or inspection failed: {steps}")
     cards = STATIC["capture"](report, "M", out)
     details = OBJECT["check_object"](cards, direct=True, jes_date=STATIC["receipt_date"](receipt),
                                      section_name=SECTION, needs=NEEDS)
@@ -71,33 +82,70 @@ def inspect(job, report, receipt, out):
     require(tuple(declarations) == NEEDS, f"unexpected textual NEEDS {declarations}")
     print(f"PASS JOB {job} eight-byte names, repeated NEEDS and multiple ESD cards: {details}")
 
-    from_ifox = re.findall(r"(?m)^.*\bEXTRN +(CBR5RPT[123]) *$", report)
-    require(len(from_ifox) >= 2 * len(NEEDS), "missing IFOX listing of repeated dependencies")
-    require(steps["ASDEPS"] in ("0000", "0004", "0008"),
-            f"unexpected IFOX repeated-EXTRN RC {steps['ASDEPS']}")
-    print(f"PASS JOB {job} IFOX repeated EXTRN observation RC={steps['ASDEPS']}")
+    duplicate = re.search(r"(?m)^.*\bIFO196 +CBR5RPT1 HAS BEEN PREVIOUSLY DEFINED\b", report)
+    require(steps.get("ASDEPS") == "0008" and duplicate,
+            f"expected IFOX duplicate EXTRN diagnostic and RC8, found RC={steps.get('ASDEPS')}")
+    print(f"PASS JOB {job} expected IFOX rejection: {duplicate[0].strip()}")
 
+
+def inspect(job, report, receipt, out, *, dependencies_only=False):
+    steps = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M))
+    verify_dependencies(job, report, receipt, out, steps)
+    if dependencies_only:
+        return
+    require(set(steps) == set(STEPS) and "JOB RESULT: SUCCESS" in receipt,
+            f"unexpected executed steps {steps}")
+    require(all(steps[step] == "0000" for step in STEPS if step not in ("ASDEPS", "LARGE")),
+            f"unexpected positive step RCs {steps}")
+    print(f"PASS JOB {job} IFOX accepted the distinct EXTRN control")
     lengths = [int(length) for length in re.findall(r"(?m)^ *Length = (\d+) words\s*$", report)]
-    require(len(lengths) == 4, f"unexpected section lengths {lengths}")
-    require(58 * 60 <= lengths[2] <= MAX_SECTION_WORDS < lengths[3],
-            f"unexpected section sizes below and above the limit {lengths[2:]}")
+    require(len(lengths) == 5, f"unexpected section lengths {lengths}")
+    small, large = lengths[-2:]
+    require(SMALL_COUNT * LITERAL_WORDS <= small <= MAX_SECTION_WORDS < large,
+            f"unexpected section sizes below and above the limit {(small, large)}")
     require(steps["LARGE"] == "0008"
             and re.search(r"(?m)^ *CG error 317 at address \d+: *Code exceeds 4K words", report),
             f"missing expected CG370 size diagnostic with LARGE RC={steps['LARGE']}")
-    print(f"PASS JOB {job} section limit: IFOX accepted {lengths[2]} words; "
-          f"CG370 rejected {lengths[3]} words with error 317")
+    print(f"PASS JOB {job} section limit: IFOX accepted {small} words; "
+          f"CG370 rejected {large} words with error 317")
+
+
+def print_diagnostics(report):
+    patterns = re.compile(
+        r"^\s*(?:Section |Length = |(?:CG|Compiler) error |"
+        r"(?:Syntax error|Error) near line |COMPILATION ABORTED|"
+        r"INSUFFICIENT REGION SIZE|(?:\d+ +)?IFO196 +)"
+    )
+    for line in report.splitlines():
+        if patterns.match(line):
+            print(line.strip())
 
 
 def main():
     os.chdir(ROOT)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--compiler-intin", type=Path, required=True)
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--compiler-intin", type=Path)
+    inputs.add_argument("--replay-dependencies", type=Path,
+                        help="check the name and dependency cases from a saved report")
     parser.add_argument("--prepare-only", action="store_true")
     args = parser.parse_args()
-    out = Path(tempfile.mkdtemp(prefix="cbr5-limits-", dir="workarea"))
+    if args.prepare_only and args.replay_dependencies:
+        parser.error("--prepare-only requires --compiler-intin")
+    out = args.replay_dependencies or Path(tempfile.mkdtemp(prefix="cbr5-limits-", dir="workarea"))
     print(f"Reports: {out}", flush=True)
     job = None
     try:
+        if args.replay_dependencies:
+            report = (out / "jes.report").read_text()
+            receipt = (out / "jes.summary").read_text()
+            match = re.search(rf"(?m)^JOB +(\d+) +{JOB}\s*$", receipt)
+            require(match, f"saved report does not identify a {JOB} job")
+            job = int(match[1])
+            print_diagnostics(report)
+            inspect(job, report, receipt, None, dependencies_only=True)
+            return 0
+
         intin = args.compiler_intin.read_text("ascii")
         CBR3["audit"](args.compiler_intin, intin, out / "audit.log", candidate=True)
         interpreter = out / "icint20.asm"
@@ -120,9 +168,7 @@ def main():
         receipt = summary.stdout + summary.stderr
         (out / "jes.summary").write_text(receipt)
         STATIC["print_receipt"](report, receipt)
-        for line in report.splitlines():
-            if re.match(r"^\s*(?:Length = |CG error 317\b)", line):
-                print(line.strip())
+        print_diagnostics(report)
         inspect(job, report, receipt, out)
         print(f"PASS {JOB} JOB {job}", flush=True)
         return 0

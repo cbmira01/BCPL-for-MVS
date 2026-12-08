@@ -329,3 +329,21 @@ put generated text below and above CG370's ceiling of 4,095 words.
 The below-limit listing must assemble. The above-limit case must
 return RC8 and report CG370 diagnostic 317. The candidate INTIN
 from job 2478 is reused. Results are pending and CBR.5 remains open.
+
+## Job 2484 and revised size inputs
+
+Job 2484 compiled both dependency arms at RC0 and captured the direct
+FB80 deck. IFOX rejected the repeated CBR5RPT1 with IFO196 and RC8.
+The SMALL and LARGE compiles both returned RC8 before reporting a
+section length. ASSMALL was bypassed. These two results do not
+establish the code-size threshold. The saved report is in
+`workarea/cbr5-limits-5ilai3zm`.
+
+Replay the dependency subpanel from that report to check the
+captured ESD, listing and IFOX diagnostic independently. The new
+batch adds a distinct-only EXTRN control and uses single-record
+string literals in small blocks for the size cases. This controls
+physical source-record continuation and parser recursion separately
+from generated section length. It also prints syntax, translation and
+generator diagnostics so an early error can be distinguished from
+CG370 diagnostic 317. Results are pending.

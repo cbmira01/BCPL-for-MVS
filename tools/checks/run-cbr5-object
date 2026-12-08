@@ -78,8 +78,9 @@ def compiler_steps(interpreter, intin, config, cases, *, job):
     return head + "".join(steps)
 
 
-def app_assembly(*, step="ASAPP", compile_step="TEXT", source_ds="CODE", object_ds="TEXTOBJ"):
-    template = ASM.make_deck("         END\n", step, SECTION, JOB, "heavy", None)
+def app_assembly(*, step="ASAPP", compile_step="TEXT", source_ds="CODE",
+                 object_ds="TEXTOBJ", listing="heavy"):
+    template = ASM.make_deck("         END\n", step, SECTION, JOB, listing, None)
     cards = template[template.index("//ASM "):template.index("//SYSIN    DD  *")]
     cards = cards[:cards.index("//SYSGO ")]
     cards = cards.replace("//ASM ", f"//{step:<8} ", 1)
