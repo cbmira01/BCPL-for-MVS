@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| (none recorded) | | | | |
+| Claude Code | `claude/project-thread-6aer1e` | CBR.6 opening record, milestone and index status; then stage 1 investigation | (opening PR pending) | Owner reviews and merges the opening PR |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -40,3 +40,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 
 - 2026-12-09 — Claude Code (Claude Sonnet 5.5): created.
 - 2026-12-09 — Claude Code (Claude Sonnet 5.5): added completed work log with PRs 4 to 6 and the CBR.5 closure as first entries.
+- 2026-12-09 — Claude Code (Claude Sonnet 5.5): added in-flight row for CBR.6 opening.
