@@ -1,9 +1,9 @@
 SECTION "CBR6OPS"
 GET "LIBHDR"
 
-// CBR.6 round A2: table-driven floating-point operations. Operands are
-// raw hexadecimal words, so no floating literal is needed. The table
-// markers are replaced by tools/checks/run-cbr6-native.
+   // CBR.6 round A2: table-driven floating-point operations.
+   // Operands are raw hexadecimal words, so no floating literal is
+   // needed. Table markers are replaced by run-cbr6-native.
 
 LET START() BE
 $( LET VALS = TABLE

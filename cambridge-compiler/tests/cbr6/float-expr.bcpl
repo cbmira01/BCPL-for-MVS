@@ -1,9 +1,9 @@
 SECTION "CBR6EXP"
 GET "LIBHDR"
 
-// CBR.6 round A2: nested expressions that need more live floating values
-// than there are floating registers, FLOAT and FIX inside expressions,
-// and FLOAT in a recursive procedure. Operands are raw hexadecimal words.
+   // CBR.6 round A2: nested expressions needing more live floating
+   // values than floating registers, FLOAT and FIX inside expressions,
+   // and FLOAT in a recursive procedure. Operands are raw hex words.
 
 LET START() BE
 $( LET T = TABLE

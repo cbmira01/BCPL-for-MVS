@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/project-thread-6aer1e` | CBR.6 round A1 evidence record and round A2 native floating-point runner (`tools/checks/run-cbr6-native`, `cambridge-compiler/tests/cbr6/`) | (PR pending) | Owner decision on helper ABI; review and merge |
+| Claude Code | `claude/project-thread-6aer1e` | CBR.6 round A2 fix (JCL record length in BCPL fixtures) | (PR pending) | Owner decision on helper ABI; review and merge |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -53,3 +53,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-09 — Claude Code (Claude Sonnet 5.5): CBR.6 opening merged by PR 8 (`bb619f4`); in-flight row now covers the stage 1 design note.
 - 2026-12-09 — Claude Code (Claude Sonnet 5.5): added the CBR.6 round A1 floating-point oracle probe to PR 9.
 - 2026-12-09 — Claude Code (Claude Sonnet 5.5): added the CBR.6 log entry and round A2 in-flight row.
+- 2026-12-09 — Claude Code (Claude Sonnet 5.5): round A2 first attempt failed offline with an overlong JCL record (fixture comment lines starting with `//`); no job submitted; fixture fixed.
