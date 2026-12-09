@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""CBR.6 round A1: run the System/370 floating-point oracle probe on MVS.
+
+Assembles, links and runs cambridge-compiler/tests/cbr6/fpprobe.asm in one
+JES job, then compares every printed record with the independent host model
+in cbr6_hfp.py. A mismatch is a finding about either the model or the
+hardware and is reported in full; it is not hidden.
+"""
+
+import argparse
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = ROOT / "cambridge-compiler/tests/cbr6/fpprobe.asm"
+JOB = "CBR6PRB"
+MODEL = runpy.run_path(str(ROOT / "tools/checks/cbr6_hfp.py"))
+ic = runpy.run_path(str(ROOT / "tools/mr10/run-intcode"))
+asm = ic["load_make_asm"]()
+RECORD = re.compile(
+    r"^\s*CBR6 (\w{3}) ([0-9A-F]{8}) ([0-9A-F]{8}|-{8}) "
+    r"([0-9A-F]{8}) ([0-9A-F]{8}|-{8})\s*$", re.M)
+
+
+def words(values):
+    return "\n".join(f"         DC    X'{value & 0xFFFFFFFF:08X}'" for value in values)
+
+
+def build_source():
+    text = SOURCE.read_text("ascii")
+    for marker, values in (("@VALS@", MODEL["VALS"]), ("@INTS@", MODEL["INTS"]),
+                           ("@FIXV@", MODEL["FIXV"])):
+        if text.count(marker) != 1:
+            raise ValueError(f"missing table marker {marker}")
+        text = text.replace(marker, words(values))
+    return text
+
+
+def parse(report):
+    rows = []
+    for op, a, b, r1, r2 in RECORD.findall(report):
+        rows.append((op, int(a, 16), None if b.startswith("-") else int(b, 16),
+                     int(r1, 16), None if r2.startswith("-") else int(r2, 16)))
+    return rows
+
+
+def compare(report):
+    expected = MODEL["expected_records"]()
+    actual = parse(report)
+    print(f"Probe records: expected {len(expected)}, found {len(actual)}")
+    ok = len(expected) == len(actual)
+    failures = {}
+    for want, got in zip(expected, actual):
+        if want != got:
+            failures.setdefault(want[0], []).append((want, got))
+    for op, items in sorted(failures.items()):
+        print(f"MISMATCH {op}: {len(items)} record(s); first 8 (model vs hardware):")
+        for want, got in items[:8]:
+            print("  model", [None if v is None else f"{v:08X}" for v in want[1:]])
+            print("  mvs  ", [None if v is None else f"{v:08X}" for v in got[1:]])
+    ops = sorted({row[0] for row in expected})
+    for op in ops:
+        total = sum(1 for row in expected if row[0] == op)
+        bad = len(failures.get(op, ()))
+        print(f"{'PASS' if not bad else 'DIFF'} {op}: {total - bad}/{total} match the model")
+    return ok and not failures
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--replay", type=Path, help="compare a saved report directory")
+    parser.add_argument("--prepare-only", action="store_true", help="write JCL without submitting")
+    args = parser.parse_args()
+    if args.replay:
+        report = (args.replay / "jes.report").read_text()
+        ok = compare(report)
+        print(f"{'PASS' if ok else 'FAIL'} {JOB} replay")
+        return 0 if ok else 1
+    print(f"Model self-test: {MODEL['self_test']()} records")
+    out = Path(tempfile.mkdtemp(prefix="cbr6-probe-", dir=ROOT / "workarea"))
+    print(f"Reports: {out}", flush=True)
+    source = out / "fpprobe.asm"
+    source.write_text(build_source(), encoding="ascii")
+    deck = asm.make_deck(asm.check_source(source), "fpprobe", "CBR6FP", JOB, "medium", None)
+    jcl = out / f"{JOB}.jcl"
+    jcl.write_text(deck, encoding="ascii")
+    if args.prepare_only:
+        print(f"Prepared {jcl}")
+        return 0
+    offset = ic["submit_job"](jcl, ic["DEFAULT_READER_HOST"], ic["DEFAULT_READER_PORT"])
+    job = ic["wait_for_new_job"](JOB, offset, 120, 0.25)
+    print(f"{JOB} JOB {job}", flush=True)
+    report = ic["wait_for_job_report"](job, 180, 0.25)
+    (out / "jes.report").write_text(report)
+    summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "0", str(job)],
+                             capture_output=True, text=True)
+    receipt = summary.stdout + summary.stderr
+    (out / "jes.summary").write_text(receipt)
+    print(receipt.rstrip())
+    steps = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M))
+    ok = "JOB RESULT: SUCCESS" in receipt and set(steps.values()) == {"0000"}
+    ok = compare(report) and ok
+    print(f"{'PASS' if ok else 'FAIL'} {JOB} JOB {job}", flush=True)
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
