@@ -9,7 +9,16 @@ ROOT = Path(__file__).resolve().parents[2]
 DEMOTE = runpy.run_path(str(ROOT / "bootstrap-toolchain/bootstrap-cambridge/make-demoted.py"))
 MR10 = runpy.run_path(str(ROOT / "tools/mr10/compile-and-run-core.py"))
 SECTIONS = {"CGA": (6, 450), "CGB": (7, 622), "CGD": (9, 648)}
+# CBR.6 adds CGE (GENDCF owns G!611) and two constant-representation fixes.
+# The default profile stays the accepted CBR.5 candidate.
+PROFILES = {"cbr5": SECTIONS, "cbr6": {**SECTIONS, "CGE": (10, 611)}}
 JOB = "CBR5CG"
+SIGNBIT = """AND SIGNBIT() = VALOF
+$( LET M = #X40000000
+   RESULTIS M + M
+$)
+
+"""
 MODULE_END = re.compile(r"(?m)^[ \t]*Z[ \t]*(?:\n|\Z)")
 
 
@@ -31,7 +40,7 @@ def object_character():
     )
 
 
-def candidate_sources(out):
+def candidate_sources(out, profile="cbr5"):
     historical = DEMOTE["HIST"] / "cg"
     sections = ("CGA", "CGB", "CGC", "CGD", "CGE")
     units = dict(zip(sections, DEMOTE["split_sections"](historical, sections)))
@@ -62,6 +71,11 @@ $)
 
     cgd = edit(units["CGD"], "V!18 := CSECTN1", "V!18 := OBJNAMEWORD(CSECTN1)")
     cgd = edit(cgd, "N REM 10 + '0'", "N REM 10 + #XF0")
+    if profile == "cbr6":
+        # MR10 loses the literal #X80000000 (its decimal INTCODE writer cannot
+        # represent the most negative word), so CGFLOAT's sign mask became
+        # zero. Build the mask at run time instead.
+        cgd = edit(cgd, "FDATA(#X80000000))", "FDATA(SIGNBIT()))")
     start = cgd.index("AND DECKOUT() BE")
     end = cgd.index("LET USINGF(R)", start)
     deckout = cgd[start:end].replace("'*S'", "#X40")
@@ -77,10 +91,20 @@ $)
     CARDWORD(OBJCHAR(W>>24 & 255), OBJCHAR(W>>16 & 255),
              OBJCHAR(W>>8 & 255), OBJCHAR(W & 255))
 
-""" + convert + cgd[end:]
+""" + (SIGNBIT if profile == "cbr6" else "") + convert + cgd[end:]
+    if profile == "cbr6":
+        # The historical decimal writer cannot print the most negative word, so
+        # list it in hexadecimal. N+N=0 holds only for 0 and that word.
+        units["CGE"] = edit(units["CGE"],
+            """    $(  IF LISTING DO WRITEF("*SDC*SF'%N'*N", N)
+""", """    $(  IF LISTING DO
+            TEST N+N=0 & N NE 0
+            THEN WRITES("*SDC*SX'80000000'*N")
+            OR WRITEF("*SDC*SF'%N'*N", N)
+""")
 
     paths = {}
-    for section in SECTIONS:
+    for section in PROFILES[profile]:
         path = out / f"{section.lower()}.bcpl"
         DEMOTE["write_unit"](path.name, section, units[section], out_dir=out)
         paths[section] = path
@@ -94,13 +118,13 @@ def source_record_dd(name, source):
     return f"//{name:<8} DD DATA,DLM=Z8\n" + "\n".join(lines) + "\nZ8\n"
 
 
-def build_jcl(core, config, paths):
+def build_jcl(core, config, paths, profile="cbr5"):
     dsn = {name: core.full_dsn(config, config["datasets"][name]) for name in
            ("MR10_LOAD", "MR10_SOURCE", "BOOT_SOURCE", "BOOT_INTCODE")}
     template = (ROOT / "bootstrap-toolchain/jcl/cambbld.jcl").read_text("ascii")
     head = core.authenticated_job_card(config, JOB, "CBR5 PRIVATE CG370", False)
     steps = []
-    for section, (number, _) in SECTIONS.items():
+    for section, (number, _) in PROFILES[profile].items():
         prefix = f"C{number:02}"
         parts = []
         for suffix in ("CMP", "CG"):
@@ -147,9 +171,9 @@ def exports(module):
     return set(map(int, re.findall(r"(?<![A-Z])G\s*(\d+)\s*L\s*\d+", logical)))
 
 
-def replace_sections(baseline, replacements):
+def replace_sections(baseline, replacements, profile="cbr5"):
     result = list(modules(baseline))
-    for section, (_, owner) in SECTIONS.items():
+    for section, (_, owner) in PROFILES[profile].items():
         matches = [i for i, module in enumerate(result) if owner in exports(module)]
         if len(matches) != 1:
             raise ValueError(f"expected one baseline {section} module binding G!{owner}")
@@ -163,9 +187,10 @@ def replace_sections(baseline, replacements):
     return "".join(result)
 
 
-def build(out, baseline, core, config, cbr3, *, prepare_only):
-    paths = candidate_sources(out)
-    deck = build_jcl(core, config, paths)
+def build(out, baseline, core, config, cbr3, *, prepare_only, profile="cbr5"):
+    sections = PROFILES[profile]
+    paths = candidate_sources(out, profile)
+    deck = build_jcl(core, config, paths, profile)
     if any(len(line) > (71 if line.startswith("//") else 80) for line in deck.splitlines()):
         raise ValueError("overlong CBR.5 candidate-build JCL record")
     jcl = out / f"{JOB}.jcl"
@@ -184,23 +209,24 @@ def build(out, baseline, core, config, cbr3, *, prepare_only):
         (out / "build.summary").write_text(receipt)
         print(receipt.rstrip())
         positions = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M))
-        expected = [step for section, (n, _) in SECTIONS.items()
+        expected = [step for section, (n, _) in sections.items()
                     for step in (f"C{n:02}CMP", f"C{n:02}CG", f"SV{section}")]
         codes = MR10["interpreted_execution_codes"](report)
         if (summary.returncode != 0 or positions != dict.fromkeys(expected, "0000")
-                or codes != [0] * (2 * len(SECTIONS))):
+                or codes != [0] * (2 * len(sections))):
             for line in report.splitlines():
                 if re.search(r"ERROR|REPORT|COMPILATION FAILED|EXECUTION CYCLES", line, re.I):
                     print(line.rstrip())
             raise ValueError(f"MR10 build failed or was bypassed; ICINT19 results={codes}")
         replacements = {}
-        for section, (number, _) in SECTIONS.items():
+        for section, (number, _) in sections.items():
             content = MR10["extract_saved_stream"](report, "intcode", number)
             (out / f"{section.lower()}.intcode").write_text(content, encoding="ascii")
             replacements[section] = content
-        result = replace_sections(baseline, replacements)
+        result = replace_sections(baseline, replacements, profile)
         (out / "compiler.intcode").write_text(result, encoding="ascii")
     except (OSError, RuntimeError, ValueError) as error:
         raise ValueError(f"{JOB} JOB {job}: {error}") from error
-    print(f"PASS {JOB} JOB {job}: replaced CGA, CGB and CGD")
+    names = ", ".join(sections)
+    print(f"PASS {JOB} JOB {job}: replaced {names}")
     return result
