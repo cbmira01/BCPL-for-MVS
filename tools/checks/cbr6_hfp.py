@@ -235,5 +235,197 @@ def self_test():
     return len(expected_records())
 
 
+# ---------------------------------------------------------------------------
+# CBR.6 round B: the FLTOP helper and the historical READFLOAT sequence.
+# ---------------------------------------------------------------------------
+
+def _frac(x):
+    return x & 0xFFFFFF
+
+
+def _exp(x):
+    return (x >> 24) & 127
+
+
+def _sign(x):
+    return x >> 31
+
+
+def _make(sign, exp, frac):
+    return (sign << 31) | (exp << 24) | frac
+
+
+def helper_op(op, a, b):
+    """Reference for X46 selectors 2, 3 and 4: returns (result, status bits).
+
+    Status: 1 overflow, 2 divide by zero, 4 invalid operand, 8 underflow
+    flushed to zero. Both operands are moved to exponent X'40' before the
+    hardware-equivalent operation, so the exponent range is checked exactly.
+    """
+    def normalized(x):
+        return (_frac(x) & 0xF00000) != 0
+
+    za, zb = _frac(a) == 0, _frac(b) == 0
+    if op == "ADD":
+        if za:
+            return (0, 0) if zb else ((b, 0) if normalized(b) else (0, 4))
+        if not normalized(a):
+            return 0, 4
+        if zb:
+            return a, 0
+        if not normalized(b):
+            return 0, 4
+    elif op == "MUL":
+        if za:
+            return 0, 0
+        if not normalized(a):
+            return 0, 4
+        if zb:
+            return 0, 0
+        if not normalized(b):
+            return 0, 4
+    else:
+        if za:
+            return (0, 2) if zb else (0, 0)
+        if not normalized(a):
+            return 0, 4
+        if zb:
+            return 0, 2
+        if not normalized(b):
+            return 0, 4
+    ea, eb = _exp(a), _exp(b)
+    if op == "ADD":
+        gap = ea - eb
+        if gap > 7:
+            return a, 0
+        if gap < -7:
+            return b, 0
+        k = max(ea, eb) - 64
+        ea, eb = ea - k, eb - k
+        r = short_add(_make(_sign(a), ea, _frac(a)), _make(_sign(b), eb, _frac(b)))
+        if _frac(r) == 0:
+            return 0, 0
+    else:
+        x = _make(_sign(a), 64, _frac(a))
+        y = _make(_sign(b), 64, _frac(b))
+        if op == "MUL":
+            k = ea + eb - 128
+            r = pack(*multiply(unpack(x), unpack(y)))
+        else:
+            k = ea - eb
+            r = pack(*divide(unpack(x), unpack(y)))
+    e = _exp(r) + k
+    if e < 0:
+        return 0, 8
+    if e > 127:
+        return (r & 0x80000000) | 0x7FFFFFFF, 1
+    return _make(_sign(r), e, _frac(r)), 0
+
+
+def signed32(value):
+    value &= 0xFFFFFFFF
+    return value - (1 << 32) if value & 0x80000000 else value
+
+
+def readfloat(text):
+    """The historical READFLOAT sequence. Returns ("OK", bits, ops) or ("ERR", 33, 0)."""
+    pos = 0
+    digits = ""
+    while pos < len(text) and text[pos].isdigit():
+        digits += text[pos]
+        pos += 1
+    integer = 0
+    for ch in digits:
+        integer = signed32(integer * 10 + int(ch))
+    status = 0
+    ops = 1
+    decval = float_op(integer)[0]
+    ten = float_op(10)[0]
+    exponent = 0
+    if pos < len(text) and text[pos] == ".":
+        pos += 1
+        while pos < len(text) and text[pos].isdigit():
+            digit = int(text[pos])
+            exponent -= 1
+            product, st1 = helper_op("MUL", decval, ten)
+            total, st2 = helper_op("ADD", product, float_op(digit)[0])
+            decval, status = total, status | st1 | st2
+            ops += 3
+            pos += 1
+    if pos < len(text) and text[pos] in "Ee":
+        pos += 1
+        negative = False
+        if pos < len(text) and text[pos] in "+-":
+            negative = text[pos] == "-"
+            pos += 1
+        if not (pos < len(text) and text[pos].isdigit()):
+            return ("ERR", 33, 0)
+        number = 0
+        while pos < len(text) and text[pos].isdigit():
+            number = signed32(number * 10 + int(text[pos]))
+            pos += 1
+        exponent += -number if negative else number
+    if _frac(decval) != 0 and (exponent > 200 or exponent < -200):
+        return ("ERR", 33, 0)
+    while exponent != 0:
+        if exponent < 0:
+            decval, st = helper_op("DIV", decval, ten)
+            exponent += 1
+        else:
+            decval, st = helper_op("MUL", decval, ten)
+            exponent -= 1
+        status |= st
+        ops += 1
+    if status & 7:
+        return ("ERR", 33, 0)
+    return ("OK", decval, ops)
+
+
+# Literal cases: (kind, text). VAL cases are checked against the sequence
+# model and against the exact decimal value. CHR cases characterize 32-bit
+# wrap of the integer part and are reported but never fail the run.
+LITERALS = tuple(("VAL", t) for t in (
+    "0.0", "1.0", "2.0", "10.0", "16.0", "100.0", "255.0", "256.0", "0.5",
+    "0.25", "0.125", "0.0625", "0.1", "0.2", "0.3", "0.7", "0.9", "1.5",
+    "2.5", "3.14159", "2.71828", "0.001", "123.456", "99.99", "1000000.0",
+    "16777215.0", "16777216.0", "16777217.0", "123456789.0", "2147483647.0",
+    "0.0000001", "1.0E0", "1E1", "1E2", "1.5E3", "2.5E-3", "1.0E+2",
+    "1.0E-2", "6.02E23", "1.6E-19", "1.0E75", "7.0E75", "9.99999E70",
+    "1.0E-75", "5.0E-79", "1.0E-90", "0.0E0", "0.000E50", "1.E5", "5.",
+    "0.1234567890123456", "3.141592653589793238",
+    "1.00000000000000000000", "12345.6789E-2", "1E-10", "1E10", "1E38",
+    "2.0E-38", "0.000000000000000000000001",
+)) + (("CHR", "3000000000.0"), ("CHR", "4294967296.5"))
+
+# The last case overflows the running mantissa (about 1.1E77) although the
+# final value would be representable; the historical code traps there.
+ERROR_LITERALS = ("1.0E80", "1.0E400", "1.5E ", "1.0E-400", "1." + "1" * 77)
+
+
+def literal_records():
+    """Expected LIT records: (kind, text, index, readfloat result)."""
+    return [(kind, text, index, readfloat(text))
+            for index, (kind, text) in enumerate(LITERALS)]
+
+
+def literal_self_test():
+    for kind, text, index, result in literal_records():
+        assert result[0] == "OK", (text, result)
+        if kind != "VAL" or _frac(result[1]) == 0:
+            continue
+        exact = Fraction(text) if text != "5." else Fraction(5)
+        got = abs(value(result[1]))
+        assert exact > 0 and abs(got - exact) / exact <= Fraction(result[2] + 2, 2 ** 20), (
+            text, hex(result[1]), float(got), float(exact))
+    for text in ERROR_LITERALS:
+        assert readfloat(text)[0] == "ERR", text
+    known = {"1.0": 0x41100000, "0.5": 0x40800000, "10.0": 0x41A00000,
+             "100.0": 0x42640000, "0.1": 0x40199999, "1.5": 0x41180000,
+             "0.0": 0, "16777217.0": 0x47100000}
+    for text, bits in known.items():
+        assert readfloat(text)[1] == bits, (text, hex(readfloat(text)[1]))
+    return len(LITERALS)
+
+
 if __name__ == "__main__":
-    print(f"model self-test passed; {self_test()} probe records")
+    print(f"model self-test passed; {self_test()} probe records, {literal_self_test()} literals")

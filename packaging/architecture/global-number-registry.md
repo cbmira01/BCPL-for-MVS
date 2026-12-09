@@ -96,6 +96,16 @@ and fresh MVS installed-link verification are required in the interim.
 
 Change native byte displacement 600 to 1240 and ownership index 150 to 310; reconcile all affected current declarations, fixtures, tooling and documentation. Preserve historical evidence and accepted diagnostic behavior. Do not install a second DEBUGINT alias at G!150 in the compiler-capable runtime. The lexical audit found no direct conflicting G!310 assignment; computed references, generated trailers and effective executable ownership remain verification gates. This allocation does not install a service or authorize execution.
 
+## FLTOP — CBR.6 owner approval
+
+**Owner decision, 9 December 2026:** G!311 is allocated to FLTOP, the CBR.6 floating-point helper wrapper over X46 (see the [CBR.6 helper ABI](../milestones/cambridge-compiler-bootstrap-restoration/cbr6-float-helper-abi-20261209.md)).
+
+| Global | Name | Owner | Allocation | Implementation |
+|---:|---|---|---|---|
+| 311 | FLTOP | Compiler candidate (LEX READFLOAT) | Owner-approved for CBR.6 | Private candidate only; MVS verification pending |
+
+This allocation does not install a service in the default compiler or runtime and does not authorize execution.
+
 ## Specific existing positions and conflicts
 
 | Global | Evidence | Disposition |

@@ -1,0 +1,199 @@
+* CBR.6 floating-point helper X46. R8 is the extension base.
+* A = selector, B = first operand, M[P+4] = second operand.
+*  1 FLOAT  integer B to short hexadecimal floating point
+*  2 ADD    B + operand 2
+*  3 MUL    B * operand 2
+*  4 DIV    B / operand 2
+*  5 STATUS return and clear the sticky status word
+* Operands to ADD, MUL and DIV must be normalized or zero. Every
+* operation runs on the hardware at exponents near X'40', so no
+* program interrupt is possible. The result exponent is then range
+* checked. STATUS bits: 1 overflow, 2 divide by zero, 4 invalid
+* operand or selector, 8 underflow flushed to true zero.
+FLTREC   DS    0H
+         USING FLTREC,R8
+         L     R2,P
+         C     R2,STKBASE
+         BL    FLTBADP
+         L     R3,PROGWORD
+         A     R3,=A(PROGCNT-4)
+         CR    R2,R3
+         BNL   FLTBADP
+         SLL   R2,2
+         L     R5,16(R2)
+         L     R4,B
+         L     R2,A
+         C     R2,=F'1'
+         BE    FLTFLT
+         C     R2,=F'2'
+         BE    FLTBIN
+         C     R2,=F'3'
+         BE    FLTBIN
+         C     R2,=F'4'
+         BE    FLTBIN
+         C     R2,=F'5'
+         BE    FLTSTS
+         OI    FLTST+3,X'04'
+FLTZERO  SR    R0,R0
+FLTRES   ST    R0,A
+         B     FETCH
+FLTBADP  L     R2,=A(RBYADR)
+         B     INTFAULT
+* FLOAT: the CG370 CGFLOAT sequence, truncated to a short result.
+FLTFLT   LR    R2,R4
+         LPR   R3,R2
+         N     R2,=X'80000000'
+         STM   R2,R3,FLTWS
+         OI    FLTWS,X'4E'
+         SDR   0,0
+         AD    0,FLTWS
+         STE   0,FLTWS
+         L     R0,FLTWS
+         B     FLTRES
+FLTSTS   L     R0,FLTST
+         SR    R2,R2
+         ST    R2,FLTST
+         B     FLTRES
+* Binary operations. R2 = selector, R4 = x, R5 = y.
+FLTBIN   ST    R2,FLTSEL
+         L     R6,=X'00FFFFFF'
+         NR    R6,R4
+         BZ    FLTXZ
+         LR    R3,R4
+         N     R3,=X'00F00000'
+         BZ    FLTINV
+         L     R7,=X'00FFFFFF'
+         NR    R7,R5
+         BZ    FLTYZ
+         LR    R3,R5
+         N     R3,=X'00F00000'
+         BZ    FLTINV
+* Both operands nonzero and normalized. R2 = ex, R3 = ey.
+         LR    R2,R4
+         SRL   R2,24
+         N     R2,=F'127'
+         LR    R3,R5
+         SRL   R3,24
+         N     R3,=F'127'
+         L     R6,FLTSEL
+         C     R6,=F'3'
+         BE    FLTMUL
+         BH    FLTDIV
+* ADD: a gap of more than seven digits leaves the larger operand.
+         LR    R6,R2
+         SR    R6,R3
+         C     R6,=F'7'
+         BH    FLTRX
+         C     R6,=F'-7'
+         BL    FLTRY
+         LR    R7,R2
+         CR    R7,R3
+         BNL   FLTMAX
+         LR    R7,R3
+FLTMAX   SH    R7,=H'64'
+         SR    R2,R7
+         SR    R3,R7
+         SLL   R2,24
+         SLL   R3,24
+         N     R4,=X'80FFFFFF'
+         OR    R4,R2
+         N     R5,=X'80FFFFFF'
+         OR    R5,R3
+         LR    R6,R7
+         ST    R4,FLTWS
+         ST    R5,FLTWS+4
+         LE    0,FLTWS
+         AE    0,FLTWS+4
+         STE   0,FLTWS
+         L     R4,FLTWS
+         L     R7,=X'00FFFFFF'
+         NR    R7,R4
+         BZ    FLTZERO
+         B     FLTFIN
+FLTRX    LR    R0,R4
+         B     FLTRES
+FLTRY    LR    R0,R5
+         B     FLTRES
+* MUL: both exponents move to X'40'; k = ex + ey - 128.
+FLTMUL   LR    R6,R2
+         AR    R6,R3
+         SH    R6,=H'128'
+         BAL   R14,FLTPREP
+         LE    0,FLTWS
+         ME    0,FLTWS+4
+         STE   0,FLTWS
+         L     R4,FLTWS
+         B     FLTFIN
+* DIV: both exponents move to X'40'; k = ex - ey.
+FLTDIV   LR    R6,R2
+         SR    R6,R3
+         BAL   R14,FLTPREP
+         LE    0,FLTWS
+         DE    0,FLTWS+4
+         STE   0,FLTWS
+         L     R4,FLTWS
+         B     FLTFIN
+* Put both operands into FLTWS with their exponent fields set to X'40'.
+FLTPREP  N     R4,=X'80FFFFFF'
+         O     R4,=X'40000000'
+         N     R5,=X'80FFFFFF'
+         O     R5,=X'40000000'
+         ST    R4,FLTWS
+         ST    R5,FLTWS+4
+         BR    R14
+* Add k to the result exponent and range check it.
+FLTFIN   LR    R2,R4
+         SRL   R2,24
+         N     R2,=F'127'
+         AR    R2,R6
+         LTR   R2,R2
+         BM    FLTUND
+         C     R2,=F'127'
+         BH    FLTOVF
+         SLL   R2,24
+         N     R4,=X'80FFFFFF'
+         OR    R4,R2
+         LR    R0,R4
+         B     FLTRES
+FLTUND   OI    FLTST+3,X'08'
+         B     FLTZERO
+FLTOVF   OI    FLTST+3,X'01'
+         N     R4,=X'80000000'
+         O     R4,=X'7FFFFFFF'
+         LR    R0,R4
+         B     FLTRES
+FLTINV   OI    FLTST+3,X'04'
+         B     FLTZERO
+* x is zero. ADD returns y, MUL returns zero, DIV needs y nonzero.
+FLTXZ    L     R6,FLTSEL
+         L     R7,=X'00FFFFFF'
+         NR    R7,R5
+         C     R6,=F'4'
+         BE    FLTXZD
+         C     R6,=F'3'
+         BE    FLTZERO
+         LTR   R7,R7
+         BZ    FLTZERO
+         LR    R3,R5
+         N     R3,=X'00F00000'
+         BZ    FLTINV
+         LR    R0,R5
+         B     FLTRES
+FLTXZD   LTR   R7,R7
+         BNZ   FLTZERO
+FLTDZ    OI    FLTST+3,X'02'
+         B     FLTZERO
+* y is zero and x is nonzero. ADD returns x, MUL zero, DIV is an error.
+FLTYZ    L     R6,FLTSEL
+         C     R6,=F'4'
+         BE    FLTDZ
+         C     R6,=F'3'
+         BE    FLTZERO
+         LR    R0,R4
+         B     FLTRES
+         LTORG
+         DS    0D
+FLTWS    DS    D
+FLTST    DC    F'0'
+FLTSEL   DC    F'0'
+         DROP  R8
