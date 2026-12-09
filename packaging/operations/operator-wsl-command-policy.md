@@ -19,6 +19,8 @@ accepted runtime or milestone gates.
    download packages. GitHub is authoritative.
 3. After **every operational GitHub commit**, supply executable WSL
    commands to update the `main` checkout and perform relevant checks.
+   Also update `agent-workflow-status.md` with the resulting revision and
+   keep operator-reported results distinct from the agent's own checks.
 4. **Never enable fail-fast in operator-pasted WSL command blocks.**
    Do not use `set -e`, `set -u`, `set -o pipefail`,
    `set -euo pipefail`, or top-level `exit`. When useful, start a
@@ -54,3 +56,4 @@ For BCPLQSAM Q.1, use the guarded WSL procedures in
 ## Revision notes
 
 - 2026-12-09 — Claude Code (Claude Sonnet 5.5): rule 1 and rule 8 reconciled with AGENTS.md section 5 for agent-specific branch handling; scope widened from ChatGPT to any AI agent. Owner-directed.
+- 2026-12-09 — Claude Code (Claude Sonnet 5.5): rule 3 now requires the status-record update after operational commits. Owner-directed.

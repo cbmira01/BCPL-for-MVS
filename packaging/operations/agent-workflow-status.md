@@ -2,9 +2,9 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-09; owner direction recorded in the project thread
 
-**Status** — Living record. Update it in the same change as the work it describes. It records coordination only; milestone status and acceptance remain in `packaging/milestones/`.
+**Status** — Living record. It records coordination only; milestone status and acceptance remain in `packaging/milestones/`.
 
-Rules for this record are in section 5 of [`AGENTS.md`](../../AGENTS.md).
+Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, check this record, open pull requests and `main`. After a commit or merge, add a log entry and update the other sections in the same change where practical.
 
 ## In-flight work
 
@@ -12,12 +12,31 @@ Rules for this record are in section 5 of [`AGENTS.md`](../../AGENTS.md).
 | --- | --- | --- | --- | --- |
 | (none recorded) | | | | |
 
-An agent adds a row before starting work that spans more than one commit or PR, and removes it when merged. The other agent does not start work on listed files.
+Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
-## Next steps and handoff notes
+## Completed work log
 
-(none recorded)
+Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-09 — PRs 4 to 6 (agent governance)
+
+- **Revisions on `main`:** `e549dc0` (merged by PR 4, `6590ce9`); `c8b1877` (merged by PR 6, `0a7ccca`). Agent: Claude Code (Claude Sonnet 5.5). Owner merged both.
+- **Work:** AGENTS.md section 9 (agent authorship markers); section 5 reconciliation of the Git workflow for direct-commit and branch-only agents; WSL operator policy rules 1, 3 and 8 aligned; this status record created.
+- **Agent-checked evidence:** commit history review (all prior commits under the owner identity, no trailers); diffs reviewed; PRs showed a clean merge state and no CI check runs.
+- **Owner-reported target evidence:** none; documentation only, no MVS activity.
+- **Outstanding:** ChatGPT has agreed in principle to the arrangement (message relayed by the owner); first ChatGPT commit with markers not yet observed.
+- **Next:** owner direction.
+
+### 2026-12-08/09 — CBR.5 qualified closure (PR 5)
+
+- **Revisions on `main`:** `79ef6c2`, merged by PR 5 as `36fec13`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Work:** [CBR.5 qualified closure record](../milestones/cambridge-compiler-bootstrap-restoration/cbr5-formal-qualified-closure-20261208.md), milestone status and index updated. Records owner acceptance of CBR.5 as CLOSED (qualified); verified acceptance record at `bda08a1`.
+- **Agent-checked evidence:** source review of the acceptance record against the opening record.
+- **Owner-reported target evidence:** MVS jobs 2477–2487 and the 8 December limits replay (jobs 2486 and 2487 passed, no job submitted), as summarized in the closure record.
+- **Outstanding:** promotion of the job-private CG370 candidate is not approved; CBR.8 owns native compiler construction and the `$LOAD$` audit; the 4,095-word ceiling is bracketed (4,018 accepted, 4,202 rejected) but not located.
+- **Next:** CBR.6 — Floating-Point Restoration awaits its own owner opening. Not opened by this entry.
 
 ## Revision notes
 
 - 2026-12-09 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-09 — Claude Code (Claude Sonnet 5.5): added completed work log with PRs 4 to 6 and the CBR.5 closure as first entries.
