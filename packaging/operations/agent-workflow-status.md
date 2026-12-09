@@ -10,13 +10,22 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/project-thread-6aer1e` | CBR.6 stage 1 design note and round A1 probe (`cambridge-compiler/tests/cbr6/`, `tools/checks/cbr6_hfp.py`, `tools/checks/run-cbr6-probe`) | PR 9 | Owner decision on helper ABI; review and merge |
+| Claude Code | `claude/project-thread-6aer1e` | CBR.6 round A1 evidence record and round A2 native floating-point runner (`tools/checks/run-cbr6-native`, `cambridge-compiler/tests/cbr6/`) | (PR pending) | Owner decision on helper ABI; review and merge |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-09 — CBR.6 opening, design note and round A1 (PRs 8 and 9)
+
+- **Revisions on `main`:** `bb619f4` (PR 8, opening), `518407e` (PR 9, design note and round A1 probe). Agent: Claude Code (Claude Sonnet 5.5). Owner merged both and approved B1, X46 and G!311 (not yet allocated in the registries).
+- **Work:** [CBR.6 opening](../milestones/cambridge-compiler-bootstrap-restoration/cbr6-opening-20261209.md); [design note](../milestones/cambridge-compiler-bootstrap-restoration/cbr6-design-note-20261209.md); round A1 probe and host model.
+- **Agent-checked evidence:** model self-test; offline JCL preparation.
+- **Owner-reported target evidence:** JES job 2488 (`CBR6PRB`) RC 0000; 1,495 of 1,495 records match the model. See the [round A1 evidence record](../milestones/cambridge-compiler-bootstrap-restoration/cbr6-round-a1-evidence-20261209.md).
+- **Outstanding:** round A2 (native programs, both generation paths); helper implementation; round B.
+- **Next:** run round A2.
 
 ### 2026-12-09 — PRs 4 to 6 (agent governance)
 
@@ -43,3 +52,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-09 — Claude Code (Claude Sonnet 5.5): added in-flight row for CBR.6 opening.
 - 2026-12-09 — Claude Code (Claude Sonnet 5.5): CBR.6 opening merged by PR 8 (`bb619f4`); in-flight row now covers the stage 1 design note.
 - 2026-12-09 — Claude Code (Claude Sonnet 5.5): added the CBR.6 round A1 floating-point oracle probe to PR 9.
+- 2026-12-09 — Claude Code (Claude Sonnet 5.5): added the CBR.6 log entry and round A2 in-flight row.
