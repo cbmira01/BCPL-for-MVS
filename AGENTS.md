@@ -115,3 +115,22 @@ Keep durable institutional knowledge in Git, not solely in agent-specific memory
 When handing off a session, provide a portable text prompt with repository and branch, last verified commit, current milestone/march and status, authoritative document paths, approved scope, completed work and evidence, remaining qualifications, exact pending tests or dependencies, and the next action or owner decision. Make clear which operations have and have not been authorized. Do not declare a march closed or open its successor merely because a conversation is ending.
 
 A new agent must independently reconcile the handoff against current `main`. This file should remain stable across milestones; current status belongs in the milestone records, not here.
+
+## 9. Agent authorship marking
+
+All commits are authored under the owner's Git identity, so authorship of AI-assisted work must be marked in the content itself. Do not rewrite existing records or history to add markers.
+
+**Commit messages.** End every commit message that contains agent-written content with a blank line and these trailers (omit none that apply):
+
+    Agent: <product> (<model, if known>)
+    Co-Authored-By: <product> <noreply address supplied by the product, if any>
+
+Examples: `Agent: ChatGPT Codex (GPT-5.x)`, `Agent: Claude Code (Claude Sonnet 5.5)`. Purely owner-written commits need no trailer.
+
+**Progress records.** New or substantially revised records under `packaging/milestones/`, `packaging/evidence/` and `packaging/operations/` (openings, closures, kickoffs, evidence summaries, handoffs) carry one header line beside Status:
+
+    **Prepared by** — <product> (<model>), <date>; owner direction/approval recorded below
+
+An agent that edits an existing record adds an entry to a short `Revision notes` list at the foot (`<date> — <product> (<model>): <what changed>`) instead of altering the original line. Records the owner wrote or approved verbatim may say `Prepared by — Owner`.
+
+"Prepared by" states who drafted the text. It is not approval: owner approval, acceptance and closure remain recorded separately under section 3.
