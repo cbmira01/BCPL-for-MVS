@@ -1,0 +1,51 @@
+SECTION "CBR6EXP"
+GET "LIBHDR"
+
+// CBR.6 round A2: nested expressions that need more live floating values
+// than there are floating registers, FLOAT and FIX inside expressions,
+// and FLOAT in a recursive procedure. Operands are raw hexadecimal words.
+
+LET START() BE
+$( LET T = TABLE
+@TUPLES@
+   FOR K = 0 TO 2 DO
+   $( LET A, B, C, D = T!(4*K), T!(4*K+1), T!(4*K+2), T!(4*K+3)
+      LET R = 0
+      R := ((A #+ B) #* (C #- D)) #+ ((A #* C) #- (B #* D))
+      EMIT("EX1", K, 0, R, TRUE)
+      R := (((A #+ B) #* (C #+ D)) #+ ((A #- B) #* (C #- D))) #/
+           ((A #* B) #+ (C #* D))
+      EMIT("EX2", K, 0, R, TRUE)
+      R := A #+ (B #* (C #+ (D #* (A #+ (B #* (C #+ D))))))
+      EMIT("EX3", K, 0, R, TRUE)
+      EMIT("EX4", K, 0, FIX ((A #* B) #+ (C #* D)), TRUE)
+      R := FLOAT (FIX A) #+ FLOAT (FIX B) #* C
+      EMIT("EX5", K, 0, R, TRUE)
+   $)
+   EMIT("EX6", @DEPTH@, 0, RSUM(@DEPTH@, 0), TRUE)
+   WRITES("CBR6@ARM@ DONE EXP")
+   NEWLINE()
+   FINISH
+$)
+
+AND RSUM(N, X) = N = 0 -> X, RSUM(N - 1, X #+ FLOAT N)
+
+AND PUTHEX(N) BE
+   FOR I = 28 TO 0 BY -4 DO
+   $( LET D = (N >> I) & 15
+      WRCH(D < 10 -> '0' + D, 'A' + D - 10)
+   $)
+
+AND EMIT(OP, A, B, R, HIDEB) BE
+$( WRITES("CBR6@ARM@ ")
+   WRITES(OP)
+   WRCH('*S')
+   PUTHEX(A)
+   WRCH('*S')
+   TEST HIDEB THEN WRITES("--------") OR PUTHEX(B)
+   WRCH('*S')
+   PUTHEX(R)
+   WRCH('*S')
+   WRITES("--------")
+   NEWLINE()
+$)

@@ -151,6 +151,68 @@ def expected_records():
     return rows
 
 
+def fadd(a, b):
+    return short_add(a, b)
+
+
+def fsub(a, b):
+    return short_add(a, b, True)
+
+
+def fmul(a, b):
+    return pack(*multiply(unpack(a), unpack(b)))
+
+
+def fdiv(a, b):
+    return pack(*divide(unpack(a), unpack(b)))
+
+
+def signed(word):
+    return word - (1 << 32) if word & 0x80000000 else word
+
+
+TUPLES = ((0x41100000, 0x41200000, 0x41300000, 0x41400000),
+          (0x40800000, 0xC1200000, 0x41A00000, 0x40555555),
+          (0x413243F6, 0x40199999, 0xC1100000, 0x42FF0000))
+RECURSION_DEPTH = 12
+
+
+def native_records():
+    """Expected output of the two native BCPL programs, in print order.
+
+    FLOAT and FIX print only what BCPL can observe: the short result or
+    the integer. CMV is the value-context comparison bit mask.
+    """
+    ops = []
+    for row in expected_records():
+        op, a, b, r1, r2 = row
+        ops.append((op, a, b, r1, None))
+        if op == "CMP":
+            va, vb = value(a), value(b)
+            mask = ((1 if va == vb else 0) | (2 if va < vb else 0) | (4 if va > vb else 0)
+                    | (8 if va <= vb else 0) | (16 if va >= vb else 0)
+                    | (32 if va != vb else 0))
+            ops.append(("CMV", a, b, mask, None))
+    exps = []
+    for k, (a, b, c, d) in enumerate(TUPLES):
+        exps.append(("EX1", k, None,
+                     fadd(fmul(fadd(a, b), fsub(c, d)), fsub(fmul(a, c), fmul(b, d))), None))
+        exps.append(("EX2", k, None,
+                     fdiv(fadd(fmul(fadd(a, b), fadd(c, d)),
+                               fmul(fsub(a, b), fsub(c, d))),
+                          fadd(fmul(a, b), fmul(c, d))), None))
+        exps.append(("EX3", k, None,
+                     fadd(a, fmul(b, fadd(c, fmul(d, fadd(a, fmul(b, fadd(c, d))))))), None))
+        exps.append(("EX4", k, None, fix_op(fadd(fmul(a, b), fmul(c, d)))[0], None))
+        fa, fb = float_op(signed(fix_op(a)[0]))[0], float_op(signed(fix_op(b)[0]))[0]
+        exps.append(("EX5", k, None, fadd(fa, fmul(fb, c)), None))
+    x = 0
+    for n in range(RECURSION_DEPTH, 0, -1):
+        x = fadd(x, float_op(n)[0])
+    exps.append(("EX6", RECURSION_DEPTH, None, x, None))
+    return {"OPS": ops, "EXP": exps}
+
+
 def self_test():
     """Offline sanity checks against independently known hexadecimal values."""
     known = {0: 0, 1: 0x41100000, -1: 0xC1100000, 16: 0x42100000,
@@ -167,6 +229,9 @@ def self_test():
     assert fix_op(0xC0800000)[0] == 0 and fix_op(0x40FFFFFF)[0] == 0
     assert fix_op(0x48800000)[0] == 0x80000000
     assert len(expected_records()) > 1000
+    native = native_records()
+    assert len(native["OPS"]) == len(expected_records()) + len(VALS) ** 2
+    assert len(native["EXP"]) == 16
     return len(expected_records())
 
 

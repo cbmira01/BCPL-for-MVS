@@ -1,0 +1,67 @@
+SECTION "CBR6OPS"
+GET "LIBHDR"
+
+// CBR.6 round A2: table-driven floating-point operations. Operands are
+// raw hexadecimal words, so no floating literal is needed. The table
+// markers are replaced by tools/checks/run-cbr6-native.
+
+LET START() BE
+$( LET VALS = TABLE
+@VALS@
+   LET INTS = TABLE
+@INTS@
+   LET FIXV = TABLE
+@FIXV@
+   LET V = VEC 3
+   LET R = 0
+   FOR I = 0 TO @NINTS@ DO
+      EMIT("FLT", INTS!I, 0, FLOAT INTS!I, TRUE)
+   FOR I = 0 TO @NFIXV@ DO
+      EMIT("FIX", FIXV!I, 0, FIX FIXV!I, TRUE)
+   FOR I = 0 TO @NVALS@ DO
+      FOR J = 0 TO @NVALS@ DO
+      $( LET A, B = VALS!I, VALS!J
+         EMIT("ADD", A, B, FADD(A, B), FALSE)
+         V!1 := A #- B
+         EMIT("SUB", A, B, V!1, FALSE)
+         R := A #* B
+         EMIT("MUL", A, B, R, FALSE)
+         UNLESS B = 0 DO EMIT("DIV", A, B, A #/ B, FALSE)
+         TEST A #= B THEN R := 0 OR TEST A #< B THEN R := 1 OR R := 2
+         EMIT("CMP", A, B, R, FALSE)
+         R := (A #= B -> 1, 0) + (A #< B -> 2, 0) + (A #> B -> 4, 0)
+         R := R + (A #<= B -> 8, 0) + (A #>= B -> 16, 0)
+         R := R + (A #~= B -> 32, 0)
+         EMIT("CMV", A, B, R, FALSE)
+      $)
+   FOR I = 0 TO @NVALS@ DO
+   $( LET A = VALS!I
+      EMIT("NEG", A, 0, #- A, TRUE)
+      EMIT("ABS", A, 0, #ABS A, TRUE)
+   $)
+   WRITES("CBR6@ARM@ DONE OPS")
+   NEWLINE()
+   FINISH
+$)
+
+AND FADD(X, Y) = X #+ Y
+
+AND PUTHEX(N) BE
+   FOR I = 28 TO 0 BY -4 DO
+   $( LET D = (N >> I) & 15
+      WRCH(D < 10 -> '0' + D, 'A' + D - 10)
+   $)
+
+AND EMIT(OP, A, B, R, HIDEB) BE
+$( WRITES("CBR6@ARM@ ")
+   WRITES(OP)
+   WRCH('*S')
+   PUTHEX(A)
+   WRCH('*S')
+   TEST HIDEB THEN WRITES("--------") OR PUTHEX(B)
+   WRCH('*S')
+   PUTHEX(R)
+   WRCH('*S')
+   WRITES("--------")
+   NEWLINE()
+$)
