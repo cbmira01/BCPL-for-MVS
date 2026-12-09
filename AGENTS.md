@@ -65,8 +65,12 @@ Briefly establish the current state, approved scope, immediate dependency and ne
 
 GitHub `main` is authoritative for project sources, JCL, configuration, contracts and acceptance records. Resident MVS is authoritative for observed target build and execution behavior, not a parallel source repository.
 
-- Work directly on `main`; do not create feature branches or rewrite history. Commit and push only with owner authorization.
-- Before writing, verify current remote state and preserve unrelated changes. Use fast-forward synchronization for an existing local checkout. Never force-push or discard owner changes.
+- `main` is the sole authoritative development branch. Never rewrite history on `main`; commit and push only with owner authorization.
+- Agents that can commit directly to `main` (for example ChatGPT through the GitHub connector) do so with owner authorization and create no feature branches.
+- Agents whose platform cannot commit to `main` (for example Claude Code) use a short-lived `claude/<topic>` branch: one task per branch and per pull request, rebased or merged onto current `main` before the PR is opened, and merged promptly by the owner. A branch is a transport for one change, never an independent development track. Open the PR only with owner authorization; the owner merges.
+- Before starting, and again before writing, every agent verifies the current remote `main` HEAD, reconciles any changes made by the other agent, and preserves unrelated changes. Use fast-forward synchronization for an existing local checkout. Never force-push or discard owner changes.
+- Do not start work on files that have an open pull request from the other agent. Record in-flight work, open PRs and next steps in [agent-workflow-status.md](packaging/operations/agent-workflow-status.md), not solely in either agent's conversation or memory.
+- An agent without access to the owner's WSL/Hercules/MVS bench cannot run anything there. Commands for the operator are drafts that the owner runs; record evidence only from the owner's reported output (section 6).
 - Use meaningful commit messages and review the resulting diff. Report the actual committed SHA and whether it is present on remote `main`. Do not claim a commit or push succeeded without evidence.
 - Use the available Git tools or GitHub connector. If repository or execution access is unavailable, disclose the limitation rather than inventing results or requiring unnecessary local agent installation.
 - After every operational commit, supply executable WSL update and relevant verification commands per the operator policy. Do not distribute downloadable handoff packages in place of Git.
