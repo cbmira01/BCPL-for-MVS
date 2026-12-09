@@ -49,13 +49,13 @@ The approved architecture calls for "actual System/370 floating-point instructio
 
 | Option | Description | Allocations | Fit to approved architecture |
 | --- | --- | --- | --- |
-| **B1 (recommended)** | One ICINT20 X-class instruction, proposed **X42** (next free per registry section 4, subject to the collision audit). A = selector (FLOAT, add, multiply, divide), B = first operand, second operand at `M[P+4]` following the X37 precedent. Result in A. ICINT20 executes the real `AER`/`MER`/`DER` short ops (and the `FLOAT` conversion) on the host. A BCPL wrapper in the candidate ICLIB or BLIBI reaches it. | One X-class, one global for the wrapper (to be selected from the Global Number Registry). | Matches. Real hardware, short truncation per operation. |
-| B2 | Four X-class instructions (X42–X45), one per operation, one global each. | Four plus up to four. | Matches, but widens the allocation without benefit. |
+| **B1 (recommended)** | One ICINT20 X-class instruction, proposed **X46** (X42–X45 are already allocated; X46 is the first number the registry lists as unassigned, subject to the collision audit). A = selector (FLOAT, add, multiply, divide), B = first operand, second operand at `M[P+4]` following the X37 precedent. Result in A. ICINT20 executes the real `AER`/`MER`/`DER` short ops (and the `FLOAT` conversion) on the host. A BCPL wrapper in the candidate ICLIB or BLIBI reaches it. | One X-class, one global for the wrapper (to be selected from the Global Number Registry). | Matches. Real hardware, short truncation per operation. |
+| B2 | Four X-class instructions (X46–X49), one per operation, one global each. | Four plus up to four. | Matches, but widens the allocation without benefit. |
 | B3 | Pure-BCPL integer emulation of the hex float operations inside the LEX derivative (no ICINT20 change, no allocation). | None. | **Departs** from the approved instruction-based design and needs an owner decision. Its merit is that no interpreter or library changes. Cost: 24×24-bit multiply and division need multi-word integer arithmetic, and it is not the hardware semantics being restored. |
 
 My recommendation is B1. It follows the approved text, keeps one narrow ABI, and the hardware result for each helper call is what the original register-resident code produced one operation at a time. I would **not** pursue B3 unless the owner wants to avoid touching ICINT20.
 
-Approvals needed from the owner: (1) the option, (2) permission to allocate X42 and a wrapper global after the collision audit (I will present the audit result in the stage 3 PR before assigning), and (3) the ICINT20/ICLIB candidate naming per the registry's rule that candidates are separately named until promotion.
+Approvals needed from the owner: (1) the option, (2) permission to allocate X46 and a wrapper global after the collision audit (I will present the audit result in the stage 3 PR before assigning), and (3) the ICINT20/ICLIB candidate naming per the registry's rule that candidates are separately named until promotion.
 
 ## 5. Independent oracle and case matrix
 
@@ -87,9 +87,9 @@ Case families, each with an expected result and a negative or boundary partner:
 ## 7. Qualifications
 
 - Findings in section 2 are from source reading only. The FIX floor behavior, the `FWSP` alignment and the truncation claims are hypotheses until round A reports.
-- X42 and the wrapper global are proposals. Neither is allocated, and the registry collision audit has not been performed for them.
+- X46 and the wrapper global are proposals. Neither is allocated, and the registry collision audit has not been performed for them.
 - No statement here claims native compiler execution or self-compilation.
 
 ## Revision notes
 
-None.
+- 9 December 2026 — Claude Code (Claude Sonnet 5.5): corrected the proposed instruction from X42 to X46. The registry already allocates X42 (DATE) and X43 (WRAPOUTPUT), and X44–X45 to the CBR.3 candidate.
