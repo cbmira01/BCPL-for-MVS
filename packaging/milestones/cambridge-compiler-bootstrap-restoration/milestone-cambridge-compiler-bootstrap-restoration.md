@@ -3,7 +3,7 @@
 **Project:** BCPL for MVS 3.8 Reconstruction  
 **Date:** 28 November 2026 EST  
 **Review baseline:** `3db2daab9d2b016e2185e2340e05212bb675ec85`  
-**Status:** OPEN — established 28 November 2026 by owner approval; CBR.0 CLOSED (qualified), 29 November 2026; CBR.1 CLOSED, 1 December 2026; CBR.2 CLOSED, 3 December 2026 EST; CBR.3 CLOSED, 5 December 2026 EST; CBR.4 CLOSED (qualified), 7 December 2026 EST; CBR.5 OPEN; CBR.6–CBR.9 NOT STARTED.
+**Status:** OPEN — established 28 November 2026 by owner approval; CBR.0 CLOSED (qualified), 29 November 2026; CBR.1 CLOSED, 1 December 2026; CBR.2 CLOSED, 3 December 2026 EST; CBR.3 CLOSED, 5 December 2026 EST; CBR.4 CLOSED (qualified), 7 December 2026 EST; CBR.5 CLOSED (qualified), 8 December 2026 EST; CBR.6–CBR.9 NOT STARTED.
 
 ## 1. Objective
 
@@ -26,7 +26,7 @@ The owner approved the proposed CBR.0–CBR.9 identifiers and sequencing on 28 N
 | CBR.2 | Interpreted Library and Host Service Restoration | CBR.1 | 4, 5, 11, 13, 14, 15 | CLOSED |
 | CBR.3 | Historical Record I/O | CBR.2 | 10, 11, 15 | [CLOSED](cbr3-formal-closure-20261205.md) |
 | CBR.4 | Native Runtime and Compiler Library Integration | CBR.3 | 1, 2, 4, 5, 13, 14 | [CLOSED (qualified)](cbr4-formal-qualified-closure-20261207.md) |
-| CBR.5 | CG370 Sections, Dependencies and Object Generation | CBR.3–4 | 3, 10, 11, 16 | OPEN |
+| CBR.5 | CG370 Sections, Dependencies and Object Generation | CBR.3–4 | 3, 10, 11, 16 | [CLOSED (qualified)](cbr5-formal-qualified-closure-20261208.md) |
 | CBR.6 | Floating-Point Restoration | CBR.5 | 6, 7, 8 | NOT STARTED |
 | CBR.7 | Checking and Counting | CBR.4–6 | 4, 12 | NOT STARTED |
 | CBR.8 | Source Restoration and Native Compiler Construction | CBR.1–7 | 2, 7, 8, 14, 16, 17 | NOT STARTED |
@@ -86,7 +86,7 @@ Relocate callable DEBUGINT from G!150 to the owner-approved permanent G!310 regi
 
 ### CBR.5 — CG370 Sections, Dependencies and Object Generation
 
-The owner opened CBR.5. The [MVS acceptance review](cbr5-opening.md#cbr5-acceptance-review) records the completed job-private checks. Formal closure awaits owner acceptance.
+The owner opened CBR.5. The [MVS acceptance review](cbr5-opening.md#cbr5-acceptance-review) records the completed job-private checks. The owner accepted the tested scope on 8 December 2026 EST. See the [qualified closure](cbr5-formal-qualified-closure-20261208.md).
 
 Apply the [owner-approved CG370 architecture](cbr0-cg370-architecture-20261128.md): preserve and exercise historical SECTION and NEEDS processing, audit ASCII-host/EBCDIC-target boundaries, and document static-build adaptations. Verify textual CODE via IFOX and direct binary SYSGO via IEWL, preserving generator L and N semantics. Inspect ESD, TXT, RLD and END records independently and verify binary transport. Test multiple sections, named control sections, external symbols, relocations, static linkage and unresolved-dependency diagnostics. Treat historical dependencies such as `$LOAD$` explicitly: defer dynamic load-and-go and overlays without silently stubbing reachable requirements. External source splitting remains acceptable for MR10 bootstrap generation.
 
@@ -124,7 +124,7 @@ Native compiler execution and self-compilation, dynamic loading and overlays, hi
 
 ## 5. Governance
 
-Prefer real BCPL, System/370 assembler and JCL verified using MVS, IFOX, IEWL and JES. Maintain independently testable component boundaries and proportional documentation updates under DR.6. Test before committing when possible. Obtain owner approval for major architecture choices, allocations, commits/pushes, destructive operations, installation/promotion and release production. Do not repeat accepted verification without scope change or demonstrated defect. The roadmap is approved and CBR.5 is open for its opening investigation. Opening does not authorize subsequent implementation marches, allocation decisions, MVS jobs, destructive operations or promotion.
+Prefer real BCPL, System/370 assembler and JCL verified using MVS, IFOX, IEWL and JES. Maintain independently testable component boundaries and proportional documentation updates under DR.6. Test before committing when possible. Obtain owner approval for major architecture choices, allocations, commits/pushes, destructive operations, installation/promotion and release production. Do not repeat accepted verification without scope change or demonstrated defect. The roadmap is approved and CBR.5 is closed (qualified). Opening does not authorize subsequent implementation marches, allocation decisions, MVS jobs, destructive operations or promotion.
 
 ## 6. Establishment review
 
@@ -141,3 +141,7 @@ Begin with read-only, source-grounded dependency reconciliation and the inventor
 ## 8. CBR.0 formal qualified closure — 29 November 2026 EST
 
 The owner authorized closure following the final reconciliation. See the [formal qualified closure record](cbr0-formal-qualified-closure-20261129.md). Cambridge Compiler Bootstrap Restoration remains OPEN; CBR.0 is CLOSED (qualified); CBR.1–CBR.9 remain NOT STARTED. CBR.1 was subsequently opened on 29 November 2026; see the [opening record](cbr1-opening-and-icint20-completion-contract-20261129.md). The preceding status is historical. All retained qualifications and owning-march verification gates remain effective.
+
+## Revision notes
+
+- 2026-12-09 — Claude Code (Claude Sonnet 5.5): recorded CBR.5 CLOSED (qualified) in the status line, milestone table and CBR.5 section, per owner acceptance.
