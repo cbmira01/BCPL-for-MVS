@@ -174,7 +174,7 @@ def main():
     parser.add_argument("--compiler-intin", type=Path,
                         help="complete private INTIN (defaults to the CBR.3 textual control build)")
     parser.add_argument("--rebuild-cg370", action="store_true",
-                        help="build and substitute the private CBR.5 CG370 sections (needed)")
+                        help="build and substitute the private CBR.6 CG370 candidate (CGA, CGB, CGD, CGE)")
     parser.add_argument("--replay", type=Path, help="verify a saved report directory")
     parser.add_argument("--prepare-only", action="store_true", help="write JCL without submitting")
     args = parser.parse_args()
@@ -200,7 +200,7 @@ def main():
         config = COMPILER.core.load_config()
         if args.rebuild_cg370:
             intin = CANDIDATE["build"](out, intin, COMPILER.core, config, CBR3,
-                                       prepare_only=args.prepare_only)
+                                       prepare_only=args.prepare_only, profile="cbr6")
             if intin is None:
                 return 0
             CBR3["audit"](out / "compiler.intcode", intin, out / "audit.log", candidate=True)
