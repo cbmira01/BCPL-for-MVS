@@ -36,6 +36,8 @@ RECORD = re.compile(r"^\s*CBR6([TD]) LIT (\d{3}) ([0-9A-F]{8})\s*$", re.M)
 DONE = re.compile(r"^\s*CBR6([TD]) DONE LIT\s*$", re.M)
 ERRORS = tuple(MODEL["ERROR_LITERALS"])
 BAD = re.compile(r"(?i)\bABEND\b|\bS0C\d|\bSYSTEM COMPLETION CODE")
+# Assembler listing comment lines ("59 *  ...") may mention S0C4 in prose.
+LISTING_COMMENT = re.compile(r"^\s*\d+\s+\*")
 ERRTEXT = re.compile(r"(?i)error in number")
 
 
@@ -110,7 +112,8 @@ def check_receipt(job, report, receipt):
         if not good:
             print(f"FAIL step {step}: RC={steps.get(step, 'not run')}")
             ok = False
-    for line in dict.fromkeys(l.strip() for l in report.splitlines() if BAD.search(l)):
+    for line in dict.fromkeys(l.strip() for l in report.splitlines()
+                             if BAD.search(l) and not LISTING_COMMENT.match(l)):
         print(f"FAIL abnormal termination text: {line}")
         ok = False
     want = {i: r for i, (_, _, _, r) in enumerate(MODEL["literal_records"]())}
