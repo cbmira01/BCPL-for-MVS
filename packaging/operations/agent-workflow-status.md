@@ -10,13 +10,19 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/project-thread-6aer1e` | CBR.6 CG370 candidate fix for the most-negative-word constant (tools/checks/cbr5-compiler.py `cbr6` profile) and A2 rerun | (PR pending) |
+| Claude Code | `claude/project-thread-6aer1e` | CBR.6 X46 helper and round B literals: tools/checks/run-cbr6-literals, cbr6_hfp.py, cbr5-compiler.py, make-demoted.py, cambridge-compiler/tests/cbr6/, X46 and G!311 registry entries, A2 evidence | (PR pending) | Owner runs the round B bench block |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-09 — CBR.6 round A2 (PRs 10 to 12)
+
+- **Revisions on `main`:** PR 10 (A1 evidence), PR 11 (JCL comment fix), `7cd3933` merged by PR 12 (`e7f3433`, CG370 candidate profile). Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** jobs 2489 to 2492; 2492 passed on both generation paths. See the [round A2 evidence record](../milestones/cambridge-compiler-bootstrap-restoration/cbr6-round-a2-evidence-20261209.md).
+- **Outstanding:** CG370 candidate promotion not approved; round B literals; PUTFW(#XAAAAAAAA) flagged for CBR.7.
 
 ### 2026-12-09 — CBR.6 opening, design note and round A1 (PRs 8 and 9)
 
@@ -55,3 +61,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-09 — Claude Code (Claude Sonnet 5.5): added the CBR.6 log entry and round A2 in-flight row.
 - 2026-12-09 — Claude Code (Claude Sonnet 5.5): round A2 first attempt failed offline with an overlong JCL record (fixture comment lines starting with `//`); no job submitted; fixture fixed.
 - 2026-12-09 — Claude Code (Claude Sonnet 5.5): CBR.6 A2 diagnosis recorded as in-flight work: job 2490 findings, `cbr6` candidate profile.
+- 2026-12-09 — Claude Code (Claude Sonnet 5.5): logged round A2; in-flight row now covers the X46 helper and round B.

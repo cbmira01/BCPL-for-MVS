@@ -1,0 +1,30 @@
+SECTION "CBR6LIT"
+GET "LIBHDR"
+
+   // CBR.6 round B: floating literals converted by READFLOAT through the
+   // FLTOP helper. Each LIT record is the compiled literal's word.
+   // The runner substitutes the literal calls below.
+
+LET START() BE
+$( LET V = VEC 3
+@LITCALLS@
+   WRITES("CBR6@ARM@ DONE LIT")
+   NEWLINE()
+   FINISH
+$)
+
+AND PUTHEX(N) BE
+   FOR I = 28 TO 0 BY -4 DO
+   $( LET D = (N >> I) & 15
+      WRCH(D < 10 -> '0' + D, 'A' + D - 10)
+   $)
+
+AND LIT(K, W) BE
+$( WRITES("CBR6@ARM@ LIT ")
+   WRCH('0' + K / 100)
+   WRCH('0' + K / 10 REM 10)
+   WRCH('0' + K REM 10)
+   WRCH('*S')
+   PUTHEX(W)
+   NEWLINE()
+$)

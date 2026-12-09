@@ -138,7 +138,44 @@ def demote_lex_word_table(text: str) -> str:
     return text.replace(first, first_replacement, 1).replace(second, second_replacement, 1)
 
 
-def demote_lex_readfloat(text: str) -> str:
+# CBR.6 candidate: the historical READFLOAT sequence with each floating
+# expression replaced by one FLTOP call (selector 1 FLOAT, 2 add, 3 multiply,
+# 4 divide, 5 read and clear status). FLTOP is G!311, X46 in the CBR.6
+# job-private ICINT20 candidate. Not used by the default bootstrap build.
+READFLOAT_FLTOP = '''AND READFLOAT() BE
+
+$(  LET EXP, N = 0, 0
+    LET FLTEN = FLTOP(1, 10, 0)
+    FLTOP(5, 0, 0)
+    DECVAL := FLTOP(1, DECVAL, 0); SYMB := S.NUMBER
+    IF CH='.' THEN
+    $(  RCH(); N := VALUE(CH)
+        IF N>=10 THEN BREAK
+        EXP := EXP-1
+        DECVAL := FLTOP(2, FLTOP(3, DECVAL, FLTEN), FLTOP(1, N, 0))
+    $) REPEAT
+    IF CH='E' | CH='e' THEN
+    $(  LET NEG = FALSE
+        RCH(); IF CH='+' | CH='-' THEN  $( NEG := CH='-'; RCH()  $)
+        N := DECVAL
+        READNUMBER(10)
+        TEST NEG THEN EXP := EXP - DECVAL
+                   OR EXP := EXP + DECVAL
+        DECVAL := N
+    $)
+    || A nonzero value cannot survive more than 200 decimal places of scaling.
+    UNLESS (DECVAL & #X00FFFFFF) = 0 DO
+        IF EXP > 200 | EXP < -200 DO CAEREPORT(33)
+    WHILE EXP NE 0 DO
+    $(  TEST EXP<0
+        THEN  $(  DECVAL := FLTOP(4, DECVAL, FLTEN); EXP := EXP + 1  $)
+          OR  $(  DECVAL := FLTOP(3, DECVAL, FLTEN); EXP := EXP - 1  $)
+    $)
+    IF (FLTOP(5, 0, 0) & 7) NE 0 DO CAEREPORT(33)
+$)'''
+
+
+def demote_lex_readfloat(text: str, helper: bool = False) -> str:
     original = '''AND READFLOAT() BE
 
 $(  LET EXP, N = 0, 0
@@ -170,6 +207,8 @@ $(  || BOOTSTRAP ONLY: MR10 CANNOT COMPILE CAMBRIDGE FLOAT/# OPERATORS.
     || FAIL RATHER THAN PRODUCE AN INCORRECT FLOATING CONSTANT.
     CAEREPORT(-33)
 $)'''
+    if helper:
+        replacement = READFLOAT_FLTOP
     if text.count(original) != 1:
         raise SystemExit(f"LEX: expected one READFLOAT body, found {text.count(original)}")
     return text.replace(original, replacement, 1)
@@ -473,12 +512,17 @@ $(
 
 
 def write_unit(name: str, historical_section: str, text: str, extra_banner=(),
-               out_dir=OUT, *, icint20_trnb=False) -> None:
+               out_dir=OUT, *, icint20_trnb=False, helper_readfloat=False) -> None:
     text = demote(text)
     text = demote_control_escapes(text, historical_section)
     if historical_section == "LEX":
         text = demote_lex_word_table(text)
-        text = demote_lex_readfloat(text)
+        text = demote_lex_readfloat(text, helper_readfloat)
+        if helper_readfloat:
+            anchor = 'GET "SYNHDR"\n'
+            if text.count(anchor) != 1:
+                raise SystemExit("LEX: expected one SYNHDR GET for the FLTOP declaration")
+            text = text.replace(anchor, anchor + "GLOBAL $( FLTOP:311 $)\n", 1)
     if historical_section == "TRNB":
         text = demote_trnb_abs(text)
         if not icint20_trnb:
@@ -497,7 +541,9 @@ def write_unit(name: str, historical_section: str, text: str, extra_banner=(),
     if historical_section == "LEX":
         banner += [
             '|| Packed reserved-word strings split to fit MR10 literal limits.',
-            '|| READFLOAT is a fatal bootstrap stub; floating literals unsupported.',
+            ('|| READFLOAT calls the FLTOP helper (G!311, X46) for floating literals.'
+             if helper_readfloat else
+             '|| READFLOAT is a fatal bootstrap stub; floating literals unsupported.'),
         ]
     if historical_section == "TRNB":
         banner += [

@@ -12,6 +12,8 @@ SECTIONS = {"CGA": (6, 450), "CGB": (7, 622), "CGD": (9, 648)}
 # CBR.6 adds CGE (GENDCF owns G!611) and two constant-representation fixes.
 # The default profile stays the accepted CBR.5 candidate.
 PROFILES = {"cbr5": SECTIONS, "cbr6": {**SECTIONS, "CGE": (10, 611)}}
+# cbr6float also rebuilds LEX (READFLOAT is G!137) with the FLTOP helper.
+PROFILES["cbr6float"] = {**PROFILES["cbr6"], "LEX": (3, 137)}
 JOB = "CBR5CG"
 SIGNBIT = """AND SIGNBIT() = VALOF
 $( LET M = #X40000000
@@ -71,7 +73,7 @@ $)
 
     cgd = edit(units["CGD"], "V!18 := CSECTN1", "V!18 := OBJNAMEWORD(CSECTN1)")
     cgd = edit(cgd, "N REM 10 + '0'", "N REM 10 + #XF0")
-    if profile == "cbr6":
+    if profile.startswith("cbr6"):
         # MR10 loses the literal #X80000000 (its decimal INTCODE writer cannot
         # represent the most negative word), so CGFLOAT's sign mask became
         # zero. Build the mask at run time instead.
@@ -91,8 +93,8 @@ $)
     CARDWORD(OBJCHAR(W>>24 & 255), OBJCHAR(W>>16 & 255),
              OBJCHAR(W>>8 & 255), OBJCHAR(W & 255))
 
-""" + (SIGNBIT if profile == "cbr6" else "") + convert + cgd[end:]
-    if profile == "cbr6":
+""" + (SIGNBIT if profile.startswith("cbr6") else "") + convert + cgd[end:]
+    if profile.startswith("cbr6"):
         # The historical decimal writer cannot print the most negative word, so
         # list it in hexadecimal. N+N=0 holds only for 0 and that word.
         units["CGE"] = edit(units["CGE"],
@@ -103,10 +105,13 @@ $)
             OR WRITEF("*SDC*SF'%N'*N", N)
 """)
 
+    if "LEX" in PROFILES[profile]:
+        units["LEX"] = DEMOTE["split_container"](DEMOTE["SOURCE"] / "syn", "SYN", "LEX")[1]
     paths = {}
     for section in PROFILES[profile]:
         path = out / f"{section.lower()}.bcpl"
-        DEMOTE["write_unit"](path.name, section, units[section], out_dir=out)
+        DEMOTE["write_unit"](path.name, section, units[section], out_dir=out,
+                             helper_readfloat=section == "LEX")
         paths[section] = path
     return paths
 

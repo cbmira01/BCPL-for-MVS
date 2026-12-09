@@ -66,27 +66,28 @@ def source(name, arm):
     return text
 
 
-def compile_cases():
+def compile_cases(programs=PROGRAMS, sources=None):
     cases = []
-    for number, (_, section, name) in enumerate(PROGRAMS, 1):
-        cases.append((f"T{number}", "/LN/", source(name, "T"),
+    sources = sources or source
+    for number, (_, section, name) in enumerate(programs, 1):
+        cases.append((f"T{number}", "/LN/", sources(name, "T"),
                       CBR3["dd"]("CODE", f"CODE{number}", new=True)))
-        cases.append((f"D{number}", "/", source(name, "D"),
+        cases.append((f"D{number}", "/", sources(name, "D"),
                       CBR3["dd"]("SYSGO", f"DIRECT{number}", new=True)))
     return cases
 
 
-def assembly_steps():
+def assembly_steps(programs=PROGRAMS):
     return "".join(CBR5["app_assembly"](step=f"AS{n}", compile_step=f"T{n}",
                                         source_ds=f"CODE{n}", object_ds=f"TEXTOBJ{n}",
                                         listing="medium")
-                   for n in range(1, len(PROGRAMS) + 1))
+                   for n in range(1, len(programs) + 1))
 
 
-def native_steps(config):
+def native_steps(config, programs=PROGRAMS):
     dsn = COMPILER.core.full_dsn(config, config["datasets"]["BOOT_OBJ"])
     links, runs = [], []
-    for number, (_, section, _) in enumerate(PROGRAMS, 1):
+    for number, (_, section, _) in enumerate(programs, 1):
         for arm, dataset, condition in (
             ("T", f"TEXTOBJ{number}", f"((0,NE,T{number}),(0,NE,AS{number}))"),
             ("D", f"DIRECT{number}", f"((0,NE,D{number}))"),
@@ -116,11 +117,11 @@ def native_steps(config):
     return "".join(order)
 
 
-def expected_steps():
+def expected_steps(programs=PROGRAMS):
     steps = ["ASM", "LKED"]
-    steps += [f"{arm}{n}" for n in range(1, len(PROGRAMS) + 1) for arm in "TD"]
-    steps += [f"AS{n}" for n in range(1, len(PROGRAMS) + 1)]
-    for n in range(1, len(PROGRAMS) + 1):
+    steps += [f"{arm}{n}" for n in range(1, len(programs) + 1) for arm in "TD"]
+    steps += [f"AS{n}" for n in range(1, len(programs) + 1)]
+    for n in range(1, len(programs) + 1):
         for arm in "TD":
             steps += [f"L{arm}{n}", f"R{arm}{n}"]
     return tuple(steps)

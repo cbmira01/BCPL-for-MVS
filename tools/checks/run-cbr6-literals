@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""CBR.6 round B: floating literals through the FLTOP (X46) READFLOAT path.
+
+Builds the job-private CBR.6 candidate (CGA, CGB, CGD, CGE and the helper
+LEX unit), adds the X46/G!311 wrapper to the compiler INTIN, patches the
+private interpreter with the X46 helper, then compiles a literal fixture
+through textual CODE and direct SYSGO, links and runs both, and compiles
+five malformed or out-of-range literals expecting "Error in number".
+Results are compared with the host model in cbr6_hfp.py. The default
+READFLOAT stub in the installed compiler is not touched.
+"""
+
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+FIXTURES = ROOT / "cambridge-compiler/tests/cbr6"
+MODEL = runpy.run_path(str(CHECKS / "cbr6_hfp.py"))
+NATIVE = runpy.run_path(str(CHECKS / "run-cbr6-native"))
+CBR5 = NATIVE["CBR5"]
+CBR3 = NATIVE["CBR3"]
+CANDIDATE = NATIVE["CANDIDATE"]
+COMPILER = NATIVE["COMPILER"]
+JOB = "CBR6LIT"
+PROGRAMS = (("LIT", "CBR6LIT", "float-lit.bcpl"),)
+WRAPPER = "311 LIP3 LIP2 X46 X4 G311L311"
+FREE = re.compile(r"X\s*0*46(?!\d)|G\s*0*311\s*L|(?<![\w])311\s+LIP", re.I)
+RECORD = re.compile(r"^\s*CBR6([TD]) LIT (\d{3}) ([0-9A-F]{8})\s*$", re.M)
+DONE = re.compile(r"^\s*CBR6([TD]) DONE LIT\s*$", re.M)
+ERRORS = tuple(MODEL["ERROR_LITERALS"])
+BAD = re.compile(r"(?i)\bABEND\b|\bS0C\d|\bSYSTEM COMPLETION CODE")
+ERRTEXT = re.compile(r"(?i)error in number")
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def literal_lines():
+    return "\n".join(f"   LIT({i}, {text})" for i, (_, text) in enumerate(MODEL["LITERALS"]))
+
+
+def source(name, arm):
+    text = (FIXTURES / name).read_text("ascii")
+    text = text.replace("@LITCALLS@", literal_lines()).replace("@ARM@", arm)
+    require(all(len(line) <= 80 for line in text.splitlines()), f"overlong record in {name}")
+    return text
+
+
+def error_source(index, text):
+    return ('SECTION "CBR6ERR"\nGET "LIBHDR"\n\n'
+            "LET START() BE\n$( LET W =\n" + text_literal(text) + "\n   FINISH\n$)\n")
+
+
+def text_literal(text):
+    require(len(text) <= 80, "error literal too long")
+    return text
+
+
+def prepare_interpreter(path):
+    CBR3["prepare_interpreter"](path)
+    text = path.read_text("ascii")
+    anchor = "CBRGO    L     R8,=A(CBRREC)\n         BR    R8\n"
+    dispatch = ("         CH    R2,=H'45'\n         BE    CBRGO\n         B     INTERROR")
+    require(text.count(anchor) == 1 and text.count(dispatch) == 1, "interpreter anchors")
+    text = text.replace(dispatch, "         CH    R2,=H'45'\n         BE    CBRGO\n"
+                        "         CH    R2,=H'46'\n         BE    FLTGO\n         B     INTERROR")
+    text = text.replace(anchor, anchor + "FLTGO    L     R8,=A(FLTREC)\n         BR    R8\n")
+    end = "         END   ICINT20\n"
+    require(text.count(end) == 1, "interpreter END")
+    text = text.replace(end, (FIXTURES / "float-helper.asmfrag").read_text("ascii") + end)
+    path.write_text(text, encoding="ascii")
+
+
+def compile_steps(intin, interpreter, config):
+    cases = NATIVE["compile_cases"](PROGRAMS, source)
+    deck = CBR5["compiler_steps"](interpreter, intin, config, cases, job=JOB)
+    errors = []
+    for n, text in enumerate(ERRORS, 1):
+        case = (f"E{n}", "/", error_source(n, text), CBR3["dd"]("SYSGO", f"ERRG{n}", new=True))
+        errors.append(CBR5["compiler_steps"](interpreter, intin, config, [case], job=JOB))
+    # compiler_steps repeats the job header and setup steps; keep only the case step.
+    steps = [e[e.index(f"//E{n:<7} EXEC"):] for n, e in enumerate(errors, 1)]
+    return deck + "".join(steps)
+
+
+def expected_steps():
+    return (("ASM", "LKED", "T1", "D1")
+            + tuple(f"E{n}" for n in range(1, len(ERRORS) + 1))
+            + ("AS1", "LT1", "RT1", "LD1", "RD1"))
+
+
+def check_receipt(job, report, receipt):
+    print(receipt.rstrip())
+    steps = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M))
+    ok = "JOB RESULT:" in receipt
+    for step in expected_steps():
+        if step.startswith("E"):
+            good = step in steps and 0 < int(steps[step]) <= 8
+        else:
+            good = steps.get(step) == "0000"
+        if not good:
+            print(f"FAIL step {step}: RC={steps.get(step, 'not run')}")
+            ok = False
+    for line in dict.fromkeys(l.strip() for l in report.splitlines() if BAD.search(l)):
+        print(f"FAIL abnormal termination text: {line}")
+        ok = False
+    want = {i: r for i, (_, _, _, r) in enumerate(MODEL["literal_records"]())}
+    kinds = {i: k for i, (k, _) in enumerate(MODEL["LITERALS"])}
+    texts = {i: t for i, (_, t) in enumerate(MODEL["LITERALS"])}
+    parsed = {}
+    for arm, index, word in RECORD.findall(report):
+        parsed.setdefault(arm, {})[int(index)] = int(word, 16)
+    done = set(DONE.findall(report))
+    for arm, label in (("T", "textual CODE"), ("D", "direct SYSGO")):
+        got = parsed.get(arm, {})
+        bad_val = [i for i in want if kinds[i] == "VAL" and got.get(i) != want[i][1]]
+        missing = [i for i in want if i not in got]
+        chr_rows = [i for i in want if kinds[i] == "CHR"]
+        status = not bad_val and not missing and arm in done
+        ok = ok and status
+        print(f"{'PASS' if status else 'FAIL'} JOB {job} {label}: "
+              f"{sum(1 for i in want if kinds[i] == 'VAL') - len(bad_val)}"
+              f"/{sum(1 for i in want if kinds[i] == 'VAL')} VAL literals match the model; "
+              f"{len(missing)} missing; completion marker {'seen' if arm in done else 'MISSING'}")
+        for i in bad_val[:12]:
+            have = None if i not in got else f"{got[i]:08X}"
+            print(f"  MISMATCH {texts[i]!r}: model {want[i][1]:08X} native {have}")
+        for i in chr_rows:
+            have = None if i not in got else f"{got[i]:08X}"
+            print(f"  REPORT-ONLY {texts[i]!r}: model {want[i][1]:08X} native {have}")
+    if parsed.get("T") and parsed.get("D"):
+        same = parsed["T"] == parsed["D"]
+        print(f"{'PASS' if same else 'FAIL'} textual and direct literal words are identical")
+        ok = ok and same
+    for n, text in enumerate(ERRORS, 1):
+        print(f"REPORT E{n} {text[:24]!r}: RC={steps.get(f'E{n}', 'not run')}; "
+              f"'Error in number' {'seen' if ERRTEXT.search(report) else 'not seen in report'}")
+    print(f"{'PASS' if ok else 'FAIL'} {JOB} JOB {job}", flush=True)
+    return ok
+
+
+def main():
+    os.chdir(ROOT)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--compiler-intin", type=Path, help="complete private INTIN to use as the base")
+    parser.add_argument("--rebuild-cg370", action="store_true",
+                        help="build the private CBR.6 compiler candidate (CGA, CGB, CGD, CGE, LEX)")
+    parser.add_argument("--replay", type=Path, help="verify a saved report directory")
+    parser.add_argument("--prepare-only", action="store_true", help="write JCL without submitting")
+    args = parser.parse_args()
+    if args.replay and (args.compiler_intin or args.rebuild_cg370 or args.prepare_only):
+        parser.error("--replay uses the saved report directory")
+    print(f"Model self-test: {MODEL['self_test']()} records, {MODEL['literal_self_test']()} literals")
+    out = None if args.replay else Path(tempfile.mkdtemp(prefix="cbr6-lit-", dir="workarea"))
+    print(f"Reports: {args.replay or out}", flush=True)
+    job = None
+    try:
+        if args.replay:
+            report = (args.replay / "jes.report").read_text()
+            receipt = (args.replay / "jes.summary").read_text()
+            match = re.search(rf"(?m)^JOB +(\d+) +{JOB}\s*$", receipt)
+            require(match, f"saved report does not identify a {JOB} job")
+            return 0 if check_receipt(int(match[1]), report, receipt) else 1
+        path = args.compiler_intin or CBR3["BASELINE"] / "CBCOMP.jcl"
+        intin = path.read_text("ascii")
+        if not args.compiler_intin:
+            intin = (CBR3["inline_intin"](intin).rstrip("\n") + "\n"
+                     + "\n".join(CBR3["WRAPPERS"]) + "\nZ\n")
+        CBR3["audit"](path, intin, out / "audit.log", candidate=True)
+        require(not FREE.search(intin.replace("/\n", "")), "X46 or G!311 already used in INTIN")
+        config = COMPILER.core.load_config()
+        if args.rebuild_cg370:
+            intin = CANDIDATE["build"](out, intin, COMPILER.core, config, CBR3,
+                                       prepare_only=args.prepare_only, profile="cbr6float")
+            if intin is None:
+                return 0
+        require(intin.rstrip().endswith("\nZ"), "INTIN does not end with Z")
+        intin = intin.rstrip()[:-1].rstrip("\n") + "\n" + WRAPPER + "\nZ\n"
+        CBR3["audit"](out / "compiler.intcode", intin, out / "audit.log", candidate=True)
+        interpreter = out / "icint20.asm"
+        prepare_interpreter(interpreter)
+        deck = (compile_steps(intin, interpreter, config)
+                + NATIVE["assembly_steps"](PROGRAMS) + NATIVE["native_steps"](config, PROGRAMS) + "//\n")
+        actual = tuple(re.findall(r"^//(\w+) +EXEC ", deck, re.M))
+        require(actual == expected_steps(), f"unexpected JCL steps {actual}")
+        require(all(len(line) <= (71 if line.startswith("//") else 80)
+                    for line in deck.splitlines()), "overlong JCL record")
+        jcl = out / f"{JOB}.jcl"
+        jcl.write_text(deck, encoding="ascii")
+        print(f"Compiler INTIN SHA256={hashlib.sha256(intin.encode('ascii')).hexdigest()}")
+        if args.prepare_only:
+            print(f"Prepared {jcl}")
+            return 0
+        job = CBR3["submit"](jcl, JOB)
+        report = CBR3["ic"]["wait_for_job_report"](job, 300, 0.25)
+        (out / "jes.report").write_text(report)
+        summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "8", str(job)],
+                                 capture_output=True, text=True)
+        receipt = summary.stdout + summary.stderr
+        (out / "jes.summary").write_text(receipt)
+        return 0 if check_receipt(job, report, receipt) else 1
+    except (OSError, RuntimeError, ValueError, COMPILER.core.DspalError) as error:
+        label = f" JOB {job}" if job is not None else ""
+        print(f"FAIL {JOB}{label}: {error}", flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

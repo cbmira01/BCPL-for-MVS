@@ -99,7 +99,8 @@ The operand ordering follows actual ICLIB: `LIP3 LIP2` sets B from the second BC
 | X43 | ICINT20 WRAPOUTPUT candidate | See entry below |
 | X44 | Allocated to the CBR.3 ICINT20 candidate | Historical SETWINDOW (GLOBAL 21), verified in jobs 2357, 2359 and 2360 |
 | X45 | Allocated to the CBR.3 ICINT20 candidate | Historical WRITESEG (GLOBAL 25), verified in jobs 2357, 2359 and 2360 |
-| X46 and above | Unassigned in inspected dispatchers | No advance reservation or blanket availability guarantee |
+| X46 | Allocated to the CBR.6 ICINT20 candidate | FLTOP (GLOBAL 311) floating-point helper; see [CBR.6 helper ABI](../milestones/cambridge-compiler-bootstrap-restoration/cbr6-float-helper-abi-20261209.md) |
+| X47 and above | Unassigned in inspected dispatchers | No advance reservation or blanket availability guarantee |
 
 The CBR.3 entries preserve historical globals 23 and 24. X38 takes the
 vector address in A and returns the record length or EOF in A. X39
@@ -239,3 +240,14 @@ independent record and EOF verification. Jobs 2353–2356 verified
 ordinary FB80 and rejection paths. Jobs 2361–2365 verified the
 textual compiler path at the same revision. These are private
 ICINT20 allocations.
+
+## CBR.6 floating-point helper allocation
+
+The owner approved X46 and wrapper G!311 `FLTOP` for CBR.6 (option B1)
+on 9 December 2026. The selector, operand, result and status contract is
+in the [CBR.6 helper ABI](../milestones/cambridge-compiler-bootstrap-restoration/cbr6-float-helper-abi-20261209.md).
+The allocation applies to the private ICINT20 candidate only; the default
+dispatcher keeps its behavior. The audit before use requires no X46
+operand and no G!311 binding in the candidate compiler INTIN
+(`tools/checks/run-cbr6-literals` fails if either is found). MVS
+verification is pending.
