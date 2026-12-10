@@ -475,6 +475,11 @@ SYSSTKC  BC    15,STKCIMP
 * limit.  The exact historical INUM interpretation remains unknown.
 *
 STKLIM   DC    F'0'
+*
+* CBR.7 private words: save area for the counter service and the
+* constant one used by the logical-add counter increment.
+CNTSAV   DC    2F'0'
+CNTONE   DC    F'1'
 STKMSG   DC    CL14'STACK OVERFLOW'
          DS    0H
 *
@@ -497,7 +502,18 @@ RETIMPL  L     6,8(5)
 * A minimally non-destructive stub must skip that word on return.
 * Actual counter semantics remain to be reconstructed.
 ***********************************************************************
-CNTIMPL  LA    14,4(14)
+* CBR.7: inline counter at 0(R14), then skip it. The increment is a
+* logical add, so the counter wraps modulo 2**32 (LA would wrap at
+* 2**24). BALR 4,0 captures the condition code and program mask and
+* SPM restores them; R4 and R5 are saved in CNTSAV. Only R14 changes.
+CNTIMPL  STM   4,5,CNTSAV
+         BALR  4,0
+         L     5,0(14)
+         AL    5,CNTONE
+         ST    5,0(14)
+         SPM   4
+         LM    4,5,CNTSAV
+         LA    14,4(14)
          BR    14
 *
 ***********************************************************************
@@ -584,19 +600,24 @@ RELDONE  L     14,RELRET
 * Checked /CN entry reads an inline frame-size fullword.
 * Verify structure and STKLIM bound; success skips the word
 * before resuming compiler-generated procedure code.
-STKIMPL  LR    5,15
-         L     4,0(14)
+* CBR.7 overflow-safe check: compare the frame size with STKLIM-W as
+* unsigned values instead of adding it to W. W beyond STKLIM overflows.
+STKIMPL  L     4,0(14)
          LTR   4,4
          BC    12,STKFORM
          TM    3(14),X'03'
          BC    7,STKFORM
-         AR    4,15
-         C     4,STKLIM
+         L     5,STKLIM
+         SLR   5,15
+         BC    4,STKOVFL
+         CLR   4,5
          BH    STKOVFL
+         LR    5,15
          L     4,0(15)
          LA    14,4(14)
          BR    14
-STKOVFL  LR    9,10
+STKOVFL  LR    5,15
+         LR    9,10
          LA    1,STKMSG
          LA    2,14
          L     15,=A(IOREPL)
@@ -616,8 +637,13 @@ STKFORM  L     4,0(15)
 *
 * CG370 places an inline fullword after this BAL form, so skip it.
 ***********************************************************************
-STKCIMP  LA    14,4(14)
-         BR    14
+* CBR.7: count the entry (before the check), then share STKIMPL with
+* the frame-size word now at 4(R14). R4 was saved by the entry STM.
+STKCIMP  L     4,0(14)
+         AL    4,CNTONE
+         ST    4,0(14)
+         LA    14,4(14)
+         B     STKIMPL
 *
 ***********************************************************************
 * Independent BCPLAPT supplies G40; bootstrap sets APLIMIT.

@@ -1,8 +1,11 @@
 """CBR.7 job-private BCPLMAIN candidate: counting and overflow-safe checking.
 
-Derives a candidate from bootstrap-toolchain/asm/bcplmain.asm by exact-anchor
-replacement of CNTIMPL, STKIMPL and STKCIMP and by adding two private words.
-The repository source and the installed BCPLMAIN object are not changed.
+Derived the CBR.7 candidate from bootstrap-toolchain/asm/bcplmain.asm by
+exact-anchor replacement of CNTIMPL, STKIMPL and STKCIMP and by adding two
+private words (the rounds A and B evidence used that output). The owner
+adopted the result into the repository source on 10 December 2026, so this
+now returns the source unchanged; applied to the pre-adoption source it
+reproduces the adopted text. The installed BCPLMAIN object is not changed.
 """
 
 from pathlib import Path
@@ -77,6 +80,9 @@ def edit(text, old, new):
 
 def candidate_main(text=None):
     text = text if text is not None else SOURCE.read_text("ascii")
+    if "CNTSAV" in text:
+        # Adopted into bootstrap-toolchain/asm/bcplmain.asm: the source is the candidate.
+        return text
     text = edit(text, "STKLIM   DC    F'0'\n", DATA)
     text = edit(text, "CNTIMPL  LA    14,4(14)\n         BR    14\n",
                 CNTIMPL)

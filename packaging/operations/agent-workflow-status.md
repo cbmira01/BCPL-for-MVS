@@ -10,13 +10,20 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr7-closure-proposal` | CBR.7 round B evidence and qualified closure proposal | (PR pending) | Owner merges and decides acceptance |
+| Claude Code | `claude/cbr7-adopt-runtime` | CBR.7 candidate runtime adopted into `bootstrap-toolchain/asm/bcplmain.asm` (source only) | (PR pending) | Owner merges; installation into BOOT_OBJ needs a separate approval |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-10 — CBR.7 runtime adoption (source only)
+
+- **Revision:** branch `claude/cbr7-adopt-runtime` from `3e640a5`+ (PR pending). Agent: Claude Code (Claude Sonnet 5.5). Owner direction: "Close CBR7 and adopt the runtime fix".
+- **Work:** `bcplmain.asm` now carries the CBR.7 `CNTIMPL`, `STKCIMP` and overflow-safe `STKIMPL`; `tools/checks/cbr7_runtime.py` returns an adopted source unchanged. The text is byte-identical to the candidate the round A and B jobs ran.
+- **Agent-checked evidence:** `check-asm-source`, `check-native-runtime`, `check-bcplmain-modules`, `run-suite bootstrap --check`, both CBR.7 runner self-tests. `check-bcplmain-canonical` and `check-native-production-build` fail identically on unchanged `main` (stale BOOT_ASM and BOOT_JCL manifest expectations); not caused by this change.
+- **Not done:** assembling and installing `BOOT_OBJ(BCPLMAIN)` (separate owner approval); the installed runtime still has the stubs. A BCPLMAIN rebuild also changes the production object, so the full regression belongs to CBR.9.
 
 ### 2026-12-10 — CBR.7 opening and design note
 
