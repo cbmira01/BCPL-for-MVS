@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr8-audit` | CBR.8 stage 2 audit record (`cbr8-stage2-audit-20261210.md`) | (this PR) | Owner reviews and merges; answers D1 refinement, D6, D7 |
+| Claude Code | `claude/cbr8-round-a` | CBR.8 round A: `tools/checks/run-cbr8-round-a`, its test, `cbr5-compiler.py` profile `cbr8`, plan record | (this PR) | Owner reviews, merges, then authorizes the bench round |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -18,7 +18,16 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-10 — CBR.8 stage 2 offline audit (in review)
+### 2026-12-10 — CBR.8 round A prepared (in review)
+
+- **Revision:** branch `claude/cbr8-round-a` from `main` `4238fa7` (PR 35 merged). Agent: Claude Code (Claude Sonnet 5.5). Owner direction: "I approve D1, D6, and D7. Proceed".
+- **Work:** `tools/checks/run-cbr8-round-a` (seed and reduced images, undemoted compiles, object comparison, assembly, shim-free image, error probes); `cbr5-compiler.py` gains profile `cbr8`; [plan and operator script](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-round-a-plan-20261210.md), which also records a second correction to the audit (row 5 cannot leave the MR10-built image).
+- **Agent-checked evidence:** `test_cbr8_round_a.py` (6 tests) and the existing `test_cbr[4567]*` (36 tests) pass; `--prepare-only` with a synthetic baseline produced the three JCL decks within record-length limits. Existing profiles generate byte-identical sources.
+- **Owner-reported target evidence:** none. The real baseline lives in the owner's `workarea/`, so the generated campaign has never run.
+- **Outstanding:** owner authorization for the three jobs; error-probe expectations are observation only.
+- **Next:** owner merges, then runs the script in the plan.
+
+### 2026-12-10 — CBR.8 stage 2 offline audit (PR 35, merged)
 
 - **Revision:** branch `claude/cbr8-audit` from `main` `7c7a18f` (PR 34 merged). Agent: Claude Code (Claude Sonnet 5.5). Owner direction: "D1 thru D5 approved, start the audit".
 - **Work:** [stage 2 audit](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-stage2-audit-20261210.md): provenance checks, 13-row ledger with proposed dispositions, unlisted generator transformations, shim service matrix, compiler component list. Corrects D1 (the fixed point is at native-object level, not INTCODE).
