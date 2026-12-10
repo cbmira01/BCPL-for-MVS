@@ -90,10 +90,14 @@ def main():
     args = parser.parse_args()
     out = args.source
     try:
-        intin = (out / "compiler.intcode").read_text("ascii")
+        # The run directory keeps the candidate as built; job 2494 ran it with
+        # the G!311 wrapper appended, so apply the same transformation.
+        built = (out / "compiler.intcode").read_text("ascii")
+        intin = LIT["with_wrapper"](built)
         sha = hashlib.sha256(intin.encode("ascii")).hexdigest()
-        print(f"compiler.intcode SHA256={sha}")
-        require(sha == INTIN_SHA, "compiler.intcode is not the INTIN evidenced by job 2494")
+        print(f"compiler.intcode as built SHA256={hashlib.sha256(built.encode('ascii')).hexdigest()}")
+        print(f"with G!311 wrapper SHA256={sha}")
+        require(sha == INTIN_SHA, "compiler.intcode plus wrapper is not the INTIN evidenced by job 2494")
         saved = (out / "icint20.asm").read_text("ascii")
         fresh = out / "icint20.fresh.asm"
         LIT["prepare_interpreter"](fresh)

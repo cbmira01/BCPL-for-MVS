@@ -35,4 +35,4 @@ Both members are new and can be removed with `dspal rm CAMB_INTCODE CBR6COMP` an
 
 ## Revision notes
 
-None.
+- 2026-12-10 — Claude Code (Claude Sonnet 5.5): first run refused safely (nothing installed): the run directory holds the candidate as built, without the G!311 wrapper that job 2494 appended. The tool now applies the same wrapper step before checking the hash. `CAMB_INTCODE` was allocated empty by `dspal initbcpl`.

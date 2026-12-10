@@ -46,6 +46,12 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def with_wrapper(intin):
+    """The INTIN as run in job 2494: the CBR.6 candidate plus the G!311 wrapper."""
+    require(intin.rstrip().endswith("\nZ"), "INTIN does not end with Z")
+    return intin.rstrip()[:-1].rstrip("\n") + "\n" + WRAPPER + "\nZ\n"
+
+
 def literal_lines():
     return "\n".join(f"   LIT({i}, {text})" for i, (_, text) in enumerate(MODEL["LITERALS"]))
 
@@ -186,9 +192,9 @@ def main():
                                        prepare_only=args.prepare_only, profile="cbr6float")
             if intin is None:
                 return 0
-        require(intin.rstrip().endswith("\nZ"), "INTIN does not end with Z")
-        intin = intin.rstrip()[:-1].rstrip("\n") + "\n" + WRAPPER + "\nZ\n"
+        intin = with_wrapper(intin)
         CBR3["audit"](out / "compiler.intcode", intin, out / "audit.log", candidate=True)
+        (out / "compiler-x46.intcode").write_text(intin, encoding="ascii")
         interpreter = out / "icint20.asm"
         prepare_interpreter(interpreter)
         deck = (compile_steps(intin, interpreter, config)

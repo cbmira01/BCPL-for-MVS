@@ -71,3 +71,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-10 — Claude Code (Claude Sonnet 5.5): logged round B; in-flight row covers the evidence record and checker fix.
 - 2026-12-10 — Claude Code (Claude Sonnet 5.5): CBR.6 closure record drafted from owner acceptance; in-flight row updated. Promotion not performed.
 - 2026-12-10 — Claude Code (Claude Sonnet 5.5): additive install tool and CAMB_INTCODE manifest entry prepared on owner direction; nothing installed yet.
+- 2026-12-10 — Claude Code (Claude Sonnet 5.5): additive install first run refused safely at the hash check (wrapper step); fix in a new PR; `CAMB_INTCODE` allocated, empty.
