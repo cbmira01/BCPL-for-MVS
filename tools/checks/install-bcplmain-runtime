@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Install the CBR.7 BCPLMAIN runtime into BOOT_OBJ(BCPLMAIN), with backup.
+
+Modes (default is the read-only preflight; nothing is written):
+  (none)      Preflight: host checks, dataset inventory, job preparation.
+  --install   Sync BOOT_ASM(BCPLMAIN), back up the incumbent object to
+              BOOT_DEVOBJ(BMAINPRE), assemble, replace BOOT_OBJ(BCPLMAIN),
+              compare the installed member with the assembled deck.
+  --rollback  Restore BOOT_OBJ(BCPLMAIN) from BOOT_DEVOBJ(BMAINPRE).
+
+Only BCPLMAIN is written in BOOT_OBJ. Output goes to workarea/.
+"""
+import argparse
+import hashlib
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import runpy
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "bootstrap-toolchain/asm/bcplmain.asm"
+SRC_SHA = "b56888c182a4c982f8a2b12eeac8212ac44c531e3d1b6c1bdf25bc65e84e036b"
+OUT = ROOT / "workarea/bcplmain-install"
+BACKUP = "BMAINPRE"
+DSPAL = ROOT / "tools/datasets/dspal"
+HLQ = "HERC02.BCPL.BOOT"
+JOB, RJOB = "BMAININ", "BMAINRB"
+MARKERS = ("CNTIMPL", "STKCIMP", "STKIMPL")
+IFOX = ("PGM=IFOX00,REGION=256K,\n//             PARM='OBJECT,NODECK,LIST,"
+        "XREF(FULL),ESD,RLD'")
+SPACE = ("//SYSUT1   DD UNIT=SYSDA,SPACE=(1700,(600,100))\n"
+         "//SYSUT2   DD UNIT=SYSDA,SPACE=(1700,(300,50))\n"
+         "//SYSUT3   DD UNIT=SYSDA,SPACE=(1700,(300,50))\n")
+
+
+def head(name, title):
+    return (f"//{name:<8} JOB (BCPL),'{title}',CLASS=A,MSGCLASS=A,\n"
+            "//             MSGLEVEL=(1,1)\n")
+
+
+def copy(step, cond, src, dst):
+    return (f"//{step:<8} EXEC PGM=IEBGENER{cond}\n//SYSPRINT DD SYSOUT=*\n"
+            f"//SYSIN    DD DUMMY\n//SYSUT1   DD DSN={src},DISP=SHR\n"
+            f"//SYSUT2   DD DSN={dst},DISP=SHR\n//*\n")
+
+
+def install_deck():
+    obj, dev = f"{HLQ}.OBJ", f"{HLQ}.DEVOBJ"
+    return (head(JOB, "BCPLMAIN INSTALL")
+        + "//* CBR.7 BCPLMAIN INSTALL: BACKUP, ASSEMBLE, REPLACE, COMPARE.\n"
+        + "//* ONLY HERC02.BCPL.BOOT.OBJ(BCPLMAIN) IS REPLACED.\n"
+        + copy("BACKUP", "", f"{obj}(BCPLMAIN)", f"{dev}({BACKUP})")
+        + f"//ASMMAIN  EXEC {IFOX},COND=(0,NE)\n"
+        + "//SYSLIB   DD DSN=SYS1.MACLIB,DISP=SHR\n" + SPACE
+        + "//SYSPRINT DD SYSOUT=*\n//SYSPUNCH DD DUMMY\n"
+        + "//SYSGO    DD DSN=&&MAINOBJ,UNIT=SYSDA,\n"
+        + "//             SPACE=(80,(300,100)),DISP=(NEW,PASS),\n"
+        + "//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)\n"
+        + f"//SYSIN    DD DSN={HLQ}.ASM(BCPLMAIN),DISP=SHR\n//*\n"
+        + "//PUTMAIN  EXEC PGM=IEBGENER,COND=((0,NE,BACKUP),(0,NE,ASMMAIN))\n"
+        + "//SYSPRINT DD SYSOUT=*\n//SYSIN    DD DUMMY\n"
+        + "//SYSUT1   DD DSN=&&MAINOBJ,DISP=(OLD,PASS)\n"
+        + f"//SYSUT2   DD DSN={obj}(BCPLMAIN),DISP=SHR\n//*\n"
+        + "//COMPARE  EXEC PGM=IEBCOMPR,COND=(0,NE,PUTMAIN)\n"
+        + "//SYSPRINT DD SYSOUT=*\n"
+        + "//SYSUT1   DD DSN=&&MAINOBJ,DISP=(OLD,DELETE)\n"
+        + f"//SYSUT2   DD DSN={obj}(BCPLMAIN),DISP=SHR\n"
+        + "//SYSIN    DD *\n         COMPARE TYPORG=PS\n/*\n//\n")
+
+
+def rollback_deck():
+    obj, dev = f"{HLQ}.OBJ", f"{HLQ}.DEVOBJ"
+    return (head(RJOB, "BCPLMAIN ROLLBACK")
+        + "//* RESTORE OBJ(BCPLMAIN) FROM THE PRE-INSTALL BACKUP.\n"
+        + copy("RESTORE", "", f"{dev}({BACKUP})", f"{obj}(BCPLMAIN)")
+        + "//COMPARE  EXEC PGM=IEBCOMPR,COND=(0,NE,RESTORE)\n"
+        + "//SYSPRINT DD SYSOUT=*\n"
+        + f"//SYSUT1   DD DSN={dev}({BACKUP}),DISP=SHR\n"
+        + f"//SYSUT2   DD DSN={obj}(BCPLMAIN),DISP=SHR\n"
+        + "//SYSIN    DD *\n         COMPARE TYPORG=PS\n/*\n//\n")
+
+
+def has_member(listing, name):
+    return re.search(rf"(?<![A-Z0-9$#@]){name}(?![A-Z0-9$#@])", listing) is not None
+
+
+def dspal(*args):
+    return subprocess.run([str(DSPAL), *args], cwd=ROOT, capture_output=True, text=True)
+
+
+def members(dataset):
+    r = dspal("ls", dataset)
+    if r.returncode:
+        raise ValueError(f"dspal ls {dataset} failed rc {r.returncode}: {r.stdout}{r.stderr}")
+    return r.stdout
+
+
+def check_deck(name, deck):
+    bad = [l for l in deck.splitlines() if len(l) > (71 if l.startswith("//") else 80)]
+    if bad:
+        raise ValueError(f"{name}: records over 71 columns: {bad}")
+    deck.encode("ascii")
+
+
+def host_checks():
+    text = SRC.read_text("ascii")
+    if hashlib.sha256(text.encode("ascii")).hexdigest() != SRC_SHA:
+        raise ValueError("bcplmain.asm is not the source evidenced by jobs 2521/2525")
+    missing = [m for m in MARKERS if m not in text]
+    if missing:
+        raise ValueError(f"bcplmain.asm lacks CBR.7 routines {missing}")
+    for script in ("check-asm-source.py", "check-bcplmain-canonical.py",
+                   "check-native-runtime.py", "check-native-production-build.py"):
+        arg = [str(SRC)] if script == "check-asm-source.py" else []
+        r = subprocess.run([sys.executable, str(ROOT / "tools/checks" / script), *arg],
+                           cwd=ROOT, capture_output=True, text=True)
+        print(f"{'PASS' if r.returncode == 0 else 'FAIL'} host check {script}")
+        if r.returncode:
+            raise ValueError(f"{script} failed:\n{r.stdout}{r.stderr}")
+    print(f"PASS source SHA256 {SRC_SHA[:16]}... equals the evidenced candidate; "
+          f"markers {MARKERS} present")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--install", action="store_true")
+    g.add_argument("--rollback", action="store_true")
+    args = ap.parse_args()
+    OUT.mkdir(parents=True, exist_ok=True)
+    try:
+        ins, rb = install_deck(), rollback_deck()
+        for n, d in (("install", ins), ("rollback", rb)):
+            check_deck(n, d)
+            (OUT / f"{JOB if n == 'install' else RJOB}.jcl").write_text(d, "ascii")
+        ic = runpy.run_path(str(ROOT / "tools/checks/run-cbr3-fb80"))
+
+        def run(deck_name, job):
+            jcl = OUT / f"{job}.jcl"
+            n = ic["submit"](jcl, job)
+            report = ic["ic"]["wait_for_job_report"](n, 600, 0.25)
+            (OUT / f"{job}-{n}.report").write_text(report)
+            s = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "0", str(n)],
+                               cwd=ROOT, capture_output=True, text=True)
+            (OUT / f"{job}-{n}.summary").write_text(s.stdout + s.stderr)
+            print((s.stdout + s.stderr).rstrip())
+            return n, dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", s.stdout + s.stderr, re.M))
+
+        if args.rollback:
+            dev = members("BOOT_DEVOBJ")
+            if not has_member(dev, BACKUP):
+                raise ValueError(f"BOOT_DEVOBJ({BACKUP}) is absent: nothing to restore")
+            n, codes = run("rollback", RJOB)
+            ok = codes.get("RESTORE") == "0000" and codes.get("COMPARE") == "0000"
+            print(f"{'PASS' if ok else 'FAIL'} rollback job {n} {codes}")
+            return 0 if ok else 1
+
+        host_checks()
+        obj, dev, asm = members("BOOT_OBJ"), members("BOOT_DEVOBJ"), members("BOOT_ASM")
+        for m in ("BCPLMAIN", "BCPLMEM", "BCPLBYTE", "BCPLAPT", "BCPLIO", "BCPLRGS",
+                  "BCPLREG", "BLIB"):
+            if not has_member(obj, m):
+                raise ValueError(f"BOOT_OBJ({m}) missing: production library incomplete")
+        if has_member(dev, BACKUP):
+            raise ValueError(f"BOOT_DEVOBJ({BACKUP}) already exists: refusing to overwrite a "
+                             f"backup. Roll back or remove it deliberately first.")
+        if not has_member(asm, "BCPLMAIN"):
+            raise ValueError("BOOT_ASM(BCPLMAIN) absent: run dspal populate BOOT_ASM first")
+        print("PASS preflight: all 8 BOOT_OBJ members present, backup member absent")
+        print(f"Install job:  {OUT / (JOB + '.jcl')}  steps BACKUP ASMMAIN PUTMAIN COMPARE")
+        print(f"Rollback job: {OUT / (RJOB + '.jcl')}  step RESTORE COMPARE")
+        if not args.install:
+            print("Dry run: nothing written or submitted. Re-run with --install to proceed.")
+            return 0
+
+        before = {m: has_member(obj, m) for m in ("BCPLMEM", "BCPLBYTE", "BCPLAPT", "BLIB")}
+        r = dspal("put", "BOOT_ASM", "BCPLMAIN", str(SRC))
+        if r.returncode:
+            raise ValueError(f"dspal put BOOT_ASM(BCPLMAIN) failed: {r.stdout}{r.stderr}")
+        got = dspal("cat", "BOOT_ASM", "BCPLMAIN").stdout
+        same = [l.rstrip() for l in got.splitlines()] == \
+               [l.rstrip() for l in SRC.read_text("ascii").splitlines()]
+        print(f"{'PASS' if same else 'FAIL'} BOOT_ASM(BCPLMAIN) reads back identical to Git")
+        if not same:
+            return 1
+        n, codes = run("install", JOB)
+        want = ("BACKUP", "ASMMAIN", "PUTMAIN", "COMPARE")
+        ok = all(codes.get(s) == "0000" for s in want)
+        print(f"{'PASS' if ok else 'FAIL'} install job {n} {codes}")
+        rep = (OUT / f"{JOB}-{n}.report").read_text(errors="replace")
+        found = [m for m in MARKERS if m in rep]
+        print(f"{'PASS' if len(found) == 3 else 'FAIL'} assembly listing carries {found}")
+        after = members("BOOT_OBJ")
+        intact = all(has_member(after, m) for m in before)
+        print(f"{'PASS' if intact else 'FAIL'} other BOOT_OBJ members still listed")
+        ok = ok and len(found) == 3 and intact
+        print(f"{'PASS' if ok else 'FAIL'} BCPLMAIN install; backup is BOOT_DEVOBJ({BACKUP}); "
+              f"rollback: tools/checks/install-bcplmain-runtime --rollback", flush=True)
+        return 0 if ok else 1
+    except (OSError, ValueError, RuntimeError, KeyError) as e:
+        print(f"FAIL install-bcplmain-runtime: {e}", flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| (none) | | | | |
+| Claude Code | `claude/install-bcplmain` | BCPLMAIN install tool and record, stale manifest checks (`tools/checks/`, `packaging/milestones/cambridge-compiler-bootstrap-restoration/bcplmain-cbr7-install-20261210.md`) | (this PR) | Owner runs preflight, then install and regression on the bench |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
