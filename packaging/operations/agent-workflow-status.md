@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr7-oracle-fix` | CBR.7 round A: checker oracle fix (BAL encoding, step list); replay of saved job 2521 report | (PR pending) | Owner merges, then replays |
+| Claude Code | `claude/cbr7-round-a-evidence` | CBR.7 round A evidence record and round B plan | (PR pending) | Owner merges and approves the round B plan |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -28,7 +28,8 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - **Round A, first bench attempt (owner-reported):** job 2517 (CBR5CG) RC 0000; job 2518 (CBR7NAT) assembled and linked, RT1 (textual, option C) ended S0C4, PSW 078D2000 000A6226, INTC 0010 (segment translation, a wild address); later steps bypassed. No count evidence yet.
 - **Agent hypothesis, unverified:** the probe dereferences routine values; if they are not the word pointers assumed, that read is wild. The rerun guards the read and uses EVEN so every build runs.
 - **Round A, third bench attempt (owner-reported):** jobs 2520 (CBR5CG) and 2521 (CBR7NAT): every step RC 0000, no abend; the raw entry counts printed by all builds were 1, 10, 11, 5, 5 for START, LEAF, DEPTH, EVN, ODD, as derived from the source. The checker then reported failures on the BAL word: the agent's expectation used `45E0B0xx`, but CG370 and MAPSTORE use `45EB00xx` (R11 as index). This is a defect in the agent's oracle, not in the runtime. The first S0C4 (job 2518) is not explained; the guarded probe and the EVEN conditions came in between.
-- **Next:** fix the oracle, replay the saved report offline, then record round A evidence.
+- **Replay (owner-reported):** `--replay` of the saved job 2521 report: PASS, 11 builds, 0 problems. See the [round A evidence record](../milestones/cambridge-compiler-bootstrap-restoration/cbr7-round-a-evidence-20261210.md).
+- **Next:** owner approves the round B plan; then the round B probes and runner changes.
 
 ### 2026-12-10 — CBR.6 additive install (PRs 15 to 17)
 
