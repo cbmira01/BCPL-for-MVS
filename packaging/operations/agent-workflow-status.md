@@ -10,13 +10,21 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr6-install-evidence` | CBR.6 additive install evidence record | (PR pending) | Owner merges |
+| Claude Code | `claude/cbr7-opening` | CBR.7 opening record, design note, milestone status, this record | (PR pending) | Owner merges |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-10 — CBR.7 opening and design note
+
+- **Revision:** branch `claude/cbr7-opening` from `8e37323` (PR pending). Agent: Claude Code (Claude Sonnet 5.5).
+- **Work:** [CBR.7 opening](../milestones/cambridge-compiler-bootstrap-restoration/cbr7-opening-20261210.md); [design note](../milestones/cambridge-compiler-bootstrap-restoration/cbr7-design-note-20261210.md) with decisions D1 to D4; milestone table marks CBR.7 OPEN.
+- **Agent-checked evidence:** offline source reading only (`cg`, `blib`, `bcplmain.asm`). Finding: `STKIMPL` adds the frame to W and compares signed, so a huge frame can wrap and pass.
+- **Owner-reported target evidence:** none.
+- **Next:** owner decides D1 to D4; then offline implementation and bench round A.
 
 ### 2026-12-10 — CBR.6 additive install (PRs 15 to 17)
 
