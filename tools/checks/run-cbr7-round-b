@@ -1,0 +1,319 @@
+#!/usr/bin/env python3
+"""CBR.7 round B: counter wrap, huge, boundary and malformed frame words.
+
+Direct SYSGO path only (round A showed both paths identical). Same job-private
+CG370 and BCPLMAIN candidates as round A. Each program rewrites a counter or a
+checked-entry frame word through its routine value and reports; expected
+outcomes follow from the design note, not from the runtime.
+"""
+
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+FIXTURES = ROOT / "cambridge-compiler/tests/cbr7"
+A = runpy.run_path(str(CHECKS / "run-cbr7-native"))
+CBR3, CBR5, CANDIDATE, COMPILER = A["CBR3"], A["CBR5"], A["CANDIDATE"], A["COMPILER"]
+JOB = "CBR7RB"
+NEG = "(#X40000000 + #X40000000)"  # the most negative word, built at run time
+FRAME_INDEX = {"C": 2, "CK": 3}
+LIMIT_REL = {"-4": "LIM - V!0 + (-4)", "0": "LIM - V!0", "+4": "LIM - V!0 + 4"}
+
+
+def build_cases():
+    """(step, source file, markers, option letters, expected RC, kind, info)."""
+    rows = []
+    for number, opts in enumerate(("K", "CK"), 1):
+        rows.append((f"W{number}", "wrap.bcpl", {"@TAG@": f"B1.{opts}"}, opts, "0000", "wrap", opts))
+    number = 0
+    for opts in ("C", "CK"):
+        for name, expr in (("7FFFFFF0", "#X7FFFFFF0"), ("40000000", "#X40000000")):
+            number += 1
+            rows.append((f"H{number}", "frames.bcpl",
+                         {"@TAG@": f"B2.{opts}.{name}", "@FI@": FRAME_INDEX[opts], "@FRAME@": expr},
+                         opts, "0000", "huge", f"B2.{opts}.{name}"))
+    number = 0
+    for opts in ("C", "CK"):
+        for delta, expr in LIMIT_REL.items():
+            number += 1
+            rows.append((f"B{number}", "frames.bcpl",
+                         {"@TAG@": f"B3.{opts}.{delta}", "@FI@": FRAME_INDEX[opts], "@FRAME@": expr},
+                         opts, "0000", "edge", (f"B3.{opts}.{delta}", delta)))
+    number = 0
+    for opts in ("C", "CK"):
+        for name, expr in (("ZERO", "0"), ("ODD", "6"), ("NEG", NEG)):
+            number += 1
+            rows.append((f"F{number}", "frames.bcpl",
+                         {"@TAG@": f"B4.{opts}.{name}", "@FI@": FRAME_INDEX[opts], "@FRAME@": expr},
+                         opts, "0036", "form", f"B4.{opts}.{name}"))
+    return rows
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def source(name, markers):
+    text = (FIXTURES / name).read_text("ascii")
+    for marker, value in markers.items():
+        text = text.replace(marker, str(value))
+    require("@" not in text.replace("'@'", "").replace("@X", ""), f"unreplaced marker in {name}")
+    require(all(len(line) <= 80 and line.rstrip() != "Z8" for line in text.splitlines()),
+            f"invalid source record in {name}")
+    return text
+
+
+def compile_cases():
+    return [(step, f"/{opts}/", source(name, markers),
+             CBR3["dd"]("SYSGO", f"DIR{step}", new=True))
+            for step, name, markers, opts, *_ in build_cases()]
+
+
+def native_steps(config):
+    dsn = COMPILER.core.full_dsn(config, config["datasets"]["BOOT_OBJ"])
+    out = []
+    for step, name, markers, opts, *_ in build_cases():
+        section = "CBR7WRP" if name == "wrap.bcpl" else "CBR7FRM"
+        tests = [f"(0,NE,{step})", "(0,NE,MAINASM)"]
+        out.append(
+            f"//L{step:<7} EXEC PGM=IEWL,PARM='NCAL,LIST,XREF,MAP',\n"
+            + A["cond_cards"](tests + ["EVEN"])
+            + f"//OBJ      DD DSN={dsn},DISP=SHR\n"
+            "//MAINOBJ  DD DSN=&&MAINOBJ,DISP=(OLD,PASS)\n"
+            + CBR3["dd"]("SYSLIN", f"DIR{step}", last=True)
+            + "//         DD *\n INCLUDE MAINOBJ\n"
+            + "".join(f" INCLUDE OBJ({n})\n" for n in A["OBJECTS"])
+            + f" ENTRY {section}\n NAME R{step}(R)\n/*\n"
+            f"//SYSLMOD  DD DSN=&&LOAD{step}(R{step}),UNIT=SYSDA,\n"
+            "//             SPACE=(1024,(50,20,1)),DISP=(NEW,PASS)\n"
+            "//SYSUT1   DD UNIT=SYSDA,SPACE=(1024,(50,20))\n"
+            "//SYSPRINT DD SYSOUT=*\n"
+            f"//R{step:<7} EXEC PGM=*.L{step}.SYSLMOD,TIME=(,1),\n"
+            + A["cond_cards"](tests + [f"(0,NE,L{step})", "EVEN"])
+            + "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
+            "//SYSUDUMP DD SYSOUT=*\n")
+    return "".join(out)
+
+
+def expected_steps():
+    names = ["ASM", "LKED"] + [row[0] for row in build_cases()] + ["MAINASM"]
+    for row in build_cases():
+        names += [f"L{row[0]}", f"R{row[0]}"]
+    return names
+
+
+BEGIN = re.compile(r"^\s*CBR7 (\S+) BEGIN LIM ([0-9A-F]{8}) W ([0-9A-F]{8}) FRAME ([0-9A-F]{8})\s*$", re.M)
+TAGGED = re.compile(r"^\s*CBR7 (\S+) (ACCEPTED|NOENTRY|DONE|BEGIN)\b.*$", re.M)
+WRAPREC = re.compile(r"^\s*CBR7 (B1\.\w+) (WRAP[ABC]) ([0-9A-F]{8}) ([0-9A-F]{8})\s*$", re.M)
+MAPLINE = re.compile(r"(\d+)/(\w+)\s*:\s*(-?\d+)")
+BAL_K, BAL_CK = 0x45EB0014, 0x45EB0050
+WRAP_EXPECT = {"WRAPA": 1, "WRAPB": 0x80000001, "WRAPC": 0}
+WRAP_SIGNED = {"WRAPA": 1, "WRAPB": -2147483647, "WRAPC": 0}
+
+
+def sections(report):
+    """tag -> text of lines from its first CBR7 line to the next different tag."""
+    result, current = {}, None
+    for line in report.splitlines():
+        match = re.match(r"^\s*CBR7 (\S+) ", line)
+        if match:
+            current = match[1]
+            result.setdefault(current, [])
+        if current is not None:
+            result[current].append(line)
+    return {tag: "\n".join(lines) for tag, lines in result.items()}
+
+
+def analyze(report, steps):
+    problems = []
+    parts = sections(report)
+    for step, name, markers, opts, rc, kind, info in build_cases():
+        got = steps.get(f"R{step}")
+        if got != rc:
+            problems.append(f"R{step} ({kind} {opts}): RC {got}, expected {rc}")
+        if kind == "wrap":
+            tag = f"B1.{info}"
+            recs = {n: (int(b, 16), int(c, 16)) for t, n, b, c in WRAPREC.findall(report) if t == tag}
+            for proc, want in WRAP_EXPECT.items():
+                if proc not in recs or recs[proc][1] != want:
+                    problems.append(f"{tag} {proc}: counter {recs.get(proc)} expected {want:08X}")
+                elif recs[proc][0] != (BAL_CK if "C" in opts else BAL_K):
+                    problems.append(f"{tag} {proc}: BAL word {recs[proc][0]:08X}")
+            text = parts.get(tag, "")
+            after = text[text.find(f"CBR7 {tag} DONE"):] if f"CBR7 {tag} DONE" in text else ""
+            seen = {n: int(c) for _, n, c in MAPLINE.findall(after)}
+            for proc, want in WRAP_SIGNED.items():
+                if seen.get(proc) != want:
+                    problems.append(f"{tag} MAPSTORE {proc}: {seen.get(proc)} expected {want}")
+            continue
+        tag = info if isinstance(info, str) else info[0]
+        text = parts.get(tag, "")
+        begin = [b for b in BEGIN.findall(report) if b[0] == tag]
+        if kind == "form":
+            if "ACCEPTED" in text:
+                problems.append(f"{tag}: malformed frame word was accepted")
+            continue
+        if not begin:
+            problems.append(f"{tag}: no BEGIN record (text: {text[:80]!r})")
+            continue
+        _, lim, w, frame = begin[0]
+        accepted = f"CBR7 {tag} ACCEPTED" in text
+        overflow = "STACK OVERFLOW" in text
+        if accepted == overflow:
+            problems.append(f"{tag}: accepted={accepted} overflow={overflow} (exactly one expected)")
+        if kind == "huge" and not overflow:
+            problems.append(f"{tag}: huge frame {frame} not rejected")
+        if kind == "edge":
+            delta = info[1]
+            want_accept = delta in ("-4", "0")
+            if int(frame, 16) != int(lim, 16) - int(w, 16) + {"-4": -4, "0": 0, "+4": 4}[delta]:
+                problems.append(f"{tag}: frame word {frame} is not limit {lim} - W {w} {delta}")
+            if accepted != want_accept:
+                problems.append(f"{tag}: accepted={accepted}, expected {want_accept} "
+                                f"(LIM {lim}, W {w}, frame {frame})")
+    return problems
+
+
+def check_receipt(job, report, receipt):
+    print(receipt.rstrip())
+    steps = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M))
+    missing = [s for s in expected_steps() if s not in steps]
+    abended = "ABEND:      detected" in receipt
+    compile_bad = {k: v for k, v in steps.items() if not k.startswith("R") and v != "0000"}
+    problems = analyze(report, steps)
+    if missing:
+        problems.append(f"steps not run: {missing}")
+    if abended:
+        problems.append("an abend was detected in the job")
+    if compile_bad:
+        problems.append(f"nonzero setup steps: {compile_bad}")
+    for problem in problems:
+        print(f"FAIL {problem}")
+    ok = not problems
+    print(f"{'PASS' if ok else 'FAIL'} {JOB} JOB {job}: {len(build_cases())} builds, "
+          f"{len(problems)} problems", flush=True)
+    return ok
+
+
+def build_deck(out, intin, config):
+    interpreter = out / "icint20.asm"
+    CBR3["prepare_interpreter"](interpreter)
+    deck = (CBR5["compiler_steps"](interpreter, intin, config, compile_cases(), job=JOB)
+            + A["main_assembly"](out) + native_steps(config) + "//\n")
+    actual = tuple(re.findall(r"^//(\w+) +EXEC ", deck, re.M))
+    require(actual == tuple(expected_steps()), f"unexpected JCL steps {actual}")
+    require(all(len(line) <= (71 if line.startswith("//") else 80)
+                for line in deck.splitlines()), "overlong JCL record")
+    return deck
+
+
+def synthetic():
+    lines = []
+    for step, name, markers, opts, rc, kind, info in build_cases():
+        if kind == "wrap":
+            tag = f"B1.{info}"
+            bal = BAL_CK if "C" in opts else BAL_K
+            lines += [f"CBR7 {tag} BEGIN"]
+            for proc, want in WRAP_EXPECT.items():
+                lines.append(f"CBR7 {tag} {proc} {bal:08X} {want:08X}")
+            lines.append(f"CBR7 {tag} DONE")
+            lines += [f"{a}/{p}:{WRAP_SIGNED[p]}" for a, p in zip((100, 200, 300), WRAP_SIGNED)]
+            continue
+        tag = info if isinstance(info, str) else info[0]
+        lim, w = 0x000B0000, 0x000AFF00
+        delta = {"-4": -4, "0": 0, "+4": 4}.get(info[1] if not isinstance(info, str) else "", 0)
+        frame = {"huge": 0x7FFFFFF0, "form": 0, "edge": lim - w + delta}[kind]
+        lines.append(f"CBR7 {tag} BEGIN LIM {lim:08X} W {w:08X} FRAME {frame & 0xFFFFFFFF:08X}")
+        if kind == "edge" and delta <= 0:
+            lines.append(f"CBR7 {tag} ACCEPTED")
+        elif kind != "form":
+            lines.append("STACK OVERFLOW")
+    steps = {f"R{row[0]}": row[4] for row in build_cases()}
+    return "\n".join(lines) + "\n", steps
+
+
+def self_test():
+    report, steps = synthetic()
+    problems = analyze(report, steps)
+    require(not problems, f"clean synthetic report flagged: {problems}")
+    bad = report.replace("CBR7 B3.C.0 ACCEPTED", "STACK OVERFLOW")
+    require(any("B3.C.0" in p for p in analyze(bad, steps)), "wrong boundary not flagged")
+    bad_steps = dict(steps, RF1="0000")
+    require(any("RF1" in p for p in analyze(report, bad_steps)), "wrong RC not flagged")
+    out = ROOT / "workarea/cbr7-offline"
+    out.mkdir(parents=True, exist_ok=True)
+    parts = native_steps(COMPILER.core.load_config()) + A["main_assembly"](out)
+    for _, _, text, dataset in compile_cases():
+        parts += text + dataset
+    long = [l for l in parts.splitlines() if len(l) > (71 if l.startswith("//") else 80)]
+    require(not long, f"overlong records: {long[:3]}")
+    print(f"Self-test OK: {len(build_cases())} builds, {len(expected_steps())} steps")
+    return 0
+
+
+def main():
+    os.chdir(ROOT)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--compiler-intin", type=Path)
+    parser.add_argument("--rebuild-cg370", action="store_true")
+    parser.add_argument("--replay", type=Path)
+    parser.add_argument("--prepare-only", action="store_true")
+    parser.add_argument("--self-test", action="store_true")
+    args = parser.parse_args()
+    if args.self_test:
+        return self_test()
+    out = None if args.replay else Path(tempfile.mkdtemp(prefix="cbr7-roundb-", dir="workarea"))
+    print(f"Reports: {args.replay or out}", flush=True)
+    job = None
+    try:
+        if args.replay:
+            report = (args.replay / "jes.report").read_text()
+            receipt = (args.replay / "jes.summary").read_text()
+            match = re.search(rf"(?m)^JOB +(\d+) +{JOB}\s*$", receipt)
+            require(match, f"saved report does not identify a {JOB} job")
+            return 0 if check_receipt(int(match[1]), report, receipt) else 1
+        path = args.compiler_intin or CBR3["BASELINE"] / "CBCOMP.jcl"
+        intin = path.read_text("ascii")
+        if not args.compiler_intin:
+            intin = (CBR3["inline_intin"](intin).rstrip("\n") + "\n"
+                     + "\n".join(CBR3["WRAPPERS"]) + "\nZ\n")
+        CBR3["audit"](path, intin, out / "audit.log", candidate=True)
+        config = COMPILER.core.load_config()
+        if args.rebuild_cg370:
+            intin = CANDIDATE["build"](out, intin, COMPILER.core, config, CBR3,
+                                       prepare_only=args.prepare_only, profile="cbr7")
+            if intin is None:
+                return 0
+            CBR3["audit"](out / "compiler.intcode", intin, out / "audit.log", candidate=True)
+        deck = build_deck(out, intin, config)
+        jcl = out / f"{JOB}.jcl"
+        jcl.write_text(deck, encoding="ascii")
+        print(f"Compiler INTIN SHA256={hashlib.sha256(intin.encode('ascii')).hexdigest()}")
+        if args.prepare_only:
+            print(f"Prepared {jcl}")
+            return 0
+        job = CBR3["submit"](jcl, JOB)
+        report = CBR3["ic"]["wait_for_job_report"](job, 600, 0.25)
+        (out / "jes.report").write_text(report)
+        summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "0", str(job)],
+                                 capture_output=True, text=True)
+        receipt = summary.stdout + summary.stderr
+        (out / "jes.summary").write_text(receipt)
+        return 0 if check_receipt(job, report, receipt) else 1
+    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError,
+            COMPILER.core.DspalError) as error:
+        label = f" JOB {job}" if job is not None else ""
+        print(f"FAIL {JOB}{label}: {error}", flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

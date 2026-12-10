@@ -1,0 +1,69 @@
+SECTION "CBR7WRP"
+GET "LIBHDR"
+
+   // CBR.7 round B1: the entry counter wraps modulo 2**32. Counter words
+   // are preset through the routine value, then the procedures are called:
+   // WRAPA -2 + 3 calls = 1, WRAPB #X7FFFFFFF + 2 calls = #X80000001
+   // (no overflow trap), WRAPC -1 + 1 call = 0. MAPSTORE then reports the
+   // same counters (signed) for the per-build comparison.
+
+LET START() BE
+$( LET S = "CBR7"
+   LET PA = ENTRYPTR(WRAPA, S)
+   LET PB = ENTRYPTR(WRAPB, S)
+   LET PC = ENTRYPTR(WRAPC, S)
+   WRITES("CBR7 @TAG@ BEGIN")
+   NEWLINE()
+   IF PA = 0 | PB = 0 | PC = 0 DO
+   $( WRITES("CBR7 @TAG@ NOENTRY")
+      NEWLINE()
+      FINISH
+   $)
+   PA!2 := -2
+   PB!2 := #X7FFFFFFF
+   PC!2 := -1
+   FOR I = 1 TO 3 DO WRAPA()
+   FOR I = 1 TO 2 DO WRAPB()
+   WRAPC()
+   EMIT("WRAPA", PA!1, PA!2)
+   EMIT("WRAPB", PB!1, PB!2)
+   EMIT("WRAPC", PC!1, PC!2)
+   WRITES("CBR7 @TAG@ DONE")
+   NEWLINE()
+   MAPSTORE()
+   FINISH
+$)
+
+AND WRAPA() = 0
+
+AND WRAPB() = 0
+
+AND WRAPC() = 0
+
+AND NEAR(P, S) = VALOF
+$( LET D = P - S
+   RESULTIS -4096 < D < 4096
+$)
+
+AND ENTRYPTR(F, S) = VALOF
+$( LET P = F
+   UNLESS NEAR(P, S) DO P := F >> 2
+   IF NEAR(P, S) RESULTIS P
+   RESULTIS 0
+$)
+
+AND PUTHEX(N) BE
+   FOR I = 28 TO 0 BY -4 DO
+   $( LET D = (N >> I) & 15
+      WRCH(D < 10 -> '0' + D, 'A' + D - 10)
+   $)
+
+AND EMIT(NAME, BAL, COUNT) BE
+$( WRITES("CBR7 @TAG@ ")
+   WRITES(NAME)
+   WRCH('*S')
+   PUTHEX(BAL)
+   WRCH('*S')
+   PUTHEX(COUNT)
+   NEWLINE()
+$)
