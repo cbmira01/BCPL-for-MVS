@@ -28,7 +28,7 @@ The owner approved the proposed CBR.0–CBR.9 identifiers and sequencing on 28 N
 | CBR.4 | Native Runtime and Compiler Library Integration | CBR.3 | 1, 2, 4, 5, 13, 14 | [CLOSED (qualified)](cbr4-formal-qualified-closure-20261207.md) |
 | CBR.5 | CG370 Sections, Dependencies and Object Generation | CBR.3–4 | 3, 10, 11, 16 | [CLOSED (qualified)](cbr5-formal-qualified-closure-20261208.md) |
 | CBR.6 | Floating-Point Restoration | CBR.5 | 6, 7, 8 | [CLOSED (qualified)](cbr6-formal-qualified-closure-20261210.md) |
-| CBR.7 | Checking and Counting | CBR.4–6 | 4, 12 | [OPEN](cbr7-opening-20261210.md) |
+| CBR.7 | Checking and Counting | CBR.4–6 | 4, 12 | [OPEN](cbr7-opening-20261210.md) (closure [proposed](cbr7-closure-proposal-20261210.md)) |
 | CBR.8 | Source Restoration and Native Compiler Construction | CBR.1–7 | 2, 7, 8, 14, 16, 17 | NOT STARTED |
 | CBR.9 | Reconstruction, Regression and Acceptance | CBR.8 | 17 and all preceding decisions | NOT STARTED |
 

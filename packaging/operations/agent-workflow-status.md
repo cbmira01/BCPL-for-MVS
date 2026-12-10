@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr7-diag-b` | CBR.7 round B rerun: wrap probe resets counters before MAPSTORE | (PR pending) | Owner merges, then reruns round B |
+| Claude Code | `claude/cbr7-closure-proposal` | CBR.7 round B evidence and qualified closure proposal | (PR pending) | Owner merges and decides acceptance |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -31,7 +31,9 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - **Replay (owner-reported):** `--replay` of the saved job 2521 report: PASS, 11 builds, 0 problems. See the [round A evidence record](../milestones/cambridge-compiler-bootstrap-restoration/cbr7-round-a-evidence-20261210.md).
 - **Owner decision:** round B plan approved (PR 24 merged, 10 December 2026). Coroutine worker cases (B6) and the code-site oracle (B8) are not in this round: B6 needs the CBR.4 private BCPLAPT candidate integration, B8 needs a listing-derived oracle; both stay open qualifications unless the owner asks for them.
 - **Round B first run (owner-reported):** jobs 2522 (CBR5CG) and 2523 (CBR7RB). 16 of 18 builds passed: huge frames, the three boundary offsets on C and CK, and the malformed frame words (RC 36). The two wrap builds printed the expected counter words (`00000001`, `80000001`, `00000000`) and MAPSTORE counts, then ended RC 12: the MAPSTORE line carrying `-2147483647` was cut off, consistent with the 132-byte output buffer filling (STOP(12)). MAPSTORE sizes its wrapping with PRINTWIDTH, which is documented as unreliable in native code.
-- **Next:** rerun round B with the counters reset before MAPSTORE; record the wide-count limit as a qualification.
+- **Round B rerun (owner-reported):** jobs 2524 (CBR5CG) and 2525 (CBR7RB): PASS, 18 builds, 0 problems (RC 0036 on the six malformed-frame builds as expected). See the [round B evidence record](../milestones/cambridge-compiler-bootstrap-restoration/cbr7-round-b-evidence-20261210.md) and the [closure proposal](../milestones/cambridge-compiler-bootstrap-restoration/cbr7-closure-proposal-20261210.md).
+- **Outstanding:** owner decision on closure (qualified); whether to adopt the candidate runtime changes into `bcplmain.asm` now or in CBR.9; CBR.8 not opened.
+- **Next:** owner decision.
 
 ### 2026-12-10 — CBR.6 additive install (PRs 15 to 17)
 
