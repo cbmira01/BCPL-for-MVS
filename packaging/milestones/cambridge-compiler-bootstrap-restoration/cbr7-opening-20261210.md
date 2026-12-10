@@ -4,7 +4,7 @@
 
 **Milestone** — [Cambridge Compiler Bootstrap Restoration](milestone-cambridge-compiler-bootstrap-restoration.md)
 
-**Status** — Opened by owner direction, 10 December 2026 EST. This record itself authorizes no MVS job, allocation, installation or promotion.
+**Status** — Opened by owner direction, 10 December 2026 EST; CLOSED (qualified), see the [closure record](cbr7-formal-qualified-closure-20261210.md). This record itself authorized no MVS job, allocation, installation or promotion.
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 10 December 2026; owner direction recorded below
 
@@ -46,4 +46,4 @@ Each stage that changes the repository is one short-lived `claude/` branch and p
 
 ## Revision notes
 
-None.
+- 2026-12-10 — Claude Code (Claude Sonnet 5.5): status line updated at closure.

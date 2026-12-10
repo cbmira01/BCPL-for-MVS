@@ -4,7 +4,7 @@
 
 **Milestone** — [Cambridge Compiler Bootstrap Restoration](milestone-cambridge-compiler-bootstrap-restoration.md)
 
-**Status** — PROPOSED, awaiting owner acceptance. CBR.7 remains OPEN until the owner accepts or amends this record; CBR.8 is not opened by it.
+**Status** — Accepted by the owner on 10 December 2026 EST; see the [formal closure record](cbr7-formal-qualified-closure-20261210.md). Historical proposal text follows.
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 10 December 2026; owner direction and approval recorded separately
 
@@ -52,4 +52,4 @@ D1 (wrap modulo 2^32), D2 (count before the check), D3 (overflow-safe limit chec
 
 ## Revision notes
 
-None.
+- 2026-12-10 — Claude Code (Claude Sonnet 5.5): status line updated after the owner's acceptance.
