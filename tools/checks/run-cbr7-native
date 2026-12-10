@@ -99,9 +99,11 @@ def native_steps(config):
     for tag, arm, opts, label, parm, overflow in cases():
         dataset = f"OBJ{tag}" if arm == "T" else f"DIR{tag}"
         condition = f"((0,NE,{tag}),(0,NE,MAINASM)" + (f",(0,NE,A{tag}))" if arm == "T" else ")")
+        # EVEN: an abend in one build must not hide the other builds.
+        even = condition[:-1] + ",EVEN)"
         out.append(
             f"//L{tag:<7} EXEC PGM=IEWL,PARM='NCAL,LIST,XREF,MAP',\n"
-            f"//             COND={condition}\n"
+            f"//             COND={even}\n"
             f"//OBJ      DD DSN={dsn},DISP=SHR\n"
             "//MAINOBJ  DD DSN=&&MAINOBJ,DISP=(OLD,PASS)\n"
             + CBR3["dd"]("SYSLIN", dataset, last=True)
@@ -113,7 +115,7 @@ def native_steps(config):
             "//SYSUT1   DD UNIT=SYSDA,SPACE=(1024,(50,20))\n"
             "//SYSPRINT DD SYSOUT=*\n"
             f"//R{tag:<7} EXEC PGM=*.L{tag}.SYSLMOD,TIME=(,1),\n"
-            f"//             COND={condition[:-1]},(0,NE,L{tag}))\n"
+            f"//             COND={condition[:-1]},(0,NE,L{tag}),EVEN)\n"
             "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
             "//SYSUDUMP DD SYSOUT=*\n"
         )
@@ -177,6 +179,10 @@ def analyze(report):
                 if frame <= 0 or frame % 4 or frame > 4096:
                     problems.append(f"{where}: {name} frame word {frame:08X} invalid")
                 frames.setdefault(name, set()).add(frame)
+        for name in EXPECTED_COUNTS:
+            if recs.get(name, (0, 0, 0, 0))[2:] == (0xFFFFFFFF, 0xFFFFFFFF):
+                problems.append(f"{where}: {name} routine value unreadable "
+                                f"(value/near {recs[name][0]:08X}/{recs[name][1]:08X})")
         if overflow:
             seen = ovf.get(key, set())
             if "BEGIN" not in seen or "SURVIVED" in seen:

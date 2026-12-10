@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr7-round-a` | CBR.7 round A: runtime candidate, cbr7 CG370 profile, probe, runner (`tools/checks/cbr7_runtime.py`, `run-cbr7-native`, `cambridge-compiler/tests/cbr7/`) | (PR pending) | Owner merges, then runs the bench block |
+| Claude Code | `claude/cbr7-diag` | CBR.7 round A rerun: probe made safe against wild reads, link and run steps use EVEN | (PR pending) | Owner merges, then reruns the bench block |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -25,7 +25,9 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - **Agent-checked evidence:** offline source reading only (`cg`, `blib`, `bcplmain.asm`). Finding: `STKIMPL` adds the frame to W and compares signed, so a huge frame can wrap and pass.
 - **Owner-reported target evidence:** none.
 - **Owner decision:** D1 to D4 approved as recommended, 10 December 2026.
-- **Next:** round A (PR pending).
+- **Round A, first bench attempt (owner-reported):** job 2517 (CBR5CG) RC 0000; job 2518 (CBR7NAT) assembled and linked, RT1 (textual, option C) ended S0C4, PSW 078D2000 000A6226, INTC 0010 (segment translation, a wild address); later steps bypassed. No count evidence yet.
+- **Agent hypothesis, unverified:** the probe dereferences routine values; if they are not the word pointers assumed, that read is wild. The rerun guards the read and uses EVEN so every build runs.
+- **Next:** rerun round A.
 
 ### 2026-12-10 — CBR.6 additive install (PRs 15 to 17)
 
