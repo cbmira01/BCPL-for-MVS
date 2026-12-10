@@ -21,6 +21,7 @@ CANONICAL = (
     ("BCPLAPT", "bcplapt.asm"),
     ("BCPLRGS", "bcplrgs.asm"),
     ("BCPLREG", "bcplreg-empty.asm"),
+    ("BCPLCO", "bcplco-production.asm"),
 )
 
 
@@ -60,7 +61,8 @@ def main() -> None:
     jcl = yaml[end:yaml.index("\n  BOOT_OBJ:\n", end)]
     if "BLDDEVM6:" in jcl:
         raise ValueError("historical versioned JCL is still manifest-mapped")
-    print("PASS: 7 canonical ASM sources, 7 matching PDS members;"
+    print(f"PASS: {len(expected)} canonical ASM sources, "
+          f"{len(expected)} matching PDS members;"
           " historical versions unmapped")
 
 
