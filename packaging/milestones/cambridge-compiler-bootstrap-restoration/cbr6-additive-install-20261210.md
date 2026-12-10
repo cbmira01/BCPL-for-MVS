@@ -4,7 +4,7 @@
 
 **March** — CBR.6 — Floating-Point Restoration ([closure](cbr6-formal-qualified-closure-20261210.md))
 
-**Status** — Plan and tool, awaiting the owner's bench run. Nothing is installed by this record. Results will be recorded only from the owner's output.
+**Status** — INSTALLED and verified at its stated scope (job 2509, 10 December 2026). Evidence below is owner-reported; the plan and safeguards that precede it are unchanged.
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 10 December 2026; owner direction: "Let's go with your recommended" (10 December 2026 EST), choosing additive install and leaving incumbents untouched
 
@@ -32,6 +32,23 @@ Preserved and not written: `BOOT_INTCODE(CAMBCOMP)`, ICINT19 and `MR10_LOAD`, th
 ## Recovery
 
 Both members are new and can be removed with `dspal rm CAMB_INTCODE CBR6COMP` and a member delete in `CAMB_LOAD`; no incumbent changes, so there is no rollback exposure.
+
+## Owner-reported install evidence
+
+| Item | Result |
+| --- | --- |
+| `dspal initbcpl` (jobs 2495, 2496) | Created `HERC02.BCPL.CAMBRIDG.INTCODE`; all 29 existing managed datasets reported existing and compatible. |
+| First `install-cbr6-candidate` run | Refused at the hash check; nothing written (see revision notes). |
+| Dry run at `main` `e401409b` | PREFLIGHT PASS: datasets allocated, target members absent. Built candidate SHA-256 `443290ce…a7a463`; with the G!311 wrapper `6a89a2bc…ef71784fb`, equal to the INTIN of job 2494. |
+| Job 2509 (`CBR6INST`) | ASM, LKED, CPY and V1 all RC 0000; assembler statements flagged 0, severity 0. V1 compiled the smoke source (`1.5`, `0.1`) from the installed members. |
+| Read-back | `CAMB_INTCODE(CBR6COMP)` identical to the evidenced INTIN. |
+| Listings | `CAMB_INTCODE` holds `CBR6COMP`; `CAMB_LOAD` holds `ICINT20F`. `BOOT_INTCODE`, `MR10_LOAD` and `CAMB_OBJ` listings unchanged. |
+
+## What this establishes and what it does not
+
+- The two new members exist, match the evidenced artifacts and run the helper-based READFLOAT under ICINT20 from the installed libraries.
+- Incumbent member listings are unchanged. The check compares member names only, not member contents.
+- Not done: no tool or JCL selects `ICINT20F` and `CBR6COMP` for general compilation; `compile-mvs` still uses ICINT19 and `CAMBCOMP`. The resident `CAMBCOMP` still has the READFLOAT stub. Any wider adoption, regression panel or overwrite of an incumbent is a separate owner decision.
 
 ## Revision notes
 
