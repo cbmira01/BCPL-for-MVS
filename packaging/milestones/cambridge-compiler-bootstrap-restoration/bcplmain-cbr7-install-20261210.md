@@ -2,7 +2,7 @@
 
 **Project** — BCPL for MVS 3.8 Reconstruction
 
-**Status** — PREPARED, not yet run on the bench. No MVS evidence is recorded below yet.
+**Status** — PREPARED; first bench attempt failed before any write (S913), second attempt pending.
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-10; owner direction: "Let's get BCPLMAIN installed before we open a new march" (10 December 2026), with the install of the production object approved and the dry run to be shown before any write
 
@@ -29,8 +29,9 @@ Exact restoration is by `--rollback`, which depends on `BMAINPRE`. Do not remove
 
 ## Owner-reported evidence
 
-None yet.
+- First install attempt, job 2534 (`BMAININ`, owner-reported): `BACKUP` abended S913 (security violation) and the other steps were bypassed, so `OBJ(BCPLMAIN)` was not written. Agent hypothesis, unverified: the job was submitted with a plain JOB card, so it ran without the authenticated user that `dspal submit` supplies. The tool now stores the job body in `CAMB_JCL` and submits it with `dspal submit`. The ICH408I message in the job report has not yet been read.
 
 ## Revision notes
 
 - 2026-12-10 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-10 — Claude Code (Claude Sonnet 5.5): job 2534 S913 recorded; submission moved to `dspal submit`.
