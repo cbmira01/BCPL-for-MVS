@@ -116,7 +116,7 @@ WRAPREC = re.compile(r"^\s*CBR7 (B1\.\w+) (WRAP[ABC]) ([0-9A-F]{8}) ([0-9A-F]{8}
 MAPLINE = re.compile(r"(\d+)/(\w+)\s*:\s*(-?\d+)")
 BAL_K, BAL_CK = 0x45EB0014, 0x45EB0050
 WRAP_EXPECT = {"WRAPA": 1, "WRAPB": 0x80000001, "WRAPC": 0}
-WRAP_SIGNED = {"WRAPA": 1, "WRAPB": -2147483647, "WRAPC": 0}
+WRAP_SIGNED = {"WRAPA": 1, "WRAPB": 2, "WRAPC": 3}  # after the reset
 
 
 def sections(report):

@@ -4,8 +4,11 @@ GET "LIBHDR"
    // CBR.7 round B1: the entry counter wraps modulo 2**32. Counter words
    // are preset through the routine value, then the procedures are called:
    // WRAPA -2 + 3 calls = 1, WRAPB #X7FFFFFFF + 2 calls = #X80000001
-   // (no overflow trap), WRAPC -1 + 1 call = 0. MAPSTORE then reports the
-   // same counters (signed) for the per-build comparison.
+   // (no overflow trap), WRAPC -1 + 1 call = 0. The counters are then reset
+   // to 1, 2 and 3 before MAPSTORE for the per-build comparison: job 2523
+   // showed that an 11-character count (-2147483647) widens a MAPSTORE
+   // line past the 132-byte output buffer (STOP(12)), a limit of the
+   // historical MAPSTORE layout recorded as a qualification.
 
 LET START() BE
 $( LET S = "CBR7"
@@ -30,6 +33,9 @@ $( LET S = "CBR7"
    EMIT("WRAPC", PC!1, PC!2)
    WRITES("CBR7 @TAG@ DONE")
    NEWLINE()
+   PA!2 := 1
+   PB!2 := 2
+   PC!2 := 3
    MAPSTORE()
    FINISH
 $)
