@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr7-adopt-runtime` | CBR.7 candidate runtime adopted into `bootstrap-toolchain/asm/bcplmain.asm` (source only) | (PR pending) | Owner merges; installation into BOOT_OBJ needs a separate approval |
+| (none) | | | | |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -20,9 +20,11 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 
 ### 2026-12-10 — CBR.7 runtime adoption (source only)
 
-- **Revision:** branch `claude/cbr7-adopt-runtime` from `3e640a5`+ (PR pending). Agent: Claude Code (Claude Sonnet 5.5). Owner direction: "Close CBR7 and adopt the runtime fix".
+- **Revision:** PR 28 merged to `main` as `52b73cd` (commit `e2b3a0a`); PR 29 (formal CLOSED (qualified) record, `ecafbce`) merged as `a1a5795`. CBR.7 is CLOSED (qualified) per the owner's acceptance. Agent: Claude Code (Claude Sonnet 5.5). Owner direction: "Close CBR7 and adopt the runtime fix".
 - **Work:** `bcplmain.asm` now carries the CBR.7 `CNTIMPL`, `STKCIMP` and overflow-safe `STKIMPL`; `tools/checks/cbr7_runtime.py` returns an adopted source unchanged. The text is byte-identical to the candidate the round A and B jobs ran.
 - **Agent-checked evidence:** `check-asm-source`, `check-native-runtime`, `check-bcplmain-modules`, `run-suite bootstrap --check`, both CBR.7 runner self-tests. `check-bcplmain-canonical` and `check-native-production-build` fail identically on unchanged `main` (stale BOOT_ASM and BOOT_JCL manifest expectations); not caused by this change.
+- **Outstanding:** CBR.7 qualifications are listed in the formal closure record. CBR.8 is not opened.
+- **Next:** owner decides on installing `BOOT_OBJ(BCPLMAIN)` and on opening CBR.8.
 - **Not done:** assembling and installing `BOOT_OBJ(BCPLMAIN)` (separate owner approval); the installed runtime still has the stubs. A BCPLMAIN rebuild also changes the production object, so the full regression belongs to CBR.9.
 
 ### 2026-12-10 — CBR.7 opening and design note
