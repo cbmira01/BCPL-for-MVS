@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr7-round-a-evidence` | CBR.7 round A evidence record and round B plan | (PR pending) | Owner merges and approves the round B plan |
+| Claude Code | `claude/cbr7-round-b` | CBR.7 round B: wrap, huge, boundary and malformed frame probes and runner (`run-cbr7-round-b`, `wrap.bcpl`, `frames.bcpl`) | (PR pending) | Owner merges, then runs the bench block |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -29,7 +29,8 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - **Agent hypothesis, unverified:** the probe dereferences routine values; if they are not the word pointers assumed, that read is wild. The rerun guards the read and uses EVEN so every build runs.
 - **Round A, third bench attempt (owner-reported):** jobs 2520 (CBR5CG) and 2521 (CBR7NAT): every step RC 0000, no abend; the raw entry counts printed by all builds were 1, 10, 11, 5, 5 for START, LEAF, DEPTH, EVN, ODD, as derived from the source. The checker then reported failures on the BAL word: the agent's expectation used `45E0B0xx`, but CG370 and MAPSTORE use `45EB00xx` (R11 as index). This is a defect in the agent's oracle, not in the runtime. The first S0C4 (job 2518) is not explained; the guarded probe and the EVEN conditions came in between.
 - **Replay (owner-reported):** `--replay` of the saved job 2521 report: PASS, 11 builds, 0 problems. See the [round A evidence record](../milestones/cambridge-compiler-bootstrap-restoration/cbr7-round-a-evidence-20261210.md).
-- **Next:** owner approves the round B plan; then the round B probes and runner changes.
+- **Owner decision:** round B plan approved (PR 24 merged, 10 December 2026). Coroutine worker cases (B6) and the code-site oracle (B8) are not in this round: B6 needs the CBR.4 private BCPLAPT candidate integration, B8 needs a listing-derived oracle; both stay open qualifications unless the owner asks for them.
+- **Next:** round B bench run.
 
 ### 2026-12-10 — CBR.6 additive install (PRs 15 to 17)
 

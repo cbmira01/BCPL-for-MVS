@@ -1,0 +1,58 @@
+SECTION "CBR7FRM"
+GET "LIBHDR"
+
+   // CBR.7 round B2 to B4: the checked-entry frame word of TARGET is
+   // rewritten before a second call from the same call site (so the callee
+   // frame base W is the one measured by the first call). The limit is
+   // 4*(STACKEND-64), the STKLIM of this runtime. Accepted frames return;
+   // a frame beyond STKLIM-W, or a huge one, ends in STACK OVERFLOW; a
+   // zero, odd or negative word ends in the form-failure return (RC 36).
+
+LET START() BE
+$( LET S = "CBR7"
+   LET V = VEC 1
+   LET P = ENTRYPTR(TARGET, S)
+   LET LIM = 4 * (STACKEND - 64)
+   V!0 := 0
+   IF P = 0 DO
+   $( WRITES("CBR7 @TAG@ NOENTRY")
+      NEWLINE()
+      FINISH
+   $)
+   FOR PASS = 1 TO 2 DO
+   $( IF PASS = 2 DO
+      $( P!@FI@ := @FRAME@
+         WRITES("CBR7 @TAG@ BEGIN LIM ")
+         PUTHEX(LIM)
+         WRITES(" W ")
+         PUTHEX(V!0)
+         WRITES(" FRAME ")
+         PUTHEX(P!@FI@)
+         NEWLINE()
+      $)
+      TARGET(PASS, V)
+   $)
+   WRITES("CBR7 @TAG@ ACCEPTED")
+   NEWLINE()
+   FINISH
+$)
+
+AND TARGET(X, V) BE IF X = 1 DO V!0 := 4 * (@X - 3)
+
+AND NEAR(P, S) = VALOF
+$( LET D = P - S
+   RESULTIS -4096 < D < 4096
+$)
+
+AND ENTRYPTR(F, S) = VALOF
+$( LET P = F
+   UNLESS NEAR(P, S) DO P := F >> 2
+   IF NEAR(P, S) RESULTIS P
+   RESULTIS 0
+$)
+
+AND PUTHEX(N) BE
+   FOR I = 28 TO 0 BY -4 DO
+   $( LET D = (N >> I) & 15
+      WRCH(D < 10 -> '0' + D, 'A' + D - 10)
+   $)
