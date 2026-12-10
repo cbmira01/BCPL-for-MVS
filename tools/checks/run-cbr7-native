@@ -37,8 +37,9 @@ N, D, E = 7, 10, 9
 EXPECTED_COUNTS = {"START": 1, "LEAF": N + 3, "DEPTH": D + 1,
                    "EVN": (E + 1) // 2, "ODD": (E + 1) // 2}
 RESULT = N * 1 + N * (N + 1) // 2 + D + 3 * 4  # sum(I+1), DEPTH, 3 x LEAF(3)
-BAL = {"K": 0x45E0B014, "P": 0x45E0B014, "CK": 0x45E0B050, "CP": 0x45E0B050,
-       "C": 0x45E0B03C}
+# BAL R14,disp(R11) as MAPSTORE encodes it: R11 in the index field (45EB0xxx).
+BAL = {"K": 0x45EB0014, "P": 0x45EB0014, "CK": 0x45EB0050, "CP": 0x45EB0050,
+       "C": 0x45EB003C}
 RECORD = re.compile(r"^\s*CBR7 ([TD]) (\w+) (\w+) ([0-9A-F]{8}) ([0-9A-F]{8}) "
                     r"([0-9A-F]{8}) ([0-9A-F]{8})\s*$", re.M)
 DONE = re.compile(r"^\s*CBR7 ([TD]) (\w+) DONE\s*$", re.M)
@@ -143,7 +144,7 @@ def main_assembly(out):
 
 
 def expected_steps():
-    names = []
+    names = ["ASM", "LKED"]
     for tag, arm, *_ in cases():
         names.append(tag)
     names += [f"A{tag}" for tag, arm, *_ in cases() if arm == "T"]
@@ -238,8 +239,7 @@ def build_deck(out, intin, config):
     deck = (CBR5["compiler_steps"](interpreter, intin, config, compile_cases(), job=JOB)
             + assembly_steps() + main_assembly(out) + native_steps(config) + "//\n")
     actual = tuple(re.findall(r"^//(\w+) +EXEC ", deck, re.M))
-    prefix = tuple(a for a in actual if a not in ("ASM", "LKED"))
-    require(prefix == tuple(expected_steps()), f"unexpected JCL steps {prefix}")
+    require(actual == tuple(expected_steps()), f"unexpected JCL steps {actual}")
     require(all(len(line) <= (71 if line.startswith("//") else 80)
                 for line in deck.splitlines()), "overlong JCL record")
     return deck
