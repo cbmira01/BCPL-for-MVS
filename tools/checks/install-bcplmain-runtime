@@ -8,6 +8,10 @@ Modes (default is the read-only preflight; nothing is written):
               compare the installed member with the assembled deck.
   --rollback  Restore BOOT_OBJ(BCPLMAIN) from BOOT_DEVOBJ(BMAINPRE).
 
+Jobs are stored as job bodies in CAMB_JCL and submitted with dspal submit,
+which adds the authenticated JOB card. An unauthenticated job (job 2534)
+abended S913 on the BOOT_DEVOBJ backup write.
+
 Only BCPLMAIN is written in BOOT_OBJ. Output goes to workarea/.
 """
 import argparse
@@ -140,7 +144,22 @@ def main():
 
         def run(deck_name, job):
             jcl = OUT / f"{job}.jcl"
-            n = ic["submit"](jcl, job)
+            body = "".join(jcl.read_text("ascii").splitlines(True)[2:])
+            (OUT / f"{job}.body").write_text(body, "ascii")
+            r = dspal("put", "CAMB_JCL", job, str(OUT / f"{job}.body"))
+            if r.returncode:
+                raise ValueError(f"dspal put CAMB_JCL({job}) failed: {r.stdout}{r.stderr}")
+            back = dspal("cat", "CAMB_JCL", job).stdout
+            if [l.rstrip() for l in back.splitlines()] != [l.rstrip() for l in body.splitlines()]:
+                raise ValueError(f"CAMB_JCL({job}) read-back differs from the prepared job")
+            print(f"PASS CAMB_JCL({job}) stored and read back identical")
+            sub = dspal("submit", "CAMB_JCL", job)
+            (OUT / f"{job}.submit").write_text(sub.stdout + sub.stderr)
+            m = re.search(r"^Payload:\s+JOB (\d+)", sub.stdout, re.M)
+            if not m:
+                raise ValueError(f"dspal submit gave no payload job: {sub.stdout}{sub.stderr}")
+            n = int(m.group(1))
+            print(f"{job} payload JOB {n}", flush=True)
             report = ic["ic"]["wait_for_job_report"](n, 600, 0.25)
             (OUT / f"{job}-{n}.report").write_text(report)
             s = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "0", str(n)],
@@ -150,6 +169,7 @@ def main():
             return n, dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", s.stdout + s.stderr, re.M))
 
         if args.rollback:
+            members("CAMB_JCL")
             dev = members("BOOT_DEVOBJ")
             if not has_member(dev, BACKUP):
                 raise ValueError(f"BOOT_DEVOBJ({BACKUP}) is absent: nothing to restore")
@@ -159,6 +179,7 @@ def main():
             return 0 if ok else 1
 
         host_checks()
+        members("CAMB_JCL")
         obj, dev, asm = members("BOOT_OBJ"), members("BOOT_DEVOBJ"), members("BOOT_ASM")
         for m in ("BCPLMAIN", "BCPLMEM", "BCPLBYTE", "BCPLAPT", "BCPLIO", "BCPLRGS",
                   "BCPLREG", "BLIB"):
