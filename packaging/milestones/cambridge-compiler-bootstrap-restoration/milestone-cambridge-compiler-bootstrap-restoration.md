@@ -3,7 +3,7 @@
 **Project:** BCPL for MVS 3.8 Reconstruction  
 **Date:** 28 November 2026 EST  
 **Review baseline:** `3db2daab9d2b016e2185e2340e05212bb675ec85`  
-**Status:** OPEN — established 28 November 2026 by owner approval; CBR.0 CLOSED (qualified), 29 November 2026; CBR.1 CLOSED, 1 December 2026; CBR.2 CLOSED, 3 December 2026 EST; CBR.3 CLOSED, 5 December 2026 EST; CBR.4 CLOSED (qualified), 7 December 2026 EST; CBR.5 CLOSED (qualified), 8 December 2026 EST; CBR.6 OPEN, 9 December 2026 EST; CBR.7–CBR.9 NOT STARTED.
+**Status:** OPEN — established 28 November 2026 by owner approval; CBR.0 CLOSED (qualified), 29 November 2026; CBR.1 CLOSED, 1 December 2026; CBR.2 CLOSED, 3 December 2026 EST; CBR.3 CLOSED, 5 December 2026 EST; CBR.4 CLOSED (qualified), 7 December 2026 EST; CBR.5 CLOSED (qualified), 8 December 2026 EST; CBR.6 CLOSED (qualified), 9 December 2026 EST; CBR.7–CBR.9 NOT STARTED.
 
 ## 1. Objective
 
@@ -27,7 +27,7 @@ The owner approved the proposed CBR.0–CBR.9 identifiers and sequencing on 28 N
 | CBR.3 | Historical Record I/O | CBR.2 | 10, 11, 15 | [CLOSED](cbr3-formal-closure-20261205.md) |
 | CBR.4 | Native Runtime and Compiler Library Integration | CBR.3 | 1, 2, 4, 5, 13, 14 | [CLOSED (qualified)](cbr4-formal-qualified-closure-20261207.md) |
 | CBR.5 | CG370 Sections, Dependencies and Object Generation | CBR.3–4 | 3, 10, 11, 16 | [CLOSED (qualified)](cbr5-formal-qualified-closure-20261208.md) |
-| CBR.6 | Floating-Point Restoration | CBR.5 | 6, 7, 8 | [OPEN](cbr6-opening-20261209.md) |
+| CBR.6 | Floating-Point Restoration | CBR.5 | 6, 7, 8 | [CLOSED (qualified)](cbr6-formal-qualified-closure-20261210.md) |
 | CBR.7 | Checking and Counting | CBR.4–6 | 4, 12 | NOT STARTED |
 | CBR.8 | Source Restoration and Native Compiler Construction | CBR.1–7 | 2, 7, 8, 14, 16, 17 | NOT STARTED |
 | CBR.9 | Reconstruction, Regression and Acceptance | CBR.8 | 17 and all preceding decisions | NOT STARTED |
@@ -94,7 +94,7 @@ Apply the [owner-approved CG370 architecture](cbr0-cg370-architecture-20261128.m
 
 ### CBR.6 — Floating-Point Restoration
 
-The owner opened CBR.6 on 9 December 2026 EST. See the [opening record](cbr6-opening-20261209.md).
+The owner opened CBR.6 on 9 December 2026 EST. See the [opening record](cbr6-opening-20261209.md) and the [qualified closure](cbr6-formal-qualified-closure-20261210.md).
 
 Apply the [owner-approved floating-point architecture](cbr0-floating-point-architecture-20261129.md): preserve historical READFLOAT parsing and arithmetic sequence, replace the fatal MR10 derivative stub with calls to narrowly scoped System/370 floating-point helpers, and preserve MR10 unchanged. Obtain separate approval for the precise helper ABI and any X-class allocation. Distinguish host-side literal conversion from generated target arithmetic. Remove the fatal demotion stub when replacement is verified.
 

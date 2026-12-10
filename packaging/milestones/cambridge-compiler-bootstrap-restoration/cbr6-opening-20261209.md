@@ -4,7 +4,7 @@
 
 **Milestone** — [Cambridge Compiler Bootstrap Restoration](milestone-cambridge-compiler-bootstrap-restoration.md)
 
-**Status** — OPEN by owner direction, 9 December 2026 EST. Stage 1 (offline investigation) in progress. No MVS job is authorized by this record.
+**Status** — Opened by owner direction, 9 December 2026 EST; CLOSED (qualified), see the [closure record](cbr6-formal-qualified-closure-20261210.md). This record itself authorized no MVS job.
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 9 December 2026; owner direction recorded below
 
