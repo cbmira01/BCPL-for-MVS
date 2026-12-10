@@ -35,8 +35,9 @@ On 9 December 2026 EST the owner wrote "let's accept the closure, accept READFLO
 
 ## Promotion
 
-Not performed and not planned by this record. The accepted design isolates candidates (CAMB_OBJ, CAMB_LOAD, proposed CAMB_INTCODE) from preserved production members and requires an exact artifact and destination list, provenance and a recovery qualification before any permanent write. A coherent installed set needs the X46-capable ICINT20 load module, the candidate compiler image and a way to select them; the existing `compile-mvs` hardcodes ICINT19.
+Performed afterwards as an additive install, by owner direction: see the [additive install record](cbr6-additive-install-20261210.md) (job 2509). The paragraph below describes the original constraints. The accepted design isolates candidates (CAMB_OBJ, CAMB_LOAD, proposed CAMB_INTCODE) from preserved production members and requires an exact artifact and destination list, provenance and a recovery qualification before any permanent write. A coherent installed set needs the X46-capable ICINT20 load module, the candidate compiler image and a way to select them; the existing `compile-mvs` hardcodes ICINT19.
 
 ## Revision notes
 
 - 2026-12-10 — Claude Code (Claude Sonnet 5.5): drafted this record from the owner's acceptance.
+- 2026-12-10 — Claude Code (Claude Sonnet 5.5): Promotion section now points to the additive install evidence.

@@ -10,13 +10,20 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr6-additive-install` | CBR.6 additive install: tools/checks/install-cbr6-candidate, config/dspal.yaml (CAMB_INTCODE), additive-install record | (PR pending) | Owner runs the install block |
+| Claude Code | `claude/cbr6-install-evidence` | CBR.6 additive install evidence record | (PR pending) | Owner merges |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-10 — CBR.6 additive install (PRs 15 to 17)
+
+- **Revisions on `main`:** PR 15 (closure, qualified), PR 16 (install tool, `CAMB_INTCODE` manifest entry), PR 17 (hash-check fix); `e401409b`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** jobs 2495 and 2496 (`dspal initbcpl`), job 2509 (`CBR6INST`) RC 0000. `CAMB_LOAD(ICINT20F)` and `CAMB_INTCODE(CBR6COMP)` installed; read-back identical; incumbent listings unchanged. See the [additive install record](../milestones/cambridge-compiler-bootstrap-restoration/cbr6-additive-install-20261210.md).
+- **Outstanding:** nothing selects the new members by default; resident `CAMBCOMP` keeps the stub; the CBR.6 qualifications stand. CBR.7 awaits its own opening.
+- **Next:** owner decides on CBR.7 and on any wider adoption of the installed members.
 
 ### 2026-12-10 — CBR.6 round B (PR 13)
 
@@ -72,3 +79,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-10 — Claude Code (Claude Sonnet 5.5): CBR.6 closure record drafted from owner acceptance; in-flight row updated. Promotion not performed.
 - 2026-12-10 — Claude Code (Claude Sonnet 5.5): additive install tool and CAMB_INTCODE manifest entry prepared on owner direction; nothing installed yet.
 - 2026-12-10 — Claude Code (Claude Sonnet 5.5): additive install first run refused safely at the hash check (wrapper step); fix in a new PR; `CAMB_INTCODE` allocated, empty.
+- 2026-12-10 — Claude Code (Claude Sonnet 5.5): logged the additive install and its evidence (job 2509).
