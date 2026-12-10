@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr6-closure` | CBR.6 closure record and status updates (packaging/milestones) | (PR pending) | Owner merges |
+| Claude Code | `claude/cbr6-additive-install` | CBR.6 additive install: tools/checks/install-cbr6-candidate, config/dspal.yaml (CAMB_INTCODE), additive-install record | (PR pending) | Owner runs the install block |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -70,3 +70,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-09 — Claude Code (Claude Sonnet 5.5): logged round A2; in-flight row now covers the X46 helper and round B.
 - 2026-12-10 — Claude Code (Claude Sonnet 5.5): logged round B; in-flight row covers the evidence record and checker fix.
 - 2026-12-10 — Claude Code (Claude Sonnet 5.5): CBR.6 closure record drafted from owner acceptance; in-flight row updated. Promotion not performed.
+- 2026-12-10 — Claude Code (Claude Sonnet 5.5): additive install tool and CAMB_INTCODE manifest entry prepared on owner direction; nothing installed yet.

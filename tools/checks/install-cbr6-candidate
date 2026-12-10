@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""CBR.6 additive install of the evidenced candidate (never overwrites).
+
+Installs, from a saved run-cbr6-literals directory:
+  CAMB_LOAD(ICINT20F)     X46-capable ICINT20 candidate load module
+  CAMB_INTCODE(CBR6COMP)  candidate compiler INTCODE image (CG370 fix,
+                          helper-based READFLOAT, G!311 wrapper)
+Incumbents (BOOT_INTCODE(CAMBCOMP), MR10 libraries, ICINT19) are not
+named in any write. Without --install the tool only checks and prepares
+the job. It refuses if a target member already exists.
+"""
+
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+LIT = runpy.run_path(str(CHECKS / "run-cbr6-literals"))
+NATIVE = LIT["NATIVE"]
+CBR3, CBR5, COMPILER = LIT["CBR3"], LIT["CBR5"], LIT["COMPILER"]
+JOB = "CBR6INST"
+INTIN_SHA = "6a89a2bcdd5264a0465edd726aceb6e2f0be29fe05373cd69ab93f4ef71784fb"
+LOAD_MEMBER, INTCODE_MEMBER = "ICINT20F", "CBR6COMP"
+INCUMBENTS = ("BOOT_INTCODE", "MR10_LOAD", "CAMB_OBJ")
+DSPAL = ROOT / "tools/datasets/dspal"
+SMOKE = ('SECTION "CBR6SMK"\nGET "LIBHDR"\n\nLET START() BE\n'
+         "$( LET A, B = 1.5, 0.1\n   FINISH\n$)\n")
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def dspal(*args):
+    return subprocess.run([str(DSPAL), *args], cwd=ROOT, capture_output=True, text=True)
+
+
+def members(dataset):
+    result = dspal("ls", dataset)
+    require(result.returncode == 0,
+            f"dspal ls {dataset} failed (rc {result.returncode}); is the dataset allocated? "
+            f"Run dspal initbcpl.\n{result.stdout}{result.stderr}")
+    return result.stdout
+
+
+def has_member(listing, name):
+    return re.search(rf"(?<![A-Z0-9$#@]){name}(?![A-Z0-9$#@])", listing) is not None
+
+
+def build_deck(intin, interpreter, config):
+    load = COMPILER.core.full_dsn(config, config["datasets"]["CAMB_LOAD"])
+    code = COMPILER.core.full_dsn(config, config["datasets"]["CAMB_INTCODE"])
+    case = ("V1", "/LN/", SMOKE, CBR3["dd"]("SYSGO", "SMOKE", new=True))
+    deck = CBR5["compiler_steps"](interpreter, "Z\n", config, [case], job=JOB)
+    start = deck.index("//V1 ")
+    head, smoke = deck[:start], deck[start:]
+    old = ("//SYSLMOD  DD  DSN=&&GOSET(RUNMOD),UNIT=SYSDA,\n"
+           "//             SPACE=(1024,(50,20,1)),DISP=(MOD,PASS)\n")
+    require(head.count(old) == 1 and head.count(" NAME RUNMOD(R)\n") == 1, "LKED anchors")
+    head = head.replace(old, f"//SYSLMOD  DD  DSN={load},DISP=SHR\n")
+    head = head.replace(" NAME RUNMOD(R)\n", f" NAME {LOAD_MEMBER}(R)\n")
+    copy = ("//CPY      EXEC PGM=IEBGENER,COND=((0,NE,ASM),(4,LT,LKED))\n"
+            "//SYSPRINT DD SYSOUT=*\n//SYSIN    DD DUMMY\n"
+            f"//SYSUT2   DD DSN={code}({INTCODE_MEMBER}),DISP=SHR\n"
+            + CBR5["inline"]("SYSUT1", intin))
+    require("//INTIN    DD DATA,DLM=Z8\nZ\nZ8\n" in smoke, "smoke INTIN anchor")
+    smoke = smoke.replace("//INTIN    DD DATA,DLM=Z8\nZ\nZ8\n",
+                          f"//INTIN    DD DSN={code}({INTCODE_MEMBER}),DISP=SHR\n")
+    smoke = smoke.replace("EXEC PGM=*.LKED.SYSLMOD,",
+                          f"EXEC PGM={LOAD_MEMBER},")
+    smoke = smoke.replace("COND=((0,NE,ASM),(0,NE,LKED))", "COND=((0,NE,ASM),(4,LT,LKED),(0,NE,CPY))")
+    smoke = smoke.replace("//SYSPRINT DD SYSOUT=*,DCB", f"//STEPLIB  DD DSN={load},DISP=SHR\n"
+                          "//SYSPRINT DD SYSOUT=*,DCB", 1)
+    return head + copy + smoke + "//\n"
+
+
+def main():
+    os.chdir(ROOT)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--from", dest="source", type=Path, required=True,
+                        help="saved run-cbr6-literals directory (with compiler.intcode and icint20.asm)")
+    parser.add_argument("--install", action="store_true",
+                        help="submit the install job (writes the two new members)")
+    args = parser.parse_args()
+    out = args.source
+    try:
+        intin = (out / "compiler.intcode").read_text("ascii")
+        sha = hashlib.sha256(intin.encode("ascii")).hexdigest()
+        print(f"compiler.intcode SHA256={sha}")
+        require(sha == INTIN_SHA, "compiler.intcode is not the INTIN evidenced by job 2494")
+        saved = (out / "icint20.asm").read_text("ascii")
+        fresh = out / "icint20.fresh.asm"
+        LIT["prepare_interpreter"](fresh)
+        require(saved == fresh.read_text("ascii"),
+                "saved icint20.asm differs from the one regenerated from this checkout")
+        fresh.unlink()
+        require("FLTREC" in saved and "FLTGO" in saved, "X46 helper missing from icint20.asm")
+        config = COMPILER.core.load_config()
+        before = {name: members(name) for name in INCUMBENTS}
+        require(not has_member(members("CAMB_LOAD"), LOAD_MEMBER), f"CAMB_LOAD({LOAD_MEMBER}) already exists")
+        require(not has_member(members("CAMB_INTCODE"), INTCODE_MEMBER),
+                f"CAMB_INTCODE({INTCODE_MEMBER}) already exists")
+        print("PREFLIGHT PASS: datasets allocated, target members absent, artifacts match job 2494")
+        deck = build_deck(intin, saved_path := out / "icint20.asm", config)
+        require(all(len(l) <= (71 if l.startswith("//") else 80) for l in deck.splitlines()),
+                "overlong JCL record")
+        jcl = out / f"{JOB}.jcl"
+        jcl.write_text(deck, encoding="ascii")
+        steps = tuple(re.findall(r"^//(\w+) +EXEC ", deck, re.M))
+        require(steps == ("ASM", "LKED", "CPY", "V1"), f"unexpected steps {steps}")
+        print(f"Prepared {jcl}; steps {steps}")
+        if not args.install:
+            print("Dry run: nothing submitted. Re-run with --install to write the two new members.")
+            return 0
+        job = CBR3["submit"](jcl, JOB)
+        report = CBR3["ic"]["wait_for_job_report"](job, 300, 0.25)
+        (out / "install.report").write_text(report)
+        summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "4", str(job)],
+                                 capture_output=True, text=True)
+        receipt = summary.stdout + summary.stderr
+        (out / "install.summary").write_text(receipt)
+        print(receipt.rstrip())
+        codes = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M))
+        ok = (codes.get("ASM") == "0000" and codes.get("LKED") in ("0000", "0004")
+              and codes.get("CPY") == "0000" and codes.get("V1") == "0000")
+        print(f"{'PASS' if ok else 'FAIL'} install job {job} step results {codes}")
+        got = dspal("cat", "CAMB_INTCODE", INTCODE_MEMBER)
+        same = [l.rstrip() for l in got.stdout.splitlines()] == [l.rstrip() for l in intin.splitlines()]
+        print(f"{'PASS' if same else 'FAIL'} CAMB_INTCODE({INTCODE_MEMBER}) reads back identical to the evidenced INTIN")
+        print(f"{'PASS' if has_member(members('CAMB_LOAD'), LOAD_MEMBER) else 'FAIL'} "
+              f"CAMB_LOAD({LOAD_MEMBER}) present")
+        for name, listing in before.items():
+            unchanged = members(name) == listing
+            print(f"{'PASS' if unchanged else 'FAIL'} incumbent {name} member listing unchanged")
+            ok = ok and unchanged
+        ok = ok and same
+        print(f"{'PASS' if ok else 'FAIL'} {JOB} JOB {job}", flush=True)
+        return 0 if ok else 1
+    except (OSError, RuntimeError, ValueError, COMPILER.core.DspalError) as error:
+        print(f"FAIL {JOB}: {error}", flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
