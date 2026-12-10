@@ -10,13 +10,22 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| (none) | | | | |
+| Claude Code | `claude/cbr8-opening` | CBR.8 opening record, design note, milestone status lines | (this PR) | Owner reviews and merges; then D1 to D5 decisions |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-10 — CBR.8 opening and design note (in review)
+
+- **Revision:** branch `claude/cbr8-opening` from `main` `80e4cfc`; PR pending merge. Agent: Claude Code (Claude Sonnet 5.5). Owner direction: "Let's open CBR8. Describe its scope, and begin."
+- **Work:** [CBR.8 opening](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-opening-20261210.md) and [design note](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-design-note-20261210.md) proposing D1 to D5; milestone table and index mark CBR.8 OPEN (index also brought up to date for CBR.7).
+- **Agent-checked evidence:** offline reading of milestone, closure, inventory and design records only.
+- **Owner-reported target evidence:** none.
+- **Outstanding:** owner decisions D1 to D5; stage 2 offline audit and transformation ledger not started.
+- **Next:** owner merges the PR and answers D1 to D5.
 
 ### 2026-12-10 — BCPLMAIN CBR.7 runtime installed (PRs 31 and 32)
 
