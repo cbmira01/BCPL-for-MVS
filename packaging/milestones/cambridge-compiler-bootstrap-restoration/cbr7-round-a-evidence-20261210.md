@@ -25,8 +25,8 @@ One probe, `cambridge-compiler/tests/cbr7/counts.bcpl`, built under the C, K, P,
 - All eleven builds ran to completion through both generation paths. The result word matched on every build, and no build abended.
 - Raw inline counters read from the running programs equalled the source-derived values (START 1, LEAF 10, DEPTH 11, EVN 5, ODD 5) for K, P, CK and CP on both paths. K, P and CK were seen in the owner's first output; CP and the rest were confirmed by the replay (0 problems).
 - Entry sequences: `BAL R14,20(R11)` encodes as `45EB0014` (K, P), `BAL R14,80(R11)` as `45EB0050` (CK, CP) and `BAL R14,60(R11)` as `45EB003C` (C): R11 sits in the index field, which is the encoding `MAPSTORE` matches. Counter words follow the BAL at entry word 2, and the frame word follows at entry word 3 (CK, CP) or 2 (C), with the layout confirmed by the printed words.
-- Frame words are positive multiples of 4 and equal across the C and CK builds and both paths: START 60, LEAF 24, DEPTH, EVN and ODD 44 bytes (seen in the owner's output). The unpatched placeholder was not observed on the direct path, so the run-time sentinel and `GENSTKCK2` patch agree on that path.
-- Checked builds (C, CK, CP) ended in a controlled `STACK OVERFLOW` after the program printed its overflow marker, without reaching the statement after the runaway recursion.
+- Frame words are positive multiples of 4 and equal across the C and CK builds and both paths: START 60, LEAF 24, DEPTH, EVN and ODD 44 bytes (seen in the owner's output). The checker requires the frame words of the direct and textual builds to be equal, so the direct path's patched word (run-time sentinel overwritten by `GENSTKCK2`) agrees with the listing path's.
+- Checked builds (C, CK, CP): the program printed its overflow marker, never reached the statement after the runaway recursion, and the step ended RC 0000 with no abend. This is consistent with the controlled overflow path; the checker does not test the `STACK OVERFLOW` message text itself (round B adds that).
 - `MAPSTORE` reported START 1, LEAF 10, DEPTH 11, EVN 5, ODD 5 (the report-only check, last occurrence in the combined report), agreeing with the raw words.
 - The combined entry `+80` runs for the first time: the earlier stub would have executed the frame word as an instruction.
 
@@ -49,12 +49,12 @@ One consolidated bench job, direct path only (round A showed both paths identica
 | B2 huge frame | C and CK | The program writes `#X7FFFFFF0` and `#X40000000` into the frame word of a procedure and calls it: controlled `STACK OVERFLOW` (the old signed add could pass). |
 | B3 boundary | C and CK | The limit comes from `CHECKLIMIT()` (G!301) and the frame base from the argument address; frame words limit−W−4, limit−W and limit−W+4 are tried, one execution each. Accept up to the computed edge and reject beyond it; the edge must fall within 8 bytes of the prediction. This is characterization of the reconstructed boundary, not historical fact. |
 | B4 malformed frame | CK | Zero and non-multiple-of-4 frame words end in the existing form-failure path. |
-| B5 counted rejects | CK | An entry rejected by overflow is counted (D2): the counter read after a trapped entry cannot be taken (the program ends), so this is checked from `MAPSTORE`-style output of an immediately preceding run: deferred unless a safe way is found. |
+| B5 counted rejects | CK | Deferred: the program ends at a rejected entry, so no independent read of its counter exists. Recorded as a qualification unless a safe oracle is found. |
 | B6 coroutines | CK, CP | Root plus two workers (`BCPLCO`, `COROUTIN` linked): counts per activation exact; worker overflow within its own limit is controlled; root limit restored after switches. |
 | B7 per-build MAPSTORE | all | Separate the `MAPSTORE` section per build and compare it with the raw words. |
 | B8 code sites | P, CP | Oracle for site counts from the textual listing: static site list per procedure and the loop-trip counts of the probe. |
 
-B5 and B8 may be deferred to a qualification if no safe, independent oracle is found. Unaligned counters and non-writable storage are not expected under these linkage attributes; the run records alignment from the printed addresses.
+B2 and B3 will also require the printed `STACK OVERFLOW` text. B5 and B8 may be deferred to a qualification if no safe, independent oracle is found. Unaligned counters and non-writable storage are not expected under these linkage attributes; the run records alignment from the printed addresses.
 
 ## Revision notes
 
