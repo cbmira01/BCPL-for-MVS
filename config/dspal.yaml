@@ -409,6 +409,20 @@ datasets:
     blksize: 6144
     populate: false
 
+  # CBR.6: approved CBR.0 proposal; ICINT20-compatible compiler images only.
+  CAMB_INTCODE:
+    dsn: BCPL.CAMBRIDG.INTCODE
+    description: ICINT20-compatible Cambridge compiler INTCODE images
+    primary: 40
+    secondary: 10
+    directory: 5
+    type: pds
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+    populate: false
+
   BOOT_SOURCE:
     dsn: BCPL.BOOT.SOURCE
     description: Native compiler/bootstrap BCPL headers
