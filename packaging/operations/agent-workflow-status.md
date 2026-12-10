@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr7-diag` | CBR.7 round A rerun: probe made safe against wild reads, link and run steps use EVEN | (PR pending) | Owner merges, then reruns the bench block |
+| Claude Code | `claude/cbr7-jclfix` | CBR.7 round A rerun: COND records wrapped to column 71 (rerun 2519 refused before submission, no MVS evidence) | (PR pending) | Owner merges, then reruns the bench block |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 

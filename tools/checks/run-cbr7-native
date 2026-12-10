@@ -93,19 +93,31 @@ def assembly_steps():
                    for tag, arm, *_ in cases() if arm == "T")
 
 
+def cond_cards(tests):
+    """COND=(...) wrapped to JCL column 71 on continuation records."""
+    out, line = [], "//             COND=("
+    for number, test in enumerate(tests):
+        piece = test + ("," if number < len(tests) - 1 else ")")
+        if len(line) + len(piece) > 70:
+            out.append(line.rstrip() if line.endswith(",") else line)
+            line = "//             "
+        line += piece
+    out.append(line)
+    return "\n".join(out) + "\n"
+
+
 def native_steps(config):
     dsn = COMPILER.core.full_dsn(config, config["datasets"]["BOOT_OBJ"])
     out = []
     for tag, arm, opts, label, parm, overflow in cases():
         dataset = f"OBJ{tag}" if arm == "T" else f"DIR{tag}"
-        condition = f"((0,NE,{tag}),(0,NE,MAINASM)" + (f",(0,NE,A{tag}))" if arm == "T" else ")")
+        tests = [f"(0,NE,{tag})", "(0,NE,MAINASM)"] + ([f"(0,NE,A{tag})"] if arm == "T" else [])
         # EVEN: an abend in one build must not hide the other builds.
-        even = condition[:-1] + ",EVEN)"
         out.append(
             f"//L{tag:<7} EXEC PGM=IEWL,PARM='NCAL,LIST,XREF,MAP',\n"
-            f"//             COND={even}\n"
+            + cond_cards(tests + ["EVEN"]) + (
             f"//OBJ      DD DSN={dsn},DISP=SHR\n"
-            "//MAINOBJ  DD DSN=&&MAINOBJ,DISP=(OLD,PASS)\n"
+            "//MAINOBJ  DD DSN=&&MAINOBJ,DISP=(OLD,PASS)\n")
             + CBR3["dd"]("SYSLIN", dataset, last=True)
             + "//         DD *\n INCLUDE MAINOBJ\n"
             + "".join(f" INCLUDE OBJ({name})\n" for name in OBJECTS)
@@ -115,7 +127,7 @@ def native_steps(config):
             "//SYSUT1   DD UNIT=SYSDA,SPACE=(1024,(50,20))\n"
             "//SYSPRINT DD SYSOUT=*\n"
             f"//R{tag:<7} EXEC PGM=*.L{tag}.SYSLMOD,TIME=(,1),\n"
-            f"//             COND={condition[:-1]},(0,NE,L{tag}),EVEN)\n"
+            + cond_cards(tests + [f"(0,NE,L{tag})", "EVEN"]) +
             "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
             "//SYSUDUMP DD SYSOUT=*\n"
         )
@@ -325,6 +337,13 @@ def self_test():
         "OVF BEGIN", "OVF SURVIVED"))[0], "survived overflow not flagged")
     for label in {c[3] for c in cases()}:
         pass
+    out = ROOT / "workarea/cbr7-offline"
+    out.mkdir(parents=True, exist_ok=True)
+    parts = native_steps(COMPILER.core.load_config()) + assembly_steps() + main_assembly(out)
+    for _, _, text, dataset in compile_cases():
+        parts += text + dataset
+    long = [l for l in parts.splitlines() if len(l) > (71 if l.startswith("//") else 80)]
+    require(not long, f"overlong JCL or source records: {long[:3]}")
     print(f"Self-test OK: {len(cases())} builds, {len(expected_steps())} steps")
     return 0
 
