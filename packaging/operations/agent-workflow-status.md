@@ -10,13 +10,22 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/install-bcplmain` | BCPLMAIN install tool and record, stale manifest checks (`tools/checks/`, `packaging/milestones/cambridge-compiler-bootstrap-restoration/bcplmain-cbr7-install-20261210.md`) | (this PR) | Owner runs preflight, then install and regression on the bench |
+| (none) | | | | |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-10 — BCPLMAIN CBR.7 runtime installed (PRs 31 and 32)
+
+- **Revision:** tooling merged as PR 31 (`8ac0276`) and PR 32 (`a12da01`); evidence record in the PR that follows. Agent: Claude Code (Claude Sonnet 5.5). Owner direction: "Let's get BCPL installed before we open a new march" and approval of the install and regression runs.
+- **Work:** `tools/checks/install-bcplmain-runtime` (preflight, install with `BOOT_DEVOBJ(BMAINPRE)` backup, rollback); stale `check-bcplmain-canonical` and `check-native-jcl-manifest` expectations repaired.
+- **Agent-checked evidence:** host checks and JCL record lengths only.
+- **Owner-reported target evidence:** jobs 2534 and 2542 abended S913 (plain job card, nothing written); job 2553 RC 0000 on all four steps. Production regression: bootstrap 149 PASS and 1 expected SKIP, runtime-extensions 17 PASS (after one JES idle-check flake on case 194 that passed on rerun), bcpltime 4, bcplqsam 15 PASS and 2 BLOCKED (175, 176), coroutines 13, coroutine-contract 2. See the [install record](../milestones/cambridge-compiler-bootstrap-restoration/bcplmain-cbr7-install-20261210.md).
+- **Outstanding:** cases 175 and 176 not run; `BMAINPRE` backup kept; CBR.8 not opened.
+- **Next:** owner decides on CBR.8.
 
 ### 2026-12-10 — CBR.7 runtime adoption (source only)
 
