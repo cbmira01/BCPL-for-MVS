@@ -4,7 +4,7 @@
 
 **Milestone** — [Cambridge Compiler Bootstrap Restoration](milestone-cambridge-compiler-bootstrap-restoration.md), march [CBR.7](cbr7-opening-20261210.md)
 
-**Status** — Proposal for owner discussion; nothing here is approved or implemented. No MVS job is authorized.
+**Status** — D1 to D4 approved by the owner as recommended, 10 December 2026. Implementation in round A is job-private; no MVS job is authorized by this note.
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 10 December 2026; owner direction recorded in the [opening record](cbr7-opening-20261210.md)
 
@@ -23,16 +23,18 @@ Evidence in this note is the agent's offline reading of the sources named; no ta
 **Counter increment (D1).** Entry counters and code-site counters share one sequence that changes no condition code and no register except R14 and a temporary:
 
 ```
-CNTIMPL  ST   4,CNTSAV        temporary saved in a runtime word
-         L    4,0(14)
-         LA   4,1(4)          wraps modulo 2**32, no trap, CC untouched
-         ST   4,0(14)
-         L    4,CNTSAV
-         LA   14,4(14)
-         BR   14
+CNTIMPL  STM   4,5,CNTSAV     temporaries saved in runtime words
+         BALR  4,0            R4 = ILC, condition code and program mask
+         L     5,0(14)
+         AL    5,CNTONE       logical add: wraps modulo 2**32
+         ST    5,0(14)
+         SPM   4              condition code and mask restored
+         LM    4,5,CNTSAV
+         LA    14,4(14)
+         BR    14
 ```
 
-A runtime save word is used because code-site counters occur mid-procedure where R4 is live; R14 is the documented instrumentation work register (DOCMEMO B.1). Only `L`, `LA`, `ST` and `BR` are used, so the condition code survives (`INSERTCOUNT` is placed at instruction boundaries, and CC liveness across it is not proven, so it is not assumed). One task runs at a time and the stubs have no interior interrupts, so the shared word is safe across coroutine switches. Overflow: the 32-bit counter wraps to zero at 2^32. `MAPSTORE` prints it with `%I7`, so counts of 2^31 and more appear negative; this is a documented limit. The alternative is saturation at 2^31−1, which needs a compare that changes the condition code and an audit of CC liveness; not recommended.
+A runtime save area is used because code-site counters occur mid-procedure where R4 and R5 are live; R14 is the documented instrumentation work register (DOCMEMO B.1). `INSERTCOUNT` is placed at instruction boundaries and condition-code liveness across it is not proven, so the sequence saves and restores the condition code and program mask with `BALR 4,0` and `SPM 4` rather than assume it dead. (An earlier draft of this note used `LA R4,1(R4)`; `LA` yields a 24-bit address in this environment, so that counter would have wrapped at 2**24, not 2**32. Corrected before implementation.) One task runs at a time and the stubs have no interior interrupts, so the shared word is safe across coroutine switches. Overflow: the 32-bit counter wraps to zero at 2^32. `MAPSTORE` prints it with `%I7`, so counts of 2^31 and more appear negative; this is a documented limit. The alternative is saturation at 2^31−1, which needs a compare that changes the condition code and an audit of CC liveness; not recommended.
 
 **Combined entry (D2).** `STKCIMP` increments the counter at 0(R14) using R4 (saved by the `STM` at 0(R15) and restored by the shared code), advances R14 by 4, and falls into the `STKIMPL` logic, so the bounds arithmetic exists once. The counter is incremented before the check: an entry that overflows or has a malformed frame word is still counted as an attempted entry, and the run then ends through the controlled path. The alternative, counting only accepted entries, gives the same result on every successful run and differs only in the final report of an aborted one.
 
@@ -63,4 +65,4 @@ Programs are small BCPL sources whose counts follow from the source by hand, not
 
 ## Revision notes
 
-None.
+- 2026-12-10 — Claude Code (Claude Sonnet 5.5): D1 to D4 approved by the owner as recommended (10 December 2026, thread decision). Counter sequence corrected from `LA` to `AL` with condition-code and mask preservation; the design choice (wrap modulo 2^32) is unchanged.

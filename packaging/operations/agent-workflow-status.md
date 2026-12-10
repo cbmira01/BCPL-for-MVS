@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr7-opening` | CBR.7 opening record, design note, milestone status, this record | (PR pending) | Owner merges |
+| Claude Code | `claude/cbr7-round-a` | CBR.7 round A: runtime candidate, cbr7 CG370 profile, probe, runner (`tools/checks/cbr7_runtime.py`, `run-cbr7-native`, `cambridge-compiler/tests/cbr7/`) | (PR pending) | Owner merges, then runs the bench block |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -20,11 +20,12 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 
 ### 2026-12-10 — CBR.7 opening and design note
 
-- **Revision:** branch `claude/cbr7-opening` from `8e37323` (PR pending). Agent: Claude Code (Claude Sonnet 5.5).
+- **Revision:** PR 19, merge `39c8dd0`. Agent: Claude Code (Claude Sonnet 5.5).
 - **Work:** [CBR.7 opening](../milestones/cambridge-compiler-bootstrap-restoration/cbr7-opening-20261210.md); [design note](../milestones/cambridge-compiler-bootstrap-restoration/cbr7-design-note-20261210.md) with decisions D1 to D4; milestone table marks CBR.7 OPEN.
 - **Agent-checked evidence:** offline source reading only (`cg`, `blib`, `bcplmain.asm`). Finding: `STKIMPL` adds the frame to W and compares signed, so a huge frame can wrap and pass.
 - **Owner-reported target evidence:** none.
-- **Next:** owner decides D1 to D4; then offline implementation and bench round A.
+- **Owner decision:** D1 to D4 approved as recommended, 10 December 2026.
+- **Next:** round A (PR pending).
 
 ### 2026-12-10 — CBR.6 additive install (PRs 15 to 17)
 

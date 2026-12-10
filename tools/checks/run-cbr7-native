@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+"""CBR.7 round A: native checking and counting, both generation paths.
+
+Builds a job-private CG370 candidate (profile cbr7) and a job-private
+BCPLMAIN candidate (counting and overflow-safe checking), compiles one probe
+program under the C, K, P, CK and CP options through textual CODE and direct
+SYSGO, links each with the existing native runtime (candidate BCPLMAIN in
+place of the installed object) and runs them. Raw inline words printed by the
+program are compared with counts derived from the source, not with MAPSTORE.
+"""
+
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+FIXTURES = ROOT / "cambridge-compiler/tests/cbr7"
+CBR5 = runpy.run_path(str(CHECKS / "run-cbr5-object"))
+CBR3 = CBR5["CBR3"]
+CANDIDATE = CBR5["CANDIDATE"]
+COMPILER = CBR5["COMPILER"]
+RUNTIME = runpy.run_path(str(CHECKS / "cbr7_runtime.py"))
+ASMJOB = runpy.run_path(str(CHECKS / "prepare-runtime-object-candidates.py"))
+JOB = "CBR7NAT"
+# (option letters, label). Textual path uses /LN<opts>/, direct path /<opts>/.
+OPTIONS = (("C", "C"), ("K", "K"), ("P", "P"), ("CK", "CK"), ("CP", "CP"))
+PLAIN = ("", "N")  # uninstrumented reference, direct path only
+OBJECTS = ("BCPLIO", "BCPLBYTE", "BCPLAPT", "BCPLMEM", "BLIB", "BCPLRGS", "BCPLREG")
+N, D, E = 7, 10, 9
+# Procedure entry counts that follow from counts.bcpl.
+EXPECTED_COUNTS = {"START": 1, "LEAF": N + 3, "DEPTH": D + 1,
+                   "EVN": (E + 1) // 2, "ODD": (E + 1) // 2}
+RESULT = N * 1 + N * (N + 1) // 2 + D + 3 * 4  # sum(I+1), DEPTH, 3 x LEAF(3)
+BAL = {"K": 0x45E0B014, "P": 0x45E0B014, "CK": 0x45E0B050, "CP": 0x45E0B050,
+       "C": 0x45E0B03C}
+RECORD = re.compile(r"^\s*CBR7 ([TD]) (\w+) (\w+) ([0-9A-F]{8}) ([0-9A-F]{8}) "
+                    r"([0-9A-F]{8}) ([0-9A-F]{8})\s*$", re.M)
+DONE = re.compile(r"^\s*CBR7 ([TD]) (\w+) DONE\s*$", re.M)
+OVF = re.compile(r"^\s*CBR7 ([TD]) (\w+) OVF (BEGIN|SURVIVED)\s*$", re.M)
+MAPLINE = re.compile(r"(\d+)/(\w+)\s*:\s*(-?\d+)")
+DIAGNOSTIC = re.compile(
+    r"^\s*(?:ICINT20 COMPLETION|COMPILATION (?:SUCCESSFUL|FAILED)|NO SYSGO|"
+    r"(?:\d+ +)?(?:IEFC|IFO|IEW(?!0000)|IEC)\d{3,4})|(?i:unresolved external)|\bABEND\b"
+)
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def cases():
+    """(tag, arm, opts, label, parm, overflow) in run order."""
+    rows = []
+    for number, (opts, label) in enumerate(OPTIONS, 1):
+        overflow = "C" in opts
+        rows.append((f"T{number}", "T", opts, label, f"/LN{opts}/", overflow))
+        rows.append((f"D{number}", "D", opts, label, f"/{opts}/", overflow))
+    rows.append(("D0", "D", PLAIN[0], PLAIN[1], "/", False))
+    return rows
+
+
+def source(arm, label, overflow):
+    text = (FIXTURES / "counts.bcpl").read_text("ascii")
+    mapping = {"@N@": N, "@D@": D, "@E@": E, "@ARM@": arm, "@OPT@": label,
+               "@MAP@": int(label not in ("N", "C")), "@OVF@": int(overflow)}
+    for marker, value in mapping.items():
+        text = text.replace(marker, str(value))
+    require("@" not in text.replace("'@'", ""), "unreplaced marker in counts.bcpl")
+    require(all(len(line) <= 80 and line.rstrip() != "Z8" for line in text.splitlines()),
+            "invalid source record")
+    return text
+
+
+def compile_cases():
+    out = []
+    for tag, arm, opts, label, parm, overflow in cases():
+        dataset = CBR3["dd"]("CODE" if arm == "T" else "SYSGO", f"{'CODE' if arm == 'T' else 'DIR'}{tag}", new=True)
+        out.append((tag, parm, source(arm, label, overflow), dataset))
+    return out
+
+
+def assembly_steps():
+    return "".join(CBR5["app_assembly"](step=f"A{tag}", compile_step=tag,
+                                        source_ds=f"CODE{tag}", object_ds=f"OBJ{tag}",
+                                        listing="medium")
+                   for tag, arm, *_ in cases() if arm == "T")
+
+
+def native_steps(config):
+    dsn = COMPILER.core.full_dsn(config, config["datasets"]["BOOT_OBJ"])
+    out = []
+    for tag, arm, opts, label, parm, overflow in cases():
+        dataset = f"OBJ{tag}" if arm == "T" else f"DIR{tag}"
+        condition = f"((0,NE,{tag}),(0,NE,MAINASM)" + (f",(0,NE,A{tag}))" if arm == "T" else ")")
+        out.append(
+            f"//L{tag:<7} EXEC PGM=IEWL,PARM='NCAL,LIST,XREF,MAP',\n"
+            f"//             COND={condition}\n"
+            f"//OBJ      DD DSN={dsn},DISP=SHR\n"
+            "//MAINOBJ  DD DSN=&&MAINOBJ,DISP=(OLD,PASS)\n"
+            + CBR3["dd"]("SYSLIN", dataset, last=True)
+            + "//         DD *\n INCLUDE MAINOBJ\n"
+            + "".join(f" INCLUDE OBJ({name})\n" for name in OBJECTS)
+            + f" ENTRY CBR7CNT\n NAME R{tag}(R)\n/*\n"
+            f"//SYSLMOD  DD DSN=&&LOAD{tag}(R{tag}),UNIT=SYSDA,\n"
+            "//             SPACE=(1024,(50,20,1)),DISP=(NEW,PASS)\n"
+            "//SYSUT1   DD UNIT=SYSDA,SPACE=(1024,(50,20))\n"
+            "//SYSPRINT DD SYSOUT=*\n"
+            f"//R{tag:<7} EXEC PGM=*.L{tag}.SYSLMOD,TIME=(,1),\n"
+            f"//             COND={condition[:-1]},(0,NE,L{tag}))\n"
+            "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
+            "//SYSUDUMP DD SYSOUT=*\n"
+        )
+    return "".join(out)
+
+
+def main_assembly(out):
+    path = out / "bcplmain-cbr7.asm"
+    path.write_text(RUNTIME["candidate_main"](), "ascii")
+    subprocess.run(["python3", str(CHECKS / "check-asm-source.py"), str(path)], check=True)
+    lines = ASMJOB["asm"]("MAINASM", "MAINOBJ", path)
+    return "\n".join(lines) + "\n"
+
+
+def expected_steps():
+    names = []
+    for tag, arm, *_ in cases():
+        names.append(tag)
+    names += [f"A{tag}" for tag, arm, *_ in cases() if arm == "T"]
+    names.append("MAINASM")
+    for tag, *_ in cases():
+        names += [f"L{tag}", f"R{tag}"]
+    return names
+
+
+def analyze(report):
+    """Return (problems, summary rows) from the combined job report."""
+    records = {}
+    for arm, label, name, a, b, c, d in RECORD.findall(report):
+        records.setdefault((arm, label), {})[name] = tuple(int(x, 16) for x in (a, b, c, d))
+    done = {(a, label) for a, label in DONE.findall(report)}
+    ovf = {}
+    for arm, label, what in OVF.findall(report):
+        ovf.setdefault((arm, label), set()).add(what)
+    problems, frames = [], {}
+    for tag, arm, opts, label, parm, overflow in cases():
+        key = (arm, label)
+        recs = records.get(key, {})
+        where = f"{label}/{'textual' if arm == 'T' else 'direct'}"
+        if key not in done or not recs:
+            problems.append(f"{where}: missing records or DONE marker")
+            continue
+        if recs.get("RES", (None,))[0] != RESULT:
+            problems.append(f"{where}: RES {recs.get('RES')} expected {RESULT:08X}")
+        if opts and not (opts == "C"):
+            slot = 2
+            for name, want in EXPECTED_COUNTS.items():
+                got = recs.get(name)
+                if got is None or got[1] != BAL.get(opts, 0) or got[slot] != want:
+                    problems.append(f"{where}: {name} entry/count {None if got is None else [f'{x:08X}' for x in got]}"
+                                    f" expected BAL {BAL[opts]:08X} count {want}")
+        if opts == "C":
+            for name in EXPECTED_COUNTS:
+                got = recs.get(name)
+                if got is None or got[1] != BAL["C"]:
+                    problems.append(f"{where}: {name} BAL word {got}")
+        if "C" in opts:
+            index = 3 if "K" in opts or "P" in opts else 2
+            for name in EXPECTED_COUNTS:
+                frame = recs.get(name, (0, 0, 0, 0))[index]
+                if frame <= 0 or frame % 4 or frame > 4096:
+                    problems.append(f"{where}: {name} frame word {frame:08X} invalid")
+                frames.setdefault(name, set()).add(frame)
+        if overflow:
+            seen = ovf.get(key, set())
+            if "BEGIN" not in seen or "SURVIVED" in seen:
+                problems.append(f"{where}: overflow not controlled ({sorted(seen)})")
+    for name, values in frames.items():
+        if len(values) != 1:
+            problems.append(f"{name}: frame words differ across builds {sorted(f'{v:08X}' for v in values)}")
+    return problems, records
+
+
+def mapstore_check(report):
+    """Report-only: MAPSTORE counts, compared with the same expectations."""
+    rows = {name: int(count) for _, name, count in MAPLINE.findall(report)}
+    return {name: rows.get(name) for name in EXPECTED_COUNTS}
+
+
+def check_receipt(job, report, receipt):
+    print(receipt.rstrip())
+    for line in dict.fromkeys(line.strip() for line in report.splitlines()
+                              if DIAGNOSTIC.search(line)):
+        print(line)
+    steps = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M))
+    ok = "JOB RESULT: SUCCESS" in receipt and steps == dict.fromkeys(expected_steps(), "0000")
+    if not ok:
+        bad = {k: v for k, v in steps.items() if v != "0000"}
+        missing = [s for s in expected_steps() if s not in steps]
+        print(f"FAIL JOB {job} step results: nonzero {bad}, not run {missing}")
+    problems, records = analyze(report)
+    for problem in problems:
+        print(f"FAIL {problem}")
+    print(f"MAPSTORE report-only counts (last occurrence per name): {mapstore_check(report)}")
+    ok = ok and not problems
+    print(f"{'PASS' if ok else 'FAIL'} {JOB} JOB {job}: {len(cases())} builds checked, "
+          f"{len(problems)} problems", flush=True)
+    return ok
+
+
+def build_deck(out, intin, config):
+    interpreter = out / "icint20.asm"
+    CBR3["prepare_interpreter"](interpreter)
+    deck = (CBR5["compiler_steps"](interpreter, intin, config, compile_cases(), job=JOB)
+            + assembly_steps() + main_assembly(out) + native_steps(config) + "//\n")
+    actual = tuple(re.findall(r"^//(\w+) +EXEC ", deck, re.M))
+    prefix = tuple(a for a in actual if a not in ("ASM", "LKED"))
+    require(prefix == tuple(expected_steps()), f"unexpected JCL steps {prefix}")
+    require(all(len(line) <= (71 if line.startswith("//") else 80)
+                for line in deck.splitlines()), "overlong JCL record")
+    return deck
+
+
+def main():
+    os.chdir(ROOT)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--compiler-intin", type=Path)
+    parser.add_argument("--rebuild-cg370", action="store_true",
+                        help="build and substitute the private CBR.7 CG370 candidate")
+    parser.add_argument("--replay", type=Path, help="verify a saved report directory")
+    parser.add_argument("--prepare-only", action="store_true")
+    parser.add_argument("--self-test", action="store_true",
+                        help="check the analyzer against synthetic output; no MVS")
+    args = parser.parse_args()
+    if args.self_test:
+        return self_test()
+    if args.replay and (args.compiler_intin or args.rebuild_cg370 or args.prepare_only):
+        parser.error("--replay uses the saved report directory")
+    out = None if args.replay else Path(tempfile.mkdtemp(prefix="cbr7-native-", dir="workarea"))
+    print(f"Reports: {args.replay or out}", flush=True)
+    job = None
+    try:
+        if args.replay:
+            report = (args.replay / "jes.report").read_text()
+            receipt = (args.replay / "jes.summary").read_text()
+            match = re.search(rf"(?m)^JOB +(\d+) +{JOB}\s*$", receipt)
+            require(match, f"saved report does not identify a {JOB} job")
+            return 0 if check_receipt(int(match[1]), report, receipt) else 1
+        path = args.compiler_intin or CBR3["BASELINE"] / "CBCOMP.jcl"
+        intin = path.read_text("ascii")
+        if not args.compiler_intin:
+            intin = (CBR3["inline_intin"](intin).rstrip("\n") + "\n"
+                     + "\n".join(CBR3["WRAPPERS"]) + "\nZ\n")
+        CBR3["audit"](path, intin, out / "audit.log", candidate=True)
+        config = COMPILER.core.load_config()
+        if args.rebuild_cg370:
+            intin = CANDIDATE["build"](out, intin, COMPILER.core, config, CBR3,
+                                       prepare_only=args.prepare_only, profile="cbr7")
+            if intin is None:
+                return 0
+            CBR3["audit"](out / "compiler.intcode", intin, out / "audit.log", candidate=True)
+        deck = build_deck(out, intin, config)
+        jcl = out / f"{JOB}.jcl"
+        jcl.write_text(deck, encoding="ascii")
+        print(f"Compiler INTIN SHA256={hashlib.sha256(intin.encode('ascii')).hexdigest()}")
+        if args.prepare_only:
+            print(f"Prepared {jcl}")
+            return 0
+        job = CBR3["submit"](jcl, JOB)
+        report = CBR3["ic"]["wait_for_job_report"](job, 600, 0.25)
+        (out / "jes.report").write_text(report)
+        summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "0", str(job)],
+                                 capture_output=True, text=True)
+        receipt = summary.stdout + summary.stderr
+        (out / "jes.summary").write_text(receipt)
+        return 0 if check_receipt(job, report, receipt) else 1
+    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError,
+            COMPILER.core.DspalError) as error:
+        label = f" JOB {job}" if job is not None else ""
+        print(f"FAIL {JOB}{label}: {error}", flush=True)
+        return 1
+
+
+def synthetic_report(break_count=False):
+    lines = []
+    frame = {"START": 0x60, "LEAF": 0x30, "DEPTH": 0x38, "EVN": 0x38, "ODD": 0x38}
+    for tag, arm, opts, label, parm, overflow in cases():
+        lines.append(f"CBR7 {arm} {label} RES {RESULT:08X} 00000000 00000000 00000000")
+        for name, count in EXPECTED_COUNTS.items():
+            if break_count and name == "LEAF" and label == "K":
+                count += 1
+            w = [0x90E4D00C, BAL.get(opts, 0x05FF05FF), 0, 0]
+            if opts == "C":
+                w[2] = frame[name]
+            elif "C" in opts:
+                w[2], w[3] = count, frame[name]
+            elif opts:
+                w[2] = count
+            lines.append(f"CBR7 {arm} {label} {name} " + " ".join(f"{x:08X}" for x in w))
+        lines.append(f"CBR7 {arm} {label} DONE")
+        if overflow:
+            lines += [f"CBR7 {arm} {label} OVF BEGIN", "STACK OVERFLOW"]
+    return "\n".join(lines) + "\n"
+
+
+def self_test():
+    problems, _ = analyze(synthetic_report())
+    require(not problems, f"clean synthetic report flagged: {problems}")
+    problems, _ = analyze(synthetic_report(break_count=True))
+    require(len(problems) == 2 and all("LEAF" in p for p in problems),
+            f"broken count not isolated: {problems}")
+    require(analyze(synthetic_report().replace("STACK OVERFLOW", "").replace(
+        "OVF BEGIN", "OVF SURVIVED"))[0], "survived overflow not flagged")
+    for label in {c[3] for c in cases()}:
+        pass
+    print(f"Self-test OK: {len(cases())} builds, {len(expected_steps())} steps")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

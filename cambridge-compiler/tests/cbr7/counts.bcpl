@@ -1,0 +1,65 @@
+SECTION "CBR7CNT"
+GET "LIBHDR"
+
+   // CBR.7 round A: procedure entry counts, checked-entry frame words,
+   // MAPSTORE reporting and controlled stack overflow. Expected values
+   // follow from this source, not from the runtime: START 1, LEAF
+   // @N@+3, DEPTH @D@+1, EVN and ODD (@E@+1)/2 each.
+
+LET START() BE
+$( LET F = LEAF
+   LET R = 0
+   FOR I = 1 TO @N@ DO R := R + LEAF(I)
+   R := R + DEPTH(@D@)
+   FOR I = 1 TO 3 DO R := R + F(3)
+   IF EVN(@E@) THEN R := R + 1000
+   EMIT("RES", R, 0, 0, 0)
+   REPORT("START", START)
+   REPORT("LEAF", LEAF)
+   REPORT("DEPTH", DEPTH)
+   REPORT("EVN", EVN)
+   REPORT("ODD", ODD)
+   WRITES("CBR7 @ARM@ @OPT@ DONE")
+   NEWLINE()
+   IF @MAP@ = 1 DO MAPSTORE()
+   IF @OVF@ = 1 DO
+   $( WRITES("CBR7 @ARM@ @OPT@ OVF BEGIN")
+      NEWLINE()
+      RUNAWAY(1000000)
+      WRITES("CBR7 @ARM@ @OPT@ OVF SURVIVED")
+      NEWLINE()
+   $)
+   FINISH
+$)
+
+AND LEAF(X) = X + 1
+
+AND DEPTH(N) = N = 0 -> 0, 1 + DEPTH(N - 1)
+
+AND EVN(N) = N = 0 -> TRUE, ODD(N - 1)
+
+AND ODD(N) = N = 0 -> FALSE, EVN(N - 1)
+
+AND RUNAWAY(N) = N = 0 -> 0, 1 + RUNAWAY(N - 1)
+
+AND REPORT(NAME, F) BE EMIT(NAME, F!0, F!1, F!2, F!3)
+
+AND PUTHEX(N) BE
+   FOR I = 28 TO 0 BY -4 DO
+   $( LET D = (N >> I) & 15
+      WRCH(D < 10 -> '0' + D, 'A' + D - 10)
+   $)
+
+AND EMIT(NAME, A, B, C, D) BE
+$( WRITES("CBR7 @ARM@ @OPT@ ")
+   WRITES(NAME)
+   WRCH('*S')
+   PUTHEX(A)
+   WRCH('*S')
+   PUTHEX(B)
+   WRCH('*S')
+   PUTHEX(C)
+   WRCH('*S')
+   PUTHEX(D)
+   NEWLINE()
+$)
