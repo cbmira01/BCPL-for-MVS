@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr8-opening` | CBR.8 opening record, design note, milestone status lines | (this PR) | Owner reviews and merges; then D1 to D5 decisions |
+| Claude Code | `claude/cbr8-audit` | CBR.8 stage 2 audit record (`cbr8-stage2-audit-20261210.md`) | (this PR) | Owner reviews and merges; answers D1 refinement, D6, D7 |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -18,7 +18,16 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-10 — CBR.8 opening and design note (in review)
+### 2026-12-10 — CBR.8 stage 2 offline audit (in review)
+
+- **Revision:** branch `claude/cbr8-audit` from `main` `7c7a18f` (PR 34 merged). Agent: Claude Code (Claude Sonnet 5.5). Owner direction: "D1 thru D5 approved, start the audit".
+- **Work:** [stage 2 audit](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-stage2-audit-20261210.md): provenance checks, 13-row ledger with proposed dispositions, unlisted generator transformations, shim service matrix, compiler component list. Corrects D1 (the fixed point is at native-object level, not INTCODE).
+- **Agent-checked evidence:** `cmp` of generator inputs against `richards-bcpltape` (identical); occurrence counts match the inventory; source reading.
+- **Owner-reported target evidence:** none.
+- **Outstanding:** owner answers D1 refinement, D6 and D7; round A script not written.
+- **Next:** owner merges the PR; the agent prepares the consolidated round A bench script.
+
+### 2026-12-10 — CBR.8 opening and design note (PR 34, merged)
 
 - **Revision:** branch `claude/cbr8-opening` from `main` `80e4cfc`; PR pending merge. Agent: Claude Code (Claude Sonnet 5.5). Owner direction: "Let's open CBR8. Describe its scope, and begin."
 - **Work:** [CBR.8 opening](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-opening-20261210.md) and [design note](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-design-note-20261210.md) proposing D1 to D5; milestone table and index mark CBR.8 OPEN (index also brought up to date for CBR.7).
