@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr8-round-b-split` | CBR.8 round B text path per section, plan record | (this PR) | Owner merges, then reruns round B |
 | Claude Code | `claude/cbr8-round-b-parser` | CBR.8 round B IEWL map parser repair, plan record | (this PR) | Owner merges, then replays job 3039 |
 | Claude Code | `claude/cbr8-round-b-runner` | CBR.8 round B runner, offline tests, plan update | (this PR) | Owner merges, then runs round B |
 | Claude Code | `claude/cbr8-round-b-plan` | CBR.8 round B plan (docs only) | (this PR) | Owner decides D9 to D11, then runner |
@@ -19,6 +20,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-11 — CBR.8 round B per-section text path (in review)
+
+- **Revision:** branch `claude/cbr8-round-b-split` from `main` `1db6650`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** job 3039 replay: shared sections have identical lengths on both paths (BCPL 6960, SYN 10608, TRNA 7496, CGA 8088, BLIB 7088); the text path produced only the first section of syn, trn and cg; only `BCPLMAIN` (and `$LOAD$` in the master) is unresolved.
+- **Agent analysis (unverified):** IFOX00 stops at the first `END`. Qualification on the round A `ASS`, `AST`, `ASC` evidence recorded in the plan record. Repair: per-section text compile, assembly and link. Offline: full tool suite passes.
+- **Next:** owner merges and reruns round B.
 
 ### 2026-12-11 — CBR.8 round B first run and parser repair (in review)
 
@@ -249,3 +257,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): logged D8 target evidence.
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B runner (in-flight row and log entry).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B parser repair (in-flight row and log entry).
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B per-section text path (in-flight row and log entry).
