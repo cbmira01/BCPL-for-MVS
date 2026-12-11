@@ -79,7 +79,17 @@ Image `9978ada3...` (profile `cbr8`), campaign `CBR8RDD` job 3045, JES FAILURE (
 
 Remedy: add profile `cbr8float` (cbr8 plus the LEX helper, G!137) and rebuild the round D image with it. The runner now builds that image; the E7 finding check is aligned with the source. Round D is rerun in full (the other cases must keep their results on the new image).
 
+## Result of the second run: job 3047 (owner-reported, truncated paste plus coordinator summary)
+
+Image build 3046 (profile `cbr8float`, image `5fa531dc...`), campaign job 3047. Everything except DR1 is as before and as predicted, now including E7 (`Q` drops `OCODE size`, keeps the errors): DB0, DE4, DE5 RC 0, CK4 and CK5 RC 0, DE1 to DE3, DE6 and DE7 RC 8 with the expected diagnostics, DE8 RC 0.
+
+DR1 now fails differently: RC 12, `INTCODE ERROR AT C = -175517`, `ICINT20 COMPLETION CLASS=INTERPRETER ... REASON=UNSUPPORTED_INSTRUCTION`. Cause: the FLTOP helper in LEX executes X46, which the repository `icintv20.asm` does not implement. CBR.6 round B (job 2494) ran this image with a private interpreter patched with `float-helper.asmfrag` and the G!311 wrapper appended to the INTIN; the patch was installed as `ICINT20F` and never merged into the repository source. Round D used the image without either half. This was my omission: the profile change added the LEX helper but not the X46 service and the G!311 wrapper.
+
+Remedy: round D now applies both halves exactly as CBR.6 did (`float_services` in the runner: the private interpreter patch and the wrapper, refusing an image that already uses X46 or G!311). The patched interpreter is job-private; the repository interpreter is unchanged. Note for the closure record: merging X46 into the repository interpreter is a separate source decision, not part of this round.
+
 ## Revision notes
+
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): second-run result and the X46 interpreter and wrapper remedy recorded.
 
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): first-run result and the `cbr8float` remedy recorded.
 

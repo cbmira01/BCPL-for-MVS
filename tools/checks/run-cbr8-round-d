@@ -44,6 +44,7 @@ CBR3, CBR5, BOOT = A["CBR3"], A["CBR5"], A["BOOT"]
 COMPILER, FIXTURES, HIST = A["COMPILER"], A["FIXTURES"], A["HIST"]
 require = A["require"]
 
+L6 = runpy.run_path(str(CHECKS / "run-cbr6-literals"))
 T8 = ROOT / "cambridge-compiler/tests/cbr8"
 CBR6 = ROOT / "cambridge-compiler/tests/cbr6"
 JOB = "CBR8RDD"
@@ -63,6 +64,19 @@ CASES = (
 STRICT = ("DB0", "DE4", "DE5", "DR1")
 OBSERVED = {name for name, _, _ in CASES if name not in STRICT}
 COMPARES = (("CK4", "DB0", "DE4"), ("CK5", "DB0", "DE5"))
+
+
+def float_services(interpreter, image):
+    """CBR.6 FLTOP machinery: X46 in the private interpreter, G!311 in the image.
+
+    The repository interpreter has no X46 (the CBR.6 helper was installed as
+    ICINT20F, not merged into icintv20.asm), so the float image needs both
+    halves exactly as CBR.6 round B used them (job 2494). Job 3047 showed the
+    image alone stops with UNSUPPORTED_INSTRUCTION.
+    """
+    require(not L6["FREE"].search(image.replace("/\n", "")), "X46 or G!311 already used in the image")
+    L6["prepare_interpreter"](interpreter)
+    return L6["with_wrapper"](image)
 
 
 def campaign(config, interpreter, reduced):
@@ -198,7 +212,10 @@ def main():
         print("reduced image modules:\n" + A["module_table"](reduced))
         print("BOOTHOST services in the image:\n" + "\n".join(A["shim_services"](reduced)))
         interpreter = out / "icint20.asm"
-        CBR3["prepare_interpreter"](interpreter)
+        if not args.prepare_only:
+            reduced = float_services(interpreter, reduced)
+        else:
+            CBR3["prepare_interpreter"](interpreter)
         interpreter.write_text(BOOT["set_progvec"](interpreter.read_text("ascii"),
                                                    A["PROGVEC_WORDS"]), encoding="ascii")
         deck, expected = campaign(config, interpreter, reduced)

@@ -24,6 +24,19 @@ def deck():
 
 
 class RoundD(unittest.TestCase):
+    def test_float_services_patch_both_halves(self):
+        os.chdir(ROOT)
+        with tempfile.TemporaryDirectory() as work:
+            interpreter = Path(work) / "icint20.asm"
+            image = RUN["float_services"](interpreter, IMAGE)
+            text = interpreter.read_text("ascii")
+        self.assertIn("CH    R2,=H'46'", text)
+        self.assertIn("FLTGO", text)
+        self.assertIn("CBR.8 D8", text)  # the trim block is kept
+        self.assertTrue(image.rstrip().endswith("\n311 LIP3 LIP2 X46 X4 G311L311\nZ"))
+        with self.assertRaises(ValueError):
+            RUN["float_services"](Path("/nonexistent/x.asm"), image)
+
     def test_deck_shape(self):
         text, expected = deck()
         RUN["B"]["check_deck"](text, expected)
