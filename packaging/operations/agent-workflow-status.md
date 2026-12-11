@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr8-round-b-result` | CBR.8 round B result and round C plan (docs only) | (this PR) | Owner decides D12 to D14 |
+| Claude Code | `claude/cbr8-round-c-runner` | CBR.8 round C runner and tests, plan record | (this PR) | Owner merges, then runs the round C script |
 | Claude Code | `claude/cbr8-round-b-split` | CBR.8 round B text path per section, plan record | (this PR) | Owner merges, then reruns round B |
 | Claude Code | `claude/cbr8-round-b-parser` | CBR.8 round B IEWL map parser repair, plan record | (this PR) | Owner merges, then replays job 3039 |
 | Claude Code | `claude/cbr8-round-b-runner` | CBR.8 round B runner, offline tests, plan update | (this PR) | Owner merges, then runs round B |
@@ -22,7 +22,16 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-11 — CBR.8 round B passed; round C plan (in review)
+### 2026-12-11 — CBR.8 round C runner (in review)
+
+- **Revision:** branch `claude/cbr8-round-c-runner` from `main` `bc1fbf5`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner direction:** D12 to D14 approved on 2026-12-11 (decision card), followed by "proceed".
+- **Agent-checked:** `tools/checks/test_cbr8_round_c.py` (4 tests) and the full `tools/checks` suite (1015 tests) pass offline. The campaign JCL could not be generated end to end here because the CBR.3 baseline workarea is absent in this checkout; the deck shape is tested instead. No MVS job was run.
+- **Work:** `tools/checks/run-cbr8-round-c`, its tests, and the operator script in the [round C plan](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-round-c-plan-20261211.md).
+- **Outstanding:** owner runs the script; evidence record; closure proposal.
+- **Next:** owner merges, then runs round C.
+
+### 2026-12-11 — CBR.8 round B passed; round C plan (merged, PR 51)
 
 - **Revision:** branch `claude/cbr8-round-b-result` from `main` `6a47ef1`. Agent: Claude Code (Claude Sonnet 5.5).
 - **Owner-reported target evidence:** build 3040, campaign job 3041 PASS: 11 text-path and 5 direct-path compiles RC 0, 11 assemblies RC 0, 16 inventory links RC 4 (`BCPLMAIN` unresolved everywhere, `$LOAD$` in the master); all 11 sections have identical lengths on both paths. The agent saw a truncated paste; the full result was relayed by the coordinator.
