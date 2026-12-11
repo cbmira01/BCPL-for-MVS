@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/x46-source-verified` | Record X46 source verification (docs only) | (this PR) | Owner merges |
 | Claude Code | `claude/icint20-x46-source` | X46 (FLTOP) into `icintv20.asm`, source only | (this PR) | Owner merges; bench check by rerunning round D |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
@@ -18,7 +19,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-11 — X46 merged into the ICINT20 source (in review)
+### 2026-12-11 — X46 in the ICINT20 source verified on the target (in review)
+
+- **Owner-reported target evidence:** `main` at `13f640a3` (PRs 60 and 61 merged): build 3050, round D campaign job 3051 PASS. `ASM` (IFOX00) of the repository `icintv20.asm` with X46 RC 0, no flagged statements; DR1 (float literals) RC 0; E1 to E8 and both IEBCOMPR checks identical to job 3049. Truncated paste; the coordinator supplied the summary.
+- **Revision:** branch `claude/x46-source-verified` from `main`. Agent: Claude Code (Claude Sonnet 5.5). Docs only.
+- **Outstanding:** installing an `ICINT20` that carries X46, and opening CBR.9, remain owner decisions. Nothing was installed.
+
+### 2026-12-11 — X46 merged into the ICINT20 source (merged, PR 61)
 
 - **Revision:** branch `claude/icint20-x46-source` from `main` (merged with `main` after PR 60). Agent: Claude Code (Claude Sonnet 5.5).
 - **Owner direction:** "OK merge X46, proceed" (11 December 2026 EST). Source only; installing `ICINT20` or promoting is a separate approval.
