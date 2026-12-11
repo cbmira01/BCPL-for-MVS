@@ -399,7 +399,11 @@ def main():
                         help="write the build and campaign JCL without submitting")
     parser.add_argument("--replay", type=Path,
                         help="re-check a saved report directory without a new JES job")
+    parser.add_argument("--job", type=int,
+                        help="with --replay: fetch the report of this already-submitted JES job")
     args = parser.parse_args()
+    if args.job and not args.replay:
+        parser.error("--job is used with --replay")
     if args.replay and (args.compiler_intin or args.prepare_only):
         parser.error("--replay uses the saved report directory")
     expected = None
@@ -409,6 +413,13 @@ def main():
     try:
         config = COMPILER.core.load_config()
         if args.replay:
+            if args.job:
+                report = CBR3["ic"]["wait_for_job_report"](args.job, 3600, 1.0)
+                (args.replay / "jes.report").write_text(report)
+                summary = subprocess.run(
+                    ["tools/mvs/job-summary", "--verbose", "--max-rc", "0", str(args.job)],
+                    capture_output=True, text=True)
+                (args.replay / "jes.summary").write_text(summary.stdout + summary.stderr)
             report = (args.replay / "jes.report").read_text()
             receipt = (args.replay / "jes.summary").read_text()
             match = re.search(rf"(?m)^JOB +(\d+) +{JOB}\s*$", receipt)
@@ -446,7 +457,13 @@ def main():
         if args.prepare_only:
             print(f"Prepared {jcl}")
             return 0
-        job = CBR3["submit"](jcl, JOB)
+        # The JES banner that names the job is printed when the job finishes,
+        # so allow a long run (the interpreted compiles take minutes).
+        offset = CBR3["ic"]["submit_job"](jcl, CBR3["ic"]["DEFAULT_READER_HOST"],
+                                          CBR3["ic"]["DEFAULT_READER_PORT"])
+        print(f"Submitted {JOB}; waiting up to 60 minutes for its JES number", flush=True)
+        job = CBR3["ic"]["wait_for_new_job"](JOB, offset, 3600, 1.0)
+        print(f"{JOB} JOB {job}", flush=True)
         report = CBR3["ic"]["wait_for_job_report"](job, 3600, 1.0)
         (out / "jes.report").write_text(report)
         summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "0", str(job)],
