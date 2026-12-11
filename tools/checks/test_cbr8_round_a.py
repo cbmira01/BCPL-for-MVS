@@ -32,29 +32,19 @@ class RoundATests(unittest.TestCase):
         self.assertEqual([row[3] for row in table],
                          ["PASS", "PASS", "OBSERVE", "FAIL", "NOT RUN"])
 
-    def test_profile_cbr8_removes_exactly_two_demotions_from_cbr7(self):
+    def test_profile_cbr8_removes_only_the_pk370_demotion_from_cbr7(self):
         with tempfile.TemporaryDirectory() as seed, tempfile.TemporaryDirectory() as reduced:
             CANDIDATE["candidate_sources"](Path(seed), "cbr7")
             CANDIDATE["candidate_sources"](Path(reduced), "cbr8")
             names = {path.name for path in Path(reduced).iterdir()}
-            self.assertEqual(names, {"cga.bcpl", "cgb.bcpl", "cgd.bcpl", "cge.bcpl", "lex.bcpl"})
+            self.assertEqual(names, {"cga.bcpl", "cgb.bcpl", "cgd.bcpl", "cge.bcpl"})
             same = [n for n in ("cgb.bcpl", "cgd.bcpl", "cge.bcpl")
                     if (Path(seed) / n).read_bytes() == (Path(reduced) / n).read_bytes()]
             self.assertEqual(same, ["cgb.bcpl", "cgd.bcpl", "cge.bcpl"])
-            cga_seed = (Path(seed) / "cga.bcpl").read_text()
-            cga_reduced = (Path(reduced) / "cga.bcpl").read_text()
-            self.assertIn("PK370", cga_seed)
-            self.assertNotIn("PK370", cga_reduced)
-            self.assertEqual(cga_reduced.count("PACKSTRING"), 2)
-            lex = (Path(reduced) / "lex.bcpl").read_text()
-            self.assertIn('D("AND/ABS/*', lex)       # historical continued literal
-            self.assertIn("CAEREPORT(-33)", lex)      # READFLOAT stays the stub
-
-    def test_seed_generator_namespace_is_restored_after_a_cbr8_write(self):
-        before = CANDIDATE["DEMOTE"]["write_unit"].__globals__["demote_lex_word_table"]
-        with tempfile.TemporaryDirectory() as reduced:
-            CANDIDATE["candidate_sources"](Path(reduced), "cbr8")
-        self.assertIs(CANDIDATE["DEMOTE"]["write_unit"].__globals__["demote_lex_word_table"], before)
+            self.assertIn("PK370", (Path(seed) / "cga.bcpl").read_text())
+            cga = (Path(reduced) / "cga.bcpl").read_text()
+            self.assertNotIn("PK370", cga)
+            self.assertEqual(cga.count("PACKSTRING"), 2)
 
     def test_campaign_deck_has_expected_steps_and_valid_record_lengths(self):
         self.addCleanup(os.chdir, os.getcwd())

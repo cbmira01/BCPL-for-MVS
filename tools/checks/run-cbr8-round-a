@@ -6,8 +6,9 @@ packaging/milestones/cambridge-compiler-bootstrap-restoration/
 cbr8-round-a-plan-20261210.md):
 
   1. Build the SEED interpreted compiler (CBR.7 CG370 candidate, profile cbr7)
-     and the REDUCED one (profile cbr8: CGA keeps PACKSTRING, LEX keeps the
-     unsplit reserved-word tables) with MR10, in two private jobs.
+     and the REDUCED one (profile cbr8: CGA keeps PACKSTRING) with MR10, in
+     two private jobs. (Job 3002 showed MR10 rejects the unsplit LEX word
+     tables, so row 7 is not part of the reduced image.)
   2. In one ICINT20 job, compile the unmodified historical BCPL, SYN+LEX, TRN
      and CG containers with each compiler, compare the textual CODE of the two
      (IEBCOMPR), assemble the seed's CODE with IFOX, run the seed image with
