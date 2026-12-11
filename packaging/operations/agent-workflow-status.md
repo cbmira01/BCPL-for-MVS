@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr8-d8-trim-input` | CBR.8 D8: ICINT20 trailing-blank trim, three CBR.2 oracles, trimblank test, runners, D8 record | #45 | Owner merges, then runs the operator checks in the D8 record |
 | Claude Code | `claude/cbr8-round-a-7` | CBR.8 round A runner: assembler option fix (`NOXREF`), plan record section 10 | (this PR) | Owner merges, then reruns round A |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
@@ -17,6 +18,14 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-11 — CBR.8 D8: ICINT20 drops trailing blanks (in review)
+
+- **Revision:** branch `claude/cbr8-d8-trim-input` from `main` `af2d794`. Agent: Claude Code (Claude Sonnet 5.5). Owner direction: chose "Trim by default, amend 2 oracles" on the decision card.
+- **Work:** [D8 record](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-d8-trailing-blanks-20261211.md): `GETREC` trim in `icintv20.asm`; padding checks removed from three CBR.2 oracles (two were expected, `membercheck` is a third); new `trimblank` regression; `run-icint20-unrddd --rebuild`.
+- **Agent-checked offline:** 1007 tests pass. Assembler source not assembled; nothing run on MVS.
+- **Outstanding:** operator checks in the D8 record; round B.
+- **Next:** owner merges and runs the checks.
 
 ### 2026-12-11 — CBR.8 round A seventh attempt: assembler option (in review)
 
@@ -198,3 +207,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round A fifth attempt (in-flight row and log entry).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round A sixth attempt (in-flight row and log entry).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round A seventh attempt (in-flight row and log entry).
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 D8 in-flight row and log entry.
