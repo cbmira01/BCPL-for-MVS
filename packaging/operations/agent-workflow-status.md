@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/icint20-x46-source` | X46 (FLTOP) into `icintv20.asm`, source only | (this PR) | Owner merges; bench check by rerunning round D |
 | Claude Code | `claude/cbr8-closure-proposal-final` | CBR.8 round D result and closure proposal (docs only) | (this PR) | Owner decides closure |
 | Claude Code | `claude/cbr8-round-d-x46` | CBR.8 round D: X46 interpreter patch and wrapper for the float image | (this PR) | Owner merges, then reruns round D |
 | Claude Code | `claude/cbr8-round-d-float` | CBR.8 round D: cbr8float image profile, E7 check, result record | (this PR) | Owner merges, then reruns round D |

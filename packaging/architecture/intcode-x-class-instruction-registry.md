@@ -99,7 +99,7 @@ The operand ordering follows actual ICLIB: `LIP3 LIP2` sets B from the second BC
 | X43 | ICINT20 WRAPOUTPUT candidate | See entry below |
 | X44 | Allocated to the CBR.3 ICINT20 candidate | Historical SETWINDOW (GLOBAL 21), verified in jobs 2357, 2359 and 2360 |
 | X45 | Allocated to the CBR.3 ICINT20 candidate | Historical WRITESEG (GLOBAL 25), verified in jobs 2357, 2359 and 2360 |
-| X46 | Allocated to the CBR.6 ICINT20 candidate | FLTOP (GLOBAL 311) floating-point helper; see [CBR.6 helper ABI](../milestones/cambridge-compiler-bootstrap-restoration/cbr6-float-helper-abi-20261209.md) |
+| X46 | Allocated to the CBR.6 ICINT20 candidate; in the repository interpreter source since CBR.8 (owner approved 2026-12-11, source only, not installed) | FLTOP (GLOBAL 311) floating-point helper; see [CBR.6 helper ABI](../milestones/cambridge-compiler-bootstrap-restoration/cbr6-float-helper-abi-20261209.md) |
 | X47 and above | Unassigned in inspected dispatchers | No advance reservation or blanket availability guarantee |
 
 The CBR.3 entries preserve historical globals 23 and 24. X38 takes the

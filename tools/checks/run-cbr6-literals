@@ -76,6 +76,10 @@ def text_literal(text):
 def prepare_interpreter(path):
     CBR3["prepare_interpreter"](path)
     text = path.read_text("ascii")
+    if "FLTGO" in text:
+        # X46 is in the repository interpreter source (CBR.8): nothing to patch.
+        require("FLTREC" in text and text.count("FLTGO    L ") == 1, "X46 helper is not intact")
+        return
     anchor = "CBRGO    L     R8,=A(CBRREC)\n         BR    R8\n"
     dispatch = ("         CH    R2,=H'45'\n         BE    CBRGO\n         B     INTERROR")
     require(text.count(anchor) == 1 and text.count(dispatch) == 1, "interpreter anchors")
