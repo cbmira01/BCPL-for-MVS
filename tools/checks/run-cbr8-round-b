@@ -46,8 +46,7 @@ CONTAINERS = (("B", "bcpl"), ("S", "syn"), ("T", "trn"), ("C", "cg"), ("L", "bli
 SECTIONS = {"B": {"BCPL"}, "S": {"SYN", "LEX"}, "T": {"TRNA", "TRNB"},
             "C": {"CGA", "CGB", "CGC", "CGD", "CGE"}, "L": {"BLIB"}}
 LINK_MAX_RC = 8
-SECTION_ROW = re.compile(r"^\s*(\S+)\s+([0-9A-F]{6})\s+([0-9A-F]{6})\s*$")
-XREF_ROW = re.compile(r"^\s*([0-9A-F]{6})\s+(\S+)(?:\s+(\S+))?\s*$")
+HEX = re.compile(r"[0-9A-F]{1,8}")
 IEW_LINE = re.compile(r"\bIEW\d{4}[A-Z]?\b.*")
 
 
@@ -105,11 +104,20 @@ def check_deck(deck, expected):
 
 
 def parse_map(text):
-    """Return (sections {name: (origin, length)}, symbols {name: resolved?}, messages)."""
+    """Parse one or more IEWL cross-reference maps from a step's output.
+
+    Returns (sections {name: (origin, length)}, symbols {name: resolved?},
+    messages). The direct path links one module per NAME card, so a step can
+    print several maps; they are merged. Layout (job 3039): a header line
+    "CONTROL SECTION   ENTRY", a column line, rows "  NAME ORIGIN LENGTH
+    [ENTRY LOCATION ...]" (hex, at most four columns of indent), then
+    "LOCATION  REFERS TO SYMBOL  IN CONTROL SECTION" rows of one or two
+    "location symbol section" triples; unresolved symbols name `$UNRESOLVED`.
+    """
     sections, symbols, messages = {}, {}, []
     state = None
     for line in text.splitlines():
-        if "CONTROL SECTION" in line and "ORIGIN" in line:
+        if "CONTROL SECTION" in line and "ENTRY" in line:
             state = "sections"
             continue
         if "REFERS TO SYMBOL" in line:
@@ -121,16 +129,16 @@ def parse_map(text):
         found = IEW_LINE.search(line)
         if found:
             messages.append(found.group().strip())
+        tokens = line.split()
         if state == "sections":
-            row = SECTION_ROW.match(line)
-            if row:
-                sections[row[1]] = (row[2], int(row[3], 16))
-            elif line.strip():
-                state = None
-        elif state == "xref":
-            row = XREF_ROW.match(line)
-            if row:
-                symbols[row[2]] = symbols.get(row[2], False) or row[3] is not None
+            indent = len(line) - len(line.lstrip())
+            if (len(tokens) >= 3 and indent <= 4 and HEX.fullmatch(tokens[1])
+                    and HEX.fullmatch(tokens[2])):
+                sections[tokens[0]] = (tokens[1], int(tokens[2], 16))
+        elif state == "xref" and tokens and len(tokens) % 3 == 0 and HEX.fullmatch(tokens[0]):
+            for i in range(0, len(tokens), 3):
+                symbol, owner = tokens[i + 1], tokens[i + 2]
+                symbols[symbol] = symbols.get(symbol, False) or owner != "$UNRESOLVED"
     return sections, symbols, list(dict.fromkeys(messages))
 
 

@@ -13,17 +13,39 @@ ROOT = Path(__file__).resolve().parents[2]
 IMAGE = "G1L10 G2L20\nZ\nG13L1 G15L4 G26L5 G29L1 G33L2 G39L3 G40L1 G41L1 G42L1 G43L1\nZ\nG50L6\nZ\n"
 
 MAP = """
- IEW0000  ENTRY BLIB
-CONTROL SECTION  ORIGIN  LENGTH
-BCPLMAIN         000000  004D18
-BLIB             004D18  001BB0
+ F64-LEVEL LINKAGE EDITOR OPTIONS SPECIFIED NCAL,LET,LIST,XREF,MAP
+IEW0000     NAME SYN(R)
+IEW0461  BCPLMAIN
 
-LOCATION  REFERS TO SYMBOL  IN CONTROL SECTION
-004D24    BCPLMAIN         BCPLMAIN
-004D28    $LOAD$
+                                                CROSS REFERENCE TABLE
 
-ENTRY ADDRESS   004D18
-TOTAL LENGTH    0068C8
+  CONTROL SECTION                       ENTRY
+
+    NAME    ORIGIN  LENGTH                NAME   LOCATION     NAME   LOCATION     NAME   LOCATION     NAME   LOCATION
+  SYN           00    2970
+
+  LOCATION  REFERS TO SYMBOL  IN CONTROL SECTION             LOCATION  REFERS TO SYMBOL  IN CONTROL SECTION
+        C            BCPLMAIN       $UNRESOLVED
+ ENTRY ADDRESS       00
+
+ TOTAL LENGTH      2970
+****SYN       DOES NOT EXIST BUT HAS BEEN ADDED TO DATA SET
+IEW0000     NAME LEX(R)
+IEW0461  BCPLMAIN
+
+                                                CROSS REFERENCE TABLE
+
+  CONTROL SECTION                       ENTRY
+
+    NAME    ORIGIN  LENGTH                NAME   LOCATION     NAME   LOCATION     NAME   LOCATION     NAME   LOCATION
+  LEX           00     A40   START     10
+                                       OTHER      20
+
+  LOCATION  REFERS TO SYMBOL  IN CONTROL SECTION             LOCATION  REFERS TO SYMBOL  IN CONTROL SECTION
+        C            BCPLMAIN       $UNRESOLVED                  14            SYN              SYN
+ ENTRY ADDRESS       00
+
+ TOTAL LENGTH       A40
 """
 
 
@@ -55,9 +77,10 @@ class RoundBTests(unittest.TestCase):
 
     def test_map_parser_reads_sections_symbols_and_messages(self):
         sections, symbols, messages = RUN["parse_map"](MAP)
-        self.assertEqual(sections, {"BCPLMAIN": ("000000", 0x4D18), "BLIB": ("004D18", 0x1BB0)})
-        self.assertEqual(symbols, {"BCPLMAIN": True, "$LOAD$": False})
-        self.assertEqual(messages, ["IEW0000  ENTRY BLIB"])
+        self.assertEqual(sections, {"SYN": ("00", 0x2970), "LEX": ("00", 0xA40)})
+        self.assertEqual(symbols, {"BCPLMAIN": False, "SYN": True})
+        self.assertIn("IEW0461  BCPLMAIN", messages)
+        self.assertIn("IEW0000     NAME LEX(R)", messages)
 
     def test_inventory_requires_both_paths_to_agree(self):
         segments = {"LTL": MAP, "LDL": MAP}
@@ -71,7 +94,7 @@ class RoundBTests(unittest.TestCase):
         self.assertFalse(ok)  # the sample map has no BCPL/SYN/... sections for most containers
         self.assertIn("expected sections not found", text)
         # a matching pair for BLIB only: agree
-        different = MAP.replace("001BB0", "001BB4")
+        different = MAP.replace("A40   START", "A44   START")
         ok, lines = RUN["inventory"]({**sections, "LDL": different}, receipt)
         self.assertIn("lengths differ", "\n".join(lines))
         self.assertFalse(ok)
@@ -81,10 +104,12 @@ class RoundBTests(unittest.TestCase):
                  "C": ["CGA", "CGB", "CGC", "CGD", "CGE"], "L": ["BLIB"]}
         segments, rows = {}, []
         for key, sections in names.items():
-            body = "".join(f"{n:<8}         000000  000100\n" for n in sections)
-            text = ("CONTROL SECTION  ORIGIN  LENGTH\n" + body +
-                    "\nLOCATION  REFERS TO SYMBOL  IN CONTROL SECTION\n"
-                    "000004    $LOAD$\n\nENTRY ADDRESS 000000\n")
+            body = "".join(f"  {n:<8}    00     100\n" for n in sections)
+            text = ("  CONTROL SECTION                       ENTRY\n"
+                    "    NAME    ORIGIN  LENGTH\n" + body +
+                    "\n  LOCATION  REFERS TO SYMBOL  IN CONTROL SECTION\n"
+                    "        4            $LOAD$       $UNRESOLVED\n"
+                    " ENTRY ADDRESS       00\n")
             for step in (f"LT{key}", f"LD{key}"):
                 segments[step] = text
                 rows.append(f"{step} IEWL RC=0004")
