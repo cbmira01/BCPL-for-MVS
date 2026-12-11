@@ -4,7 +4,8 @@
 One consolidated campaign (see packaging/milestones/
 cambridge-compiler-bootstrap-restoration/cbr8-round-d-plan-20261211.md):
 
-  1. Build the REDUCED interpreted compiler (profile cbr8) with MR10.
+  1. Build the interpreted compiler (profile cbr8float: cbr8 plus the CBR.6
+     FLTOP READFLOAT helper in LEX) with MR10.
   2. In one ICINT20 job (D8 trimming interpreter), run the restored
      compiler with the PARMs below and compare outputs:
        DB0 clean source, no options          (baseline)
@@ -116,8 +117,11 @@ def findings(segments, receipt):
     m6 = messages(text_of(segments, "DE6"))
     note("E6", rcs.get("DE6") == rcs.get("DE1") and len(m6) == len(m1),
          f"RC {rcs.get('DE6')}, {len(m6)} line(s) against {len(m1)} for E1")
-    m7 = messages(text_of(segments, "DE7"))
-    note("E7", len(m7) < len(m1), f"RC {rcs.get('DE7')}, {len(m7)} line(s) against {len(m1)}")
+    t1, t7 = text_of(segments, "DE1"), text_of(segments, "DE7")
+    m7 = messages(t7)
+    note("E7", "OCODE size" in t1 and "OCODE size" not in t7 and len(m7) == len(m1),
+         f"RC {rcs.get('DE7')}: Q drops the OCODE size statistic, errors kept "
+         f"({len(m7)} diagnostic lines against {len(m1)})")
     m8 = messages(text_of(segments, "DE8"))
     out.append(f"E8 (option A, assessment only): RC {rcs.get('DE8')}: {m8[:3]}")
     return out
@@ -188,7 +192,7 @@ def main():
             base = (CBR3["inline_intin"](base).rstrip("\n") + "\n"
                     + "\n".join(CBR3["WRAPPERS"]) + "\nZ\n")
         CBR3["audit"](path, base, out / "audit.log", candidate=True)
-        reduced = A["build_image"](out, "reduced", base, config, args.prepare_only)
+        reduced = A["build_image"](out, "float", base, config, args.prepare_only)
         if args.prepare_only:
             reduced = base
         print("reduced image modules:\n" + A["module_table"](reduced))

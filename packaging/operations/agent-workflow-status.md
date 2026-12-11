@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr8-round-d-float` | CBR.8 round D: cbr8float image profile, E7 check, result record | (this PR) | Owner merges, then reruns round D |
 | Claude Code | `claude/cbr8-closure-proposal` | CBR.8 closure readiness (docs only) | (this PR) | Owner decides round D or qualified closure |
 | Claude Code | `claude/cbr8-round-b-split` | CBR.8 round B text path per section, plan record | (this PR) | Owner merges, then reruns round B |
 | Claude Code | `claude/cbr8-round-b-parser` | CBR.8 round B IEWL map parser repair, plan record | (this PR) | Owner merges, then replays job 3039 |

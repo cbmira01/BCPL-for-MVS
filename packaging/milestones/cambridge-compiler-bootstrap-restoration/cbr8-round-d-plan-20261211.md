@@ -66,7 +66,22 @@ tools/checks/run-cbr8-round-d 2>&1 | tee workarea/cbr8-round-d.log
 echo "round D rc=$?"
 ```
 
+## Result of the first run: job 3045 (owner-reported, truncated paste plus coordinator summary)
+
+Image `9978ada3...` (profile `cbr8`), campaign `CBR8RDD` job 3045, JES FAILURE (highest RC 8), runner verdict FAIL on one strict case.
+
+- E1: RC 8 with three `Name not declared` errors (lines 5 and 6), `OCODE size = 15`, `COMPILATION FAILED`. As predicted.
+- E2 (`R1`): one error, then `COMPILATION ABORTED`, RC 8. As predicted.
+- E3: RC 8 with a syntax diagnostic and a GET failure, as predicted.
+- E4, E5, E8 RC 0; CK4 and CK5 (IEBCOMPR against the baseline) RC 0: an unknown option and option `F` leave the CODE unchanged. E6 matches E1.
+- E7 (`Q`): RC 8, same count of diagnostic lines as E1, no `OCODE size` line. The prediction in the table ("fewer lines") was imprecise. The master source explains it: `Q` suppresses the statistics (`OCODE size`, `Tree size`, `COMPILATION SUCCESSFUL`) while errors are still reported.
+- **DR1 (float literals): RC 8, `Syntax error near line 5: Error in number`, COMPILATION ABORTED.** Cause: profile `cbr8` rebuilds the compiler without the CBR.6 `FLTOP` READFLOAT helper in LEX (that is profile `cbr6float`), so the interpreted compiler cannot read float literals. The round A decision D7 named the FLTOP variant for the reduced image; the cbr8 profile omitted it. The plan's statement that R1 uses the default helper was wrong for this image.
+
+Remedy: add profile `cbr8float` (cbr8 plus the LEX helper, G!137) and rebuild the round D image with it. The runner now builds that image; the E7 finding check is aligned with the source. Round D is rerun in full (the other cases must keep their results on the new image).
+
 ## Revision notes
+
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): first-run result and the `cbr8float` remedy recorded.
 
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): D15 and D16 recorded as approved; runner and operator script added.
 

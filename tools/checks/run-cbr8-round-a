@@ -372,7 +372,7 @@ def conclude(job, report, receipt, expected, out=None):
 def build_image(out, name, base, config, prepare_only):
     directory = out / name
     directory.mkdir()
-    profile = {"seed": "cbr7", "reduced": "cbr8"}[name]
+    profile = {"seed": "cbr7", "reduced": "cbr8", "float": "cbr8float"}[name]
     image = CANDIDATE["build"](directory, base, COMPILER.core, config, CBR3,
                                prepare_only=prepare_only, profile=profile)
     if image is not None:

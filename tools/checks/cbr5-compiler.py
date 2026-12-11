@@ -22,6 +22,10 @@ PROFILES["cbr7"] = dict(PROFILES["cbr6"])
 # An attempt to also keep LEX's unsplit reserved-word tables (row 7) was
 # rejected by MR10 in job 3002 ("STRING TOO LONG"), so LEX stays as built.
 PROFILES["cbr8"] = dict(PROFILES["cbr7"])
+# cbr8float (CBR.8 round D) is cbr8 plus the CBR.6 FLTOP READFLOAT helper in LEX,
+# the approved default for the interpreted compiler: without it the interpreted
+# compiler rejects every float literal (job 3045, case DR1).
+PROFILES["cbr8float"] = {**PROFILES["cbr8"], "LEX": (3, 137)}
 JOB = "CBR5CG"
 SIGNBIT = """AND SIGNBIT() = VALOF
 $( LET M = #X40000000
@@ -71,7 +75,7 @@ def candidate_sources(out, profile="cbr5"):
         FOR I=1 TO W!0 DO W!I := OBJCHAR(W!I)
 """)
     cga = edit(cga, "\nLET SCAN() BE", "\n" + convert + "LET SCAN() BE")
-    units["CGA"] = cga if profile == "cbr8" else DEMOTE["demote_cg_target_pack"](cga, "CGA")
+    units["CGA"] = cga if profile in ("cbr8", "cbr8float") else DEMOTE["demote_cg_target_pack"](cga, "CGA")
 
     cgb = edit(units["CGB"], "    $(  FOR I = 1 TO N DO W!I := READN()\n",
                """    $(  FOR I=1 TO N DO
@@ -119,7 +123,7 @@ $)
             OR WRITEF("*SDC*SF'%N'*N", N)
 """)
 
-    if profile in ("cbr7", "cbr8"):
+    if profile in ("cbr7", "cbr8", "cbr8float"):
         # #XAAAAAAAA is 2*#X55555555 modulo 2**32; GENSTKCK2 overwrites it in
         # the binary path and the listing path emits the EQU instead.
         units["CGE"] = edit(units["CGE"], "PUTFW(#XAAAAAAAA)", "PUTFW(SENTINEL())")
@@ -131,7 +135,7 @@ $)
     for section in PROFILES[profile]:
         path = out / f"{section.lower()}.bcpl"
         DEMOTE["write_unit"](path.name, section, units[section], out_dir=out,
-                             helper_readfloat=section == "LEX" and profile == "cbr6float")
+                             helper_readfloat=section == "LEX" and profile in ("cbr6float", "cbr8float"))
         paths[section] = path
     return paths
 
