@@ -10,13 +10,20 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr8-d8-trim-input` | CBR.8 D8: ICINT20 trailing-blank trim, three CBR.2 oracles, trimblank test, runners, D8 record | #45 | Owner merges, then runs the operator checks in the D8 record |
+| Claude Code | `claude/cbr8-d8-evidence` | CBR.8 D8 target evidence in the D8 record | (this PR) | Owner merges; round B planning follows |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-11 — CBR.8 D8 verified on the target (in review)
+
+- **Revision:** branch `claude/cbr8-d8-evidence` from `main` `ad35939`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** `ICSKIP` 26, `ICSKEDGE` 27, `ICTRIM` 28, `MEMBERCH` PASS, ICINT20 panel 2 PASS, FINDPARM PASS (jobs 3020 to 3034). The round A rerun paste ended before the campaign result.
+- **Outstanding:** round A rerun result; round B (native objects); round C (link).
+- **Next:** owner merges; round B plan.
 
 ### 2026-12-11 — CBR.8 D8: ICINT20 drops trailing blanks (in review)
 
@@ -215,3 +222,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round A seventh attempt (in-flight row and log entry).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 D8 in-flight row and log entry.
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): logged the round A result.
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): logged D8 target evidence.

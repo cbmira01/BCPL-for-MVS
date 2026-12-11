@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-11; owner direction recorded below
 
-**Status** — Owner-approved; source change prepared, not yet verified on the target. Not an acceptance or closure.
+**Status** — Owner-approved; merged (PR 45) and verified on the target for the listed checks. Not an acceptance or closure.
 
 ## Decision
 
@@ -31,6 +31,23 @@ Round A (jobs 3013 to 3019, [plan record](cbr8-round-a-plan-20261210.md)) showed
 3. `tools/checks/run-icint20-panel --generated-only` and `tools/checks/run-icint20-findparm` (submit jobs): unchanged results expected.
 4. Round A rerun: unchanged results expected.
 
+## Owner-reported target evidence (2026-12-11)
+
+Run on the bench at `main` `ad35939` (the merge of PR 45), owner-reported:
+
+| Check | Job | Result |
+| --- | --- | --- |
+| `ICSKIP` (amended `skiprec`, rebuilt by MR10, job 3020) | 3021 | PASS, `RC=8 RESULT=26` as expected |
+| `ICSKEDGE` (amended `skipedge`, build 3022) | 3023 | PASS, `RESULT=27` |
+| `ICTRIM` (new `trimblank`, build 3024) | 3025 | PASS, `RESULT=28` |
+| `MEMBERCH` (amended `membercheck`, build 3026) | 3027 | PASS, `RC=8` as expected; PDS member input |
+| `run-icint20-panel --generated-only` | 3029, 3031 | 2 PASS / 0 FAIL (`packstring-probe`, `runtime-minimum-local`) |
+| `run-icint20-findparm` | 3032 to 3034 | PASS text and empty, `RESULT=39` |
+
+All assemblies and links in these jobs were RC 0000 with no flagged statements. The round A rerun (job pair 3035 and later) printed its builds RC 0000, but the owner's paste ended before the campaign job; its result is not recorded here.
+
+**Reading.** The trim works in the assembled ICINT20 for text and member input, the three amended oracles pass in their new form, and the unchanged ICINT20 panel and FINDPARM checks are unaffected. The D8 qualifications above stand.
+
 ## Qualifications
 
 - `TRIMINPUT` (G!20) is not implemented; there is no way to turn trimming off for binary-like card data. Record that for any future allocation request.
@@ -39,3 +56,4 @@ Round A (jobs 3013 to 3019, [plan record](cbr8-round-a-plan-20261210.md)) showed
 ## Revision notes
 
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): added the owner-reported target evidence and updated Status.
