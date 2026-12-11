@@ -17,11 +17,11 @@ PROFILES["cbr6float"] = {**PROFILES["cbr6"], "LEX": (3, 137)}
 # cbr7 keeps the cbr6 fixes and replaces the unrepresentable checked-entry
 # frame-size placeholder PUTFW(#XAAAAAAAA) with a run-time value.
 PROFILES["cbr7"] = dict(PROFILES["cbr6"])
-# cbr8 (CBR.8 round A) is the cbr7 candidate with two demotions removed from
-# the interpreted compiler: CGA keeps the historical PACKSTRING calls (row 11)
-# and LEX keeps the historical unsplit reserved-word tables (row 7). LEX keeps
-# the READFLOAT stub so that only those two changes differ from cbr7.
-PROFILES["cbr8"] = {**PROFILES["cbr7"], "LEX": (3, 137)}
+# cbr8 (CBR.8 round A) is the cbr7 candidate with one demotion removed from
+# the interpreted compiler: CGA keeps the historical PACKSTRING calls (row 11).
+# An attempt to also keep LEX's unsplit reserved-word tables (row 7) was
+# rejected by MR10 in job 3002 ("STRING TOO LONG"), so LEX stays as built.
+PROFILES["cbr8"] = dict(PROFILES["cbr7"])
 JOB = "CBR5CG"
 SIGNBIT = """AND SIGNBIT() = VALOF
 $( LET M = #X40000000
@@ -128,20 +128,10 @@ $)
     if "LEX" in PROFILES[profile]:
         units["LEX"] = DEMOTE["split_container"](DEMOTE["SOURCE"] / "syn", "SYN", "LEX")[1]
     paths = {}
-    write_unit = DEMOTE["write_unit"]
     for section in PROFILES[profile]:
         path = out / f"{section.lower()}.bcpl"
-        # make-demoted.py stays the unchanged MR10 seed generator. For cbr8 the
-        # reserved-word split is skipped by swapping the function it calls in
-        # its own namespace for the duration of one write.
-        saved = write_unit.__globals__["demote_lex_word_table"]
-        if profile == "cbr8" and section == "LEX":
-            write_unit.__globals__["demote_lex_word_table"] = lambda text: text
-        try:
-            write_unit(path.name, section, units[section], out_dir=out,
-                       helper_readfloat=section == "LEX" and profile == "cbr6float")
-        finally:
-            write_unit.__globals__["demote_lex_word_table"] = saved
+        DEMOTE["write_unit"](path.name, section, units[section], out_dir=out,
+                             helper_readfloat=section == "LEX" and profile == "cbr6float")
         paths[section] = path
     return paths
 

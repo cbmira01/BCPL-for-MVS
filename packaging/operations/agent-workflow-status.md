@@ -10,13 +10,21 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr8-round-a` | CBR.8 round A: `tools/checks/run-cbr8-round-a`, its test, `cbr5-compiler.py` profile `cbr8`, plan record | (this PR) | Owner reviews, merges, then authorizes the bench round |
+| Claude Code | `claude/cbr8-round-a-fix` | CBR.8 round A repair: `cbr5-compiler.py` profile `cbr8`, runner docstring, test, plan record section 5 | (this PR) | Owner merges, then reruns round A |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-11 — CBR.8 round A first attempt and repair (in review)
+
+- **Revision:** branch `claude/cbr8-round-a-fix` from `main` `3791151`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** job 3001 (seed build) RC 0000 on all steps; job 3002 (reduced build) failed at C03CMP, MR10 compiling LEX with unsplit word tables: STRING TOO LONG, code 8. The campaign job was not submitted.
+- **Finding:** row 7 split is a genuine MR10 limit (literals measure 248 and 299 raw characters, 152 and 179 decoded). See the plan record, section 5.
+- **Repair:** profile `cbr8` is `cbr7` plus the row 11 change only. Offline tests pass (5 + 36).
+- **Next:** owner merges and reruns `tools/checks/run-cbr8-round-a`.
 
 ### 2026-12-10 — CBR.8 round A prepared (in review)
 
