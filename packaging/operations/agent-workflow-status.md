@@ -18,6 +18,14 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
+### 2026-12-11 — ICINT20G installed (in review)
+
+- **Revision:** branch `claude/icint20g-installed` from `main` `086afec4`. Agent: Claude Code (Claude Sonnet 5.5). Docs only.
+- **Owner-run installation (owner-reported):** `tools/checks/install-icint20g --install`, job 3062 `ICINT20G`: `ASM` (IFOX00) RC 0 with no flagged statements, `LKED` RC 0, smoke step `V1` (compile of float literals with the installed `CBR6COMP` image under the new interpreter) RC 0. `CAMB_LOAD(ICINT20G)` is present. The member listings of `BOOT_INTCODE`, `MR10_LOAD`, `CAMB_OBJ` and `CAMB_INTCODE` are unchanged. The earlier dry run (rc 0) passed preflight.
+- **What is installed:** the interpreter as CBR.8 round D ran it (repository source with X46 and the D8 trailing-blank trim, the CBR.3 patch, PROGVEC 60001). `ICINT20F` and every other member are untouched. Nothing else was promoted. Rollback if needed: `tools/datasets/dspal rm CAMB_LOAD ICINT20G`.
+- **Not done:** no regression suite was run against `ICINT20G`; installed regressions still use the incumbent members. CBR.9 is not opened.
+- **Next:** owner decisions on CBR.9 and on any use of `ICINT20G`.
+
 ### 2026-12-11 — ICINT20G installer (in review, PR 63)
 
 - **Revision:** branch `claude/install-icint20g` from `main`. Agent: Claude Code (Claude Sonnet 5.5).
