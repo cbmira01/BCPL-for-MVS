@@ -10,13 +10,20 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr8-round-a-5` | CBR.8 round A: HEADERS staged to BLKSIZE=80 PDS, ASB diagnostics, runner, test, plan record section 9 | (this PR) | Owner merges, then reruns round A |
+| Claude Code | `claude/cbr8-round-a-6` | CBR.8 round A runner: long wait for the JES job number, `--replay DIR --job N` attach | (this PR) | Owner merges, then reruns round A |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-11 — CBR.8 round A sixth attempt: job-number wait (in review)
+
+- **Revision:** branch `claude/cbr8-round-a-6` from `main` `9356c48`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** builds 3014 and 3015 RC 0000; the campaign was submitted but no JES number was found within the runner's 120 seconds.
+- **Agent analysis (unverified):** the runner finds the job from the banner the printer writes when the job finishes, so a campaign that now runs deeper (headers found) can outlast 120 seconds. Repair: wait up to 60 minutes; `--replay DIR --job N` attaches to an already-submitted job. Offline: 44 tests pass.
+- **Next:** owner merges, then either attaches to the submitted job or reruns.
 
 ### 2026-12-11 — CBR.8 round A fifth attempt: HEADERS staging, ASB diagnostics (in review)
 
@@ -182,3 +189,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-10 — Claude Code (Claude Sonnet 5.5): additive install first run refused safely at the hash check (wrapper step); fix in a new PR; `CAMB_INTCODE` allocated, empty.
 - 2026-12-10 — Claude Code (Claude Sonnet 5.5): logged the additive install and its evidence (job 2509).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round A fifth attempt (in-flight row and log entry).
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round A sixth attempt (in-flight row and log entry).
