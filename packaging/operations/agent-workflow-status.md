@@ -10,13 +10,22 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr8-round-a-3` | CBR.8 round A: shim arm removed, runner, test, plan record section 7 | (this PR) | Owner merges, then reruns round A |
+| Claude Code | `claude/cbr8-round-a-4` | CBR.8 round A: HEADERS DCB, trimming candidate, runner, test, plan record section 8 | (this PR) | Owner merges, then reruns round A |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-11 — CBR.8 round A fourth attempt: trailing blanks (in review)
+
+- **Revision:** branch `claude/cbr8-round-a-4` from `main` `8dfa8b0`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** builds 3008 and 3009 RC 0000; campaign job 3010: undemoted compiles RC 8; probes P1 to P5 and P8 RC 0, P6 and P7 RC 8. Errors: continued strings fail (`newline in a string`), HEADERS member GET reports not provided.
+- **Agent analysis (unverified until the next run):** FB80 padding defeats the historical `*`-newline continuation because ICINT20 does not truncate trailing blanks (historical `TRIMINPUT` default). The row 7 and master string splits share this cause; PR 37's "real MR10 limit" conclusion is probably wrong about the cause. HEADERS DD lacked a PO/FB80 DCB.
+- **Repair:** DCB on HEADERS; private trimming interpreter candidate; both interpreters in the campaign. Offline: 44 tests pass.
+- **Decision requested:** D8, restoring trailing-blank truncation in ICINT20 (plan record section 8).
+- **Next:** owner merges and reruns `tools/checks/run-cbr8-round-a`.
 
 ### 2026-12-11 — CBR.8 round A third attempt: baseline has no BOOTHOST (in review)
 

@@ -60,6 +60,33 @@ class RoundATests(unittest.TestCase):
             self.assertNotIn("PK370", cga)
             self.assertEqual(cga.count("PACKSTRING"), 2)
 
+    def test_trim_patch_applies_once_and_keeps_assembler_columns(self):
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(ROOT)
+        with tempfile.TemporaryDirectory() as work:
+            interpreter = Path(work) / "icint20.asm"
+            RUN["CBR3"]["prepare_interpreter"](interpreter)
+            source = interpreter.read_text("ascii")
+            patched = RUN["trim_interpreter"](source)
+            self.assertEqual(patched.count("GRTRIM   LTR"), 1)
+            self.assertEqual(len(patched.splitlines()) - len(source.splitlines()),
+                             len(RUN["TRIM_PATCH"].splitlines()) - len(RUN["TRIM_ANCHOR"].splitlines()))
+            for line in RUN["TRIM_PATCH"].splitlines():
+                self.assertLessEqual(len(line), 71, line)
+            with self.assertRaises(ValueError):
+                RUN["trim_interpreter"](patched)
+
+    def test_second_interpreter_steps_are_renamed(self):
+        head = ("//J JOB\n//ASM      EXEC PGM=IFOX00\n//SYSGO DD DSN=&&OBJSET,DISP=(MOD,PASS)\n"
+                "//LKED     EXEC PGM=IEWL,COND=(4,LT,ASM)\n//SYSLIN DD DSN=&&OBJSET\n"
+                "//SYSLMOD DD DSN=&&GOSET(RUNMOD)\n")
+        renamed = RUN["renamed_head"](head, "T")
+        self.assertNotIn("JOB", renamed)
+        self.assertIn("//ASMT     EXEC", renamed)
+        self.assertIn("//LKEDT    EXEC PGM=IEWL,COND=(4,LT,ASMT)", renamed)
+        self.assertIn("&&TOBJ", renamed)
+        self.assertIn("&&TLOAD(RUNMOD)", renamed)
+
     def test_campaign_deck_has_expected_steps_and_valid_record_lengths(self):
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(ROOT)
@@ -68,18 +95,24 @@ class RoundATests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work:
             interpreter = Path(work) / "icint20.asm"
             RUN["CBR3"]["prepare_interpreter"](interpreter)
+            trimmed = Path(work) / "icint20-trim.asm"
+            trimmed.write_text(RUN["trim_interpreter"](interpreter.read_text("ascii")),
+                               encoding="ascii")
             image = IMAGE + "\n".join(RUN["CBR3"]["WRAPPERS"]) + "\nZ\n"
-            deck, expected = RUN["campaign"](config, interpreter, image, image)
+            deck, expected = RUN["campaign"](config, interpreter, trimmed, image, image)
         RUN["check_deck"](deck, expected)
         self.assertEqual(len(expected), len(set(expected)))
-        self.assertEqual(deck.count("@@STEP "), 8 + 3 + 8)
-        for name in ("SB", "SS", "ST", "SC", "RB", "RS", "RT", "RC",
-                     "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "CMPB", "CMPS", "CMPT", "CMPC", "ASB", "ASS", "AST", "ASC"):
+        self.assertEqual(deck.count("@@STEP "), 8 + 3 + 8 + 8 + 2)
+        for name in ("ASM", "LKED", "ASMT", "LKEDT", "ST", "SC", "RT", "RC", "P1", "P6",
+                     "TSB", "TSS", "TST", "TSC", "TRB", "TRS", "TRT", "TRC", "Q6", "Q7",
+                     "CMPB", "CMPS", "CMPT", "CMPC", "ASB", "ASS", "AST", "ASC"):
             self.assertEqual(expected[name], 0, name)
-        for name in ("E1", "E2", "E3"):
-            self.assertEqual(expected[name], RUN["OBSERVE"])
+        for name in ("SB", "SS", "RB", "RS", "P7", "E1", "E2", "E3"):
+            self.assertEqual(expected[name], RUN["OBSERVE"], name)
         self.assertIn("//HEADERS  DD DSN=", deck)
+        self.assertIn("DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=800)", deck)
         self.assertEqual(deck.count("PARM='F/LN/'"), 1)
+        self.assertEqual(deck.count("PGM=*.LKEDT.SYSLMOD"), 8 + 2)
 
 
 if __name__ == "__main__":
