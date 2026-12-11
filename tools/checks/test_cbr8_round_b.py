@@ -61,19 +61,34 @@ class RoundBTests(unittest.TestCase):
             image = IMAGE + "\n".join(A["CBR3"]["WRAPPERS"]) + "\nZ\n"
             deck, expected = RUN["campaign"](config, interpreter, image)
         RUN["check_deck"](deck, expected)
-        for key in "BSTCL":
-            for step in (f"XT{key}", f"XD{key}", f"XA{key}"):
+        keys = list(RUN["SECTION_KEYS"].values())
+        self.assertEqual(len(keys), 11)
+        for skey in keys:
+            for step in (f"XT{skey}", f"XA{skey}"):
                 self.assertEqual(expected[step], 0, step)
-            for step in (f"LT{key}", f"LD{key}"):
-                self.assertEqual(expected[step], A["OBSERVE"], step)
-        self.assertEqual(deck.count("PARM='/LN/'"), 5)
+            self.assertEqual(expected[f"LT{skey}"], A["OBSERVE"], f"LT{skey}")
+        for key in "BSTCL":
+            self.assertEqual(expected[f"XD{key}"], 0)
+            self.assertEqual(expected[f"LD{key}"], A["OBSERVE"])
+        self.assertEqual(deck.count("PARM='/LN/'"), 11)
         self.assertEqual(deck.count("PARM='/M/'"), 5)
-        self.assertEqual(deck.count("PGM=IEWL,REGION=1024K"), 10)
-        self.assertEqual(deck.count("PGM=IFOX00,REGION=4000K"), 5)
-        self.assertEqual(deck.count("@@STEP "), 1 + 5 * 5)
+        self.assertEqual(deck.count("PGM=IEWL,REGION=1024K"), 16)
+        self.assertEqual(deck.count("PGM=IFOX00,REGION=4000K"), 11)
+        self.assertEqual(deck.count("@@STEP "), 1 + 11 * 3 + 5 * 2)
         self.assertEqual(deck.count("//SYSGO    DD DSN=&&XD"), 5)
         self.assertIn("//HEADERS  DD DSN=&&HDRLIB,DISP=(OLD,PASS)", deck)
-        self.assertNotIn("ICINT20T", deck)
+        self.assertIn("DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80", deck)
+
+    def test_containers_split_into_their_sections(self):
+        for key, name in RUN["CONTAINERS"]:
+            source = (RUN["HIST"] / name).read_text("ascii")
+            parts = RUN["split_sections"](source, RUN["SECTIONS"][key])
+            self.assertEqual({n for n, _ in parts}, RUN["SECTIONS"][key])
+            for _, part in parts:
+                self.assertTrue(part.startswith("SECTION "))
+                self.assertNotIn("\n.\n", part)
+        with self.assertRaises(ValueError):
+            RUN["split_sections"]('SECTION "A"\n.\nSECTION "B"\n', {"A"})
 
     def test_map_parser_reads_sections_symbols_and_messages(self):
         sections, symbols, messages = RUN["parse_map"](MAP)
@@ -83,39 +98,41 @@ class RoundBTests(unittest.TestCase):
         self.assertIn("IEW0000     NAME LEX(R)", messages)
 
     def test_inventory_requires_both_paths_to_agree(self):
-        segments = {"LTL": MAP, "LDL": MAP}
-        receipt = "LTL IEWL RC=0008\nLDL IEWL RC=0008\n".replace("LTL", "LTL      ")
-        receipt = "\n".join(f"{s} IEWL RC=0008" for s in ("LTB", "LDB", "LTS", "LDS", "LTT", "LDT",
-                                                           "LTC", "LDC", "LTL", "LDL"))
-        sections = {key: segments["LTL"] for key in ("LTB", "LDB", "LTS", "LDS", "LTT", "LDT",
-                                                      "LTC", "LDC", "LTL", "LDL")}
-        ok, lines = RUN["inventory"](sections, receipt)
-        text = "\n".join(lines)
-        self.assertFalse(ok)  # the sample map has no BCPL/SYN/... sections for most containers
-        self.assertIn("expected sections not found", text)
-        # a matching pair for BLIB only: agree
-        different = MAP.replace("A40   START", "A44   START")
-        ok, lines = RUN["inventory"]({**sections, "LDL": different}, receipt)
-        self.assertIn("lengths differ", "\n".join(lines))
-        self.assertFalse(ok)
-
-    def test_inventory_passes_when_every_container_agrees(self):
         names = {"B": ["BCPL"], "S": ["SYN", "LEX"], "T": ["TRNA", "TRNB"],
                  "C": ["CGA", "CGB", "CGC", "CGD", "CGE"], "L": ["BLIB"]}
         segments, rows = {}, []
-        for key, sections in names.items():
-            body = "".join(f"  {n:<8}    00     100\n" for n in sections)
-            text = ("  CONTROL SECTION                       ENTRY\n"
+
+        def table(sections, length="100"):
+            body = "".join(f"  {n:<8}    00     {length}\n" for n in sections)
+            return ("  CONTROL SECTION                       ENTRY\n"
                     "    NAME    ORIGIN  LENGTH\n" + body +
                     "\n  LOCATION  REFERS TO SYMBOL  IN CONTROL SECTION\n"
                     "        4            $LOAD$       $UNRESOLVED\n"
                     " ENTRY ADDRESS       00\n")
-            for step in (f"LT{key}", f"LD{key}"):
-                segments[step] = text
+
+        for key, sections in names.items():
+            for name in sections:        # text path: one map per section
+                step = "LT" + RUN["SECTION_KEYS"][name]
+                segments[step] = table([name])
                 rows.append(f"{step} IEWL RC=0004")
-        ok, lines = RUN["inventory"](segments, "\n".join(rows))
+            segments[f"LD{key}"] = table(sections)   # direct path: one module list
+            rows.append(f"LD{key} IEWL RC=0004")
+        receipt = "\n".join(rows)
+        ok, lines = RUN["inventory"](segments, receipt)
         self.assertTrue(ok, "\n".join(lines))
         self.assertIn("not defined in this object set ['$LOAD$']", "\n".join(lines))
+        # a length difference on one path fails
+        bad = dict(segments, LDC=table(names["C"], length="104"))
+        ok, lines = RUN["inventory"](bad, receipt)
+        self.assertFalse(ok)
+        self.assertIn("lengths differ", "\n".join(lines))
+        # a missing section fails
+        short = dict(segments, LDS=table(["SYN"]))
+        ok, lines = RUN["inventory"](short, receipt)
+        self.assertFalse(ok)
+        # a link step that did not run fails
+        ok, lines = RUN["inventory"](segments, "\n".join(rows[:-1]))
+        self.assertFalse(ok)
 
 
 if __name__ == "__main__":

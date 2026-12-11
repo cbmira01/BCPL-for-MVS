@@ -8,9 +8,10 @@ cbr8-round-b-plan-20261211.md; decisions D9 to D11 approved 2026-12-11):
   1. Build the REDUCED interpreted compiler (profile cbr8) with MR10.
   2. In one ICINT20 job (the repository interpreter, which trims trailing
      blanks, D8), compile the historical bcpl, syn (SYN, LEX), trn (TRNA,
-     TRNB), cg (CGA to CGE) and blib containers twice each:
-       text path    /LN/  -> CODE -> IFOX00 -> object
-       direct path  /M/   -> SYSGO object deck
+     TRNB), cg (CGA to CGE) and blib sources on two paths:
+       text path    /LN/  -> CODE -> IFOX00 -> object, one SECTION at a time
+                    (IFOX00 stops at the first END; job 3039)
+       direct path  /M/   -> SYSGO object deck, one compile per container
   3. Inventory each object set with IEWL (NCAL,LET,LIST,XREF,MAP; no entry,
      no load module kept) and compare the two paths at map level: section
      names and lengths, and the referenced symbols (D9).
@@ -42,9 +43,13 @@ require = A["require"]
 JOB = "CBR8RDB"
 REGION = A["REGION"]
 CONTAINERS = (("B", "bcpl"), ("S", "syn"), ("T", "trn"), ("C", "cg"), ("L", "blib"))
-# Sections expected in each container's objects (audit, component list).
+# Sections expected in each container's objects (audit, component list), and
+# a two-letter step key per section for the text path.
 SECTIONS = {"B": {"BCPL"}, "S": {"SYN", "LEX"}, "T": {"TRNA", "TRNB"},
             "C": {"CGA", "CGB", "CGC", "CGD", "CGE"}, "L": {"BLIB"}}
+SECTION_KEYS = {"BCPL": "BC", "SYN": "SY", "LEX": "LX", "TRNA": "TA", "TRNB": "TB",
+                "CGA": "CA", "CGB": "CB", "CGC": "CC", "CGD": "CD", "CGE": "CE",
+                "BLIB": "BL"}
 LINK_MAX_RC = 8
 HEX = re.compile(r"[0-9A-F]{1,8}")
 IEW_LINE = re.compile(r"\bIEW\d{4}[A-Z]?\b.*")
@@ -67,8 +72,23 @@ def link_step(name, objects, *, after):
             "//SYSPRINT DD SYSOUT=*\n")
 
 
+def split_sections(text, expected):
+    """Split a container at its `.` section separators; check names and order."""
+    parts = re.split(r"(?m)^\.[ ]*\n", text)
+    names = [re.match(r'SECTION "(\w+)"', part).group(1) for part in parts
+             if re.match(r'SECTION "(\w+)"', part)]
+    require(len(names) == len(parts) and set(names) == expected,
+            f"unexpected sections {names} for {sorted(expected)}")
+    return list(zip(names, [part.rstrip("\n") + "\n" for part in parts]))
+
+
 def campaign(config, interpreter, reduced):
-    """Return the deck and the {step: expected RC or OBSERVE} map."""
+    """Return the deck and the {step: expected RC or OBSERVE} map.
+
+    Text path: one compile, assembly and link per SECTION (IFOX00 stops at the
+    first END, so a multi-section CODE stream cannot be assembled in one go;
+    job 3039). Direct path: one compile and one link per container (`/M/`).
+    """
     template = COMPILER.build_deck(config, FIXTURES / "named.bcpl", JOB, False)
     head = CBR5["compiler_steps"](interpreter, "", config, [], job=JOB)
     deps = template[template.index("//LIBHDR"):template.index("//CODE ")]
@@ -77,19 +97,22 @@ def campaign(config, interpreter, reduced):
                "//             DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)\n")
     expected = {"ASM": 0, "LKED": 0, "STGR": 0}
     deck = head + A["stage_step"]("R", reduced) + A["header_steps"](boot, A["HEADER_MEMBERS"])
-    sources = {key: (HIST / name).read_text("ascii") for key, name in CONTAINERS}
-    for key, _ in CONTAINERS:
-        text, asm, direct = f"XT{key}", f"XA{key}", f"XD{key}"
-        deck += A["marker"](text) + A["compile_step"](text, "R", "/LN/", sources[key], deps,
-                                                       headers, "STGR")
-        deck += A["marker"](direct) + A["compile_step"](direct, "R", "/M/", sources[key], deps,
+    for key, name in CONTAINERS:
+        source = (HIST / name).read_text("ascii")
+        for section, part in split_sections(source, SECTIONS[key]):
+            skey = SECTION_KEYS[section]
+            text, asm = f"XT{skey}", f"XA{skey}"
+            deck += A["marker"](text) + A["compile_step"](text, "R", "/LN/", part, deps,
+                                                           headers, "STGR")
+            deck += A["marker"](asm) + A["assemble_step"](asm, text, after=text)
+            deck += A["marker"](f"LT{skey}") + link_step(f"LT{skey}", f"{asm}O", after=asm)
+            expected.update({text: 0, asm: 0, f"LT{skey}": A["OBSERVE"]})
+        direct = f"XD{key}"
+        deck += A["marker"](direct) + A["compile_step"](direct, "R", "/M/", source, deps,
                                                          headers, "STGR",
                                                          output=object_dd(f"{direct}O"))
-        deck += A["marker"](asm) + A["assemble_step"](asm, text, after=text)
-        deck += A["marker"](f"LT{key}") + link_step(f"LT{key}", f"{asm}O", after=asm)
         deck += A["marker"](f"LD{key}") + link_step(f"LD{key}", f"{direct}O", after=direct)
-        expected.update({text: 0, direct: 0, asm: 0,
-                         f"LT{key}": A["OBSERVE"], f"LD{key}": A["OBSERVE"]})
+        expected.update({direct: 0, f"LD{key}": A["OBSERVE"]})
     return deck + "//\n", expected
 
 
@@ -149,21 +172,32 @@ def inventory(segments, receipt):
     ok = True
     lines = ["container  path    section   length", "---------  ------  --------  ------"]
     notes = []
-    for key, name in CONTAINERS:
-        maps = {}
-        for path, step in (("text", f"LT{key}"), ("direct", f"LD{key}")):
+
+    def load(label, steps):
+        nonlocal ok
+        merged = ({}, {})
+        for step in steps:
             if step not in rcs or rcs[step] > LINK_MAX_RC or step not in segments:
-                notes.append(f"{name} {path}: link step {step} not run or RC "
-                             f"{rcs.get(step, '-')}")
+                notes.append(f"{label}: link step {step} not run or RC {rcs.get(step, '-')}")
                 ok = False
-                continue
-            maps[path] = parse_map(segments[step])
-            if not maps[path][0]:
-                notes.append(f"{name} {path}: no control sections found in the map")
+                return None
+            sections, symbols, _ = parse_map(segments[step])
+            if not sections:
+                notes.append(f"{label}: no control sections found in {step}")
                 ok = False
-        if len(maps) < 2:
+                return None
+            merged[0].update(sections)
+            for symbol, resolved in symbols.items():
+                merged[1][symbol] = merged[1].get(symbol, False) or resolved
+        return merged
+
+    for key, name in CONTAINERS:
+        text_steps = [f"LT{SECTION_KEYS[n]}" for n in SECTION_KEYS if n in SECTIONS[key]]
+        maps = {"text": load(f"{name} text", text_steps),
+                "direct": load(f"{name} direct", [f"LD{key}"])}
+        if None in maps.values():
             continue
-        (st, sy_t, _), (dt, sy_d, _) = maps["text"], maps["direct"]
+        (st, sy_t), (dt, sy_d) = maps["text"], maps["direct"]
         for path in ("text", "direct"):
             for section, (_, length) in sorted(maps[path][0].items()):
                 lines.append(f"{name:<9}  {path:<6}  {section:<8}  {length:6d}")

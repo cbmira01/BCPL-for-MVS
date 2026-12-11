@@ -64,6 +64,24 @@ Build 3038 RC 0000. Campaign job 3039 (22.53.24 to 22.54.48), owner-reported: `A
 
 The real IEWL layout differs from the sample the parser was written against: the table is headed `CONTROL SECTION   ENTRY` with a `NAME ORIGIN LENGTH` column line; origins and lengths are variable-width hex (`SYN 00 2970`); the reference table pairs two `location symbol section` triples per line and marks unresolved symbols with the section `$UNRESOLVED`. The direct path carries a `NAME` card per section, so `LDS` printed one map for `SYN` and one for `LEX`; the text path (`IFOX00` object) has no `NAME` card and links as one module. The parser now merges all maps in a step and reads this layout. The saved report can be re-checked with `--replay`, with no new job.
 
+## Replay of job 3039 (text path assembles only the first section)
+
+The replay with the repaired parser (owner-reported) gave this inventory, section lengths in bytes (hex as printed by IEWL, shown in decimal):
+
+| Container | Text path | Direct path |
+| --- | --- | --- |
+| bcpl | BCPL 6960 | BCPL 6960 |
+| syn | SYN 10608 | SYN 10608, LEX 6048 |
+| trn | TRNA 7496 | TRNA 7496, TRNB 9232 |
+| cg | CGA 8088 | CGA 8088, CGB 7808, CGC 6896, CGD 6648, CGE 7408 |
+| blib | BLIB 7088 | BLIB 7088 |
+
+Only `BCPLMAIN` is unresolved in every set, plus `$LOAD$` in the master. Every section that both paths produced has an identical length, and the runner reported FAIL because the text path produced only the first section of each multi-section container.
+
+**Cause (agent reading, not yet tested).** `/LN/` writes the assembler source of every section into one CODE stream, each section ending in `END` and followed by a ` NAME section(R)` line (`cg` lines 1479 and 1480). IFOX00 stops at the first `END`, so only the first section was assembled; the assembly step still ended RC 0 with no flagged statements. This also bounds what round A's `ASS`, `AST` and `ASC` steps proved: they assembled the first section of the `syn`, `trn` and `cg` CODE (the CODE comparison covered all sections). That is a qualification on the round A evidence, not a contradiction of it.
+
+**Repair.** The text path now compiles, assembles and links one section at a time (the runner splits each container at its `.` separators and checks the section names), and the direct path stays one `/M/` compile per container. The text inventory for a container is the union of its section maps; D9 compares it with the direct map. This changes only the runner. D9 is unchanged.
+
 ## Known issue carried into round C
 
 The master begins with `NEEDS "$LOAD$"`. The compiler turns every `NEEDS` into an external reference on the ESD card, so the master's object will have an unresolved `$LOAD$` unless a module defines it. The audit found that the master calls the loader only under overlaying or load-and-go. The inventory in round B will show exactly which externals remain; how `$LOAD$` is resolved or declared not required is a round C decision, to be made with that evidence. No global or instruction allocation is proposed.
@@ -77,3 +95,4 @@ Linking a load module (round C); running the native compiler; installing or prom
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): created.
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): recorded approval of D9 to D11 and added the runner and operator script.
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): recorded the first run (job 3039) and the map parser repair.
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): recorded the job 3039 replay and the per-section text path.
