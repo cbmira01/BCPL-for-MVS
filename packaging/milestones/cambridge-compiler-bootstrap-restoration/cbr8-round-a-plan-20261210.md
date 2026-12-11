@@ -29,7 +29,7 @@ Two private MR10 build jobs, then one ICINT20 campaign job. Everything is job-pr
 | Undemoted compiles | Each image compiles the unmodified historical `bcpl`, `syn` (SYN and LEX), `trn` (TRNA and TRNB) and `cg` (CGA to CGE) files as textual CODE (`/LN/`), headers through `GET "HEADERS(...)"` from `BOOT_SOURCE`, 60,001-word PROGVEC | Eight compiles, RC 0 |
 | Object comparison | `IEBCOMPR` of seed CODE against reduced CODE for each container | RC 0 for all four. Any difference is a finding about row 11 |
 | Assembly | IFOX of each seed CODE | RC 0 (severity reported) |
-| Shim removed | Seed image with the module exporting G!29, G!33 and G!39 (BOOTHOST) dropped compiles `bcpl`; `IEBCOMPR` against the seed result | Compile RC 0 and identical CODE. A failure names a missing replacement service |
+| Shim services | Offline check of the seed image: no BOOTHOST-like module, and all five services exported (section 7). The earlier no-shim compile arm was removed | Check passes before any job is submitted |
 | Error behavior | Seed image: (E1) syntax error, (E2) `GET "HEADERS(NOSUCH)"` missing member, (E3) option `F` with the syntax error | **Observed, not asserted.** The audit found no independent oracle; the first run records actual RC and messages. They become expected values only after the owner accepts them |
 
 Everything except the error probes has a PASS or FAIL rule in the runner.
@@ -80,7 +80,25 @@ What the output does and does not show:
 
 **Repair in this round.** The runner now (1) writes an `@@STEP name@@` marker before each compile and compare and prints the compiler's own error lines, with the echoed source line, for each step; (2) drops only a *small* module (at most 8 globals) exporting the three shim globals, and prints a table of every module's size and globals; (3) adds eight feature probes `P1` to `P8` on the seed image, each a few lines of the dialect the historical source uses and each expected to compile with RC 0: `SECTION` plus `NEEDS "$LOAD$"`, `~=`, `*C` and `*E`, `ABS`, `FLOAT` and `#` operators, `GET "HEADERS(SYNHDR)"`, a continued string literal, and two sections separated by a period. A failing probe names the construct the seed cannot parse.
 
+## 7. Third attempt, 11 December 2026 (owner-reported): the shim finding
+
+Jobs 3006 and 3007 (builds) RC 0000. The runner then stopped before submitting the campaign: its module table of the seed image shows 13 modules and none of them is BOOTHOST.
+
+| Module | Records | Globals | Reading |
+| --- | --- | --- | --- |
+| 0 to 9 | 136 to 252 | 5 to 32 | Compiler: master BCPL, SYN, LEX, TRNA, TRNB, CGA to CGE (by order and global ranges) |
+| 10 | 40 | 11 (60 to 78) | Base library |
+| 11 | 43 | 20, including 6, 11 to 15, 26, 29 to 33 | Candidate ICLIB: provides UNRDCH (15), SKIPREC (26), DATE (29), WRAPOUTPUT (33) |
+| 12 | 5 | 4 (21, 23, 24, 25) | The CBR.3 wrapper entries |
+
+(The table prints the first twelve globals only; FINDPARM G!39 is not visible in module 11's truncated list. The runner now checks all five.)
+
+**Finding.** The CBR.2 baseline image used by every CBR.2 to CBR.8 candidate **never contained `bootstrap-host.bcpl`**. The five services come from the candidate ICLIB. The earlier `NB` result (`UNSUPPORTED_INSTRUCTION`) was therefore my error: `drop_shim` removed the ICLIB, the one module matching G!29, G!33 and G!39. Only the resident production image (`CAMBBLD`, `BOOT_INTCODE(CAMBCOMP)`) still concatenates `BOOTHOST`; retiring the shim there means building the resident image with the candidate ICLIB instead, which is an install decision for CBR.9 and not made here.
+
+**Repair.** The no-shim arm (`NB`, `CMPN`, the third staged image) is removed, since every campaign compile is already shim-free. The runner instead checks that no BOOTHOST-like module is present and that each of the five services is exported by some module, and prints which module. Campaign: 8 undemoted compiles, 8 dialect probes, 3 error probes, 4 compares, 4 assemblies.
+
 ## Revision notes
 
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 5 (first attempt, row 7 finding) and narrowed the reduced image to row 11.
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 6 (second attempt, jobs 3003 to 3005, runner repair).
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 7 (jobs 3006 and 3007; the baseline image has no BOOTHOST module) and removed the no-shim arm.

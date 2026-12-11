@@ -10,13 +10,21 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr8-round-a-2` | CBR.8 round A diagnostics: runner, test, plan record section 6 | (this PR) | Owner merges, then reruns round A |
+| Claude Code | `claude/cbr8-round-a-3` | CBR.8 round A: shim arm removed, runner, test, plan record section 7 | (this PR) | Owner merges, then reruns round A |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-11 — CBR.8 round A third attempt: baseline has no BOOTHOST (in review)
+
+- **Revision:** branch `claude/cbr8-round-a-3` from `main` `16125ea`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** jobs 3006 and 3007 (builds) RC 0000; the runner's module table of the seed image shows no BOOTHOST module (13 modules; the candidate ICLIB provides DATE, WRAPOUTPUT and others). The campaign was not submitted.
+- **Finding:** the CBR.2 baseline image never carried the shim; the earlier `NB` failure was the ICLIB being dropped by mistake. Only the resident `CAMBCOMP` build still concatenates BOOTHOST.
+- **Repair:** no-shim arm removed; offline service check added. Offline: 7 + 35 tests pass.
+- **Next:** owner merges and reruns `tools/checks/run-cbr8-round-a`.
 
 ### 2026-12-11 — CBR.8 round A second attempt and diagnostics (in review)
 
