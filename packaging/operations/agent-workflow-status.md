@@ -10,15 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr8-formal-closure` | CBR.8 formal closure record (docs only) | (this PR) | Owner merges |
-| Claude Code | `claude/cbr8-closure-proposal-final` | CBR.8 round D result and closure proposal (docs only) | (this PR) | Owner decides closure |
-| Claude Code | `claude/cbr8-round-d-x46` | CBR.8 round D: X46 interpreter patch and wrapper for the float image | (this PR) | Owner merges, then reruns round D |
-| Claude Code | `claude/cbr8-round-d-float` | CBR.8 round D: cbr8float image profile, E7 check, result record | (this PR) | Owner merges, then reruns round D |
-| Claude Code | `claude/cbr8-closure-proposal` | CBR.8 closure readiness (docs only) | (this PR) | Owner decides round D or qualified closure |
-| Claude Code | `claude/cbr8-round-b-split` | CBR.8 round B text path per section, plan record | (this PR) | Owner merges, then reruns round B |
-| Claude Code | `claude/cbr8-round-b-parser` | CBR.8 round B IEWL map parser repair, plan record | (this PR) | Owner merges, then replays job 3039 |
-| Claude Code | `claude/cbr8-round-b-runner` | CBR.8 round B runner, offline tests, plan update | (this PR) | Owner merges, then runs round B |
-| Claude Code | `claude/cbr8-round-b-plan` | CBR.8 round B plan (docs only) | (this PR) | Owner decides D9 to D11, then runner |
+| Claude Code | `claude/icint20-x46-source` | X46 (FLTOP) into `icintv20.asm`, source only | (this PR) | Owner merges; bench check by rerunning round D |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -26,7 +18,24 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-11 — CBR.8 closure readiness (in review)
+### 2026-12-11 — X46 merged into the ICINT20 source (in review)
+
+- **Revision:** branch `claude/icint20-x46-source` from `main` (merged with `main` after PR 60). Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner direction:** "OK merge X46, proceed" (11 December 2026 EST). Source only; installing `ICINT20` or promoting is a separate approval.
+- **Work:** the CBR.6 helper fragment, the `X46` dispatch and `FLTGO` entry are now in `cambridge-compiler/asm/icintv20.asm` (the text jobs 2494 and 3049 assembled); the CBR.6 patch step in `run-cbr6-literals` is a no-op when the source has it; registry row updated; `tools/checks/test_icint20_x46.py` added.
+- **Agent-checked:** 3 new offline tests and the full `tools/checks` suite (1021 tests) pass. The merged source has not been assembled: no assembler runs here.
+- **Outstanding:** owner reruns `tools/checks/run-cbr8-round-d` (assembles the merged source); expected PASS as job 3049.
+- **Next:** owner merges, then runs it.
+
+### 2026-12-11 — CBR.8 formally closed (merged, PR 60)
+
+- **Owner direction:** "Accept the closure." CBR.8 is CLOSED (qualified): [formal closure record](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-formal-qualified-closure-20261211.md). CBR.9 is not opened.
+
+### 2026-12-11 — CBR.8 round D and closure proposal (merged, PRs 56 to 59)
+
+- **Owner-reported target evidence:** round D job 3049 PASS (build 3048); the first runs (jobs 3045 and 3047) found the missing FLTOP helper and X46 service, fixed in PRs 57 and 58. Records: [round D plan](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-round-d-plan-20261211.md), [closure proposal](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-closure-proposal-20261211.md).
+
+### 2026-12-11 — CBR.8 closure readiness (merged, PR 54)
 
 - **Revision:** branch `claude/cbr8-closure-proposal` from `main` after PR 53. Agent: Claude Code (Claude Sonnet 5.5).
 - **Agent-checked:** assessed the milestone acceptance elements against the records on `main`. Error behavior including first-phase F and the compiler-dependent ABORT tests have no evidence.
