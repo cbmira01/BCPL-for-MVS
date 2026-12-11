@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr8-round-c-runner` | CBR.8 round C runner and tests, plan record | (this PR) | Owner merges, then runs the round C script |
+| Claude Code | `claude/cbr8-round-c-result` | CBR.8 round C result, entry-check fix | (this PR) | Owner merges; closure proposal follows |
 | Claude Code | `claude/cbr8-round-b-split` | CBR.8 round B text path per section, plan record | (this PR) | Owner merges, then reruns round B |
 | Claude Code | `claude/cbr8-round-b-parser` | CBR.8 round B IEWL map parser repair, plan record | (this PR) | Owner merges, then replays job 3039 |
 | Claude Code | `claude/cbr8-round-b-runner` | CBR.8 round B runner, offline tests, plan update | (this PR) | Owner merges, then runs round B |
@@ -22,7 +22,16 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-11 — CBR.8 round C runner (in review)
+### 2026-12-11 — CBR.8 round C passed (in review)
+
+- **Revision:** branch `claude/cbr8-round-c-result` from `main` `70793bd`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** job 3043 PASS: all compiles, assemblies and both links RC 0; both modules 19 sections, entry 00, length 18960 (hex), identical on the two paths; no `IEW0461`.
+- **Agent-checked:** offline tests pass after fixing the runner's informational entry-address comparison (it printed DIFFERS for 00 versus 00).
+- **Work:** result section in the [round C plan](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-round-c-plan-20261211.md).
+- **Outstanding:** G!3/G!112 ownership check; closure proposal.
+- **Next:** owner merges; I draft the CBR.8 closure proposal.
+
+### 2026-12-11 — CBR.8 round C runner (merged, PR 52)
 
 - **Revision:** branch `claude/cbr8-round-c-runner` from `main` `bc1fbf5`. Agent: Claude Code (Claude Sonnet 5.5).
 - **Owner direction:** D12 to D14 approved on 2026-12-11 (decision card), followed by "proceed".

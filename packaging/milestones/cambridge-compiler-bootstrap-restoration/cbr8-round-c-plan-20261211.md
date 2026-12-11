@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-11; owner direction recorded below
 
-**Status** — D12 to D14 APPROVED by the owner on 2026-12-11 (decision card). Runner `tools/checks/run-cbr8-round-c` written; not yet run. No MVS job is run until the owner runs the script below. The native compiler load module is not to be executed (CBR.8 scope).
+**Status** — D12 to D14 approved 2026-12-11. Round C PASSED on the target (job 3043, owner-reported). The native compiler load module was linked job-privately and was not run, kept or installed.
 
 ## Owner direction
 
@@ -54,7 +54,19 @@ echo "round C rc=$?"
 
 Deferred: the `G!3`/`G!112` ownership check by map and exports is not part of this runner and stays an obligation of the evidence record.
 
+## Result: job 3043 (PASS)
+
+Owner-reported from the bench (build job 3042 RC 0 for the reduced image, SHA256 `9978ada3...`, then campaign `CBR8RDC` job 3043, JES SUCCESS, highest RC 0). The agent saw a truncated paste and the coordinator's summary of the rest.
+
+- All text-path compiles and assemblies, all five direct compiles, and both links `LNKT` and `LNKD` ended RC 0, with no `IEW0461`.
+- Both modules have 19 control sections, entry address 00, total length 18960 (hex), and agree in names and lengths: BCPL 6960, SYN 10608, LEX 6048, TRNA 7496, TRNB 9232, CGA 8088, CGB 7808, CGC 6896, CGD 6648, CGE 7408, BLIB (COMPBLIB) 7088, BCPLMAIN 4232, BCPLIO 8260, BCPLBYTE 38, BCPLAPT 108, BCPLMEM 684, RGINIT 2800, RGFINI 256, BCPLREG 28. The installed BLIB was not included. No `$LOAD$` reference remains (D12).
+- Entry 00 equals the origin of section `BCPL`, so `ENTRY BCPL` is consistent with the module layout. The runner printed "DIFFERS" for this: a runner bug (`"".lstrip` of `00` compared as an empty string). It is fixed in this change by comparing integers and now tested. The PASS verdict was not affected because the comparison was informational.
+
+Qualifications: COMPBLIB's section length equals round B's ordinary BLIB (7088), so the `GLOBAL ABORT:112` declaration adds no code; the claim that the master's own `ABORT` (G!3) stays distinct and `STANDARDABORT` binds G!112 is not demonstrated by the map and remains the deferred ownership check. Object bytes were not compared (D9). The module was not executed, so correct entry convention at run time, `BCPLMAIN` start-up with this module, and overlays/load-and-go (D12) are unverified.
+
 ## Revision notes
+
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): round C result recorded; entry comparison bug noted.
 
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): D12 to D14 recorded as approved; runner and operator script added.
 
