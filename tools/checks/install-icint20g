@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Additive install of the X46 interpreter as CAMB_LOAD(ICINT20G) (owner approved).
+
+The interpreter is built exactly as CBR.8 rounds A to D ran it: the repository
+icintv20.asm (X46 and the D8 trailing-blank trim in the source), the CBR.3
+representation patch the runners apply, and PROGVEC sized for the compiler.
+One new member is written: CAMB_LOAD(ICINT20G). ICINT20F, every other member
+and every other dataset are not named in any write. The tool refuses if the
+member already exists. Rollback is a single exact-member removal:
+
+    tools/datasets/dspal rm CAMB_LOAD ICINT20G
+
+Without --install the tool only checks and writes the job. The install job
+assembles, links to the new member, then smoke-tests it by compiling a float
+literal with the installed CBR6COMP image (X46 and G!311 both needed).
+"""
+
+import argparse
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+INST = runpy.run_path(str(CHECKS / "install-cbr6-candidate"))
+A = runpy.run_path(str(CHECKS / "run-cbr8-round-a"))
+LIT = INST["LIT"]
+CBR3, CBR5, COMPILER, BOOT = INST["CBR3"], INST["CBR5"], INST["COMPILER"], A["BOOT"]
+require, dspal, members, has_member = INST["require"], INST["dspal"], INST["members"], INST["has_member"]
+JOB = "ICINT20G"
+LOAD_MEMBER = "ICINT20G"
+IMAGE = "CBR6COMP"            # installed in CBR.6 (job 2494 evidence); read only
+INCUMBENTS = ("BOOT_INTCODE", "MR10_LOAD", "CAMB_OBJ", "CAMB_INTCODE")
+
+
+def interpreter_source(path):
+    LIT["prepare_interpreter"](path)
+    path.write_text(BOOT["set_progvec"](path.read_text("ascii"), A["PROGVEC_WORDS"]),
+                    encoding="ascii")
+    text = path.read_text("ascii")
+    require(text.count("FLTREC   DS    0H") == 1 and text.count("         BE    FLTGO\n") == 1,
+            "X46 helper is not intact in the interpreter source")
+    require("CBR.8 D8" in text, "D8 trim block missing from the interpreter source")
+    return text
+
+
+def build_deck(interpreter, config):
+    load = COMPILER.core.full_dsn(config, config["datasets"]["CAMB_LOAD"])
+    code = COMPILER.core.full_dsn(config, config["datasets"]["CAMB_INTCODE"])
+    case = ("V1", "/LN/", INST["SMOKE"], CBR3["dd"]("SYSGO", "SMOKE", new=True))
+    deck = CBR5["compiler_steps"](interpreter, "Z\n", config, [case], job=JOB)
+    start = deck.index("//V1 ")
+    head, smoke = deck[:start], deck[start:]
+    old = ("//SYSLMOD  DD  DSN=&&GOSET(RUNMOD),UNIT=SYSDA,\n"
+           "//             SPACE=(1024,(50,20,1)),DISP=(MOD,PASS)\n")
+    require(head.count(old) == 1 and head.count(" NAME RUNMOD(R)\n") == 1, "LKED anchors")
+    head = head.replace(old, f"//SYSLMOD  DD  DSN={load},DISP=SHR\n")
+    head = head.replace(" NAME RUNMOD(R)\n", f" NAME {LOAD_MEMBER}(R)\n")
+    require("//INTIN    DD DATA,DLM=Z8\nZ\nZ8\n" in smoke, "smoke INTIN anchor")
+    smoke = smoke.replace("//INTIN    DD DATA,DLM=Z8\nZ\nZ8\n",
+                          f"//INTIN    DD DSN={code}({IMAGE}),DISP=SHR\n")
+    smoke = smoke.replace("EXEC PGM=*.LKED.SYSLMOD,", f"EXEC PGM={LOAD_MEMBER},")
+    smoke = smoke.replace("COND=((0,NE,ASM),(0,NE,LKED))", "COND=((0,NE,ASM),(4,LT,LKED))")
+    smoke = smoke.replace("//SYSPRINT DD SYSOUT=*,DCB", f"//STEPLIB  DD DSN={load},DISP=SHR\n"
+                          "//SYSPRINT DD SYSOUT=*,DCB", 1)
+    return head + smoke + "//\n"
+
+
+def main():
+    os.chdir(ROOT)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--install", action="store_true",
+                        help="submit the install job (writes the one new member)")
+    args = parser.parse_args()
+    out = Path(tempfile.mkdtemp(prefix="icint20g-", dir="workarea"))
+    print(f"Reports: {out}", flush=True)
+    try:
+        interpreter = out / "icint20.asm"
+        interpreter_source(interpreter)
+        config = COMPILER.core.load_config()
+        before = {name: members(name) for name in INCUMBENTS}
+        require(not has_member(members("CAMB_LOAD"), LOAD_MEMBER), f"CAMB_LOAD({LOAD_MEMBER}) already exists")
+        require(has_member(before["CAMB_INTCODE"], IMAGE), f"CAMB_INTCODE({IMAGE}) not installed (needed for the smoke test)")
+        print(f"PREFLIGHT PASS: target member absent, CAMB_INTCODE({IMAGE}) present, incumbents listed")
+        deck = build_deck(interpreter, config)
+        require(all(len(l) <= (71 if l.startswith("//") else 80) for l in deck.splitlines()),
+                "overlong JCL record")
+        jcl = out / f"{JOB}.jcl"
+        jcl.write_text(deck, encoding="ascii")
+        steps = tuple(re.findall(r"^//(\w+) +EXEC ", deck, re.M))
+        require(steps == ("ASM", "LKED", "V1"), f"unexpected steps {steps}")
+        print(f"Prepared {jcl}; steps {steps}")
+        if not args.install:
+            print("Dry run: nothing submitted. Re-run with --install to write CAMB_LOAD(ICINT20G).")
+            return 0
+        job = CBR3["submit"](jcl, JOB)
+        report = CBR3["ic"]["wait_for_job_report"](job, 300, 0.25)
+        (out / "install.report").write_text(report)
+        summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "4", str(job)],
+                                 capture_output=True, text=True)
+        receipt = summary.stdout + summary.stderr
+        (out / "install.summary").write_text(receipt)
+        print(receipt.rstrip())
+        codes = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M))
+        ok = (codes.get("ASM") == "0000" and codes.get("LKED") in ("0000", "0004")
+              and codes.get("V1") == "0000")
+        print(f"{'PASS' if ok else 'FAIL'} install job {job} step results {codes}")
+        present = has_member(members("CAMB_LOAD"), LOAD_MEMBER)
+        print(f"{'PASS' if present else 'FAIL'} CAMB_LOAD({LOAD_MEMBER}) present")
+        ok = ok and present
+        for name, listing in before.items():
+            unchanged = members(name) == listing
+            print(f"{'PASS' if unchanged else 'FAIL'} incumbent {name} member listing unchanged")
+            ok = ok and unchanged
+        print("Rollback if needed: tools/datasets/dspal rm CAMB_LOAD ICINT20G")
+        print(f"{'PASS' if ok else 'FAIL'} {JOB} JOB {job}", flush=True)
+        return 0 if ok else 1
+    except (OSError, RuntimeError, ValueError, COMPILER.core.DspalError) as error:
+        print(f"FAIL {JOB}: {error}", flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

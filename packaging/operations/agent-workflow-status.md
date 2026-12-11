@@ -10,8 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/x46-source-verified` | Record X46 source verification (docs only) | (this PR) | Owner merges |
-| Claude Code | `claude/icint20-x46-source` | X46 (FLTOP) into `icintv20.asm`, source only | (this PR) | Owner merges; bench check by rerunning round D |
+| Claude Code | `claude/install-icint20g` | ICINT20G additive installer | PR 63 | Owner merges, then runs it |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -19,7 +18,16 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-11 — X46 in the ICINT20 source verified on the target (in review)
+### 2026-12-11 — ICINT20G installer (in review, PR 63)
+
+- **Revision:** branch `claude/install-icint20g` from `main`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner direction:** "Do install ICINT20 that includes X46" (11 December 2026 EST); card choice "New member ICINT20G" (additive; `ICINT20F` untouched).
+- **Work:** `tools/checks/install-icint20g` (dry run by default; `--install` writes only `CAMB_LOAD(ICINT20G)`, refuses if it exists, smoke-tests with the installed `CBR6COMP` image) and `tools/checks/test_install_icint20g.py`. Rollback: `tools/datasets/dspal rm CAMB_LOAD ICINT20G`.
+- **Agent-checked:** 2 new offline tests and the full `tools/checks` suite (1023 tests) pass. No MVS job was run and nothing was installed.
+- **Outstanding:** owner runs the dry run, then `--install`; evidence record.
+- **Next:** owner merges, then runs the dry run and the install.
+
+### 2026-12-11 — X46 in the ICINT20 source verified on the target (merged, PR 62)
 
 - **Owner-reported target evidence:** `main` at `13f640a3` (PRs 60 and 61 merged): build 3050, round D campaign job 3051 PASS. `ASM` (IFOX00) of the repository `icintv20.asm` with X46 RC 0, no flagged statements; DR1 (float literals) RC 0; E1 to E8 and both IEBCOMPR checks identical to job 3049. Truncated paste; the coordinator supplied the summary.
 - **Revision:** branch `claude/x46-source-verified` from `main`. Agent: Claude Code (Claude Sonnet 5.5). Docs only.
