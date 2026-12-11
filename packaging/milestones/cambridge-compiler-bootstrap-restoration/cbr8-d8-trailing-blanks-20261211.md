@@ -44,7 +44,7 @@ Run on the bench at `main` `ad35939` (the merge of PR 45), owner-reported:
 | `run-icint20-panel --generated-only` | 3029, 3031 | 2 PASS / 0 FAIL (`packstring-probe`, `runtime-minimum-local`) |
 | `run-icint20-findparm` | 3032 to 3034 | PASS text and empty, `RESULT=39` |
 
-All assemblies and links in these jobs were RC 0000 with no flagged statements. The round A rerun (job pair 3035 and later) printed its builds RC 0000, but the owner's paste ended before the campaign job; its result is not recorded here.
+All assemblies and links in these jobs were RC 0000 with no flagged statements. The round A rerun on the repository trimming interpreter: builds 3035 and 3036 RC 0000, campaign job 3037 PASS (the JES summary says FAILURE with highest RC 8 only because of the observed steps). Expected-0 steps all pass: `ST`, `SC`, `RT`, `RC`, `P1` to `P6`, `P8`, `TSB` to `TRC`, `Q6`, `Q7`, `CMPB` to `CMPC` and `ASB` to `ASC`. Observed as before: `SB`, `SS`, `RB`, `RS`, `E1` to `E3` and `P7` ended RC 8 on the padded control arm. Relayed from the owner's full paste by the coordinator; the agent saw a truncated copy.
 
 **Reading.** The trim works in the assembled ICINT20 for text and member input, the three amended oracles pass in their new form, and the unchanged ICINT20 panel and FINDPARM checks are unaffected. The D8 qualifications above stand.
 

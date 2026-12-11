@@ -21,8 +21,8 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 ### 2026-12-11 — CBR.8 D8 verified on the target (in review)
 
 - **Revision:** branch `claude/cbr8-d8-evidence` from `main` `ad35939`. Agent: Claude Code (Claude Sonnet 5.5).
-- **Owner-reported target evidence:** `ICSKIP` 26, `ICSKEDGE` 27, `ICTRIM` 28, `MEMBERCH` PASS, ICINT20 panel 2 PASS, FINDPARM PASS (jobs 3020 to 3034). The round A rerun paste ended before the campaign result.
-- **Outstanding:** round A rerun result; round B (native objects); round C (link).
+- **Owner-reported target evidence:** `ICSKIP` 26, `ICSKEDGE` 27, `ICTRIM` 28, `MEMBERCH` PASS, ICINT20 panel 2 PASS, FINDPARM PASS (jobs 3020 to 3034). Round A rerun (builds 3035 and 3036, campaign 3037) PASS with the repository trimming interpreter.
+- **Outstanding:** round B (native objects); round C (link).
 - **Next:** owner merges; round B plan.
 
 ### 2026-12-11 — CBR.8 D8: ICINT20 drops trailing blanks (in review)
