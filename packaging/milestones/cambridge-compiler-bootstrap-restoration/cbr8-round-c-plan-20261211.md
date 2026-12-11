@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-11; owner direction recorded below
 
-**Status** — PROPOSED. Decisions D12 to D14 await owner approval. No MVS job is authorized by this plan and no runner exists yet. The native compiler load module is not to be executed (CBR.8 scope).
+**Status** — D12 to D14 APPROVED by the owner on 2026-12-11 (decision card). Runner `tools/checks/run-cbr8-round-c` written; not yet run. No MVS job is run until the owner runs the script below. The native compiler load module is not to be executed (CBR.8 scope).
 
 ## Owner direction
 
@@ -38,6 +38,24 @@ An IEWL map with entry point, section list (11 compiler sections plus runtime ob
 
 Running or installing the module; self-compilation; promotion; dynamic loading; allocation of globals or X-class instructions (none proposed).
 
+## Runner and operator script
+
+`tools/checks/run-cbr8-round-c` (offline tests: `tools/checks/test_cbr8_round_c.py`). It submits two jobs through the repository tools: the MR10 build of the reduced image, then campaign job `CBR8RDC`. It writes no BOOT or CAMB dataset and installs nothing. In `CBR8RDC` the master is compiled without `NEEDS "$LOAD$"` (D12) and the `blib` source is compiled as COMPBLIB with `GLOBAL $( ABORT:112 $)` after the LIBHDR DD (D13), on both paths. Text path: `/LN/` per section plus IFOX00. Direct path: `/` per container (no NAME cards, so one module). Each path is linked once (`LNKT`, `LNKD`) with `INCLUDE OBJ(...)` of BCPLMAIN, BCPLIO, BCPLBYTE, BCPLAPT, BCPLMEM, BCPLRGS and BCPLREG, `ENTRY BCPL`, `NAME CBRCOMP(R)`, PARM `NCAL,LIST,XREF,MAP`, SYSLMOD `DISP=(NEW,DELETE)` (D14).
+
+Pass criteria: every compile and assembly RC 0; both links RC 4 or lower with no `IEW0461` and no `$UNRESOLVED`; the 11 compiler sections and `BCPLMAIN` in each module; text and direct modules agree in section names and lengths. The entry address is compared with the origin of section `BCPL` and reported, so the entry convention is confirmed from the map rather than assumed.
+
+Operator (submits jobs, writes only `workarea/`):
+
+```sh
+cd ~/Source/Repos/BCPL-for-MVS && git pull --ff-only origin main
+tools/checks/run-cbr8-round-c 2>&1 | tee workarea/cbr8-round-c.log
+echo "round C rc=$?"
+```
+
+Deferred: the `G!3`/`G!112` ownership check by map and exports is not part of this runner and stays an obligation of the evidence record.
+
 ## Revision notes
+
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): D12 to D14 recorded as approved; runner and operator script added.
 
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): created.
