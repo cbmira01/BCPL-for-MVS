@@ -4,7 +4,7 @@
 
 **Milestone** — [Cambridge Compiler Bootstrap Restoration](milestone-cambridge-compiler-bootstrap-restoration.md)
 
-**Status** — PROPOSED. The owner chose "Round D first" on 2026-12-11. Decisions D15 and D16 below await owner approval. No runner exists and no MVS job is authorized by this plan. The native compiler load module is not to be executed.
+**Status** — D15 and D16 APPROVED by the owner on 2026-12-11 (decision card). Runner `tools/checks/run-cbr8-round-d` written; not yet run. No MVS job is run until the owner runs the script below. The native compiler load module is not to be executed.
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 11 December 2026; owner direction recorded in the project thread
 
@@ -52,6 +52,22 @@ Expected values marked * are predictions from the source; any other observation 
 
 Executing the native compiler; installing or promoting objects; allocating globals or X-class instructions (none proposed); changing ICINT20; the P/CP code-site oracle.
 
+## Runner and operator script
+
+`tools/checks/run-cbr8-round-d` (offline tests `tools/checks/test_cbr8_round_d.py`; fixtures `cambridge-compiler/tests/cbr8/faulty.bcpl`, `missing-get.bcpl`, `float-literals.bcpl`). It submits two jobs through the repository tools (the MR10 build of the reduced image, then campaign `CBR8RDD`), writes no BOOT or CAMB dataset and installs nothing. Cases: DB0 baseline, DE1 to DE8 (E1 to E7 and the option A assessment), DR1 (R1), and two IEBCOMPR checks (`CK4`, `CK5`: unknown option K and option F against the baseline).
+
+The PASS verdict covers only the strict checks (DB0, DE4, DE5, DR1 and the two compares at RC 0, plus a clean job). The faulty and warning cases are observed and compared with the predictions; a differing observation prints as a FINDING and is analysed before an oracle is fixed. R1 only shows that the default `FLTOP` path still compiles float literals. Restoring the historical READFLOAT expression sequence in the compiler source is not attempted here; it remains an open obligation.
+
+Operator (submits jobs, writes only `workarea/`):
+
+```sh
+cd ~/Source/Repos/BCPL-for-MVS && git pull --ff-only origin main
+tools/checks/run-cbr8-round-d 2>&1 | tee workarea/cbr8-round-d.log
+echo "round D rc=$?"
+```
+
 ## Revision notes
+
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): D15 and D16 recorded as approved; runner and operator script added.
 
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): created.

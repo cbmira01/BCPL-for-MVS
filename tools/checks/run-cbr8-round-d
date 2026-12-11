@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""CBR.8 round D: interpreted compiler error behavior (decisions D15, D16).
+
+One consolidated campaign (see packaging/milestones/
+cambridge-compiler-bootstrap-restoration/cbr8-round-d-plan-20261211.md):
+
+  1. Build the REDUCED interpreted compiler (profile cbr8) with MR10.
+  2. In one ICINT20 job (D8 trimming interpreter), run the restored
+     compiler with the PARMs below and compare outputs:
+       DB0 clean source, no options          (baseline)
+       DE1 faulty source                      E1: errors reported
+       DE2 faulty source, R1                  E2: ERRORMAX
+       DE3 missing GET member                 E3: not provided for GET
+       DE4 clean source, unknown option K     E4: warning, CODE equals DB0
+       DE5 clean source, option F             E5: CODE equals DB0, no message
+       DE6 faulty source, option F            E6: same errors as DE1
+       DE7 faulty source, option Q            E7: quiet
+       DE8 clean source, option A             warning text only (assessment)
+       DR1 float literals, default helper     R1: compiles, CODE produced
+  3. Strict checks: DB0, DE4, DE5, DR1 end RC 0 and the two IEBCOMPR steps
+     (CK4: DB0 against DE4, CK5: DB0 against DE5) end RC 0. The faulty and
+     warning cases are OBSERVED and compared with the plan's predictions;
+     a different observation is a finding, not a failure.
+
+Nothing is installed or promoted and no native code runs. Output is in
+workarea/.
+"""
+
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+B = runpy.run_path(str(CHECKS / "run-cbr8-round-b"))
+A = B["A"]
+CBR3, CBR5, BOOT = A["CBR3"], A["CBR5"], A["BOOT"]
+COMPILER, FIXTURES, HIST = A["COMPILER"], A["FIXTURES"], A["HIST"]
+require = A["require"]
+
+T8 = ROOT / "cambridge-compiler/tests/cbr8"
+CBR6 = ROOT / "cambridge-compiler/tests/cbr6"
+JOB = "CBR8RDD"
+# step, PARM, fixture
+CASES = (
+    ("DB0", "/LN/", FIXTURES / "named.bcpl"),
+    ("DE1", "/LN/", T8 / "faulty.bcpl"),
+    ("DE2", "R1/LN/", T8 / "faulty.bcpl"),
+    ("DE3", "/LN/", T8 / "missing-get.bcpl"),
+    ("DE4", "K/LN/", FIXTURES / "named.bcpl"),
+    ("DE5", "F/LN/", FIXTURES / "named.bcpl"),
+    ("DE6", "F/LN/", T8 / "faulty.bcpl"),
+    ("DE7", "Q/LN/", T8 / "faulty.bcpl"),
+    ("DE8", "A/LN/", FIXTURES / "named.bcpl"),
+    ("DR1", "/LN/", T8 / "float-literals.bcpl"),
+)
+STRICT = ("DB0", "DE4", "DE5", "DR1")
+OBSERVED = {name for name, _, _ in CASES if name not in STRICT}
+COMPARES = (("CK4", "DB0", "DE4"), ("CK5", "DB0", "DE5"))
+
+
+def campaign(config, interpreter, reduced):
+    template = COMPILER.build_deck(config, FIXTURES / "named.bcpl", JOB, False)
+    head = CBR5["compiler_steps"](interpreter, "", config, [], job=JOB)
+    deps = template[template.index("//LIBHDR"):template.index("//CODE ")]
+    boot_src = COMPILER.core.full_dsn(config, config["datasets"]["BOOT_SOURCE"])
+    headers = ("//HEADERS  DD DSN=&&HDRLIB,DISP=(OLD,PASS),\n"
+               "//             DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)\n")
+    expected = {"ASM": 0, "LKED": 0, "STGR": 0}
+    deck = head + A["stage_step"]("R", reduced) + A["header_steps"](boot_src, A["HEADER_MEMBERS"])
+    for name, parm, fixture in CASES:
+        source = fixture.read_text("ascii")
+        require(all(len(line) <= 80 for line in source.splitlines()), f"overlong record in {fixture.name}")
+        deck += A["marker"](name) + A["compile_step"](name, "R", parm, source, deps, headers, "STGR")
+        expected[name] = 0 if name in STRICT else A["OBSERVE"]
+    for name, left, right in COMPARES:
+        deck += A["marker"](name) + A["compare_step"](name, left, right, after=[left, right])
+        expected[name] = 0
+    return deck + "//\n", expected
+
+
+def text_of(segments, step):
+    return segments.get(step, "")
+
+
+def messages(text):
+    """Compiler diagnostic lines (not job-log lines) of one step."""
+    return [l.strip() for l in text.splitlines()
+            if re.search(r"(?i)error|failed|abort|unknown|warning|not provided|undeclared", l)
+            and "ICINT20" not in l]
+
+
+def findings(segments, receipt):
+    """Compare each observed case with the plan's prediction; return report lines."""
+    rcs = {s: int(rc) for s, rc in re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M)}
+    out = []
+
+    def note(case, ok, text):
+        out.append(f"{case}: {'as predicted' if ok else 'FINDING'}: {text}")
+
+    m1, m2, m3 = (messages(text_of(segments, s)) for s in ("DE1", "DE2", "DE3"))
+    note("E1", rcs.get("DE1") == 8 and any("FAILED" in l.upper() for l in m1),
+         f"RC {rcs.get('DE1')}, {len(m1)} diagnostic line(s): {m1[:3]}")
+    note("E2", 0 < len(m2) < len(m1), f"RC {rcs.get('DE2')}, {len(m2)} line(s) against {len(m1)} with no R1")
+    note("E3", rcs.get("DE3") == 8 and any("not provided for GET" in l for l in m3),
+         f"RC {rcs.get('DE3')}: {m3[:3]}")
+    m4 = messages(text_of(segments, "DE4"))
+    note("E4", any("Unknown compilation option K ignored" in l for l in m4), f"{m4[:2]}")
+    m5 = messages(text_of(segments, "DE5"))
+    note("E5", not m5, f"option F diagnostics: {m5[:2]}")
+    m6 = messages(text_of(segments, "DE6"))
+    note("E6", rcs.get("DE6") == rcs.get("DE1") and len(m6) == len(m1),
+         f"RC {rcs.get('DE6')}, {len(m6)} line(s) against {len(m1)} for E1")
+    m7 = messages(text_of(segments, "DE7"))
+    note("E7", len(m7) < len(m1), f"RC {rcs.get('DE7')}, {len(m7)} line(s) against {len(m1)}")
+    m8 = messages(text_of(segments, "DE8"))
+    out.append(f"E8 (option A, assessment only): RC {rcs.get('DE8')}: {m8[:3]}")
+    return out
+
+
+def conclude(job, report, receipt, expected, out=None):
+    print(receipt.rstrip())
+    segments = A["segments"](report)
+    if segments:
+        A["step_output"](report, expected)
+    ok, table = A["verdicts"](receipt, expected)
+    print(f"{'step':<9}{'rc':>5}{'want':>9}  verdict")
+    for step, got, want, status in table:
+        print(f"{step:<9}{'-' if got is None else got:>5}{str(want):>9}  {status}")
+    ok = ok and "JOB RESULT:" in receipt
+    lines = findings(segments, receipt)
+    print("\nObserved behavior against the plan's predictions:")
+    print("\n".join(lines))
+    if out is not None:
+        (out / "findings.txt").write_text("\n".join(lines) + "\n")
+    print(f"{'PASS' if ok else 'FAIL'} {JOB} JOB {job} (strict checks; findings above need review)",
+          flush=True)
+    return ok
+
+
+def main():
+    os.chdir(ROOT)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--compiler-intin", type=Path,
+                        help="complete private baseline INTIN (default: CBR.3 textual control build)")
+    parser.add_argument("--prepare-only", action="store_true",
+                        help="write the build and campaign JCL without submitting")
+    parser.add_argument("--replay", type=Path,
+                        help="re-check a saved report directory without a new JES job")
+    parser.add_argument("--job", type=int,
+                        help="with --replay: fetch the report of an already-submitted JES job")
+    args = parser.parse_args()
+    if args.job and not args.replay:
+        parser.error("--job is used with --replay")
+    if args.replay and (args.compiler_intin or args.prepare_only):
+        parser.error("--replay uses the saved report directory")
+    out = None if args.replay else Path(tempfile.mkdtemp(prefix="cbr8-round-d-", dir="workarea"))
+    print(f"Reports: {args.replay or out}", flush=True)
+    job = None
+    try:
+        config = COMPILER.core.load_config()
+        ic = CBR3["ic"]
+        if args.replay:
+            if args.job:
+                report = ic["wait_for_job_report"](args.job, 3600, 1.0)
+                (args.replay / "jes.report").write_text(report)
+                summary = subprocess.run(
+                    ["tools/mvs/job-summary", "--verbose", "--max-rc", "0", str(args.job)],
+                    capture_output=True, text=True)
+                (args.replay / "jes.summary").write_text(summary.stdout + summary.stderr)
+            report = (args.replay / "jes.report").read_text()
+            receipt = (args.replay / "jes.summary").read_text()
+            match = re.search(rf"(?m)^JOB +(\d+) +{JOB}\s*$", receipt)
+            require(match, f"saved report does not identify a {JOB} job")
+            deck = (args.replay / f"{JOB}.jcl").read_text()
+            steps = [s for s in re.findall(r"^//(\w+) +EXEC ", deck, re.M)
+                     if not s.startswith("MK")]
+            expected = {s: (A["OBSERVE"] if s in OBSERVED else 0) for s in steps}
+            return 0 if conclude(int(match[1]), report, receipt, expected) else 1
+        path = args.compiler_intin or CBR3["BASELINE"] / "CBCOMP.jcl"
+        base = path.read_text("ascii")
+        if not args.compiler_intin:
+            base = (CBR3["inline_intin"](base).rstrip("\n") + "\n"
+                    + "\n".join(CBR3["WRAPPERS"]) + "\nZ\n")
+        CBR3["audit"](path, base, out / "audit.log", candidate=True)
+        reduced = A["build_image"](out, "reduced", base, config, args.prepare_only)
+        if args.prepare_only:
+            reduced = base
+        print("reduced image modules:\n" + A["module_table"](reduced))
+        print("BOOTHOST services in the image:\n" + "\n".join(A["shim_services"](reduced)))
+        interpreter = out / "icint20.asm"
+        CBR3["prepare_interpreter"](interpreter)
+        interpreter.write_text(BOOT["set_progvec"](interpreter.read_text("ascii"),
+                                                   A["PROGVEC_WORDS"]), encoding="ascii")
+        deck, expected = campaign(config, interpreter, reduced)
+        B["check_deck"](deck, expected)
+        jcl = out / f"{JOB}.jcl"
+        jcl.write_text(deck, encoding="ascii")
+        print(f"reduced INTIN SHA256={hashlib.sha256(reduced.encode('ascii')).hexdigest()}")
+        if args.prepare_only:
+            print(f"Prepared {jcl}")
+            return 0
+        offset = ic["submit_job"](jcl, ic["DEFAULT_READER_HOST"], ic["DEFAULT_READER_PORT"])
+        print(f"Submitted {JOB}; waiting up to 60 minutes for its JES number", flush=True)
+        job = ic["wait_for_new_job"](JOB, offset, 3600, 1.0)
+        print(f"{JOB} JOB {job}", flush=True)
+        report = ic["wait_for_job_report"](job, 3600, 1.0)
+        (out / "jes.report").write_text(report)
+        summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "0", str(job)],
+                                 capture_output=True, text=True)
+        receipt = summary.stdout + summary.stderr
+        (out / "jes.summary").write_text(receipt)
+        return 0 if conclude(job, report, receipt, expected, out) else 1
+    except (OSError, RuntimeError, ValueError, COMPILER.core.DspalError) as error:
+        label = f" JOB {job}" if job is not None else ""
+        print(f"FAIL {JOB}{label}: {error}", flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
