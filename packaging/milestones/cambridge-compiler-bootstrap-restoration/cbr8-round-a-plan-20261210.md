@@ -165,6 +165,25 @@ Builds 3014 and 3015 RC 0000. The runner timed out after 120 seconds looking for
 
 **Next.** Rerun the whole campaign (about three minutes). D8 is still open; this round shows the trimming interpreter compiles every component.
 
+## 11. Round A result: job 3019
+
+Builds 3017 and 3018 RC 0000 (seed and reduced images; SHA256 `a98627451b61...` and `9978ada3160c...`, unchanged). Campaign job 3019 (19.27.36 to 19.30.43), runner at `main` `af2d794`, owner-reported. Every expected-0 step is RC 0000, including the four IEBCOMPR comparisons and the four IFOX00 assemblies (`ASB`, `ASS`, `AST`, `ASC`). The step-summary line "JOB RESULT: FAILURE, HIGHEST RC 0008" comes from the observed steps below, which are expected to fail or are recorded without a contract. The owner's paste was truncated after `SS`, so the runner's final verdict line and the text for later steps were not seen by the agent; the owner reported the run as passing.
+
+| Group | Result |
+| --- | --- |
+| Accepted interpreter, `SB`, `SS`, `RB`, `RS`, `P7` | RC 8, as predicted (padded continued strings); `SB` and `SS` text seen: `Incorrect use of newline in a string` at lines 80 and 958 |
+| Accepted interpreter, `ST`, `SC`, `RT`, `RC`, `P1` to `P6`, `P8` | RC 0 (headers staged into the BLKSIZE=80 PDS) |
+| `E1`, `E2`, `E3` | RC 8, recorded as observed (`E2`: `Input HEADERS(NOSUCH) not provided for GET`) |
+| Trimming interpreter, `TSB` to `TRC`, `Q6`, `Q7` | RC 0 for all |
+| `CMPB`, `CMPS`, `CMPT`, `CMPC` | RC 0: seed and reduced CODE identical for the master, SYN, TRN and CG containers |
+| `ASB`, `ASS`, `AST`, `ASC` | RC 0: the CODE of all four components assembles |
+
+**What this supports.** (1) The restored (undemoted) bcpl, syn, trn and cg sources compile under the interpreted Cambridge compiler (seed and reduced images) once character input is trimmed of trailing blanks; the accepted interpreter does not do this, which is decision D8. (2) Demotion row 11 (`PACKSTRING` versus `PK370`) makes no difference to the compiled CODE of the four containers, so the row looks removable. (3) The member `GET` mechanism needs an unblocked (BLKSIZE=80) PDS; a blocked source library such as `BOOT_SOURCE` cannot be used directly. That constraint is a qualification for round B and for any installed procedure.
+
+**Not shown.** No native compiler object was linked or run. The `HEADERS` staging, the trimming interpreter and the 60001-word PROGVEC are job-private. Component-level equality is shown by comparison of the two images; no fixed point has been attempted yet.
+
+**Next (needs Cal).** D8 (trim in ICINT20), then round B: generate the native objects with CG370 for BCPL, SYN, LEX, TRNA, TRNB, CGA to CGE and BLIB, both generation paths, then round C (IEWL link, map, unresolved symbols).
+
 ## Revision notes
 
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 5 (first attempt, row 7 finding) and narrowed the reduced image to row 11.
@@ -173,3 +192,4 @@ Builds 3014 and 3015 RC 0000. The runner timed out after 120 seconds looking for
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 8 (jobs 3008 to 3010; trailing blanks, HEADERS DCB, trimming candidate interpreter).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 9 (job 3013; HEADERS staged into a BLKSIZE=80 PDS, ASB diagnostics).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 10 (job 3016; assembler option `XREF(NO)` corrected to `NOXREF`).
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 11 (round A result, job 3019).
