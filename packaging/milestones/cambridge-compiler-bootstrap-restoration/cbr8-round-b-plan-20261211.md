@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-11; owner direction recorded below
 
-**Status** — Decisions D9 to D11 approved by the owner (2026-12-11). Runner `tools/checks/run-cbr8-round-b` written; not yet run on the bench.
+**Status** — Decisions D9 to D11 approved by the owner (2026-12-11). Round B PASSED on the bench (job 3041); result recorded below. Not a closure.
 
 ## Owner direction
 
@@ -82,6 +82,30 @@ Only `BCPLMAIN` is unresolved in every set, plus `$LOAD$` in the master. Every s
 
 **Repair.** The text path now compiles, assembles and links one section at a time (the runner splits each container at its `.` separators and checks the section names), and the direct path stays one `/M/` compile per container. The text inventory for a container is the union of its section maps; D9 compares it with the direct map. This changes only the runner. D9 is unchanged.
 
+## Result: job 3041 (PASS)
+
+Build 3040 RC 0000. Campaign job 3041 (23.34.48 to 23.36.18), runner at `main` `6a47ef1`, owner-reported (relayed by the coordinator from the owner's full paste; the agent saw a truncated copy). Every compile (11 text, 5 direct) and all 11 assemblies are RC 0000; all 16 inventory links are RC 0004, with `IEW0461` for `BCPLMAIN` in every set and for `$LOAD$` in the master. The runner's verdict is PASS.
+
+| Section | Container | Length (bytes) | Text path | Direct path |
+| --- | --- | ---: | --- | --- |
+| BCPL | bcpl | 6960 | yes | yes |
+| SYN | syn | 10608 | yes | yes |
+| LEX | syn | 6048 | yes | yes |
+| TRNA | trn | 7496 | yes | yes |
+| TRNB | trn | 9232 | yes | yes |
+| CGA | cg | 8088 | yes | yes |
+| CGB | cg | 7808 | yes | yes |
+| CGC | cg | 6896 | yes | yes |
+| CGD | cg | 6648 | yes | yes |
+| CGE | cg | 7408 | yes | yes |
+| BLIB (ordinary variant) | blib | 7088 | yes | yes |
+
+All eleven sections appear on both paths with identical lengths and identical referenced symbols (D9). Both paths therefore produce the same section inventory for the compiler and the ordinary `BLIB`. Object bytes were not compared (D9). The generated objects are job-private and are not kept.
+
+**What this does not show.** The `BLIB` here is the ordinary variant; the compiler image needs `COMPBLIB` (CBR.0 COMPBLIB architecture), which is built with one extra `GLOBAL $( ABORT:112 $)` declaration and is round C work. No load module was kept, nothing was run, and the 4,095-word per-section ceiling was not an issue for any component (all compiled).
+
+**For round C.** Open inputs: the `$LOAD$` reference in the master, the runtime objects that define `BCPLMAIN`, and the library variant. See the [round C plan](cbr8-round-c-plan-20261211.md).
+
 ## Known issue carried into round C
 
 The master begins with `NEEDS "$LOAD$"`. The compiler turns every `NEEDS` into an external reference on the ESD card, so the master's object will have an unresolved `$LOAD$` unless a module defines it. The audit found that the master calls the loader only under overlaying or load-and-go. The inventory in round B will show exactly which externals remain; how `$LOAD$` is resolved or declared not required is a round C decision, to be made with that evidence. No global or instruction allocation is proposed.
@@ -96,3 +120,4 @@ Linking a load module (round C); running the native compiler; installing or prom
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): recorded approval of D9 to D11 and added the runner and operator script.
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): recorded the first run (job 3039) and the map parser repair.
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): recorded the job 3039 replay and the per-section text path.
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): recorded the round B result (job 3041).

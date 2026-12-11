@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr8-round-b-result` | CBR.8 round B result and round C plan (docs only) | (this PR) | Owner decides D12 to D14 |
 | Claude Code | `claude/cbr8-round-b-split` | CBR.8 round B text path per section, plan record | (this PR) | Owner merges, then reruns round B |
 | Claude Code | `claude/cbr8-round-b-parser` | CBR.8 round B IEWL map parser repair, plan record | (this PR) | Owner merges, then replays job 3039 |
 | Claude Code | `claude/cbr8-round-b-runner` | CBR.8 round B runner, offline tests, plan update | (this PR) | Owner merges, then runs round B |
@@ -20,6 +21,14 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-11 — CBR.8 round B passed; round C plan (in review)
+
+- **Revision:** branch `claude/cbr8-round-b-result` from `main` `6a47ef1`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** build 3040, campaign job 3041 PASS: 11 text-path and 5 direct-path compiles RC 0, 11 assemblies RC 0, 16 inventory links RC 4 (`BCPLMAIN` unresolved everywhere, `$LOAD$` in the master); all 11 sections have identical lengths on both paths. The agent saw a truncated paste; the full result was relayed by the coordinator.
+- **Work:** [round B result](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-round-b-plan-20261211.md) and [round C plan](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-round-c-plan-20261211.md) with decisions D12 to D14.
+- **Outstanding:** owner approval of D12 to D14; round C runner and run; closure proposal.
+- **Next:** owner decides.
 
 ### 2026-12-11 — CBR.8 round B per-section text path (in review)
 
@@ -258,3 +267,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B runner (in-flight row and log entry).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B parser repair (in-flight row and log entry).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B per-section text path (in-flight row and log entry).
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B result and round C plan (in-flight row and log entry).
