@@ -10,13 +10,20 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr8-round-a-6` | CBR.8 round A runner: long wait for the JES job number, `--replay DIR --job N` attach | (this PR) | Owner merges, then reruns round A |
+| Claude Code | `claude/cbr8-round-a-7` | CBR.8 round A runner: assembler option fix (`NOXREF`), plan record section 10 | (this PR) | Owner merges, then reruns round A |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-11 — CBR.8 round A seventh attempt: assembler option (in review)
+
+- **Revision:** branch `claude/cbr8-round-a-7` from `main` `271765b`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** job 3016: trimming compiles of all eight components RC 0, `GET "HEADERS(...)"` works, `CMPB` to `CMPC` RC 0 (seed and reduced CODE identical); `ASB` to `ASC` RC 16 (paste truncated, no IFO text seen).
+- **Agent analysis (unverified until the next run):** my assemble step passed `XREF(NO)`, not an IFOX00 option (profiles use `NOXREF`). Fixed. Offline: 44 tests pass.
+- **Next:** owner merges and reruns `tools/checks/run-cbr8-round-a`; D8 open.
 
 ### 2026-12-11 — CBR.8 round A sixth attempt: job-number wait (in review)
 
@@ -190,3 +197,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-10 — Claude Code (Claude Sonnet 5.5): logged the additive install and its evidence (job 2509).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round A fifth attempt (in-flight row and log entry).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round A sixth attempt (in-flight row and log entry).
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round A seventh attempt (in-flight row and log entry).

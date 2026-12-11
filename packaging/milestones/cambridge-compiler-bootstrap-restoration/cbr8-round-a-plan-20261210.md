@@ -143,6 +143,28 @@ Builds 3011 and 3012 RC 0000. Campaign job 3013: `ASM`, `LKED`, `ASMT`, `LKEDT`,
 
 **Next.** Rerun, and paste the whole log (`2>&1 | tee workarea/cbr8-round-a.log`) because the last paste was truncated. D8 (restoring trailing-blank truncation in ICINT20) is still open; this round's `TSB`, `TRB` and `Q7` results support it.
 
+## 10. Sixth attempt: job 3016 (compiles pass; assembler option error)
+
+Builds 3014 and 3015 RC 0000. The runner timed out after 120 seconds looking for the campaign job number (the banner prints when the job ends), so the report was fetched with `--replay DIR --job 3016`. Job 3016 (17.50.36 to 17.53.38) results, owner-reported:
+
+| Step group | RC | Reading |
+| --- | --- | --- |
+| `ASM`, `LKED`, `ASMT`, `LKEDT`, staging, `HDR` copies | 0 | The BLKSIZE=80 header PDS was built |
+| Accepted interpreter: `SB`, `SS`, `RB`, `RS` | 8 | Padded continued strings fail, as predicted; `ST`, `SC`, `RT`, `RC` RC 0 |
+| `P1` to `P6`, `P8` | 0 | `GET "HEADERS(SYNHDR)"` now works |
+| `P7` (accepted interpreter) | 8 | Continued string, as predicted |
+| `TSB` to `TRC`, `Q6`, `Q7` (trimming interpreter) | 0 | All eight undemoted component compiles pass on seed and reduced |
+| `CMPB`, `CMPS`, `CMPT`, `CMPC` | 0 | Seed and reduced CODE are identical for all four containers |
+| `ASB`, `ASS`, `AST`, `ASC` | 16 | See below |
+
+(The owner's paste was truncated after `P1`; the remaining per-step text was not seen.)
+
+**Cause of the assembler RC 16 (agent finding).** My assemble step passed `XREF(NO)`, which is not an IFOX00 option; the repository's own profiles use `NOXREF`. All four assemblies failed for this reason, with no statements flagged. This was my error, introduced in the first round A runner. The step now uses `OBJECT,NODECK,NOLIST,NOXREF`. The 4000K region and the message capture stay.
+
+**Reading for row 11.** Seed (`PK370`) and reduced (historical `PACKSTRING`) compiles of the cg container produce identical CODE, which is evidence for removing row 11 from the demoted-source list; the assembled objects are the next check.
+
+**Next.** Rerun the whole campaign (about three minutes). D8 is still open; this round shows the trimming interpreter compiles every component.
+
 ## Revision notes
 
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 5 (first attempt, row 7 finding) and narrowed the reduced image to row 11.
@@ -150,3 +172,4 @@ Builds 3011 and 3012 RC 0000. Campaign job 3013: `ASM`, `LKED`, `ASMT`, `LKEDT`,
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 7 (jobs 3006 and 3007; the baseline image has no BOOTHOST module) and removed the no-shim arm.
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 8 (jobs 3008 to 3010; trailing blanks, HEADERS DCB, trimming candidate interpreter).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 9 (job 3013; HEADERS staged into a BLKSIZE=80 PDS, ASB diagnostics).
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 10 (job 3016; assembler option `XREF(NO)` corrected to `NOXREF`).

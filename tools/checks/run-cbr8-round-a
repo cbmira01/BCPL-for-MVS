@@ -228,7 +228,7 @@ def header_steps(boot, members):
 
 def assemble_step(name, source, *, after):
     return (f"//{name:<8} EXEC PGM=IFOX00,REGION=4000K,\n"
-            "//             PARM='OBJECT,NODECK,NOLIST,XREF(NO)',\n"
+            "//             PARM='OBJECT,NODECK,NOLIST,NOXREF',\n"
             f"//             COND=(0,NE,{after})\n"
             "//SYSLIB   DD DSN=SYS1.MACLIB,DISP=SHR\n"
             "//SYSUT1   DD UNIT=SYSDA,SPACE=(1700,(2000,500))\n"
