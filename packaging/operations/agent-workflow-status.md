@@ -11,7 +11,6 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
 | Claude Code | `claude/cbr8-d8-trim-input` | CBR.8 D8: ICINT20 trailing-blank trim, three CBR.2 oracles, trimblank test, runners, D8 record | #45 | Owner merges, then runs the operator checks in the D8 record |
-| Claude Code | `claude/cbr8-round-a-7` | CBR.8 round A runner: assembler option fix (`NOXREF`), plan record section 10 | (this PR) | Owner merges, then reruns round A |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -26,6 +25,13 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - **Agent-checked offline:** 1007 tests pass. Assembler source not assembled; nothing run on MVS.
 - **Outstanding:** operator checks in the D8 record; round B.
 - **Next:** owner merges and runs the checks.
+
+### 2026-12-11 — CBR.8 round A result recorded (in review)
+
+- **Revision:** branch `claude/cbr8-round-a-evidence` from `main` `af2d794`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** job 3019: all expected-0 steps RC 0000, including `TSB` to `TRC`, `Q6`, `Q7`, four seed-versus-reduced CODE comparisons and four IFOX00 assemblies; observed steps as predicted. The paste was truncated after `SS`.
+- **Outstanding:** D8; round B (native objects); round C (link); fixed point; shim retirement; READFLOAT and `$LOAD$` carried-in items.
+- **Next:** owner decides D8, then round B.
 
 ### 2026-12-11 — CBR.8 round A seventh attempt: assembler option (in review)
 
@@ -208,3 +214,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round A sixth attempt (in-flight row and log entry).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round A seventh attempt (in-flight row and log entry).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 D8 in-flight row and log entry.
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): logged the round A result.
