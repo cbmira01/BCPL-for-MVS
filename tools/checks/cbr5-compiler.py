@@ -17,6 +17,11 @@ PROFILES["cbr6float"] = {**PROFILES["cbr6"], "LEX": (3, 137)}
 # cbr7 keeps the cbr6 fixes and replaces the unrepresentable checked-entry
 # frame-size placeholder PUTFW(#XAAAAAAAA) with a run-time value.
 PROFILES["cbr7"] = dict(PROFILES["cbr6"])
+# cbr8 (CBR.8 round A) is the cbr7 candidate with two demotions removed from
+# the interpreted compiler: CGA keeps the historical PACKSTRING calls (row 11)
+# and LEX keeps the historical unsplit reserved-word tables (row 7). LEX keeps
+# the READFLOAT stub so that only those two changes differ from cbr7.
+PROFILES["cbr8"] = {**PROFILES["cbr7"], "LEX": (3, 137)}
 JOB = "CBR5CG"
 SIGNBIT = """AND SIGNBIT() = VALOF
 $( LET M = #X40000000
@@ -66,7 +71,7 @@ def candidate_sources(out, profile="cbr5"):
         FOR I=1 TO W!0 DO W!I := OBJCHAR(W!I)
 """)
     cga = edit(cga, "\nLET SCAN() BE", "\n" + convert + "LET SCAN() BE")
-    units["CGA"] = DEMOTE["demote_cg_target_pack"](cga, "CGA")
+    units["CGA"] = cga if profile == "cbr8" else DEMOTE["demote_cg_target_pack"](cga, "CGA")
 
     cgb = edit(units["CGB"], "    $(  FOR I = 1 TO N DO W!I := READN()\n",
                """    $(  FOR I=1 TO N DO
@@ -82,7 +87,7 @@ $)
 
     cgd = edit(units["CGD"], "V!18 := CSECTN1", "V!18 := OBJNAMEWORD(CSECTN1)")
     cgd = edit(cgd, "N REM 10 + '0'", "N REM 10 + #XF0")
-    if profile.startswith(("cbr6", "cbr7")):
+    if profile.startswith(("cbr6", "cbr7", "cbr8")):
         # MR10 loses the literal #X80000000 (its decimal INTCODE writer cannot
         # represent the most negative word), so CGFLOAT's sign mask became
         # zero. Build the mask at run time instead.
@@ -102,8 +107,8 @@ $)
     CARDWORD(OBJCHAR(W>>24 & 255), OBJCHAR(W>>16 & 255),
              OBJCHAR(W>>8 & 255), OBJCHAR(W & 255))
 
-""" + (SIGNBIT if profile.startswith(("cbr6", "cbr7")) else "") + convert + cgd[end:]
-    if profile.startswith(("cbr6", "cbr7")):
+""" + (SIGNBIT if profile.startswith(("cbr6", "cbr7", "cbr8")) else "") + convert + cgd[end:]
+    if profile.startswith(("cbr6", "cbr7", "cbr8")):
         # The historical decimal writer cannot print the most negative word, so
         # list it in hexadecimal. N+N=0 holds only for 0 and that word.
         units["CGE"] = edit(units["CGE"],
@@ -114,7 +119,7 @@ $)
             OR WRITEF("*SDC*SF'%N'*N", N)
 """)
 
-    if profile == "cbr7":
+    if profile in ("cbr7", "cbr8"):
         # #XAAAAAAAA is 2*#X55555555 modulo 2**32; GENSTKCK2 overwrites it in
         # the binary path and the listing path emits the EQU instead.
         units["CGE"] = edit(units["CGE"], "PUTFW(#XAAAAAAAA)", "PUTFW(SENTINEL())")
@@ -123,10 +128,20 @@ $)
     if "LEX" in PROFILES[profile]:
         units["LEX"] = DEMOTE["split_container"](DEMOTE["SOURCE"] / "syn", "SYN", "LEX")[1]
     paths = {}
+    write_unit = DEMOTE["write_unit"]
     for section in PROFILES[profile]:
         path = out / f"{section.lower()}.bcpl"
-        DEMOTE["write_unit"](path.name, section, units[section], out_dir=out,
-                             helper_readfloat=section == "LEX")
+        # make-demoted.py stays the unchanged MR10 seed generator. For cbr8 the
+        # reserved-word split is skipped by swapping the function it calls in
+        # its own namespace for the duration of one write.
+        saved = write_unit.__globals__["demote_lex_word_table"]
+        if profile == "cbr8" and section == "LEX":
+            write_unit.__globals__["demote_lex_word_table"] = lambda text: text
+        try:
+            write_unit(path.name, section, units[section], out_dir=out,
+                       helper_readfloat=section == "LEX" and profile == "cbr6float")
+        finally:
+            write_unit.__globals__["demote_lex_word_table"] = saved
         paths[section] = path
     return paths
 
