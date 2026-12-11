@@ -74,8 +74,10 @@ FEATURE_PROBES = (
            'SECTION "PB"\nGET "LIBHDR"\nLET G() = 2\n'),
 )
 OBSERVE = "observe"
+HEADER_MEMBERS = ("SYNHDR", "TRNHDR", "CGHDR")
 SHOW = re.compile(r"(?i)error|failed|abort|completion|workspace|not provided|expected|"
-                  r"missing|unknown|undeclared|too|illegal|unsupported")
+                  r"missing|unknown|undeclared|too|illegal|unsupported|"
+                  r"\b(?:IFO|IEC|IEB|IEF|IEW)\w{3,4}\b|storage|insufficient")
 MARK = re.compile(r"^@@STEP (\w+)@@\s*$", re.M)
 SEGMENT_LINES = 24
 
@@ -204,8 +206,28 @@ def compare_step(name, left, right, *, after):
             "//SYSIN    DD *\n         COMPARE TYPORG=PS\n")
 
 
+def header_steps(boot, members):
+    """Stage header members into a temporary PDS with BLKSIZE=80.
+
+    ICINT20 member input accepts only a DD whose JFCB is PO, RECFM=FB,
+    LRECL=80, BLKSIZE=80 (DYFVERIF in icintv20.asm), so BOOT_SOURCE
+    (BLKSIZE=800) cannot be named directly.
+    """
+    cards = marker("HDR")
+    for index, member in enumerate(members):
+        cards += (f"//MKH{index:<5} EXEC PGM=IEBGENER\n"
+                  "//SYSPRINT DD SYSOUT=*\n//SYSIN    DD DUMMY\n"
+                  f"//SYSUT1   DD DSN={boot}({member}),DISP=SHR\n"
+                  f"//SYSUT2   DD DSN=&&HDRLIB({member}),\n"
+                  + ("//             DISP=(NEW,PASS),UNIT=SYSDA,\n"
+                     "//             SPACE=(TRK,(5,5,5)),\n"
+                     "//             DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)\n"
+                     if index == 0 else "//             DISP=(OLD,PASS)\n"))
+    return cards
+
+
 def assemble_step(name, source, *, after):
-    return (f"//{name:<8} EXEC PGM=IFOX00,REGION=1024K,\n"
+    return (f"//{name:<8} EXEC PGM=IFOX00,REGION=4000K,\n"
             "//             PARM='OBJECT,NODECK,NOLIST,XREF(NO)',\n"
             f"//             COND=(0,NE,{after})\n"
             "//SYSLIB   DD DSN=SYS1.MACLIB,DISP=SHR\n"
@@ -226,13 +248,14 @@ def campaign(config, interpreter, trimmed, seed, reduced):
     head_t = renamed_head(CBR5["compiler_steps"](trimmed, "", config, [], job=JOB), "T")
     deps = template[template.index("//LIBHDR"):template.index("//CODE ")]
     boot = COMPILER.core.full_dsn(config, config["datasets"]["BOOT_SOURCE"])
-    headers = (f"//HEADERS  DD DSN={boot},DISP=SHR,\n"
-               "//             DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=800)\n")
+    headers = ("//HEADERS  DD DSN=&&HDRLIB,DISP=(OLD,PASS),\n"
+               "//             DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)\n")
     expected = {"ASM": 0, "LKED": 0, "ASMT": 0, "LKEDT": 0}
     deck = head + head_t
     for tag, image in (("S", seed), ("R", reduced)):
         deck += stage_step(tag, image)
         expected[f"STG{tag}"] = 0
+    deck += header_steps(boot, HEADER_MEMBERS)
     sources = {key: (HIST / name).read_text("ascii") for key, name in CONTAINERS}
     # Accepted interpreter: the control. The continued-string files are known
     # to fail (padded records); the others are expected to compile.
@@ -267,7 +290,7 @@ def campaign(config, interpreter, trimmed, seed, reduced):
         expected[step] = 0
     for key, _ in CONTAINERS:
         step = f"AS{key}"
-        deck += assemble_step(step, "TS" + key, after="TS" + key)
+        deck += marker(step) + assemble_step(step, "TS" + key, after="TS" + key)
         expected[step] = 0
     deck += "//\n"
     return deck, expected

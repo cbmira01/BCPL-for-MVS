@@ -123,9 +123,30 @@ Jobs 3008 and 3009 (builds) RC 0000; the shim-service check passed (all five ser
 
 **Decision D8 requested.** Whether ICINT20 should implement the historical trailing-blank truncation of character input as a restored runtime behavior (the interpreted counterpart of the native BCPLIO contract), with `TRIMINPUT` (G!20) left for later. Recommendation: yes, after this round shows the candidate removes the failures without changing the existing CBR.3 to CBR.7 results. The candidate in this round is private and installs nothing; any promotion into `ICINT20` and any `TRIMINPUT` allocation stay separate approvals.
 
+## 9. Fifth attempt: job 3013 (trimming works; HEADERS and ASB repaired)
+
+Builds 3011 and 3012 RC 0000. Campaign job 3013: `ASM`, `LKED`, `ASMT`, `LKEDT`, staging RC 0. Owner-reported results (the paste was truncated, so per-step text for `TS*`, `TR*`, `Q6` and `ASB` was not seen):
+
+| Step group | RC | Reading |
+| --- | --- | --- |
+| `TSB`, `TRB`, `Q7` (trimming interpreter) | 0 | Trimming removes the continued-string failures: the master compiles on seed and reduced, and the continued-string probe compiles |
+| `CMPB` | 0 | Seed and reduced master CODE are identical (not informative for row 11: the master does not use `PK370`) |
+| `TSS`, `TST`, `TSC`, `TRS`, `TRT`, `TRC`, `Q6` | 8 | `GET "HEADERS(member)"` still not provided, even with the DCB |
+| `ASB` | 16 | IFOX00 terminal error on the master CODE; messages were not captured |
+| Accepted-interpreter compiles | 8 | As expected (padded continuation); `P1` to `P5`, `P8` still 0 |
+
+**Cause of the HEADERS failure (agent source reading, not yet run).** `DYNFIND` in `icintv20.asm` accepts a member DD only if, after `RDJFCB`, the JFCB is `DSORG=PO` (flag `X'02'` at offset 98), `RECFM` byte `X'90'` and `BLKSIZE`/`LRECL` both `X'0050'`. `BOOT_SOURCE` is blocked at 800, and my DD override to 800 (and, without it, the label value) fails that test, so `FINDINPUT` returns 0 and the compiler prints "not provided". Every earlier member test used an unblocked PDS (`BLKSIZE=80`), which is why they passed. The member reader (`MREAD`) issues an 80-byte `READ`, so the DD cannot simply be forced to 80 over an 800-blocked dataset.
+
+**Repair.** A new `HDR` stage copies `SYNHDR`, `TRNHDR` and `CGHDR` from `BOOT_SOURCE` with IEBGENER into a job-private `&&HDRLIB` (`DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80`), and the `HEADERS` DD now points at it. Nothing in `BOOT_SOURCE` is changed.
+
+**ASB.** Cause unknown. This round adds a marker per assembly step, widens the output filter to IFO/IEC/IEB/IEF/IEW message ids and storage messages, and raises the IFOX00 region from 1024K to 4000K. If RC 16 recurs, the captured IFO message will name the limit (CODE size, symbol table or work-file space).
+
+**Next.** Rerun, and paste the whole log (`2>&1 | tee workarea/cbr8-round-a.log`) because the last paste was truncated. D8 (restoring trailing-blank truncation in ICINT20) is still open; this round's `TSB`, `TRB` and `Q7` results support it.
+
 ## Revision notes
 
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 5 (first attempt, row 7 finding) and narrowed the reduced image to row 11.
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 6 (second attempt, jobs 3003 to 3005, runner repair).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 7 (jobs 3006 and 3007; the baseline image has no BOOTHOST module) and removed the no-shim arm.
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 8 (jobs 3008 to 3010; trailing blanks, HEADERS DCB, trimming candidate interpreter).
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 9 (job 3013; HEADERS staged into a BLKSIZE=80 PDS, ASB diagnostics).
