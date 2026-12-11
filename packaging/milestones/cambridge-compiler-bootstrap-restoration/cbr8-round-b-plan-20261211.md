@@ -58,6 +58,12 @@ tools/checks/run-cbr8-round-b 2>&1 | tee workarea/cbr8-round-b.log
 
 This submits two jobs: one MR10-side job that builds the reduced CG370 candidate image, and the campaign job through `dspal`. Nothing writes `BOOT_*` or `CAMB_*` datasets and nothing is installed. If the run hits the JES-number timeout, attach with `tools/checks/run-cbr8-round-b --replay workarea/cbr8-round-b-XXXX --job N`. When pasting, send the whole log or `tail -120`.
 
+## First run: job 3039 (parser repair)
+
+Build 3038 RC 0000. Campaign job 3039 (22.53.24 to 22.54.48), owner-reported: `ASM`, `LKED`, staging, header copies, all ten compiles (`XT*`, `XD*`), all five assemblies (`XA*`) RC 0000; all ten inventory links (`LT*`, `LD*`) RC 0004 with `IEW0461` unresolved `BCPLMAIN`, plus `$LOAD$` in the master (`LTB`, `LDB`). The runner reported FAIL only because its map parser found no sections.
+
+The real IEWL layout differs from the sample the parser was written against: the table is headed `CONTROL SECTION   ENTRY` with a `NAME ORIGIN LENGTH` column line; origins and lengths are variable-width hex (`SYN 00 2970`); the reference table pairs two `location symbol section` triples per line and marks unresolved symbols with the section `$UNRESOLVED`. The direct path carries a `NAME` card per section, so `LDS` printed one map for `SYN` and one for `LEX`; the text path (`IFOX00` object) has no `NAME` card and links as one module. The parser now merges all maps in a step and reads this layout. The saved report can be re-checked with `--replay`, with no new job.
+
 ## Known issue carried into round C
 
 The master begins with `NEEDS "$LOAD$"`. The compiler turns every `NEEDS` into an external reference on the ESD card, so the master's object will have an unresolved `$LOAD$` unless a module defines it. The audit found that the master calls the loader only under overlaying or load-and-go. The inventory in round B will show exactly which externals remain; how `$LOAD$` is resolved or declared not required is a round C decision, to be made with that evidence. No global or instruction allocation is proposed.
@@ -70,3 +76,4 @@ Linking a load module (round C); running the native compiler; installing or prom
 
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): created.
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): recorded approval of D9 to D11 and added the runner and operator script.
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): recorded the first run (job 3039) and the map parser repair.

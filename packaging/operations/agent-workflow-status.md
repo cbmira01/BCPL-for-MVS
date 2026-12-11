@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr8-round-b-parser` | CBR.8 round B IEWL map parser repair, plan record | (this PR) | Owner merges, then replays job 3039 |
 | Claude Code | `claude/cbr8-round-b-runner` | CBR.8 round B runner, offline tests, plan update | (this PR) | Owner merges, then runs round B |
 | Claude Code | `claude/cbr8-round-b-plan` | CBR.8 round B plan (docs only) | (this PR) | Owner decides D9 to D11, then runner |
 
@@ -18,6 +19,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-11 — CBR.8 round B first run and parser repair (in review)
+
+- **Revision:** branch `claude/cbr8-round-b-parser` from `main` `3b8299b`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** job 3039: all compiles, assemblies RC 0; ten IEWL inventory links RC 4 (`IEW0461` unresolved `BCPLMAIN`, and `$LOAD$` in the master). The runner failed on its own map parser; real map text for `LDS` was pasted.
+- **Agent-checked offline:** parser rewritten for the real layout (merged maps, variable-width hex, `$UNRESOLVED`); 4 round B tests pass.
+- **Next:** owner merges and replays `workarea/cbr8-round-b-rjkvdsgu`.
 
 ### 2026-12-11 — CBR.8 round B runner (in review)
 
@@ -240,3 +248,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B plan (in-flight row and log entry).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): logged D8 target evidence.
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B runner (in-flight row and log entry).
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B parser repair (in-flight row and log entry).
