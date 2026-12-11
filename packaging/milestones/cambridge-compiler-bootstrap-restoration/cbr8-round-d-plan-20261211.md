@@ -4,7 +4,7 @@
 
 **Milestone** — [Cambridge Compiler Bootstrap Restoration](milestone-cambridge-compiler-bootstrap-restoration.md)
 
-**Status** — D15 and D16 APPROVED by the owner on 2026-12-11 (decision card). Runner `tools/checks/run-cbr8-round-d` written; not yet run. No MVS job is run until the owner runs the script below. The native compiler load module is not to be executed.
+**Status** — D15 and D16 approved 2026-12-11. Round D PASSED on the target (job 3049, owner-reported). No native code was run.
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 11 December 2026; owner direction recorded in the project thread
 
@@ -87,7 +87,15 @@ DR1 now fails differently: RC 12, `INTCODE ERROR AT C = -175517`, `ICINT20 COMPL
 
 Remedy: round D now applies both halves exactly as CBR.6 did (`float_services` in the runner: the private interpreter patch and the wrapper, refusing an image that already uses X46 or G!311). The patched interpreter is job-private; the repository interpreter is unchanged. Note for the closure record: merging X46 into the repository interpreter is a separate source decision, not part of this round.
 
+## Result: job 3049 (PASS)
+
+Owner-reported (build 3048, image `5fa531dc...`, INTIN with the G!311 wrapper `c9b5d7d3...`, campaign `CBR8RDD` job 3049; the paste was truncated in the agent's copy and the coordinator relayed the summary). Every strict case passed: DB0, DE4, DE5 and DR1 RC 0, CK4 and CK5 (IEBCOMPR) RC 0. E1 to E8 were all as predicted: faulty source gives three `Name not declared` errors and `COMPILATION FAILED`; `R1` stops after one error with `COMPILATION ABORTED`; a missing GET member gives `Input NOSUCH not provided for GET` and `COMPILATION ABORTED`; an unknown option is ignored with a message and leaves the CODE unchanged; option `F` leaves the CODE and the diagnostics unchanged; `Q` drops the statistics and keeps the errors; option `A` is accepted with its warning. DR1: the float literals compile (RC 0) with the FLTOP helper (X46 patch and G!311 wrapper, job-private).
+
+What this establishes: interpreted compiler error behavior and option handling at the cases above (D15), and that the reduced compiler image reads float literals through the CBR.6 helper. It does not establish native `F` or ABORT behavior, a code comparison for option `A`, or that the helper's X46 service is in the repository interpreter (it is not).
+
 ## Revision notes
+
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): third-run result recorded.
 
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): second-run result and the X46 interpreter and wrapper remedy recorded.
 
