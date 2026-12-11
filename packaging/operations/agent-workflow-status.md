@@ -10,13 +10,20 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr8-round-a-7` | CBR.8 round A runner: assembler option fix (`NOXREF`), plan record section 10 | (this PR) | Owner merges, then reruns round A |
+| Claude Code | `claude/cbr8-round-a-evidence` | CBR.8 round A result record (plan record section 11) | (this PR) | Owner merges, then reruns round A |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-11 — CBR.8 round A result recorded (in review)
+
+- **Revision:** branch `claude/cbr8-round-a-evidence` from `main` `af2d794`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** job 3019: all expected-0 steps RC 0000, including `TSB` to `TRC`, `Q6`, `Q7`, four seed-versus-reduced CODE comparisons and four IFOX00 assemblies; observed steps as predicted. The paste was truncated after `SS`.
+- **Outstanding:** D8; round B (native objects); round C (link); fixed point; shim retirement; READFLOAT and `$LOAD$` carried-in items.
+- **Next:** owner decides D8, then round B.
 
 ### 2026-12-11 — CBR.8 round A seventh attempt: assembler option (in review)
 
@@ -198,3 +205,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round A fifth attempt (in-flight row and log entry).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round A sixth attempt (in-flight row and log entry).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round A seventh attempt (in-flight row and log entry).
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): logged the round A result.
