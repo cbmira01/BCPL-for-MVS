@@ -29,7 +29,9 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 
 ### 2026-12-11 — X46 in the ICINT20 source verified on the target (merged, PR 62)
 
-- **Owner-reported target evidence:** `main` at `13f640a3`: build 3050, round D job 3051 PASS. The repository `icintv20.asm` with X46 assembles (IFOX00 RC 0, no flagged statements); float literals RC 0; E1 to E8 and both IEBCOMPR checks identical to job 3049.
+- **Owner-reported target evidence:** `main` at `13f640a3` (PRs 60 and 61 merged): build 3050, round D campaign job 3051 PASS. `ASM` (IFOX00) of the repository `icintv20.asm` with X46 RC 0, no flagged statements; DR1 (float literals) RC 0; E1 to E8 and both IEBCOMPR checks identical to job 3049. Truncated paste; the coordinator supplied the summary.
+- **Revision:** branch `claude/x46-source-verified` from `main`. Agent: Claude Code (Claude Sonnet 5.5). Docs only.
+- **Outstanding:** installing an `ICINT20` that carries X46, and opening CBR.9, remain owner decisions. Nothing was installed.
 
 ### 2026-12-11 — X46 merged into the ICINT20 source (merged, PR 61)
 
