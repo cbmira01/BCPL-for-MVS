@@ -10,13 +10,20 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr8-d8-evidence` | CBR.8 D8 target evidence in the D8 record | (this PR) | Owner merges; round B planning follows |
+| Claude Code | `claude/cbr8-round-b-plan` | CBR.8 round B plan (docs only) | (this PR) | Owner decides D9 to D11, then runner |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-11 — CBR.8 round B plan (in review)
+
+- **Revision:** branch `claude/cbr8-round-b-plan` from `main`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Work:** [round B plan](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-round-b-plan-20261211.md): native objects for the compiler components on both paths, IEWL map inventory, decisions D9 to D11.
+- **Outstanding:** owner approval of D9 to D11; runner; round B bench run; round C.
+- **Next:** owner decides.
 
 ### 2026-12-11 — CBR.8 D8 verified on the target (in review)
 
@@ -222,4 +229,5 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round A seventh attempt (in-flight row and log entry).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 D8 in-flight row and log entry.
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): logged the round A result.
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B plan (in-flight row and log entry).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): logged D8 target evidence.
