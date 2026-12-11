@@ -16,7 +16,10 @@ cbr8-round-a-plan-20261210.md):
      with an error). The image carries no BOOTHOST module (job 3007), so every
      compile is already shim-free; the services are checked offline.
 
-Nothing is installed or promoted. All output is in workarea/. The native
+Two private interpreters are used. The first is the accepted ICINT20 candidate.
+The second ("T") adds the historical trailing-blank truncation of character
+input (docmemo TRIMINPUT default) at record load; it is a job-private candidate
+for design decision D8 and is not installed. Nothing is installed or promoted. All output is in workarea/. The native
 compiler is not linked or run here.
 """
 
@@ -138,10 +141,51 @@ def stage_step(tag, image):
               "//             DISP=(NEW,PASS)\n")
 
 
-def compile_step(name, tag, parm, program, deps, headers, stage):
-    return (f"//{name:<8} EXEC PGM=*.LKED.SYSLMOD,REGION={REGION}K,TIME=10,\n"
+TRIM_ANCHOR = """GROK     L     R2,GRCUR
+         XC    SDPOS(4,R2),SDPOS(R2)
+         MVC   SDLEN(4,R2),=F'80'
+"""
+TRIM_PATCH = TRIM_ANCHOR + """* CBR.8 CANDIDATE: HISTORICAL TRIMINPUT DEFAULT. FOR GENERIC
+* CHARACTER INPUT (SDTYPE 2) SDLEN BECOMES THE LENGTH WITHOUT
+* TRAILING EBCDIC BLANKS; RDCH THEN SUPPLIES NEWLINE THERE.
+         L     R5,SDTYPE(R2)
+         C     R5,=F'2'
+         BNE   GRTRIMD
+         L     R3,SDBUF(R2)
+         LA    R5,80
+GRTRIM   LTR   R5,R5
+         BZ    GRTRIMS
+         BCTR  R5,0
+         SR    R0,R0
+         IC    R0,0(R5,R3)
+         CH    R0,=H'64'
+         BE    GRTRIM
+         LA    R5,1(R5)
+GRTRIMS  ST    R5,SDLEN(R2)
+GRTRIMD  DS    0H
+"""
+
+
+def trim_interpreter(source):
+    require(source.count(TRIM_ANCHOR) == 1, "expected one GROK record-load anchor")
+    require("GRTRIM" not in source, "trim labels already present")
+    return source.replace(TRIM_ANCHOR, TRIM_PATCH)
+
+
+def renamed_head(head, suffix):
+    """Return the ASM and LKED steps of a second interpreter, renamed."""
+    head = head[head.index("//ASM"):]
+    for original in ("ASM", "LKED"):
+        head = re.sub(rf"(?<=//){original} +(?=EXEC)", (original + suffix).ljust(9), head, count=1)
+        head = re.sub(rf"(?<=[,.]){original}(?=[).])", original + suffix, head)
+    return head.replace("&&OBJSET", f"&&{suffix}OBJ").replace("&&GOSET", f"&&{suffix}LOAD")
+
+
+def compile_step(name, tag, parm, program, deps, headers, stage, suffix=""):
+    return (f"//{name:<8} EXEC PGM=*.LKED{suffix}.SYSLMOD,REGION={REGION}K,TIME=10,\n"
             f"//             PARM='{parm}',\n"
-            f"//             COND=((0,NE,ASM),(0,NE,LKED),(0,NE,{stage}))\n"
+            f"//             COND=((0,NE,ASM{suffix}),(0,NE,LKED{suffix}),"
+            f"(0,NE,{stage}))\n"
             "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
             "//SYSUDUMP DD SYSOUT=*\n"
             f"//INTIN    DD DSN=&&IN{tag},DISP=(OLD,PASS)\n"
@@ -175,38 +219,55 @@ def assemble_step(name, source, *, after):
             f"//SYSIN    DD DSN=&&{source}C,DISP=(OLD,PASS)\n")
 
 
-def campaign(config, interpreter, seed, reduced):
+def campaign(config, interpreter, trimmed, seed, reduced):
     """Return the deck and the {step: expected RC or OBSERVE} map."""
     template = COMPILER.build_deck(config, FIXTURES / "named.bcpl", JOB, False)
     head = CBR5["compiler_steps"](interpreter, "", config, [], job=JOB)
+    head_t = renamed_head(CBR5["compiler_steps"](trimmed, "", config, [], job=JOB), "T")
     deps = template[template.index("//LIBHDR"):template.index("//CODE ")]
     boot = COMPILER.core.full_dsn(config, config["datasets"]["BOOT_SOURCE"])
-    headers = f"//HEADERS  DD DSN={boot},DISP=SHR\n"
-    expected = {"ASM": 0, "LKED": 0}
-    deck = head
+    headers = (f"//HEADERS  DD DSN={boot},DISP=SHR,\n"
+               "//             DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=800)\n")
+    expected = {"ASM": 0, "LKED": 0, "ASMT": 0, "LKEDT": 0}
+    deck = head + head_t
     for tag, image in (("S", seed), ("R", reduced)):
         deck += stage_step(tag, image)
         expected[f"STG{tag}"] = 0
     sources = {key: (HIST / name).read_text("ascii") for key, name in CONTAINERS}
-    for arm, tag in (("S", "S"), ("R", "R")):
+    # Accepted interpreter: the control. The continued-string files are known
+    # to fail (padded records); the others are expected to compile.
+    for arm in ("S", "R"):
         for key, _ in CONTAINERS:
             name = arm + key
-            deck += marker(name) + compile_step(name, tag, "/LN/", sources[key], deps,
-                                                headers, f"STG{tag}")
-            expected[name] = 0
+            deck += marker(name) + compile_step(name, arm, "/LN/", sources[key], deps,
+                                                headers, f"STG{arm}")
+            expected[name] = OBSERVE if key in ("B", "S") else 0
     for name, parm, program in ERROR_PROBES:
         deck += marker(name) + compile_step(name, "S", parm, program, deps, headers, "STGS")
         expected[name] = OBSERVE
     for name, program in FEATURE_PROBES:
         deck += marker(name) + compile_step(name, "S", "/LN/", program, deps, headers, "STGS")
-        expected[name] = 0
+        expected[name] = OBSERVE if name == "P7" else 0
+    # Trimming interpreter: everything is expected to compile.
+    for arm in ("S", "R"):
+        for key, _ in CONTAINERS:
+            name = "T" + arm + key
+            deck += marker(name) + compile_step(name, arm, "/LN/", sources[key], deps,
+                                                headers, f"STG{arm}", "T")
+            expected[name] = 0
+    for name, program in FEATURE_PROBES:
+        if name in ("P6", "P7"):
+            probe = "Q" + name[1:]
+            deck += marker(probe) + compile_step(probe, "S", "/LN/", program, deps,
+                                                 headers, "STGS", "T")
+            expected[probe] = 0
     for key, _ in CONTAINERS:
         step = f"CMP{key}"
-        deck += compare_step(step, "S" + key, "R" + key, after=("S" + key, "R" + key))
+        deck += compare_step(step, "TS" + key, "TR" + key, after=("TS" + key, "TR" + key))
         expected[step] = 0
     for key, _ in CONTAINERS:
         step = f"AS{key}"
-        deck += assemble_step(step, "S" + key, after="S" + key)
+        deck += assemble_step(step, "TS" + key, after="TS" + key)
         expected[step] = 0
     deck += "//\n"
     return deck, expected
@@ -349,9 +410,11 @@ def main():
         print("BOOTHOST services in the seed image:\n" + "\n".join(shim_services(seed)))
         interpreter = out / "icint20.asm"
         CBR3["prepare_interpreter"](interpreter)
-        interpreter.write_text(BOOT["set_progvec"](interpreter.read_text("ascii"), PROGVEC_WORDS),
-                               encoding="ascii")
-        deck, expected = campaign(config, interpreter, seed, reduced)
+        sized = BOOT["set_progvec"](interpreter.read_text("ascii"), PROGVEC_WORDS)
+        interpreter.write_text(sized, encoding="ascii")
+        trimmed = out / "icint20-trim.asm"
+        trimmed.write_text(trim_interpreter(sized), encoding="ascii")
+        deck, expected = campaign(config, interpreter, trimmed, seed, reduced)
         check_deck(deck, expected)
         jcl = out / f"{JOB}.jcl"
         jcl.write_text(deck, encoding="ascii")

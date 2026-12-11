@@ -97,8 +97,35 @@ Jobs 3006 and 3007 (builds) RC 0000. The runner then stopped before submitting t
 
 **Repair.** The no-shim arm (`NB`, `CMPN`, the third staged image) is removed, since every campaign compile is already shim-free. The runner instead checks that no BOOTHOST-like module is present and that each of the five services is exported by some module, and prints which module. Campaign: 8 undemoted compiles, 8 dialect probes, 3 error probes, 4 compares, 4 assemblies.
 
+## 8. Fourth attempt, 11 December 2026 (owner-reported): trailing blanks
+
+Jobs 3008 and 3009 (builds) RC 0000; the shim-service check passed (all five services in module 11). Campaign job 3010 ran (14 seconds). `ASM`, `LKED`, staging and every marker step RC 0000. Results:
+
+| Step group | RC | What the compiler printed |
+| --- | --- | --- |
+| `SB`, `RB` (bcpl master) | 8 | `Incorrect use of newline in a string` at line 80, then `Error in command`, at the stack-diagnostic literal that ends `option*N*` and continues on the next line; `COMPILATION FAILED` |
+| `SS`, `ST`, `SC` (and the `R` arm) | 8 | `Input HEADERS(SYNHDR)`, `HEADERS(TRNHDR)` and `HEADERS(CGHDR)` `not provided for GET`; `COMPILATION ABORTED` |
+| `E1`, `E2`, `E3` | 8 | observed; `E2` printed the missing-member message |
+| `P1` to `P5`, `P8` | 0 | `NEEDS "$LOAD$"` with `SECTION`; `~=`; `*C` and `*E`; `ABS`; `FLOAT`, `#*`, `#+` and `FIX`; two period-separated sections: all compile |
+| `P6` | 8 | `GET "HEADERS(SYNHDR)"` for an existing member: not provided |
+| `P7` | 8 | continued string literal: newline in a string |
+| `CMP*`, `AS*` | bypassed | |
+
+(The owner's paste of the full table was truncated at `RB`; the `RS` to `E3` text was not seen.)
+
+**Finding 1: trailing blanks.** The historical lexer accepts `*` immediately followed by newline as a string continuation. The source records here are FB80, so each line arrives padded with blanks. After the `*` the lexer then sees a blank, not newline, and later reports a newline inside the string. The historical runtime avoids this: DOCMEMO says that character input truncates trailing blanks by default (`TRIMINPUT`, G!20), and the native BCPLIO contract here trims trailing blanks too. ICINT20 has no such truncation (CBR.3 deferred `TRIMINPUT`). The only continued strings in the compiler source are the master's stack message (1) and the LEX word tables (17 lines in `syn`). That is exactly the master's "unlisted" split and row 7.
+
+**Correction to section 5.** Job 3002's `STRING TOO LONG` is very probably the same effect, not an MR10 literal-length limit: nine padded lines are far beyond 255 characters. Section 5's conclusion that the split is "a real MR10 limit" is therefore unproven and probably wrong about the cause. The split is still required while the MR10 compile runs under ICINT19 with padded records, but the underlying cause is record trimming. The earlier section is kept as history.
+
+**Finding 2: HEADERS member.** `GET "HEADERS(...)"` failed for existing members. The earlier CBR.2 member tests declared the PDS with `DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=...`. My `HEADERS` DD named the cataloged PDS without a DCB. This round adds the DCB.
+
+**Repair and candidate.** (1) The `HEADERS` DD now carries `DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=800)`. (2) A second, job-private interpreter `T` adds one block to `GETREC` (after the record is loaded, for generic character input only): `SDLEN` becomes the length without trailing EBCDIC blanks, so `RDCH` supplies newline there. `READREC` copies a full record and does not use `SDLEN`, so exact-record reads are unchanged. The `INTIN` image reader is untouched. (3) The campaign runs the compiles on both interpreters: on the accepted interpreter `SB`, `SS`, `RB`, `RS` and `P7` are observed (expected to fail), `ST`, `SC`, `RT`, `RC` are expected to pass; on `T` all eight undemoted compiles (`TSB` to `TRC`) and probes `Q6` and `Q7` are expected to pass, and the seed and reduced CODE are compared and the seed CODE assembled from the `T` runs.
+
+**Decision D8 requested.** Whether ICINT20 should implement the historical trailing-blank truncation of character input as a restored runtime behavior (the interpreted counterpart of the native BCPLIO contract), with `TRIMINPUT` (G!20) left for later. Recommendation: yes, after this round shows the candidate removes the failures without changing the existing CBR.3 to CBR.7 results. The candidate in this round is private and installs nothing; any promotion into `ICINT20` and any `TRIMINPUT` allocation stay separate approvals.
+
 ## Revision notes
 
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 5 (first attempt, row 7 finding) and narrowed the reduced image to row 11.
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 6 (second attempt, jobs 3003 to 3005, runner repair).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 7 (jobs 3006 and 3007; the baseline image has no BOOTHOST module) and removed the no-shim arm.
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 8 (jobs 3008 to 3010; trailing blanks, HEADERS DCB, trimming candidate interpreter).
