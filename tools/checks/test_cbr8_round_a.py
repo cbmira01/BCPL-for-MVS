@@ -10,24 +10,26 @@ CORE = RUN["COMPILER"].core
 CANDIDATE = RUN["CANDIDATE"]
 ROOT = Path(__file__).resolve().parents[2]
 
-IMAGE = "G1L10 G2L20\nZ\nG15L4 G26L5 G29L1 G33L2 G39L3\nZ\nG50L6\nZ\n"
+IMAGE = "G1L10 G2L20\nZ\nG13L1 G15L4 G26L5 G29L1 G33L2 G39L3 G40L1 G41L1 G42L1 G43L1\nZ\nG50L6\nZ\n"
 
 
 class RoundATests(unittest.TestCase):
-    def test_shim_module_is_removed_and_only_it(self):
-        self.assertEqual(RUN["drop_shim"](IMAGE), "G1L10 G2L20\nZ\nG50L6\nZ\n")
+    def test_services_are_found_in_the_library_module(self):
+        library = "G13L1 G15L2 G26L3 G29L4 G33L5 G39L6 G40L7 G41L8 G42L9 G43L10\nZ\n"
+        lines = RUN["shim_services"]("G1L1\nZ\n" + library)
+        self.assertEqual(len(lines), 5)
+        self.assertIn("DATE G!29: module(s) [1]", "\n".join(lines))
 
-    def test_a_large_library_exporting_the_same_globals_is_kept(self):
-        library = " ".join(f"G{n}L{n}" for n in (13, 15, 26, 29, 33, 39, 40, 41, 42, 43, 44)) + "\nZ\n"
-        image = "G1L1\nZ\n" + library + "G15L4 G26L5 G29L1 G33L2 G39L3\nZ\n"
-        self.assertEqual(RUN["drop_shim"](image), "G1L1\nZ\n" + library)
-
-    def test_shim_removal_fails_loudly_and_shows_the_modules(self):
-        with self.assertRaises(ValueError) as ctx:
-            RUN["drop_shim"]("G1L1\nZ\n")
-        self.assertIn("module  0", str(ctx.exception))
-        with self.assertRaises(ValueError):
-            RUN["drop_shim"](IMAGE + "G29L1 G33L2 G39L3\nZ\n")
+    def test_a_missing_service_or_a_leftover_shim_module_fails_loudly(self):
+        library = "G13L1 G15L2 G26L3 G29L4 G33L5 G40L7 G41L8 G42L9 G43L10 G44L1\nZ\n"
+        with self.assertRaises(ValueError) as missing:
+            RUN["shim_services"](library)
+        self.assertIn("FINDPARM", str(missing.exception))
+        shim = "G15L4 G26L5 G29L1 G33L2 G39L3\nZ\n"
+        with self.assertRaises(ValueError) as leftover:
+            RUN["shim_services"](shim)
+        self.assertIn("BOOTHOST-like", str(leftover.exception))
+        self.assertIn("module  0", str(leftover.exception))
 
     def test_segments_split_at_markers_and_drop_the_preamble(self):
         report = "noise\n@@STEP SB@@\nSyntax error near line 3\n@@STEP E1@@\nfine\n"
@@ -67,13 +69,12 @@ class RoundATests(unittest.TestCase):
             interpreter = Path(work) / "icint20.asm"
             RUN["CBR3"]["prepare_interpreter"](interpreter)
             image = IMAGE + "\n".join(RUN["CBR3"]["WRAPPERS"]) + "\nZ\n"
-            deck, expected = RUN["campaign"](config, interpreter, image, image,
-                                             RUN["drop_shim"](image))
+            deck, expected = RUN["campaign"](config, interpreter, image, image)
         RUN["check_deck"](deck, expected)
         self.assertEqual(len(expected), len(set(expected)))
-        self.assertEqual(deck.count("@@STEP "), 9 + 3 + 8)
-        for name in ("SB", "SS", "ST", "SC", "RB", "RS", "RT", "RC", "NB",
-                     "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "CMPB", "CMPS", "CMPT", "CMPC", "CMPN", "ASB", "ASS", "AST", "ASC"):
+        self.assertEqual(deck.count("@@STEP "), 8 + 3 + 8)
+        for name in ("SB", "SS", "ST", "SC", "RB", "RS", "RT", "RC",
+                     "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "CMPB", "CMPS", "CMPT", "CMPC", "ASB", "ASS", "AST", "ASC"):
             self.assertEqual(expected[name], 0, name)
         for name in ("E1", "E2", "E3"):
             self.assertEqual(expected[name], RUN["OBSERVE"])
