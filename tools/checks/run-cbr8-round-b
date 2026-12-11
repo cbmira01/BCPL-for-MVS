@@ -1,0 +1,279 @@
+#!/usr/bin/env python3
+"""CBR.8 round B: native objects for the compiler components, both paths.
+
+One consolidated job-private campaign (see
+packaging/milestones/cambridge-compiler-bootstrap-restoration/
+cbr8-round-b-plan-20261211.md; decisions D9 to D11 approved 2026-12-11):
+
+  1. Build the REDUCED interpreted compiler (profile cbr8) with MR10.
+  2. In one ICINT20 job (the repository interpreter, which trims trailing
+     blanks, D8), compile the historical bcpl, syn (SYN, LEX), trn (TRNA,
+     TRNB), cg (CGA to CGE) and blib containers twice each:
+       text path    /LN/  -> CODE -> IFOX00 -> object
+       direct path  /M/   -> SYSGO object deck
+  3. Inventory each object set with IEWL (NCAL,LET,LIST,XREF,MAP; no entry,
+     no load module kept) and compare the two paths at map level: section
+     names and lengths, and the referenced symbols (D9).
+
+Nothing is linked into a load module, installed or promoted, and the native
+compiler is neither linked nor run. All output is in workarea/.
+"""
+
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+A = runpy.run_path(str(CHECKS / "run-cbr8-round-a"))
+CBR3 = A["CBR3"]
+CBR5 = A["CBR5"]
+BOOT = A["BOOT"]
+COMPILER = A["COMPILER"]
+FIXTURES = A["FIXTURES"]
+HIST = A["HIST"]
+require = A["require"]
+
+JOB = "CBR8RDB"
+REGION = A["REGION"]
+CONTAINERS = (("B", "bcpl"), ("S", "syn"), ("T", "trn"), ("C", "cg"), ("L", "blib"))
+# Sections expected in each container's objects (audit, component list).
+SECTIONS = {"B": {"BCPL"}, "S": {"SYN", "LEX"}, "T": {"TRNA", "TRNB"},
+            "C": {"CGA", "CGB", "CGC", "CGD", "CGE"}, "L": {"BLIB"}}
+LINK_MAX_RC = 8
+SECTION_ROW = re.compile(r"^\s*(\S+)\s+([0-9A-F]{6})\s+([0-9A-F]{6})\s*$")
+XREF_ROW = re.compile(r"^\s*([0-9A-F]{6})\s+(\S+)(?:\s+(\S+))?\s*$")
+IEW_LINE = re.compile(r"\bIEW\d{4}[A-Z]?\b.*")
+
+
+def object_dd(name):
+    return (f"//SYSGO    DD DSN=&&{name},UNIT=SYSDA,SPACE=(TRK,(40,20)),\n"
+            "//             DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=800),\n"
+            "//             DISP=(NEW,PASS)\n")
+
+
+def link_step(name, objects, *, after):
+    return (f"//{name:<8} EXEC PGM=IEWL,REGION=1024K,\n"
+            "//             PARM='NCAL,LET,LIST,XREF,MAP',\n"
+            f"//             COND=(0,NE,{after})\n"
+            f"//SYSLIN   DD DSN=&&{objects},DISP=(OLD,PASS)\n"
+            f"//SYSLMOD  DD DSN=&&LM{name}(M),UNIT=SYSDA,\n"
+            "//             SPACE=(1024,(50,20,1)),DISP=(NEW,DELETE)\n"
+            "//SYSUT1   DD UNIT=SYSDA,SPACE=(1024,(50,20))\n"
+            "//SYSPRINT DD SYSOUT=*\n")
+
+
+def campaign(config, interpreter, reduced):
+    """Return the deck and the {step: expected RC or OBSERVE} map."""
+    template = COMPILER.build_deck(config, FIXTURES / "named.bcpl", JOB, False)
+    head = CBR5["compiler_steps"](interpreter, "", config, [], job=JOB)
+    deps = template[template.index("//LIBHDR"):template.index("//CODE ")]
+    boot = COMPILER.core.full_dsn(config, config["datasets"]["BOOT_SOURCE"])
+    headers = ("//HEADERS  DD DSN=&&HDRLIB,DISP=(OLD,PASS),\n"
+               "//             DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)\n")
+    expected = {"ASM": 0, "LKED": 0, "STGR": 0}
+    deck = head + A["stage_step"]("R", reduced) + A["header_steps"](boot, A["HEADER_MEMBERS"])
+    sources = {key: (HIST / name).read_text("ascii") for key, name in CONTAINERS}
+    for key, _ in CONTAINERS:
+        text, asm, direct = f"XT{key}", f"XA{key}", f"XD{key}"
+        deck += A["marker"](text) + A["compile_step"](text, "R", "/LN/", sources[key], deps,
+                                                       headers, "STGR")
+        deck += A["marker"](direct) + A["compile_step"](direct, "R", "/M/", sources[key], deps,
+                                                         headers, "STGR",
+                                                         output=object_dd(f"{direct}O"))
+        deck += A["marker"](asm) + A["assemble_step"](asm, text, after=text)
+        deck += A["marker"](f"LT{key}") + link_step(f"LT{key}", f"{asm}O", after=asm)
+        deck += A["marker"](f"LD{key}") + link_step(f"LD{key}", f"{direct}O", after=direct)
+        expected.update({text: 0, direct: 0, asm: 0,
+                         f"LT{key}": A["OBSERVE"], f"LD{key}": A["OBSERVE"]})
+    return deck + "//\n", expected
+
+
+def check_deck(deck, expected):
+    steps = [step for step in re.findall(r"^//(\w+) +EXEC ", deck, re.M)
+             if not step.startswith("MK")]
+    require(set(steps) == set(expected) and len(steps) == len(set(steps)),
+            f"unexpected JCL steps {steps}")
+    long = [line for line in deck.splitlines()
+            if len(line) > A["RECORD_LIMIT"][line.startswith("//")]]
+    require(not long, f"overlong JCL record(s), first: {long[0] if long else ''}")
+
+
+def parse_map(text):
+    """Return (sections {name: (origin, length)}, symbols {name: resolved?}, messages)."""
+    sections, symbols, messages = {}, {}, []
+    state = None
+    for line in text.splitlines():
+        if "CONTROL SECTION" in line and "ORIGIN" in line:
+            state = "sections"
+            continue
+        if "REFERS TO SYMBOL" in line:
+            state = "xref"
+            continue
+        if re.search(r"ENTRY ADDRESS|TOTAL LENGTH", line):
+            state = None
+            continue
+        found = IEW_LINE.search(line)
+        if found:
+            messages.append(found.group().strip())
+        if state == "sections":
+            row = SECTION_ROW.match(line)
+            if row:
+                sections[row[1]] = (row[2], int(row[3], 16))
+            elif line.strip():
+                state = None
+        elif state == "xref":
+            row = XREF_ROW.match(line)
+            if row:
+                symbols[row[2]] = symbols.get(row[2], False) or row[3] is not None
+    return sections, symbols, list(dict.fromkeys(messages))
+
+
+def inventory(segments, receipt):
+    """Compare the two paths per container; return (ok, lines)."""
+    rcs = {step: int(rc) for step, rc in
+           re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M)}
+    ok = True
+    lines = ["container  path    section   length", "---------  ------  --------  ------"]
+    notes = []
+    for key, name in CONTAINERS:
+        maps = {}
+        for path, step in (("text", f"LT{key}"), ("direct", f"LD{key}")):
+            if step not in rcs or rcs[step] > LINK_MAX_RC or step not in segments:
+                notes.append(f"{name} {path}: link step {step} not run or RC "
+                             f"{rcs.get(step, '-')}")
+                ok = False
+                continue
+            maps[path] = parse_map(segments[step])
+            if not maps[path][0]:
+                notes.append(f"{name} {path}: no control sections found in the map")
+                ok = False
+        if len(maps) < 2:
+            continue
+        (st, sy_t, _), (dt, sy_d, _) = maps["text"], maps["direct"]
+        for path in ("text", "direct"):
+            for section, (_, length) in sorted(maps[path][0].items()):
+                lines.append(f"{name:<9}  {path:<6}  {section:<8}  {length:6d}")
+        if {n: v[1] for n, v in st.items()} != {n: v[1] for n, v in dt.items()}:
+            notes.append(f"{name}: section names or lengths differ between the paths")
+            ok = False
+        if set(sy_t) != set(sy_d):
+            notes.append(f"{name}: referenced symbols differ: text-only "
+                         f"{sorted(set(sy_t) - set(sy_d))}, direct-only {sorted(set(sy_d) - set(sy_t))}")
+            ok = False
+        missing = SECTIONS[key] - set(st)
+        if missing:
+            notes.append(f"{name}: expected sections not found: {sorted(missing)}")
+            ok = False
+        unresolved = sorted(s for s, resolved in sy_t.items() if not resolved)
+        notes.append(f"{name}: referenced symbols {sorted(sy_t)}; "
+                     f"not defined in this object set {unresolved}")
+    return ok, lines + [""] + notes
+
+
+def conclude(job, report, receipt, expected, out=None):
+    print(receipt.rstrip())
+    segments = A["segments"](report)
+    if segments:
+        A["step_output"](report, expected)
+    ok, table = A["verdicts"](receipt, expected)
+    print(f"{'step':<9}{'rc':>5}{'want':>9}  verdict")
+    for step, got, want, status in table:
+        print(f"{step:<9}{'-' if got is None else got:>5}{str(want):>9}  {status}")
+    ok = ok and "JOB RESULT:" in receipt
+    inv_ok, lines = inventory(segments, receipt)
+    print("\nObject inventory (IEWL maps, both paths):")
+    print("\n".join(lines))
+    if out is not None:
+        (out / "inventory.txt").write_text("\n".join(lines) + "\n")
+    ok = ok and inv_ok
+    print(f"{'PASS' if ok else 'FAIL'} {JOB} JOB {job}", flush=True)
+    return ok
+
+
+def main():
+    os.chdir(ROOT)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--compiler-intin", type=Path,
+                        help="complete private baseline INTIN (default: CBR.3 textual control build)")
+    parser.add_argument("--prepare-only", action="store_true",
+                        help="write the build and campaign JCL without submitting")
+    parser.add_argument("--replay", type=Path,
+                        help="re-check a saved report directory without a new JES job")
+    parser.add_argument("--job", type=int,
+                        help="with --replay: fetch the report of an already-submitted JES job")
+    args = parser.parse_args()
+    if args.job and not args.replay:
+        parser.error("--job is used with --replay")
+    if args.replay and (args.compiler_intin or args.prepare_only):
+        parser.error("--replay uses the saved report directory")
+    out = None if args.replay else Path(tempfile.mkdtemp(prefix="cbr8-round-b-", dir="workarea"))
+    print(f"Reports: {args.replay or out}", flush=True)
+    job = None
+    try:
+        config = COMPILER.core.load_config()
+        ic = CBR3["ic"]
+        if args.replay:
+            if args.job:
+                report = ic["wait_for_job_report"](args.job, 3600, 1.0)
+                (args.replay / "jes.report").write_text(report)
+                summary = subprocess.run(
+                    ["tools/mvs/job-summary", "--verbose", "--max-rc", "0", str(args.job)],
+                    capture_output=True, text=True)
+                (args.replay / "jes.summary").write_text(summary.stdout + summary.stderr)
+            report = (args.replay / "jes.report").read_text()
+            receipt = (args.replay / "jes.summary").read_text()
+            match = re.search(rf"(?m)^JOB +(\d+) +{JOB}\s*$", receipt)
+            require(match, f"saved report does not identify a {JOB} job")
+            deck = (args.replay / f"{JOB}.jcl").read_text()
+            steps = [s for s in re.findall(r"^//(\w+) +EXEC ", deck, re.M)
+                     if not s.startswith("MK")]
+            expected = {s: (A["OBSERVE"] if s[:2] in ("LT", "LD") else 0) for s in steps}
+            return 0 if conclude(int(match[1]), report, receipt, expected) else 1
+        path = args.compiler_intin or CBR3["BASELINE"] / "CBCOMP.jcl"
+        base = path.read_text("ascii")
+        if not args.compiler_intin:
+            base = (CBR3["inline_intin"](base).rstrip("\n") + "\n"
+                    + "\n".join(CBR3["WRAPPERS"]) + "\nZ\n")
+        CBR3["audit"](path, base, out / "audit.log", candidate=True)
+        reduced = A["build_image"](out, "reduced", base, config, args.prepare_only)
+        if args.prepare_only:
+            reduced = base  # structure check only; no MVS result exists
+        print("reduced image modules:\n" + A["module_table"](reduced))
+        print("BOOTHOST services in the image:\n" + "\n".join(A["shim_services"](reduced)))
+        interpreter = out / "icint20.asm"
+        CBR3["prepare_interpreter"](interpreter)
+        interpreter.write_text(BOOT["set_progvec"](interpreter.read_text("ascii"),
+                                                   A["PROGVEC_WORDS"]), encoding="ascii")
+        deck, expected = campaign(config, interpreter, reduced)
+        check_deck(deck, expected)
+        jcl = out / f"{JOB}.jcl"
+        jcl.write_text(deck, encoding="ascii")
+        print(f"reduced INTIN SHA256={hashlib.sha256(reduced.encode('ascii')).hexdigest()}")
+        if args.prepare_only:
+            print(f"Prepared {jcl}")
+            return 0
+        offset = ic["submit_job"](jcl, ic["DEFAULT_READER_HOST"], ic["DEFAULT_READER_PORT"])
+        print(f"Submitted {JOB}; waiting up to 60 minutes for its JES number", flush=True)
+        job = ic["wait_for_new_job"](JOB, offset, 3600, 1.0)
+        print(f"{JOB} JOB {job}", flush=True)
+        report = ic["wait_for_job_report"](job, 3600, 1.0)
+        (out / "jes.report").write_text(report)
+        summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "0", str(job)],
+                                 capture_output=True, text=True)
+        receipt = summary.stdout + summary.stderr
+        (out / "jes.summary").write_text(receipt)
+        return 0 if conclude(job, report, receipt, expected, out) else 1
+    except (OSError, RuntimeError, ValueError, COMPILER.core.DspalError) as error:
+        label = f" JOB {job}" if job is not None else ""
+        print(f"FAIL {JOB}{label}: {error}", flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

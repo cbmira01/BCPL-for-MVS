@@ -172,7 +172,7 @@ def renamed_head(head, suffix):
     return head.replace("&&OBJSET", f"&&{suffix}OBJ").replace("&&GOSET", f"&&{suffix}LOAD")
 
 
-def compile_step(name, tag, parm, program, deps, headers, stage, suffix=""):
+def compile_step(name, tag, parm, program, deps, headers, stage, suffix="", output=None):
     return (f"//{name:<8} EXEC PGM=*.LKED{suffix}.SYSLMOD,REGION={REGION}K,TIME=10,\n"
             f"//             PARM='{parm}',\n"
             f"//             COND=((0,NE,ASM{suffix}),(0,NE,LKED{suffix}),"
@@ -181,9 +181,10 @@ def compile_step(name, tag, parm, program, deps, headers, stage, suffix=""):
             "//SYSUDUMP DD SYSOUT=*\n"
             f"//INTIN    DD DSN=&&IN{tag},DISP=(OLD,PASS)\n"
             + inline("SYSIN", program) + deps + headers
-            + f"//CODE     DD DSN=&&{name}C,UNIT=SYSDA,SPACE=(TRK,(80,40)),\n"
-              "//             DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=800),\n"
-              "//             DISP=(NEW,PASS)\n")
+            + (output if output is not None else
+               f"//CODE     DD DSN=&&{name}C,UNIT=SYSDA,SPACE=(TRK,(80,40)),\n"
+               "//             DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=800),\n"
+               "//             DISP=(NEW,PASS)\n"))
 
 
 def compare_step(name, left, right, *, after):
