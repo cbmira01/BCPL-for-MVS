@@ -17,11 +17,23 @@ class RoundATests(unittest.TestCase):
     def test_shim_module_is_removed_and_only_it(self):
         self.assertEqual(RUN["drop_shim"](IMAGE), "G1L10 G2L20\nZ\nG50L6\nZ\n")
 
-    def test_shim_removal_fails_loudly_when_ambiguous_or_absent(self):
-        with self.assertRaises(ValueError):
+    def test_a_large_library_exporting_the_same_globals_is_kept(self):
+        library = " ".join(f"G{n}L{n}" for n in (13, 15, 26, 29, 33, 39, 40, 41, 42, 43, 44)) + "\nZ\n"
+        image = "G1L1\nZ\n" + library + "G15L4 G26L5 G29L1 G33L2 G39L3\nZ\n"
+        self.assertEqual(RUN["drop_shim"](image), "G1L1\nZ\n" + library)
+
+    def test_shim_removal_fails_loudly_and_shows_the_modules(self):
+        with self.assertRaises(ValueError) as ctx:
             RUN["drop_shim"]("G1L1\nZ\n")
+        self.assertIn("module  0", str(ctx.exception))
         with self.assertRaises(ValueError):
             RUN["drop_shim"](IMAGE + "G29L1 G33L2 G39L3\nZ\n")
+
+    def test_segments_split_at_markers_and_drop_the_preamble(self):
+        report = "noise\n@@STEP SB@@\nSyntax error near line 3\n@@STEP E1@@\nfine\n"
+        parts = RUN["segments"](report)
+        self.assertEqual(list(parts), ["SB", "E1"])
+        self.assertIn("Syntax error", parts["SB"])
 
     def test_verdicts_distinguish_pass_fail_observe_and_not_run(self):
         receipt = ("  ASM       ASM      RC=0000\n  SB        STEP     RC=0000\n"
@@ -59,8 +71,9 @@ class RoundATests(unittest.TestCase):
                                              RUN["drop_shim"](image))
         RUN["check_deck"](deck, expected)
         self.assertEqual(len(expected), len(set(expected)))
+        self.assertEqual(deck.count("@@STEP "), 9 + 3 + 8)
         for name in ("SB", "SS", "ST", "SC", "RB", "RS", "RT", "RC", "NB",
-                     "CMPB", "CMPS", "CMPT", "CMPC", "CMPN", "ASB", "ASS", "AST", "ASC"):
+                     "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "CMPB", "CMPS", "CMPT", "CMPC", "CMPN", "ASB", "ASS", "AST", "ASC"):
             self.assertEqual(expected[name], 0, name)
         for name in ("E1", "E2", "E3"):
             self.assertEqual(expected[name], RUN["OBSERVE"])
