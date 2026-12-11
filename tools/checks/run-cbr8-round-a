@@ -147,31 +147,20 @@ TRIM_ANCHOR = """GROK     L     R2,GRCUR
          XC    SDPOS(4,R2),SDPOS(R2)
          MVC   SDLEN(4,R2),=F'80'
 """
-TRIM_PATCH = TRIM_ANCHOR + """* CBR.8 CANDIDATE: HISTORICAL TRIMINPUT DEFAULT. FOR GENERIC
-* CHARACTER INPUT (SDTYPE 2) SDLEN BECOMES THE LENGTH WITHOUT
-* TRAILING EBCDIC BLANKS; RDCH THEN SUPPLIES NEWLINE THERE.
-         L     R5,SDTYPE(R2)
-         C     R5,=F'2'
-         BNE   GRTRIMD
-         L     R3,SDBUF(R2)
-         LA    R5,80
-GRTRIM   LTR   R5,R5
-         BZ    GRTRIMS
-         BCTR  R5,0
-         SR    R0,R0
-         IC    R0,0(R5,R3)
-         CH    R0,=H'64'
-         BE    GRTRIM
-         LA    R5,1(R5)
-GRTRIMS  ST    R5,SDLEN(R2)
-GRTRIMD  DS    0H
-"""
 
 
-def trim_interpreter(source):
+def padded_interpreter(source):
+    """Return the interpreter without the D8 trailing-blank trim.
+
+    ICINT20 now trims trailing blanks of generic character input (CBR.8 D8).
+    The round A control arm needs the earlier padded behavior, so cut the
+    block that starts after the GROK anchor and ends at the GRTRIMD label.
+    """
     require(source.count(TRIM_ANCHOR) == 1, "expected one GROK record-load anchor")
-    require("GRTRIM" not in source, "trim labels already present")
-    return source.replace(TRIM_ANCHOR, TRIM_PATCH)
+    head, tail = source.split(TRIM_ANCHOR)
+    end = "GRTRIMD  DS    0H\n"
+    require(tail.startswith("* CBR.8 D8:") and end in tail, "D8 trim block not found")
+    return head + TRIM_ANCHOR + tail[tail.index(end) + len(end):]
 
 
 def renamed_head(head, suffix):
@@ -447,7 +436,8 @@ def main():
         sized = BOOT["set_progvec"](interpreter.read_text("ascii"), PROGVEC_WORDS)
         interpreter.write_text(sized, encoding="ascii")
         trimmed = out / "icint20-trim.asm"
-        trimmed.write_text(trim_interpreter(sized), encoding="ascii")
+        trimmed.write_text(sized, encoding="ascii")
+        interpreter.write_text(padded_interpreter(sized), encoding="ascii")
         deck, expected = campaign(config, interpreter, trimmed, seed, reduced)
         check_deck(deck, expected)
         jcl = out / f"{JOB}.jcl"

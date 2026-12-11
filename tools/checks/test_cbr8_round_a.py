@@ -60,21 +60,24 @@ class RoundATests(unittest.TestCase):
             self.assertNotIn("PK370", cga)
             self.assertEqual(cga.count("PACKSTRING"), 2)
 
-    def test_trim_patch_applies_once_and_keeps_assembler_columns(self):
+    def test_icint20_trims_and_the_control_arm_removes_the_trim(self):
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(ROOT)
         with tempfile.TemporaryDirectory() as work:
             interpreter = Path(work) / "icint20.asm"
             RUN["CBR3"]["prepare_interpreter"](interpreter)
             source = interpreter.read_text("ascii")
-            patched = RUN["trim_interpreter"](source)
-            self.assertEqual(patched.count("GRTRIM   LTR"), 1)
-            self.assertEqual(len(patched.splitlines()) - len(source.splitlines()),
-                             len(RUN["TRIM_PATCH"].splitlines()) - len(RUN["TRIM_ANCHOR"].splitlines()))
-            for line in RUN["TRIM_PATCH"].splitlines():
+            self.assertEqual(source.count("GRTRIM   LTR"), 1)
+            padded = RUN["padded_interpreter"](source)
+            self.assertNotIn("GRTRIM", padded)
+            self.assertIn(RUN["TRIM_ANCHOR"], padded)
+            removed = len(source.splitlines()) - len(padded.splitlines())
+            self.assertEqual(removed, 19)
+            start = source.index("* CBR.8 D8:")
+            for line in source[start:].splitlines()[:removed]:
                 self.assertLessEqual(len(line), 71, line)
             with self.assertRaises(ValueError):
-                RUN["trim_interpreter"](patched)
+                RUN["padded_interpreter"](padded)
 
     def test_second_interpreter_steps_are_renamed(self):
         head = ("//J JOB\n//ASM      EXEC PGM=IFOX00\n//SYSGO DD DSN=&&OBJSET,DISP=(MOD,PASS)\n"
@@ -96,8 +99,7 @@ class RoundATests(unittest.TestCase):
             interpreter = Path(work) / "icint20.asm"
             RUN["CBR3"]["prepare_interpreter"](interpreter)
             trimmed = Path(work) / "icint20-trim.asm"
-            trimmed.write_text(RUN["trim_interpreter"](interpreter.read_text("ascii")),
-                               encoding="ascii")
+            trimmed.write_text(interpreter.read_text("ascii"), encoding="ascii")
             image = IMAGE + "\n".join(RUN["CBR3"]["WRAPPERS"]) + "\nZ\n"
             deck, expected = RUN["campaign"](config, interpreter, trimmed, image, image)
         RUN["check_deck"](deck, expected)

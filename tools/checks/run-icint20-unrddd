@@ -17,10 +17,13 @@ parser.add_argument("--skiprec", type=Path, metavar="SAVED_DECK",
                     help="exercise SKIPREC with a saved MR10 probe deck")
 parser.add_argument("--skipedge", type=Path, metavar="SAVED_DECK",
                     help="reuse an existing SKIPEDGE deck with --skiprec")
+parser.add_argument("--rebuild", action="store_true",
+                    help="build SKIPREC, SKIPEDGE and TRIMBLANK from the current sources "
+                         "(required after the CBR.8 D8 trailing-blank change)")
 args = parser.parse_args()
-if args.skipedge and not args.skiprec:
-    parser.error("--skipedge requires --skiprec")
-prefix = "cbr2-x41-" if args.skiprec else "cbr2-x40-"
+if args.skipedge and not (args.skiprec or args.rebuild):
+    parser.error("--skipedge requires --skiprec or --rebuild")
+prefix = "cbr2-x41-" if args.skiprec or args.rebuild else "cbr2-x40-"
 run = Path(tempfile.mkdtemp(prefix=prefix, dir=root / "workarea"))
 asm = Path("cambridge-compiler/asm/icintv20.asm")
 lib = Path("cambridge-compiler/source/iclib.int")
@@ -62,11 +65,11 @@ def execute(name, program, records, rc, completion, second=False, parm=None):
     return ok
 
 
-def build(name="unrdedge"):
+def build(name="unrdedge", folder="cbr2"):
     result = subprocess.run([
         "tools/mr10/compile-and-run", "--save-intcode", "--artifact-dir", str(run),
         "--jcl", str(run / "build.jcl"), "mr10-kit-compiler/asm/icintv19.asm",
-        f"cambridge-compiler/tests/cbr2/{name}.bcpl"], capture_output=True, text=True)
+        f"cambridge-compiler/tests/{folder}/{name}.bcpl"], capture_output=True, text=True)
     log = result.stdout + result.stderr
     (run / "build.log").write_text(log)
     match = re.search(r"^JOB (\d+)$", log, re.M)
@@ -87,14 +90,18 @@ def build(name="unrdedge"):
 def main():
     print(f"Reports: {run}", flush=True)
     positive = "CLASS=PROGRAM PHASE=EXECUTION RC=8 RESULT={} REASON=NONE"
-    if args.skiprec:
-        raw = args.skiprec.read_text(encoding="ascii").replace("/\n", "")
-        if re.search(r"X[IPGL]*0*41(?!\d)", raw, re.I):
-            raise RuntimeError("possible pre-existing X41 in saved SKIPREC deck")
-        ok = execute("ICSKIP", args.skiprec, "A\nB\nC\n", 8,
+    if args.skiprec or args.rebuild:
+        if args.skiprec:
+            raw = args.skiprec.read_text(encoding="ascii").replace("/\n", "")
+            if re.search(r"X[IPGL]*0*41(?!\d)", raw, re.I):
+                raise RuntimeError("possible pre-existing X41 in saved SKIPREC deck")
+        ok = execute("ICSKIP", args.skiprec or build("skiprec"), "A\nB\nC\n", 8,
                      positive.format(26), second=True)
         ok &= execute("ICSKEDGE", args.skipedge or build("skipedge"), "A\nB\nC\nD\n", 8,
                       positive.format(27), parm="XY")
+        if args.rebuild:
+            ok &= execute("ICTRIM", build("trimblank", "cbr8"), "A  B\n\nC\n", 8,
+                          positive.format(28))
         return 0 if ok else 1
     saved = Path("workarea/cbr2-unrddd-1zi0CF/unrddd.intcode")
     if not saved.is_file():
