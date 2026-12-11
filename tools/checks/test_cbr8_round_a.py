@@ -115,6 +115,8 @@ class RoundATests(unittest.TestCase):
         for member in ("SYNHDR", "TRNHDR", "CGHDR"):
             self.assertIn(f"DSN=&&HDRLIB({member})", deck)
         self.assertEqual(deck.count("PGM=IFOX00,REGION=4000K"), 4)
+        self.assertEqual(deck.count("PARM='OBJECT,NODECK,NOLIST,NOXREF'"), 4)
+        self.assertNotIn("XREF(NO)", deck)
         self.assertEqual(deck.count("PARM='F/LN/'"), 1)
         self.assertEqual(deck.count("PGM=*.LKEDT.SYSLMOD"), 8 + 2)
 
