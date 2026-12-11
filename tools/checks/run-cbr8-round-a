@@ -42,6 +42,7 @@ JOB = "CBR8RDA"
 REGION = 384
 PROGVEC_WORDS = 60001
 SHIM_GLOBALS = {29, 33, 39}  # DATE, WRAPOUTPUT, FINDPARM exported by BOOTHOST
+SHIM_MAX_EXPORTS = 8         # BOOTHOST exports 15, 26, 29, 33, 39; a library exports far more
 RECORD_LIMIT = {True: 71, False: 80}
 CONTAINERS = (("B", "bcpl"), ("S", "syn"), ("T", "trn"), ("C", "cg"))
 ERROR_PROBES = (
@@ -49,7 +50,27 @@ ERROR_PROBES = (
     ("E2", "/LN/", 'GET "LIBHDR"\nGET "HEADERS(NOSUCH)"\nLET START() BE FINISH\n'),
     ("E3", "F/LN/", 'GET "LIBHDR"\nLET START() BE $( WRITES("X" $)\n'),
 )
+# Feature probes for the seed compiler on small pieces of the Cambridge dialect
+# that the historical source uses. Each should compile (RC 0); a failure names
+# the construct the seed cannot parse. They are independent of the large files.
+FEATURE_PROBES = (
+    ("P1", 'SECTION "P1"\nNEEDS "$LOAD$"\nGET "LIBHDR"\nLET START() BE FINISH\n'),
+    ("P2", 'GET "LIBHDR"\nLET START() BE\n$( LET A, B = 1, 2\n'
+           '   IF A ~= B DO WRITES("NE*N")\n$)\n'),
+    ("P3", "GET \"LIBHDR\"\nLET START() BE\n$( WRCH('*C'); WRCH('*E') $)\n"),
+    ("P4", 'GET "LIBHDR"\nLET START() BE\n$( LET A = -3\n   A := ABS A\n   WRITEN(A) $)\n'),
+    ("P5", 'GET "LIBHDR"\nLET START() BE\n$( LET X = FLOAT 10\n'
+           '   X := X #* X #+ FLOAT 2\n   WRITEN(FIX X) $)\n'),
+    ("P6", 'GET "LIBHDR"\nGET "HEADERS(SYNHDR)"\nLET START() BE FINISH\n'),
+    ("P7", 'GET "LIBHDR"\nLET START() BE\n$( WRITES("ABC*\n *DEF*N") $)\n'),
+    ("P8", 'SECTION "PA"\nGET "LIBHDR"\nLET F() = 1\n.\n'
+           'SECTION "PB"\nGET "LIBHDR"\nLET G() = 2\n'),
+)
 OBSERVE = "observe"
+SHOW = re.compile(r"(?i)error|failed|abort|completion|workspace|not provided|expected|"
+                  r"missing|unknown|undeclared|too|illegal|unsupported")
+MARK = re.compile(r"^@@STEP (\w+)@@\s*$", re.M)
+SEGMENT_LINES = 24
 
 
 def require(condition, message):
@@ -64,15 +85,34 @@ def inline(name, data):
     return f"//{name:<8} DD DATA,DLM=Z8\n" + "\n".join(lines) + "\nZ8\n"
 
 
+def module_table(image):
+    rows = []
+    for index, module in enumerate(CANDIDATE["modules"](image)):
+        names = sorted(CANDIDATE["exports"](module))
+        shown = ",".join(map(str, names[:12])) + ("..." if len(names) > 12 else "")
+        rows.append(f"  module {index:2}: {module.count(chr(10)):6} records, "
+                    f"{len(names):3} globals [{shown}]")
+    return "\n".join(rows)
+
+
 def drop_shim(image):
-    """Return the compiler image without the BOOTHOST module."""
+    """Return the image without the small module that exports DATE, WRAPOUTPUT
+    and FINDPARM (BOOTHOST). A large library that also defines them is kept."""
     modules = list(CANDIDATE["modules"](image))
     hits = [i for i, module in enumerate(modules)
-            if SHIM_GLOBALS <= CANDIDATE["exports"](module)]
+            if SHIM_GLOBALS <= CANDIDATE["exports"](module)
+            and len(CANDIDATE["exports"](module)) <= SHIM_MAX_EXPORTS]
     require(len(hits) == 1,
-            f"expected one module exporting globals {sorted(SHIM_GLOBALS)}, found {len(hits)}")
+            f"expected one small module exporting globals {sorted(SHIM_GLOBALS)}, "
+            f"found {len(hits)}:\n{module_table(image)}")
     del modules[hits[0]]
     return "".join(modules)
+
+
+def marker(name):
+    return (f"//MK{name:<6} EXEC PGM=IEBGENER\n//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
+            f"//SYSUT1   DD DATA,DLM=Z8\n@@STEP {name}@@\nZ8\n"
+            "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n")
 
 
 def temp(name, *, space="(TRK,(60,30))"):
@@ -145,13 +185,17 @@ def campaign(config, interpreter, seed, reduced, noshim):
     for arm, tag in (("S", "S"), ("R", "R")):
         for key, _ in CONTAINERS:
             name = arm + key
-            deck += compile_step(name, tag, "/LN/", sources[key], deps, headers, f"STG{tag}")
+            deck += marker(name) + compile_step(name, tag, "/LN/", sources[key], deps,
+                                                headers, f"STG{tag}")
             expected[name] = 0
-    deck += compile_step("NB", "N", "/LN/", sources["B"], deps, headers, "STGN")
+    deck += marker("NB") + compile_step("NB", "N", "/LN/", sources["B"], deps, headers, "STGN")
     expected["NB"] = 0
     for name, parm, program in ERROR_PROBES:
-        deck += compile_step(name, "S", parm, program, deps, headers, "STGS")
+        deck += marker(name) + compile_step(name, "S", parm, program, deps, headers, "STGS")
         expected[name] = OBSERVE
+    for name, program in FEATURE_PROBES:
+        deck += marker(name) + compile_step(name, "S", "/LN/", program, deps, headers, "STGS")
+        expected[name] = 0
     for key, _ in CONTAINERS:
         step = f"CMP{key}"
         deck += compare_step(step, "S" + key, "R" + key, after=("S" + key, "R" + key))
@@ -167,7 +211,8 @@ def campaign(config, interpreter, seed, reduced, noshim):
 
 
 def check_deck(deck, expected):
-    steps = re.findall(r"^//(\w+) +EXEC ", deck, re.M)
+    steps = [step for step in re.findall(r"^//(\w+) +EXEC ", deck, re.M)
+             if not step.startswith("MK")]
     require(steps == list(expected) or set(steps) == set(expected),
             f"unexpected JCL steps {steps}")
     long = [line for line in deck.splitlines()
@@ -204,10 +249,41 @@ def report_lines(report):
                               if EXTRACT.search(line)))
 
 
+def segments(report):
+    """Split a JES report at the @@STEP markers; text before the first is dropped."""
+    marks = list(MARK.finditer(report))
+    result = {}
+    for here, nxt in zip(marks, marks[1:] + [None]):
+        result[here[1]] = report[here.end():nxt.start() if nxt else len(report)]
+    return result
+
+
+def step_output(report, expected):
+    for name, text in segments(report).items():
+        if expected.get(name, 0) == 0 and name.startswith("CMP"):
+            kept = [l.strip() for l in text.splitlines() if l.strip()]
+        else:
+            lines = text.splitlines()
+            kept = []
+            for i, line in enumerate(lines):
+                if SHOW.search(line):
+                    kept.append(line.strip())
+                    # The compiler echoes the offending source line after an error.
+                    if re.search(r"(?i)error", line) and i + 1 < len(lines):
+                        kept.append(lines[i + 1].strip())
+        kept = [l for l in dict.fromkeys(kept) if "DC    AL1" not in l][:SEGMENT_LINES]
+        print(f"--- {name}")
+        for line in kept:
+            print("    " + line)
+
+
 def conclude(job, report, receipt, expected, out=None):
     print(receipt.rstrip())
-    for line in report_lines(report):
-        print("  " + line)
+    if MARK.search(report):
+        step_output(report, expected)
+    else:
+        for line in report_lines(report):
+            print("  " + line)
     ok, table = verdicts(receipt, expected)
     print(f"{'step':<9}{'rc':>5}{'want':>9}  verdict")
     for step, got, want, status in table:
@@ -255,7 +331,7 @@ def main():
             deck = (args.replay / f"{JOB}.jcl").read_text()
             steps = re.findall(r"^//(\w+) +EXEC ", deck, re.M)
             expected = {step: (OBSERVE if step in {n for n, _, _ in ERROR_PROBES} else 0)
-                        for step in steps}
+                        for step in steps if not step.startswith("MK")}
             return 0 if conclude(int(match[1]), report, receipt, expected) else 1
         path = args.compiler_intin or CBR3["BASELINE"] / "CBCOMP.jcl"
         base = path.read_text("ascii")
@@ -267,6 +343,7 @@ def main():
         reduced = build_image(out, "reduced", base, config, args.prepare_only)
         if args.prepare_only:
             seed = reduced = base  # structure check only; no MVS result exists
+        print("seed image modules:\n" + module_table(seed))
         noshim = drop_shim(seed)
         interpreter = out / "icint20.asm"
         CBR3["prepare_interpreter"](interpreter)

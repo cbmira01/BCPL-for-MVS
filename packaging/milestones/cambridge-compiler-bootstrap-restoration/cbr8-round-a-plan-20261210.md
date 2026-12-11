@@ -68,6 +68,19 @@ The owner ran the script on the bench. Job 3001 (seed build) passed: every step 
 
 **Repair.** Profile `cbr8` is now the `cbr7` candidate with CGA keeping `PACKSTRING` and nothing else changed; the runner and its test were updated. The seed build already passed in job 3001 and is unchanged.
 
+## 6. Second attempt, 11 December 2026 (owner-reported)
+
+Jobs 3003 (seed) and 3004 (reduced) built with every step RC 0000. Campaign job 3005 (CBR8RDA, about ten seconds): `ASM`, `LKED` and the three staging steps RC 0000; **all eight undemoted compiles RC 0008** (`COMPILATION FAILED`, one `COMPILATION ABORTED`); **`NB` (image without BOOTHOST) RC 0012, `ICINT20 COMPLETION CLASS=INTERPRETER ... REASON=UNSUPPORTED_INSTRUCTION`**; E1, E2 and E3 RC 0008. The compares and assemblies were bypassed. The printed workspace was 30,029 to 30,205 words with about 21,400 unused after `SB`, so the master compile did not run out of space.
+
+What the output does and does not show:
+
+- E2 printed `Syntax error near line 2: Input HEADERS(NOSUCH) not provided for GET`, so `HEADERS(member)` input reaches `BOOT_SOURCE` and the missing-member diagnostic works at compiler level.
+- The runner printed only a few pattern-matched lines, so the cause of the syntax errors in the undemoted compiles was not captured. This is a defect in the runner's reporting, not a result.
+- `NB`: exactly one module in the seed image exports G!29, G!33 and G!39, but the candidate `cambridge-compiler/source/iclib.int` also defines those globals. The dropped module may therefore have been the interpreted library rather than BOOTHOST, which would explain the unsupported instruction. This is a hypothesis; the repair makes the selection stricter and prints the module table so the next run shows it.
+
+**Repair in this round.** The runner now (1) writes an `@@STEP name@@` marker before each compile and compare and prints the compiler's own error lines, with the echoed source line, for each step; (2) drops only a *small* module (at most 8 globals) exporting the three shim globals, and prints a table of every module's size and globals; (3) adds eight feature probes `P1` to `P8` on the seed image, each a few lines of the dialect the historical source uses and each expected to compile with RC 0: `SECTION` plus `NEEDS "$LOAD$"`, `~=`, `*C` and `*E`, `ABS`, `FLOAT` and `#` operators, `GET "HEADERS(SYNHDR)"`, a continued string literal, and two sections separated by a period. A failing probe names the construct the seed cannot parse.
+
 ## Revision notes
 
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 5 (first attempt, row 7 finding) and narrowed the reduced image to row 11.
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): added section 6 (second attempt, jobs 3003 to 3005, runner repair).

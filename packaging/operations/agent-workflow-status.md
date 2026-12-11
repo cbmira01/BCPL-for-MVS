@@ -10,13 +10,20 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr8-round-a-fix` | CBR.8 round A repair: `cbr5-compiler.py` profile `cbr8`, runner docstring, test, plan record section 5 | (this PR) | Owner merges, then reruns round A |
+| Claude Code | `claude/cbr8-round-a-2` | CBR.8 round A diagnostics: runner, test, plan record section 6 | (this PR) | Owner merges, then reruns round A |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-11 — CBR.8 round A second attempt and diagnostics (in review)
+
+- **Revision:** branch `claude/cbr8-round-a-2` from `main` `530e258`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** jobs 3003 and 3004 (builds) RC 0000; job 3005: ASM, LKED, staging RC 0000, all eight undemoted compiles RC 8, `NB` RC 12 UNSUPPORTED_INSTRUCTION, E1 to E3 RC 8; E2 printed the missing-HEADERS-member diagnostic. Causes of the compile failures were not captured.
+- **Repair:** per-step output capture, stricter shim-module selection with a module table, eight feature probes. Offline: 7 + 36 tests pass.
+- **Next:** owner merges and reruns `tools/checks/run-cbr8-round-a`.
 
 ### 2026-12-11 — CBR.8 round A first attempt and repair (in review)
 
