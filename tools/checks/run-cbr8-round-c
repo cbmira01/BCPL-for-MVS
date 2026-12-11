@@ -162,8 +162,7 @@ def evaluate(segments, receipt):
             lines.append(f"  expected sections not in the module: {missing}")
             ok = False
         if ENTRY in sections and entry is not None:
-            origin = sections[ENTRY][0].lstrip("0") or "0"
-            same = origin.upper() == entry.lstrip("0").upper()
+            same = int(sections[ENTRY][0], 16) == int(entry, 16)
             lines.append(f"  section {ENTRY} origin {sections[ENTRY][0]}: entry address "
                          + ("equals it" if same else "DIFFERS (entry convention to confirm)"))
         lines.append("  sections: " + ", ".join(

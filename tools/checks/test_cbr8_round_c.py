@@ -76,6 +76,7 @@ class RoundC(unittest.TestCase):
         ok, lines = RUN["evaluate"](segments, receipt)
         self.assertFalse(ok)  # most expected sections absent in this sample
         self.assertTrue(any("expected sections not in the module" in l for l in lines))
+        self.assertTrue(any("entry address equals it" in l for l in lines))  # 00 == 00
         bad = MAP.replace("BCPLMAIN       BCPLMAIN", "BCPLMAIN       $UNRESOLVED")
         ok, lines = RUN["evaluate"]({"LNKT": bad, "LNKD": MAP}, receipt)
         self.assertTrue(any("unresolved" in l for l in lines))
