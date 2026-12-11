@@ -38,9 +38,9 @@ class RoundD(unittest.TestCase):
 
     def test_findings_match_predictions(self):
         err = "ERROR line 5\nCOMPILATION FAILED\n"
-        segs = {"DE1": err * 2, "DE2": err, "DE3": "Input HEADERS(NOSUCH) not provided for GET\n",
+        segs = {"DE1": err * 2 + "OCODE size = 15\n", "DE2": err, "DE3": "Input HEADERS(NOSUCH) not provided for GET\n",
                 "DE4": "Unknown compilation option K ignored\n", "DE5": "", "DE6": err * 2,
-                "DE7": "COMPILATION FAILED\n", "DE8": "Warning, the A option\n"}
+                "DE7": err * 2 + "Section x\n", "DE8": "Warning, the A option\n"}
         receipt = ("DE1 X RC=0008\nDE2 X RC=0008\nDE3 X RC=0008\nDE6 X RC=0008\nDE7 X RC=0008\n")
         lines = RUN["findings"](segs, receipt)
         self.assertEqual([l for l in lines if "FINDING" in l], [])
