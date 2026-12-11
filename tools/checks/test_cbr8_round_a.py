@@ -102,7 +102,7 @@ class RoundATests(unittest.TestCase):
             deck, expected = RUN["campaign"](config, interpreter, trimmed, image, image)
         RUN["check_deck"](deck, expected)
         self.assertEqual(len(expected), len(set(expected)))
-        self.assertEqual(deck.count("@@STEP "), 8 + 3 + 8 + 8 + 2)
+        self.assertEqual(deck.count("@@STEP "), 1 + 8 + 3 + 8 + 8 + 2 + 4)
         for name in ("ASM", "LKED", "ASMT", "LKEDT", "ST", "SC", "RT", "RC", "P1", "P6",
                      "TSB", "TSS", "TST", "TSC", "TRB", "TRS", "TRT", "TRC", "Q6", "Q7",
                      "CMPB", "CMPS", "CMPT", "CMPC", "ASB", "ASS", "AST", "ASC"):
@@ -110,7 +110,11 @@ class RoundATests(unittest.TestCase):
         for name in ("SB", "SS", "RB", "RS", "P7", "E1", "E2", "E3"):
             self.assertEqual(expected[name], RUN["OBSERVE"], name)
         self.assertIn("//HEADERS  DD DSN=", deck)
-        self.assertIn("DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=800)", deck)
+        self.assertIn("//HEADERS  DD DSN=&&HDRLIB,DISP=(OLD,PASS)", deck)
+        self.assertIn("DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)", deck)
+        for member in ("SYNHDR", "TRNHDR", "CGHDR"):
+            self.assertIn(f"DSN=&&HDRLIB({member})", deck)
+        self.assertEqual(deck.count("PGM=IFOX00,REGION=4000K"), 4)
         self.assertEqual(deck.count("PARM='F/LN/'"), 1)
         self.assertEqual(deck.count("PGM=*.LKEDT.SYSLMOD"), 8 + 2)
 

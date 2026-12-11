@@ -10,13 +10,20 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr8-round-a-4` | CBR.8 round A: HEADERS DCB, trimming candidate, runner, test, plan record section 8 | (this PR) | Owner merges, then reruns round A |
+| Claude Code | `claude/cbr8-round-a-5` | CBR.8 round A: HEADERS staged to BLKSIZE=80 PDS, ASB diagnostics, runner, test, plan record section 9 | (this PR) | Owner merges, then reruns round A |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-11 — CBR.8 round A fifth attempt: HEADERS staging, ASB diagnostics (in review)
+
+- **Revision:** branch `claude/cbr8-round-a-5` from `main` `8b33482`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** campaign job 3013: trimming interpreter compiles the master on seed and reduced (`TSB`, `TRB`, `Q7` RC 0), `CMPB` RC 0; `GET "HEADERS(...)"` still fails; `ASB` RC 16 (messages not seen; paste truncated).
+- **Agent analysis (unverified until the next run):** `DYNFIND` requires the member DD's JFCB to be PO, FB, 80/80; `BOOT_SOURCE` is blocked at 800. Repair: stage the three header members into a job-private BLKSIZE=80 PDS. ASB: markers, IFO message capture, larger region. Offline: 44 tests pass.
+- **Next:** owner merges and reruns `tools/checks/run-cbr8-round-a`, pasting the whole log; D8 still open.
 
 ### 2026-12-11 — CBR.8 round A fourth attempt: trailing blanks (in review)
 
@@ -174,3 +181,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-10 — Claude Code (Claude Sonnet 5.5): additive install tool and CAMB_INTCODE manifest entry prepared on owner direction; nothing installed yet.
 - 2026-12-10 — Claude Code (Claude Sonnet 5.5): additive install first run refused safely at the hash check (wrapper step); fix in a new PR; `CAMB_INTCODE` allocated, empty.
 - 2026-12-10 — Claude Code (Claude Sonnet 5.5): logged the additive install and its evidence (job 2509).
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round A fifth attempt (in-flight row and log entry).
