@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr8-round-b-runner` | CBR.8 round B runner, offline tests, plan update | (this PR) | Owner merges, then runs round B |
 | Claude Code | `claude/cbr8-round-b-plan` | CBR.8 round B plan (docs only) | (this PR) | Owner decides D9 to D11, then runner |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
@@ -17,6 +18,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-11 — CBR.8 round B runner (in review)
+
+- **Revision:** branch `claude/cbr8-round-b-runner` from `main` `7a42047` plus PR 47. Agent: Claude Code (Claude Sonnet 5.5). Owner direction: approved D9 to D11 on the decision card.
+- **Work:** `tools/checks/run-cbr8-round-b` and its offline tests; `compile_step` in the round A runner gained an optional output DD. The [round B plan](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-round-b-plan-20261211.md) records the approval and the operator script.
+- **Agent-checked offline:** 1011 tests pass. No job submitted. The IEWL map parser is written against a stored sample, not a live map.
+- **Next:** owner merges and runs round B.
 
 ### 2026-12-11 — CBR.8 round B plan (in review)
 
@@ -231,3 +239,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): logged the round A result.
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B plan (in-flight row and log entry).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): logged D8 target evidence.
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B runner (in-flight row and log entry).

@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-11; owner direction recorded below
 
-**Status** — PROPOSED. Decisions D9 to D11 await owner approval. No MVS job is authorized by this plan, and no runner exists yet.
+**Status** — Decisions D9 to D11 approved by the owner (2026-12-11). Runner `tools/checks/run-cbr8-round-b` written; not yet run on the bench.
 
 ## Owner direction
 
@@ -40,6 +40,24 @@ Expected result: every step RC 0; the inventory lists ten compiler sections plus
 | D10 | Which image round B uses | The reduced image only. Round A showed identical CODE from seed and reduced for all four containers, so the seed adds cost and no evidence. The seed stays the control if a difference appears |
 | D11 | The library scope in round B | Compile the historical `blib` container as a fifth component for the inventory. Other library objects (the installed `BOOT_OBJ` members `BCPLMAIN`, `BCPLIO`, `BLIB` and the rest) are not rebuilt in this round; round C links against them as installed, unchanged |
 
+## Approval and runner
+
+On 2026-12-11 the owner approved D9 to D11 as recommended on a decision card. The runner is `tools/checks/run-cbr8-round-b` (offline tests: `tools/checks/test_cbr8_round_b.py`). It reuses the round A helpers, so the campaign has the same structure: the repository ICINT20 (trailing-blank trim, D8), the job-private BLKSIZE=80 header PDS, markers per step and `dspal submit`.
+
+Per container (`B` bcpl, `S` syn, `T` trn, `C` cg, `L` blib) the steps are `XT<K>` (text compile, `/LN/`), `XD<K>` (direct compile, `/M/`, object deck on SYSGO), `XA<K>` (IFOX00 of the text CODE), `LT<K>` and `LD<K>` (IEWL inventory of the text and direct objects: `NCAL,LET,LIST,XREF,MAP`, no entry, load module discarded). The runner parses the maps, prints the inventory (section, length, path, referenced symbols, symbols not defined in the object set) and writes `inventory.txt`. The run passes only if every compile and assembly is RC 0, every inventory link is RC 8 or lower, the expected sections are found, and the two paths agree on section names and lengths and on referenced symbols (D9).
+
+An offline-only unknown remains: the exact IEWL map layout was taken from a stored sample (`CONTROL SECTION  ORIGIN  LENGTH`, then `LOCATION  REFERS TO SYMBOL  IN CONTROL SECTION`). If the real maps parse differently the run reports that plainly and the saved report can be re-checked with `--replay`, with no new job.
+
+## Operator script (drafts for the owner)
+
+```
+cd ~/Source/Repos/BCPL-for-MVS
+git pull --ff-only
+tools/checks/run-cbr8-round-b 2>&1 | tee workarea/cbr8-round-b.log
+```
+
+This submits two jobs: one MR10-side job that builds the reduced CG370 candidate image, and the campaign job through `dspal`. Nothing writes `BOOT_*` or `CAMB_*` datasets and nothing is installed. If the run hits the JES-number timeout, attach with `tools/checks/run-cbr8-round-b --replay workarea/cbr8-round-b-XXXX --job N`. When pasting, send the whole log or `tail -120`.
+
 ## Known issue carried into round C
 
 The master begins with `NEEDS "$LOAD$"`. The compiler turns every `NEEDS` into an external reference on the ESD card, so the master's object will have an unresolved `$LOAD$` unless a module defines it. The audit found that the master calls the loader only under overlaying or load-and-go. The inventory in round B will show exactly which externals remain; how `$LOAD$` is resolved or declared not required is a round C decision, to be made with that evidence. No global or instruction allocation is proposed.
@@ -51,3 +69,4 @@ Linking a load module (round C); running the native compiler; installing or prom
 ## Revision notes
 
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-11 — Claude Code (Claude Sonnet 5.5): recorded approval of D9 to D11 and added the runner and operator script.
