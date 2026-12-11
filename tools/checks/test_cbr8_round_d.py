@@ -30,8 +30,8 @@ class RoundD(unittest.TestCase):
             interpreter = Path(work) / "icint20.asm"
             image = RUN["float_services"](interpreter, IMAGE)
             text = interpreter.read_text("ascii")
-        self.assertIn("CH    R2,=H'46'", text)
-        self.assertIn("FLTGO", text)
+        self.assertEqual(text.count("         BE    FLTGO\n"), 1)  # X46 comes from the source
+        self.assertEqual(text.count("FLTREC   DS    0H"), 1)
         self.assertIn("CBR.8 D8", text)  # the trim block is kept
         self.assertTrue(image.rstrip().endswith("\n311 LIP3 LIP2 X46 X4 G311L311\nZ"))
         with self.assertRaises(ValueError):
