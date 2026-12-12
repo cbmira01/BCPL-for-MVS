@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr9-b1-build-tool` | CBR.9 B1 restored-compiler build tool | this PR | Owner merges, runs B2 |
+| Claude Code | `claude/cbr9-b2-unit-copy` | CBR.9 B2 unit-copy fix in build-restored-compiler | this PR | Owner merges, reruns build |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -18,7 +18,15 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-12 — CBR.9 B1 restored-compiler build tool (in review)
+### 2026-12-12 — CBR.9 B2 step 1 build run and unit-copy fix (in review)
+
+- **Revision:** branch `claude/cbr9-b2-unit-copy` from `main` `3f33db6` (PR 74 merged). Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** `tools/bootstrap/build-restored-compiler` on `3f33db6`: job 3846 `CBR9BLD`, all 28 steps RC 0, including the BLIB compile (`C12CMP`, `C12CG`), `SVBLIBI` and the ten `SU*` unit copies. The host stage then failed with "saved INTCODE unit 21 begin marker not found" (RC 1). The profile sections and BLIBI were extracted before that point.
+- **Agent diagnosis (code reading, unconfirmed on the report):** the unit copy concatenated a `DD *` marker card (BLKSIZE 80) ahead of the `BOOT_INTCODE` member (BLKSIZE 800), an unlike-block-size concatenation with the smaller size first. The unit copy is now three steps (begin marker, member alone, end marker).
+- **Agent-checked:** offline tests (11 in `test_build_restored_compiler.py`).
+- **Outstanding:** owner merges and reruns the build step.
+
+### 2026-12-12 — CBR.9 B1 restored-compiler build tool (merged, PR 74)
 
 - **Revision:** branch `claude/cbr9-b1-build-tool` from `main` after PR 73. Agent: Claude Code (Claude Sonnet 5.5). Owner approved D9 to D13 ("proceed", 12 December 2026).
 - **Work:** `tools/bootstrap/build-restored-compiler` (build job plus separate `--install` gate), `tools/checks/test_build_restored_compiler.py`, README section. Traced the BLIBI: it is the Cambridge `BLIB` (BOOT_SOURCE generated member) compiled with MR10; the tool regenerates it and compares its SHA256 with the CBR.3 record.

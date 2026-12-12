@@ -96,12 +96,27 @@ def blib_steps(core, config):
     return cards + save
 
 
+def marker_step(step, text):
+    return (f"//{step:<8} EXEC PGM=IEBGENER\n//SYSPRINT DD SYSOUT=*\n//SYSIN    DD DUMMY\n"
+            f"//SYSUT1   DD *\n{text}\n/*\n"
+            "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n//*\n")
+
+
 def unit_save_step(core, config, unit):
-    """Copy BOOT_INTCODE(unit) to marked SYSOUT (read only, DISP=SHR)."""
+    """Copy BOOT_INTCODE(unit) to marked SYSOUT, read only (DISP=SHR).
+
+    Three steps: begin marker, the member alone, end marker. A single step
+    concatenating a DD * (BLKSIZE 80) with the member (BLKSIZE 800) puts a
+    smaller block size first, which OS concatenation does not allow (job 3846:
+    RC 0 but no markers in the report).
+    """
     intcode = core.full_dsn(config, config["datasets"]["BOOT_INTCODE"])
-    step = MR10["save_step"](f"SU{unit}", "intcode", UNIT_SAVE[unit], Path(unit.lower()), "&&X")
-    step = CANDIDATE["edit"](step, "DSN=&&X,DISP=(OLD,PASS)", f"DSN={intcode}({unit}),DISP=SHR")
-    return step
+    begin, end = MR10["save_markers"]("intcode", UNIT_SAVE[unit])
+    return (marker_step(f"SB{unit}", begin)
+            + f"//SU{unit:<6} EXEC PGM=IEBGENER\n//SYSPRINT DD SYSOUT=*\n//SYSIN    DD DUMMY\n"
+              f"//SYSUT1   DD DSN={intcode}({unit}),DISP=SHR\n"
+              "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n//*\n"
+            + marker_step(f"SE{unit}", end))
 
 
 def build_deck(core, config, paths):
@@ -120,7 +135,7 @@ def expected_steps():
     for section, (number, _) in CANDIDATE["PROFILES"][PROFILE].items():
         names += [f"C{number:02}CMP", f"C{number:02}CG", f"SV{section}"]
     n = f"C{BLIBI_NUMBER:02}"
-    names += [f"{n}CMP", f"{n}CG", "SVBLIBI"] + [f"SU{unit}" for unit in UNITS]
+    names += [f"{n}CMP", f"{n}CG", "SVBLIBI"] + [f"{p}{unit}" for unit in UNITS for p in ("SB", "SU", "SE")]
     return names
 
 

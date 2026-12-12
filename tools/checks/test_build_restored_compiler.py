@@ -41,10 +41,18 @@ class BuildJob(unittest.TestCase):
 
     def test_all_ten_units_blib_and_profile_sections_are_saved(self):
         for unit in TOOL["UNITS"]:
-            self.assertEqual(self.deck.count(f"//SU{unit} "), 1)
+            for prefix in ("SB", "SU", "SE"):
+                self.assertEqual(len(re.findall(rf"^//{prefix}{unit} +EXEC", self.deck, re.M)), 1)
         self.assertIn("//SVBLIBI ", self.deck)
         for section in TOOL["CANDIDATE"]["PROFILES"][TOOL["PROFILE"]]:
             self.assertIn(f"//SV{section} ", self.deck)
+
+    def test_unit_copy_never_concatenates_unlike_block_sizes(self):
+        for unit in TOOL["UNITS"]:
+            step = re.search(rf"(?ms)^//SU{unit} +EXEC.*?^//\*$", self.deck)[0]
+            self.assertEqual(step.count("DD DSN="), 1)
+            self.assertNotIn("DD *", step)
+            self.assertIn(f"BOOT.INTCODE({unit}),DISP=SHR", step)
 
     def test_save_markers_are_unique(self):
         begins = re.findall(r"@@BCPL-INTCODE-(\d+)-BEGIN@@", self.deck)
