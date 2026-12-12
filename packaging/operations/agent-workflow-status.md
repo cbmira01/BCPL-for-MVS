@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr9-compat-host` | CBR.9 round A: compat runner host check (cases 190 to 192) | this PR | Owner merges, reruns 190 to 192 |
+| Claude Code | `claude/cbr9-round-a-evidence` | CBR.9 round A evidence record | this PR | Owner merges |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -18,7 +18,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-12 — CBR.9 round A result and compat-runner fix (in review)
+### 2026-12-12 — CBR.9 round A passed (in review)
+
+- **Revision:** branch `claude/cbr9-round-a-evidence` from `main` `c4384a7` (PR 71 merged). Agent: Claude Code (Claude Sonnet 5.5). Docs only.
+- **Owner-reported target evidence:** cases 190, 191, 192 under `CAMBRIDGE_HOST=icint20g`: 3 PASS, RC 0. With the earlier 146 PASS, all 149 required bootstrap cases pass on the ICINT20G host; 083 expected SKIP. Record: [round A evidence](../milestones/cambridge-compiler-bootstrap-restoration/cbr9-round-a-evidence-20261212.md).
+- **Outstanding:** choice of the resident image and of how the default compile path switches; round B (reconstruction).
+
+### 2026-12-12 — CBR.9 round A result and compat-runner fix (merged, PR 71)
 
 - **Revision:** branch `claude/cbr9-compat-host` from `main` `cd94ead`. Agent: Claude Code (Claude Sonnet 5.5).
 - **Owner-reported target evidence:** `tools/checks/run-cbr9-round-a` on `cd94ead`. A0 PASS. A1: 7 fixtures compiled with no failure on both hosts; CODE differs only in the header DC block (real date `12 DEC 26` and `X'40'` padding under ICINT20G, against `*UNDATED*` and `X'20'` under the shim) and the `ENTRY TO` comment line; no instruction lines differ. A2: `bootstrap` suite with `CAMBRIDGE_HOST=icint20g`, production profile: 146 PASS, 3 FAIL (190, 191, 192), 1 SKIP (083), RC 1.
