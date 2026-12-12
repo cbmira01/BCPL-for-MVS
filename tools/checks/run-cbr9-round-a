@@ -1,0 +1,77 @@
+#!/bin/bash
+# CBR.9 round A (operator script): the bootstrap compiler hosted by ICINT20G.
+#
+# Runs from the repository root. Submits ordinary compile jobs and the
+# bootstrap suite on the resident Hercules/MVS bench; it writes and installs
+# nothing. It uses only installed members: CAMB_LOAD(ICINT20G) and
+# CAMB_INTCODE(CBR6COMP). Output goes to workarea/cbr9-round-a-<stamp>/.
+#
+# Do not add set -e/-u/pipefail or a top-level exit: this script is read and
+# pasted in an interactive shell (operator command policy).
+
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
+if [ -z "$ROOT" ] || [ ! -x "$ROOT/tools/bootstrap/compile-mvs" ]; then
+    echo "FAIL: run this from the repository checkout"
+else
+    cd "$ROOT"
+    STAMP=$(date +%Y%m%d-%H%M%S)
+    OUT="workarea/cbr9-round-a-$STAMP"
+    mkdir -p "$OUT"
+    echo "CBR.9 round A, output in $OUT"
+    git rev-parse HEAD > "$OUT/revision.txt"
+
+    # A0 preflight: the two installed members must exist.
+    tools/datasets/dspal ls CAMB_LOAD > "$OUT/camb_load.ls" 2>&1
+    tools/datasets/dspal ls CAMB_INTCODE > "$OUT/camb_intcode.ls" 2>&1
+    if grep -qw ICINT20G "$OUT/camb_load.ls" && grep -qw CBR6COMP "$OUT/camb_intcode.ls"; then
+        echo "A0 PASS: CAMB_LOAD(ICINT20G) and CAMB_INTCODE(CBR6COMP) present"
+        A0=0
+    else
+        echo "A0 FAIL: ICINT20G or CBR6COMP missing; see $OUT/camb_*.ls"
+        A0=1
+    fi
+
+    if [ "$A0" = 0 ]; then
+        # A1 compile equivalence sample: the same source through the incumbent
+        # (ICINT19, shim, BOOT_INTCODE(CAMBCOMP)) and the shim-free image under
+        # ICINT20G. CODE is compared by diff; differences are classified by
+        # review, not failed automatically.
+        A1=0
+        for CASE in 00-most-degenerate-bcpl-program 01-one-procedure-call 03-single-character-output 04-string-output 20 60 100 140; do
+            DIR=$(ls -d tests/bootstrap/${CASE}* 2>/dev/null | head -1)
+            if [ -z "$DIR" ]; then echo "A1 skip: no fixture $CASE"; continue; fi
+            NAME=$(basename "$DIR")
+            tools/bootstrap/compile-mvs "$DIR/source.bcpl" --job-name CB9A1I \
+                --output "$OUT/$NAME.icint19.asm" > "$OUT/$NAME.icint19.log" 2>&1
+            RC19=$?
+            CAMBRIDGE_HOST=icint20g tools/bootstrap/compile-mvs "$DIR/source.bcpl" --job-name CB9A1G \
+                --output "$OUT/$NAME.icint20g.asm" > "$OUT/$NAME.icint20g.log" 2>&1
+            RC20=$?
+            if [ "$RC19" = 0 ] && [ "$RC20" = 0 ]; then
+                if diff -q "$OUT/$NAME.icint19.asm" "$OUT/$NAME.icint20g.asm" > /dev/null; then
+                    echo "A1 $NAME: identical CODE"
+                else
+                    diff -u "$OUT/$NAME.icint19.asm" "$OUT/$NAME.icint20g.asm" > "$OUT/$NAME.diff"
+                    echo "A1 $NAME: CODE DIFFERS ($(wc -l < "$OUT/$NAME.diff") diff lines, $OUT/$NAME.diff)"
+                fi
+            else
+                echo "A1 $NAME: FAIL compile rc icint19=$RC19 icint20g=$RC20"
+                A1=1
+            fi
+        done
+        echo "A1 result (compile failures): $A1"
+
+        # A2 the bootstrap suite with the compiler hosted by ICINT20G.
+        # Dependent on A1 not having failed to compile at all.
+        if [ "$A1" = 0 ]; then
+            CAMBRIDGE_HOST=icint20g tools/tests/run-project-regressions --run \
+                --suite bootstrap --profile production > "$OUT/bootstrap-icint20g.log" 2>&1
+            A2=$?
+            echo "A2 bootstrap suite (CAMBRIDGE_HOST=icint20g) RC=$A2, log $OUT/bootstrap-icint20g.log"
+            tail -n 15 "$OUT/bootstrap-icint20g.log"
+        else
+            echo "A2 not run: A1 had compile failures"
+        fi
+    fi
+    echo "Round A finished. Paste the lines starting with A0, A1, A2 and the tail above."
+fi
