@@ -197,6 +197,14 @@ def normalized(module):
     return " ".join(re.sub(r"/[ \t]*\n", "", module).split())
 
 
+LABEL = re.compile(r"^(?:\d+|[JFTDL]L\d+)$")
+
+
+def label_free(module):
+    """Token stream with label definitions and references blanked (renumbering only)."""
+    return " ".join("#" if LABEL.match(t) else t for t in normalized(module).split())
+
+
 def library_modules(text):
     """Modules that export globals, keyed by their export set."""
     return {frozenset(CANDIDATE["exports"](m)): normalized(m)
@@ -220,6 +228,22 @@ def select_blibi(variants, installed):
     return chosen, "\n".join(rows)
 
 
+SPOOL_NOISE = re.compile(r"^\s*(DATA SET UTILITY - GENERATE\b|PROCESSING ENDED AT EOD\b)")
+
+
+def clean_intcode(text):
+    """Drop IEBGENER SYSPRINT lines that leak between the save markers, and empty modules.
+
+    Job 3865 showed the SYSPRINT of the member-copy steps arriving inside the
+    extracted units, and the MR10 BLIBI deck begins with an empty module (blank
+    records then Z) that CBR6COMP's image does not carry.
+    """
+    kept = "\n".join(line for line in text.splitlines() if not SPOOL_NOISE.match(line))
+    modules = [m for m in CANDIDATE["modules"](kept + "\n") if m.replace("Z", "").strip()]
+    return "".join(m.lstrip("\n") if m.lstrip("\n").endswith("\n") else m.lstrip("\n") + "\n"
+                   for m in modules)
+
+
 def assemble(report, receipt):
     """Host stage: build job output -> units, replacements, BLIB variants."""
     codes = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M))
@@ -229,7 +253,7 @@ def assemble(report, receipt):
     sections = CANDIDATE["PROFILES"][IMAGE_PROFILE]
     require(interpreted == [0] * (2 * (len(sections) + len(BLIB_VARIANTS))),
             f"ICINT19 results {interpreted}")
-    save = lambda number: MR10["extract_saved_stream"](report, "intcode", number)
+    save = lambda number: clean_intcode(MR10["extract_saved_stream"](report, "intcode", number))
     replacements = {section: save(number) for section, (number, _) in sections.items()}
     variants = {v: save(save_number) for v, (_, save_number) in BLIB_VARIANTS.items()}
     units = {unit: save(UNIT_SAVE[unit]) for unit in UNITS}
@@ -259,8 +283,14 @@ def compare_installed(image, installed):
         key = frozenset(CANDIDATE["exports"](module))
         if not key:
             continue
-        status = ("no counterpart" if key not in reference else
-                  "identical" if reference[key] == normalized(module) else "differs")
+        if key not in reference:
+            status = "no counterpart"
+        elif reference[key] == normalized(module):
+            status = "identical"
+        elif label_free(reference[key]) == label_free(module):
+            status = "identical except label numbers"
+        else:
+            status = "differs (beyond label numbers)"
         shown = ",".join(map(str, sorted(key)[:6])) + ("..." if len(key) > 6 else "")
         rows.append(f"  module {index:2} [{shown}]: {status} vs {INSTALLED_IMAGE}")
     return "\n".join(rows)

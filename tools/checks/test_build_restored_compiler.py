@@ -137,6 +137,19 @@ class Oracle(unittest.TestCase):
     def test_wrapping_and_continuations_do_not_matter(self):
         self.assertEqual(TOOL["normalized"]("L1 SP3 LIG8/\n5 K7\nZ"), TOOL["normalized"]("L1  SP3 LIG85\nK7 Z"))
 
+    def test_spool_noise_and_empty_modules_are_removed(self):
+        raw = ("\nDATA SET UTILITY - GENERATE      PAGE 0001\n\nPROCESSING ENDED AT EOD\n"
+               "JL2\n$ 1 L1 X4\nZ\n\n\nZ\n$ 2 L2 X4\nG60L1\nZ\n")
+        out = TOOL["clean_intcode"](raw)
+        self.assertEqual(out, "JL2\n$ 1 L1 X4\nZ\n$ 2 L2 X4\nG60L1\nZ\n")
+
+    def test_label_renumbering_is_classified(self):
+        installed = "$ 1 JL5 5 LIP2 TL5 X4 G60L1\nZ\n$ 2 L1 X4 G70L2\nZ\n"
+        image = "$ 1 JL7 7 LIP2 TL7 X4 G60L1\nZ\n$ 2 L2 X4 G70L2\nZ\n"
+        rows = TOOL["compare_installed"](image, installed)
+        self.assertIn("identical except label numbers", rows)
+        self.assertIn("differs (beyond label numbers)", rows)
+
     def test_four_byte_packstring_edit(self):
         src = (ROOT / "richards-bcpltape/mr10/bcplkit/blib").read_text("ascii")
         out = TOOL["four_byte_blib"](src)
