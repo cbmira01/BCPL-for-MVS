@@ -35,14 +35,20 @@ Evidence here is the agent's reading of the repository on `main` at `d880f83`. N
 
 So "rebuild `CAMBCOMP` against `ICLIB` instead of the shim" cannot be done in place. A shim-free `CAMBCOMP` is an ICINT20-hosted image, and the resident compile path (`compile-mvs`, and the bootstrap suite that calls it) would have to run it under `ICINT20G` with options in the EXEC PARM, not under `ICINT19` with a `CAMBPARM` DD. That is a change of how the resident compiler is hosted, not only of what is linked into it. A decision card to the owner presents three options (move the resident path to `ICINT20G`, keep the shim permanently, or port the services to `ICINT19`). The recommendation is the first.
 
-## 3. Candidate under the recommended option
+## 3. Owner decision and round A design
 
-- **Image `CAMB_INTCODE(CAMBNOSH)`**, additive and never overwriting: the eleven `BOOT_INTCODE` units as installed (`BCPL`, `SYN`, `LEX`, `TRNA`, `TRNB`, `CGA` to `CGE`), then `BLIBI`, then the candidate `ICLIB`; no `BOOTHOST`. Same compiler units as the incumbent, so any difference from the incumbent isolates the host change and the shim removal.
-- **Host:** `CAMB_LOAD(ICINT20G)`, options by EXEC PARM, `PROGVEC` as in CBR.8.
-- **Round A comparison (bench):** compile the same fixture sources with the incumbent (`ICINT19`, `CAMBPARM`, shim) and the candidate (`ICINT20G`, PARM) and compare the generated CODE listings, then run the bootstrap suite with the candidate through an opt-in `compile-mvs` mode. The default `compile-mvs` behavior and the incumbent stay unchanged until the owner approves the swap.
-- **Known differences to expect and classify:** the D8 trailing-blank trim (an `ICINT20G` default), the "EXECUTION CYCLES" trailer, and option-stream behavior at the first slash or newline.
+On 12 December 2026 the owner answered the hosting question in words: the resident bootstrap path moves to `ICINT20G`; `ICINT19` stays for the MR10 kit compiler only ("icint20g supports the bootstrap compiler, icint19 supports the kit compiler"). This was recorded on the decision card as the agent's note of the owner's words, not as a tap.
 
-Round A tooling is written after the owner answers the card; none is included in this record.
+**Image for round A.** A shim-free compiler image is already installed: `CAMB_INTCODE(CBR6COMP)` (CBR.6 additive install; shim-free, CG370 sign-mask fix, helper-based READFLOAT, the G!311 wrapper). It runs under `CAMB_LOAD(ICINT20G)`. Building a new `CAMBNOSH` from the incumbent `BOOT_INTCODE` units was considered and dropped: the CBR.2 to CBR.8 candidates are built from per-run private baselines (including the interpreter slot wrappers for G!21, 23, 24 and 25), not from the installed units, so a `CAMBNOSH` would be a new unproven build rather than the image the evidence covers. Which image finally becomes the resident compiler (installed `CBR6COMP`, or a rebuild under the CBR.7/CBR.8 profile) is decided after round A and round B, with the owner.
+
+**Opt-in host mode in `tools/bootstrap/compile-mvs`** (this change). `--host icint20g` (or `CAMBRIDGE_HOST=icint20g`) selects `ICINT20G` from `CAMB_LOAD`, the image from `CAMB_INTCODE`, and passes the options as EXEC PARM instead of the `CAMBPARM`/`OPTIONS` DDs. The default `icint19` deck is byte-identical to the previous one (checked offline). The name `CAMBCOMP` under the new host maps to `CBR6COMP` (override `CAMBRIDGE_ICINT20_IMAGE`), so existing drivers that name `CAMBCOMP` explicitly follow the host choice. The PARM text is derived from the option records by collapsing the trailing padding slashes to one (`/N////...` becomes `/N/`); this equivalence is an assumption that round A tests.
+
+**Round A (bench)**, `tools/checks/run-cbr9-round-a`, read-only on datasets (no install, no write):
+- A0 preflight: `ICINT20G` and `CBR6COMP` present.
+- A1 compile eight fixtures through both hosts and diff the CODE. Expected differences are classified by review: CG370 changes since the incumbent was built (CBR.6 sign-mask fix, float handling), and nothing else.
+- A2 the `bootstrap` suite with `CAMBRIDGE_HOST=icint20g` (native, `--profile production`).
+
+Passing A2 would show the resident bootstrap suite works on `ICINT20G` with the shim-free image. It would not by itself approve replacing `CAMBCOMP`; that is D1 step 2.
 
 ## 4. Cases 175 and 176 (D5 note)
 

@@ -41,37 +41,50 @@ def source_records(path: Path) -> list[str]:
     return lines
 
 
-def build_deck(
-    config,
-    source_path: Path | None,
-    job_name: str,
-    redact_password: bool,
-    cambridge_parm_path: Path | None = None,
-    compiler_image: str = "CAMBCOMP",
-    *,
-    source_member: str | None = None,
-) -> str:
-    source = core.full_dsn(config, config["datasets"]["BOOT_SOURCE"])
-    intcode = core.full_dsn(config, config["datasets"]["BOOT_INTCODE"])
-    load = core.full_dsn(config, config["datasets"]["MR10_LOAD"])
-
-    if (source_path is None) == (source_member is None):
-        raise ValueError("Provide exactly one source path or BOOT_SOURCE member")
-    if source_member is not None:
-        if not re.fullmatch(r"[A-Z@$#][A-Z0-9@$#]{0,7}", source_member):
-            raise ValueError("Invalid BOOT_SOURCE member name")
-        source_dd = [f"//SYSIN    DD  DSN={source}({source_member}),DISP=SHR"]
-    else:
-        source_dd = ["//SYSIN    DD  DATA,DLM=Z9", *source_records(source_path), "Z9"]
+HOST_ICINT19 = "icint19"
+HOST_ICINT20G = "icint20g"
+DEFAULT_ICINT20_IMAGE = "CBR6COMP"
 
 
-    lines = core.authenticated_job_card(
-        config,
-        job_name,
-        "CAMBRIDGE COMPILE",
-        redact_password=redact_password,
-    )
-    lines.extend([
+def exec_parm(records: list[str]) -> str:
+    """EXEC PARM equivalent of a CAMBPARM record set.
+
+    CAMBPARM carries the option text padded with slashes; the shim replays it
+    as a stream. The ICINT20 FINDPARM stream is the PARM text followed by one
+    newline and EOF, so trailing padding slashes collapse to a single closing
+    slash (the form "/LN/" the CBR.8 campaigns use).
+    """
+    text = "".join(records).rstrip()
+    if not text:
+        raise ValueError("empty compiler option text")
+    text = text.rstrip("/") + "/"
+    if len(text) > 100:
+        raise ValueError("compiler option text exceeds the 100-byte EXEC PARM limit")
+    if "'" in text or "&" in text:
+        raise ValueError("compiler option text cannot be passed as a quoted EXEC PARM")
+    return text
+
+
+def compile_step_cards(host, source, intcode, load, compiler_image, source_dd,
+                       cambridge_parm_path):
+    if host == HOST_ICINT20G:
+        if cambridge_parm_path is not None:
+            records = source_records(cambridge_parm_path)
+        else:
+            records = source_records(
+                ROOT / "bootstrap-toolchain/bootstrap-cambridge/cambridge-options.txt")
+        return [
+            "//* COMPILE ONE BCPL SOURCE WITH THE PERSISTENT CAMBRIDGE IMAGE",
+            "//* BOOTSTRAP COMPILER IMAGE EXECUTED BY INSTALLED ICINT20G",
+            f"//* INTIN IS THE PACKED {intcode}({compiler_image}) IMAGE",
+            "//COMP     EXEC PGM=ICINT20G,REGION=384K,TIME=(,30),",
+            f"//             PARM='{exec_parm(records)}'",
+            f"//STEPLIB  DD  DSN={load},DISP=SHR",
+            "//SYSPRINT DD  SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)",
+            f"//INTIN    DD  DSN={intcode}({compiler_image}),DISP=SHR",
+            *source_dd,
+        ]
+    return [
         "//* COMPILE ONE BCPL SOURCE WITH THE PERSISTENT CAMBRIDGE IMAGE",
         "//* M3 NATIVE COMPILER IMAGE EXECUTED BY INSTALLED MR10 ICINT19",
         f"//* INTIN IS THE PACKED {intcode}({compiler_image}) IMAGE",
@@ -90,6 +103,47 @@ def build_deck(
             if cambridge_parm_path is not None
             else [f"//CAMBPARM DD  DSN={source}(CAMBPARM),DISP=SHR"]
         ),
+    ]
+
+
+def build_deck(
+    config,
+    source_path: Path | None,
+    job_name: str,
+    redact_password: bool,
+    cambridge_parm_path: Path | None = None,
+    compiler_image: str = "CAMBCOMP",
+    *,
+    source_member: str | None = None,
+    host: str = HOST_ICINT19,
+) -> str:
+    source = core.full_dsn(config, config["datasets"]["BOOT_SOURCE"])
+    if host == HOST_ICINT20G:
+        intcode = core.full_dsn(config, config["datasets"]["CAMB_INTCODE"])
+        load = core.full_dsn(config, config["datasets"]["CAMB_LOAD"])
+    else:
+        intcode = core.full_dsn(config, config["datasets"]["BOOT_INTCODE"])
+        load = core.full_dsn(config, config["datasets"]["MR10_LOAD"])
+
+    if (source_path is None) == (source_member is None):
+        raise ValueError("Provide exactly one source path or BOOT_SOURCE member")
+    if source_member is not None:
+        if not re.fullmatch(r"[A-Z@$#][A-Z0-9@$#]{0,7}", source_member):
+            raise ValueError("Invalid BOOT_SOURCE member name")
+        source_dd = [f"//SYSIN    DD  DSN={source}({source_member}),DISP=SHR"]
+    else:
+        source_dd = ["//SYSIN    DD  DATA,DLM=Z9", *source_records(source_path), "Z9"]
+
+
+    lines = core.authenticated_job_card(
+        config,
+        job_name,
+        "CAMBRIDGE COMPILE",
+        redact_password=redact_password,
+    )
+    lines.extend([
+        *compile_step_cards(host, source, intcode, load, compiler_image,
+                            source_dd, cambridge_parm_path),
         f"//LIBHDR   DD  DSN={source}(LIBHDR),DISP=SHR",
         f"//SYNHDR   DD  DSN={source}(SYNHDR),DISP=SHR",
         f"//TRNHDR   DD  DSN={source}(TRNHDR),DISP=SHR",
@@ -169,6 +223,17 @@ def parser() -> argparse.ArgumentParser:
         ),
     )
     p.add_argument(
+        "--host",
+        choices=(HOST_ICINT19, HOST_ICINT20G),
+        default=os.environ.get("CAMBRIDGE_HOST", HOST_ICINT19),
+        help=(
+            "interpreter hosting the compiler image: icint19 (default; resident "
+            "BOOT_INTCODE image with the BOOTHOST shim) or icint20g (CAMB_LOAD "
+            "ICINT20G, shim-free image from CAMB_INTCODE, options by EXEC PARM; "
+            "env CAMBRIDGE_HOST)"
+        ),
+    )
+    p.add_argument(
         "--output",
         metavar="PATH",
         help="write recovered CODE to PATH instead of workarea/<source>.s370.asm",
@@ -192,6 +257,10 @@ def main() -> int:
             raise ValueError("--job-name must be a valid MVS job name")
 
         compiler_image = args.compiler_image.upper()
+        if args.host == HOST_ICINT20G and compiler_image == "CAMBCOMP":
+            # Existing drivers name CAMBCOMP explicitly; under ICINT20G that name
+            # selects the shim-free image (default CAMB_INTCODE(CBR6COMP)).
+            compiler_image = os.environ.get("CAMBRIDGE_ICINT20_IMAGE", DEFAULT_ICINT20_IMAGE).upper()
         if not re.fullmatch(r"[A-Z@$#][A-Z0-9@$#]{0,7}", compiler_image):
             raise ValueError("--compiler-image must be a valid PDS member name")
 
@@ -225,6 +294,7 @@ def main() -> int:
             redact_password=args.show_jcl,
             cambridge_parm_path=cambridge_parm_path,
             compiler_image=compiler_image,
+            host=args.host,
         )
         if args.show_jcl:
             sys.stdout.write(deck)

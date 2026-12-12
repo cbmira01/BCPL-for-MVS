@@ -22,8 +22,9 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 
 - **Revision:** branch `claude/cbr9-stage2` from `main` `d880f83` (PR 69 merged). Agent: Claude Code (Claude Sonnet 5.5). Docs only. Owner approved D1 to D8 as recommended (12 December 2026).
 - **Work:** [CBR.9 stage 2 audit](../milestones/cambridge-compiler-bootstrap-restoration/cbr9-stage2-audit-20261212.md): BOOTHOST reference inventory, candidate image definition, case 175/176 note, qualification ledger draft.
-- **Finding (agent-read, not bench-checked):** the shim exists because the resident compiler runs under ICINT19 with a CAMBPARM DD; a shim-free CAMBCOMP must run under ICINT20 with EXEC PARM. The owner is asked to choose how to retire the shim.
-- **Outstanding:** owner decision on the hosting question; round A tooling follows it.
+- **Finding (agent-read, not bench-checked):** the shim exists because the resident compiler runs under ICINT19 with a CAMBPARM DD; a shim-free compiler must run under ICINT20 with EXEC PARM. Owner answer: move the resident bootstrap path to ICINT20G; ICINT19 stays for the MR10 kit compiler.
+- **Work added:** opt-in `--host icint20g` mode in `tools/bootstrap/compile-mvs` (default deck byte-identical), `tools/checks/test_compile_mvs_host.py`, operator script `tools/checks/run-cbr9-round-a`. Agent-checked: the 5 new offline tests pass; script syntax checked with `bash -n`. Not run on the bench.
+- **Outstanding:** owner runs round A and pastes the A0, A1, A2 lines; choice of the final resident image follows.
 
 ### 2026-12-12 — CBR.9 opened (merged, PR 69)
 
