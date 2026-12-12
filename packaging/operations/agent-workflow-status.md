@@ -10,13 +10,21 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr9-b2-hint` | CBR.9 B2 baseline-input correction in build-restored-compiler | this PR | Owner merges, reruns build |
+| Claude Code | `claude/cbr9-b2-blibi` | CBR.9 B2 four-byte PACKSTRING BLIB variant in build-restored-compiler | this PR | Owner merges, reruns read-only build |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-12 — CBR.9 B2 BLIBI derivation (in review)
+
+- **Revision:** branch `claude/cbr9-b2-blibi` from `main` `1e3a7f3` (PR 76 merged). Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** job 3858 (54 steps RC 0): BLIB variants A and B identical (SHA256 `390ac534...`), neither matching the CBR.3 record or the BLIBI in `CBR6COMP`. Read-only comparison of the BLIBI modules (token streams): `CBR6COMP` and the generated variant differ only in PACKSTRING (`N/4` four-byte layout, body `S!I := 0` ... `PUTBYTE(S,I,X)`) plus label renumbering; the tracked `blibi.int` differs from the generated one only in constant folding.
+- **Agent reading:** the matching source edit is the four-byte `PACKSTRING` already tracked in `cambridge-compiler/tests/icint20/packstring.bcpl`. The old variant B (`BYTESPERWORD=4`) was a no-op because the MR10 `blib` never reads that manifest.
+- **Work:** variant B now applies the four-byte PACKSTRING; the oracle compares token streams (wrapping and `/` continuations ignored). Offline tests pass (18). Not run on the bench.
+- **Outstanding:** owner reruns the read-only build; install is a separate approval.
 
 ### 2026-12-12 — CBR.9 B2 build run 2 and baseline-input correction (in review)
 

@@ -65,8 +65,8 @@ class BuildJob(unittest.TestCase):
         self.assertEqual(self.deck.count("&&OC13,"), 2)
         self.assertIn("//INTCODE  DD  DSN=&&BLIBIA,", self.deck)
         self.assertIn("//INTCODE  DD  DSN=&&BLIBIB,", self.deck)
-        self.assertIn("BYTESPERWORD=4", self.deck)
-        self.assertIn("BYTESPERWORD=2", self.deck)
+        self.assertIn("I = N/4", self.deck)
+        self.assertIn("I = N/2", self.deck)
 
     def test_trnb_is_the_four_byte_icint20_derivative(self):
         self.assertIn("OCODE WRBYTE uses the four-byte ICINT20 word layout", self.deck)
@@ -133,6 +133,18 @@ class Oracle(unittest.TestCase):
         chosen, table = TOOL["select_blibi"]({"A": bad, "B": good}, installed)
         self.assertEqual(chosen, "B")
         self.assertIn("variant A", table)
+
+    def test_wrapping_and_continuations_do_not_matter(self):
+        self.assertEqual(TOOL["normalized"]("L1 SP3 LIG8/\n5 K7\nZ"), TOOL["normalized"]("L1  SP3 LIG85\nK7 Z"))
+
+    def test_four_byte_packstring_edit(self):
+        src = (ROOT / "richards-bcpltape/mr10/bcplkit/blib").read_text("ascii")
+        out = TOOL["four_byte_blib"](src)
+        self.assertIn("I = N/4", out)
+        self.assertNotIn("N/2", out)
+        self.assertNotIn("(N&1)", out)
+        self.assertEqual(out.count("PACKSTRING"), src.count("PACKSTRING"))
+        self.assertIn("AND UNPACKSTRING", out)
 
     def test_no_variant_matches(self):
         chosen, _ = TOOL["select_blibi"]({"A": "1 LIP2 X2 G60L60\nZ\n"}, "1 LIP2 X1 G60L60\nZ\n")
