@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr9-restored-build-design` | CBR.9 restored-build design note | this PR | Owner reviews D9 to D13 |
+| Claude Code | `claude/cbr9-b1-build-tool` | CBR.9 B1 restored-compiler build tool | this PR | Owner merges, runs B2 |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -18,7 +18,14 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-12 — CBR.9 restored-build design note (in review)
+### 2026-12-12 — CBR.9 B1 restored-compiler build tool (in review)
+
+- **Revision:** branch `claude/cbr9-b1-build-tool` from `main` after PR 73. Agent: Claude Code (Claude Sonnet 5.5). Owner approved D9 to D13 ("proceed", 12 December 2026).
+- **Work:** `tools/bootstrap/build-restored-compiler` (build job plus separate `--install` gate), `tools/checks/test_build_restored_compiler.py`, README section. Traced the BLIBI: it is the Cambridge `BLIB` (BOOT_SOURCE generated member) compiled with MR10; the tool regenerates it and compares its SHA256 with the CBR.3 record.
+- **Agent-checked:** offline tests only (deck structure, step plan, write targets, install deck). Not run on the bench; the BLIB compile step is modeled on CAMBBLD's C11 step and is unproven.
+- **Outstanding:** owner runs B2 (build step, then separate install approval).
+
+### 2026-12-12 — CBR.9 restored-build design note (merged, PR 73)
 
 - **Revision:** branch `claude/cbr9-restored-build-design` from `main` after PR 72. Agent: Claude Code (Claude Sonnet 5.5). Docs only. Owner chose "new build tool and rebuild stage" on the decision card.
 - **Work:** [design note](../milestones/cambridge-compiler-bootstrap-restoration/cbr9-restored-build-design-20261212.md): proposed D9 to D13 for rebuilding ICINT20G and a restored compiler image (`RSTCOMP`) from source.
