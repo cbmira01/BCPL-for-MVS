@@ -4,12 +4,15 @@
 Two separate gates, so that nothing is written to MVS before the owner says so:
 
   build    (default)  Submits ONE job that writes no permanent dataset. It
-                      recompiles the profile sections (cbr8float) and the
-                      Cambridge BLIB with MR10, and copies the ten compiler
-                      units out of BOOT_INTCODE to marked SYSOUT. The host then
-                      assembles the image: units + regenerated BLIBI + candidate
-                      ICLIB + the four interpreter-slot wrappers, section
-                      replacement, audit, no BOOTHOST module, G!311 wrapper.
+                      recompiles the profile sections (cbr8float), the
+                      four-byte ICINT20 TRNB and two variants of the MR10 kit
+                      BLIB with MR10, and copies the ten compiler units out of
+                      BOOT_INTCODE to marked SYSOUT. The host selects the BLIBI
+                      variant that reproduces the CBR.3 record (or the module in
+                      the installed CBR6COMP), then assembles the image: units +
+                      BLIBI + candidate ICLIB + the four interpreter-slot
+                      wrappers, section replacement, audit, no BOOTHOST module,
+                      G!311 wrapper, and compares every module with CBR6COMP.
                       Output (image, interpreter, decks, reports): workarea/.
   --prepare-only      Write the build job and stop (no MVS access beyond config).
   --install --from D  Submit the install job for a saved build directory D
@@ -42,13 +45,19 @@ CBR3, CBR5, COMPILER, BOOT = INST["CBR3"], INST["CBR5"], INST["COMPILER"], INST[
 LIT, CANDIDATE, MR10 = INST["LIT"], CBR5["CANDIDATE"], runpy.run_path(str(ROOT / "tools/mr10/compile-and-run-core.py"))
 require, dspal, members, has_member = INST["require"], INST["dspal"], INST["members"], INST["has_member"]
 
-PROFILE = "cbr8float"
+PROFILE = "cbr8float"        # source profile (candidate_sources keys on this name)
+IMAGE_PROFILE = "cbr9"       # cbr8float plus the four-byte ICINT20 TRNB (owner G!220)
+CANDIDATE["PROFILES"][IMAGE_PROFILE] = {**CANDIDATE["PROFILES"][PROFILE], "TRNB": (5, 220)}
+INSTALLED_IMAGE = "CBR6COMP"
 BUILD_JOB, INSTALL_JOB = "CBR9BLD", "CBR9INST"
 LOAD_MEMBER, IMAGE_MEMBER = "ICINT20G", "RSTCOMP"
 UNITS = ("BCPL", "SYN", "LEX", "TRNA", "TRNB", "CGA", "CGB", "CGC", "CGD", "CGE")
 UNIT_SAVE = {name: 21 + i for i, name in enumerate(UNITS)}
-BLIB_SAVE = 40
-BLIBI_NUMBER = 12                 # step prefix C12, after CAMBBLD's C01 to C11
+# MR10 kit BLIB (richards-bcpltape/mr10/bcplkit/blib) variants: step number, save number.
+# CBR.2 job 2130 built the BLIBI "from the adapted MR10 library source"; the adaptation
+# is not recorded as a tool, so both candidates are built and the oracle selects.
+BLIB_SOURCE = ROOT / "richards-bcpltape/mr10/bcplkit/blib"
+BLIB_VARIANTS = {"A": (12, 40), "B": (13, 41)}   # A as preserved; B with BYTESPERWORD=4
 CBR3_BLIBI_SHA256 = "dd9a7d95475840ba8a15bc4aa8a37ac0727b29827bf0725535764b74995c15c9"
 ICLIB = ROOT / "cambridge-compiler/source/iclib.int"
 SMOKE = ('SECTION "CBR9SMK"\nGET "LIBHDR"\n\nLET START() BE\n'
@@ -59,12 +68,34 @@ def read_ascii(path):
     return CBR3["ic"]["read_ascii"](path, "INTCODE")
 
 
-def blib_steps(core, config):
-    """MR10 compile of BOOT_SOURCE(BLIB) to &&BLIBI, saved to SYSOUT.
+def blib_variant_sources(out):
+    text = BLIB_SOURCE.read_text("ascii")
+    require(text.count("BYTESPERWORD=2") == 1, "expected one BYTESPERWORD=2 in the MR10 BLIB source")
+    paths = {}
+    for name, body in (("A", text), ("B", text.replace("BYTESPERWORD=2", "BYTESPERWORD=4"))):
+        path = out / f"blib-{name.lower()}.bcpl"
+        path.write_text(body, encoding="ascii")
+        paths[name] = path
+    return paths
+
+
+def prepare_sources(out):
+    """Write the private BCPL sources: profile sections, four-byte TRNB, BLIB variants."""
+    paths = CANDIDATE["candidate_sources"](out, PROFILE)
+    demote = CANDIDATE["DEMOTE"]
+    _, trnb = demote["split_container"](demote["SOURCE"] / "trn", "TRNA", "TRNB")
+    demote["write_unit"]("trnb.bcpl", "TRNB", trnb, out_dir=out, icint20_trnb=True)
+    paths["TRNB"] = out / "trnb.bcpl"
+    return paths, blib_variant_sources(out)
+
+
+def blib_steps(core, config, variant, source):
+    """MR10 compile of one BLIB variant to &&BLIBI<v>, saved to SYSOUT.
 
     Modeled on CAMBBLD's last unit step (C11, BOOTHOST), which compiles one
-    BCPL source member with SYNI/TRNILRG/BLIBI/ICLIB under ICINT19.
+    BCPL source with SYNI/TRNILRG/BLIBI/ICLIB under ICINT19.
     """
+    number, save_number = BLIB_VARIANTS[variant]
     template = (ROOT / "bootstrap-toolchain/jcl/cambbld.jcl").read_text("ascii")
     parts = []
     for suffix in ("CMP", "CG"):
@@ -72,27 +103,27 @@ def blib_steps(core, config):
         require(match, f"missing C11{suffix} in CAMBBLD")
         parts.append(match[0])
     compile_step, generate = parts
-    n = f"C{BLIBI_NUMBER:02}"
-    compile_step = CANDIDATE["edit"](compile_step, "//C11CMP ", f"//{n}CMP ")
-    compile_step = CANDIDATE["edit"](compile_step, "DSN=HERC02.BCPL.BOOT.SOURCE(BOOTHOST),DISP=SHR",
-                                     "DSN=HERC02.BCPL.BOOT.SOURCE(BLIB),DISP=SHR")
-    compile_step = CANDIDATE["edit"](compile_step, "&&OC11,", f"&&OC{BLIBI_NUMBER},")
-    generate = CANDIDATE["edit"](generate, "//C11CG ", f"//{n}CG ")
-    generate = CANDIDATE["edit"](generate, "REGION=256K,TIME=(,30)\n",
-                                 f"REGION=256K,TIME=(,30),COND=(0,NE,{n}CMP)\n")
-    generate = CANDIDATE["edit"](generate, "&&OC11,", f"&&OC{BLIBI_NUMBER},")
-    generate = CANDIDATE["edit"](generate, "//INTCODE  DD  DSN=HERC02.BCPL.BOOT.INTCODE(BOOTHOST),DISP=SHR\n",
-                                 "//INTCODE  DD  DSN=&&BLIBI,UNIT=SYSDA,DISP=(NEW,PASS),\n"
-                                 "//             SPACE=(80,(1000,500)),\n"
-                                 "//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n")
+    n = f"C{number:02}"
+    edit = CANDIDATE["edit"]
+    compile_step = edit(compile_step, "//C11CMP ", f"//{n}CMP ")
+    compile_step = edit(compile_step, "//SYSIN    DD  DSN=HERC02.BCPL.BOOT.SOURCE(BOOTHOST),DISP=SHR\n",
+                        CANDIDATE["source_record_dd"]("SYSIN", source))
+    compile_step = edit(compile_step, "&&OC11,", f"&&OC{number},")
+    generate = edit(generate, "//C11CG ", f"//{n}CG ")
+    generate = edit(generate, "REGION=256K,TIME=(,30)\n", f"REGION=256K,TIME=(,30),COND=(0,NE,{n}CMP)\n")
+    generate = edit(generate, "&&OC11,", f"&&OC{number},")
+    generate = edit(generate, "//INTCODE  DD  DSN=HERC02.BCPL.BOOT.INTCODE(BOOTHOST),DISP=SHR\n",
+                    f"//INTCODE  DD  DSN=&&BLIBI{variant},UNIT=SYSDA,DISP=(NEW,PASS),\n"
+                    "//             SPACE=(80,(1000,500)),\n"
+                    "//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n")
     cards = compile_step + generate
     dsn = {name: core.full_dsn(config, config["datasets"][name]) for name in
            ("MR10_LOAD", "MR10_SOURCE", "BOOT_SOURCE", "BOOT_INTCODE")}
     for old, logical in (("MR10KIT.LOAD", "MR10_LOAD"), ("MR10KIT.SOURCE", "MR10_SOURCE"),
                          ("BOOT.SOURCE", "BOOT_SOURCE"), ("BOOT.INTCODE", "BOOT_INTCODE")):
         cards = cards.replace(f"DSN=HERC02.BCPL.{old}", f"DSN={dsn[logical]}")
-    save = MR10["save_step"]("SVBLIBI", "intcode", BLIB_SAVE, Path("blib"), "&&BLIBI")
-    save = CANDIDATE["edit"](save, "COND=(4,LT)\n", f"COND=((0,NE,{n}CMP),(0,NE,{n}CG))\n")
+    save = MR10["save_step"](f"SVBL{variant}", "intcode", save_number, source, f"&&BLIBI{variant}")
+    save = edit(save, "COND=(4,LT)\n", f"COND=((0,NE,{n}CMP),(0,NE,{n}CG))\n")
     return cards + save
 
 
@@ -119,52 +150,98 @@ def unit_save_step(core, config, unit):
             + marker_step(f"SE{unit}", end))
 
 
-def build_deck(core, config, paths):
-    deck = CANDIDATE["build_jcl"](core, config, paths, PROFILE)
+def build_deck(core, config, paths, blib_paths):
+    deck = CANDIDATE["build_jcl"](core, config, paths, IMAGE_PROFILE)
     require(deck.rstrip().endswith("//"), "unexpected profile build deck end")
     deck = deck.rstrip()[:-2]
     deck = CANDIDATE["edit"](deck, "//CBR5CG   JOB", f"//{BUILD_JOB:<8} JOB")
     deck = CANDIDATE["edit"](deck, "'CBR5 PRIVATE CG370'", "'CBR9 RESTORED BUILD'")
-    deck += blib_steps(core, config)
+    for variant, source in blib_paths.items():
+        deck += blib_steps(core, config, variant, source)
     deck += "".join(unit_save_step(core, config, unit) for unit in UNITS)
     return deck + "//\n"
 
 
 def expected_steps():
     names = []
-    for section, (number, _) in CANDIDATE["PROFILES"][PROFILE].items():
+    for section, (number, _) in CANDIDATE["PROFILES"][IMAGE_PROFILE].items():
         names += [f"C{number:02}CMP", f"C{number:02}CG", f"SV{section}"]
-    n = f"C{BLIBI_NUMBER:02}"
-    names += [f"{n}CMP", f"{n}CG", "SVBLIBI"] + [f"{p}{unit}" for unit in UNITS for p in ("SB", "SU", "SE")]
-    return names
+    for variant, (number, _) in BLIB_VARIANTS.items():
+        names += [f"C{number:02}CMP", f"C{number:02}CG", f"SVBL{variant}"]
+    return names + [f"{p}{unit}" for unit in UNITS for p in ("SB", "SU", "SE")]
+
+
+def normalized(module):
+    return "\n".join(line.rstrip() for line in module.splitlines()).strip()
+
+
+def library_modules(text):
+    """Modules that export globals, keyed by their export set."""
+    return {frozenset(CANDIDATE["exports"](m)): normalized(m)
+            for m in CANDIDATE["modules"](text) if CANDIDATE["exports"](m)}
+
+
+def select_blibi(variants, installed):
+    """Pick the BLIB variant that reproduces the recorded or installed BLIBI."""
+    chosen, rows = None, []
+    reference = library_modules(installed) if installed else {}
+    for variant, text in variants.items():
+        sha = hashlib.sha256(text.encode("ascii")).hexdigest()
+        mine = library_modules(text)
+        same_sha = sha == CBR3_BLIBI_SHA256
+        same_installed = bool(mine) and all(reference.get(k) == v for k, v in mine.items())
+        rows.append(f"  BLIBI variant {variant}: SHA256 {sha} "
+                    f"{'== CBR.3 record' if same_sha else '!= CBR.3 record'}; "
+                    f"{'matches' if same_installed else 'differs from'} the BLIBI module in {INSTALLED_IMAGE}")
+        if chosen is None and (same_sha or same_installed):
+            chosen = variant
+    return chosen, "\n".join(rows)
 
 
 def assemble(report, receipt):
-    """Host stage: build job output -> final image text and evidence."""
+    """Host stage: build job output -> units, replacements, BLIB variants."""
     codes = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M))
-    want = expected_steps()
-    require(codes == dict.fromkeys(want, "0000"),
+    require(codes == dict.fromkeys(expected_steps(), "0000"),
             f"build step results differ from the plan: {codes}")
     interpreted = MR10["interpreted_execution_codes"](report)
-    sections = CANDIDATE["PROFILES"][PROFILE]
-    require(interpreted == [0] * (2 * (len(sections) + 1)),
+    sections = CANDIDATE["PROFILES"][IMAGE_PROFILE]
+    require(interpreted == [0] * (2 * (len(sections) + len(BLIB_VARIANTS))),
             f"ICINT19 results {interpreted}")
-    save = lambda kind, number: MR10["extract_saved_stream"](report, kind, number)
-    replacements = {section: save("intcode", number) for section, (number, _) in sections.items()}
-    blibi = save("intcode", BLIB_SAVE)
-    units = {unit: save("intcode", UNIT_SAVE[unit]) for unit in UNITS}
+    save = lambda number: MR10["extract_saved_stream"](report, "intcode", number)
+    replacements = {section: save(number) for section, (number, _) in sections.items()}
+    variants = {v: save(save_number) for v, (_, save_number) in BLIB_VARIANTS.items()}
+    units = {unit: save(UNIT_SAVE[unit]) for unit in UNITS}
+    return units, replacements, variants
+
+
+def make_base(units, blibi):
     base = "".join(units[u] for u in UNITS) + blibi + read_ascii(ICLIB)
-    base = base.rstrip("\n") + "\n" + "\n".join(CBR3["WRAPPERS"]) + "\nZ\n"
-    return base, replacements, blibi
+    return base.rstrip("\n") + "\n" + "\n".join(CBR3["WRAPPERS"]) + "\nZ\n"
 
 
 def finish(base, replacements, out):
     CBR3["audit"](Path("baseline"), base, out / "audit.log", candidate=True)
-    image = CANDIDATE["replace_sections"](base, replacements, PROFILE)
+    image = CANDIDATE["replace_sections"](base, replacements, IMAGE_PROFILE)
     print("image modules:\n" + A["module_table"](image))
     print("BOOTHOST services in the image:\n" + "\n".join(A["shim_services"](image)))
     require(not LIT["FREE"].search(image.replace("/\n", "")), "X46 or G!311 already used in the image")
     return LIT["with_wrapper"](image)
+
+
+def compare_installed(image, installed):
+    """Module-by-module comparison with the evidenced CBR6COMP image (by export set)."""
+    reference = {frozenset(CANDIDATE["exports"](m)): normalized(m)
+                 for m in CANDIDATE["modules"](installed) if CANDIDATE["exports"](m)}
+    rows = []
+    for index, module in enumerate(CANDIDATE["modules"](image)):
+        key = frozenset(CANDIDATE["exports"](module))
+        if not key:
+            continue
+        status = ("no counterpart" if key not in reference else
+                  "identical" if reference[key] == normalized(module) else "differs")
+        shown = ",".join(map(str, sorted(key)[:6])) + ("..." if len(key) > 6 else "")
+        rows.append(f"  module {index:2} [{shown}]: {status} vs {INSTALLED_IMAGE}")
+    return "\n".join(rows)
 
 
 def install_deck(intin, interpreter, config, *, write_load=True):
@@ -247,8 +324,8 @@ def main():
             return install(args, config)
         out = Path(tempfile.mkdtemp(prefix="cbr9-restored-", dir="workarea"))
         print(f"Output: {out}", flush=True)
-        paths = CANDIDATE["candidate_sources"](out, PROFILE)
-        deck = build_deck(COMPILER.core, config, paths)
+        paths, blib_paths = prepare_sources(out)
+        deck = build_deck(COMPILER.core, config, paths, blib_paths)
         require(all(len(l) <= (71 if l.startswith("//") else 80) for l in deck.splitlines()),
                 "overlong JCL record")
         steps = re.findall(r"^//(\w+) +EXEC ", deck, re.M)
@@ -260,19 +337,30 @@ def main():
             return 0
         preflight(replace=True)
         job, report, receipt = run_job(jcl, BUILD_JOB, out, "build", 0)
-        base, replacements, blibi = assemble(report, receipt)
-        sha = hashlib.sha256(blibi.encode("ascii")).hexdigest()
-        print(f"regenerated BLIBI SHA256={sha}")
-        print(("PASS" if sha == CBR3_BLIBI_SHA256 else "NOTE differs from")
-              + f" the CBR.3 record {CBR3_BLIBI_SHA256}")
-        (out / "blibi.intcode").write_text(blibi, encoding="ascii")
+        units, replacements, variants = assemble(report, receipt)
+        for variant, text in variants.items():
+            (out / f"blibi-{variant.lower()}.intcode").write_text(text, encoding="ascii")
+        installed = dspal("cat", "CAMB_INTCODE", INSTALLED_IMAGE)
+        installed_text = installed.stdout if installed.returncode == 0 else ""
+        if not installed_text:
+            print(f"NOTE: {INSTALLED_IMAGE} could not be read; only the CBR.3 SHA256 is available as an oracle")
+        chosen, table = select_blibi(variants, installed_text)
+        print(table)
+        require(chosen, "no BLIB variant reproduces the CBR.3 record or the installed BLIBI; "
+                        f"inspect {out}/blibi-*.intcode and {out}/build.report")
+        print(f"selected BLIBI variant {chosen}")
+        base = make_base(units, variants[chosen])
         image = finish(base, replacements, out)
         (out / "compiler.intcode").write_text(image, encoding="ascii")
         print(f"restored image SHA256={hashlib.sha256(image.encode('ascii')).hexdigest()}")
+        if installed_text:
+            report_text = compare_installed(image, installed_text)
+            (out / "compare-installed.txt").write_text(report_text + "\n")
+            print(f"comparison with {INSTALLED_IMAGE} (different profile: LEX and CG* may differ):\n{report_text}")
         interpreter = out / "icint20.asm"
         INST["interpreter_source"](interpreter)
-        print(f"PASS {BUILD_JOB} JOB {job}; nothing was installed. "
-              f"Install with: tools/bootstrap/build-restored-compiler --install --from {out}")
+        print(f"PASS {BUILD_JOB} JOB {job}; nothing was installed. Install the image only (CAMB_LOAD "
+              f"untouched) with: tools/bootstrap/build-restored-compiler --install --image-only --from {out}")
         return 0
     except (OSError, RuntimeError, ValueError, COMPILER.core.DspalError) as error:
         print(f"FAIL: {error}", flush=True)

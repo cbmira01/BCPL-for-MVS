@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr9-b2-unit-copy` | CBR.9 B2 unit-copy fix in build-restored-compiler | this PR | Owner merges, reruns build |
+| Claude Code | `claude/cbr9-b2-hint` | CBR.9 B2 baseline-input correction in build-restored-compiler | this PR | Owner merges, reruns build |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -18,7 +18,16 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-12 — CBR.9 B2 step 1 build run and unit-copy fix (in review)
+### 2026-12-12 — CBR.9 B2 build run 2 and baseline-input correction (in review)
+
+- **Revision:** branch `claude/cbr9-b2-hint` from `main` `41d6df4` (PR 75 merged). Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** `tools/bootstrap/build-restored-compiler` on `41d6df4`: job 3853 `CBR9BLD`, 48 steps RC 0; host stage PASS; image SHA256 `27ff5370…`; the five BOOTHOST services (G!15, 26, 29, 33, 39) come from module 11 (ICLIB). The regenerated BLIBI SHA256 `8ca93912…` differs from the CBR.3 record `dd9a7d95…`. Nothing was installed.
+- **Agent findings (code and record reading, not run):** the tool built the wrong baseline inputs. (1) The CBR.2 BLIBI came from the "adapted MR10 library source" (`richards-bcpltape/mr10/bcplkit/blib`, exports 11 globals), not the Cambridge BLIB; the built module exported G!3, which the compiler master also exports (the COMPBLIB hazard in the CBR.0 architecture). (2) The CBR.2 baseline used the four-byte ICINT20 TRNB (`make-demoted.py --icint20-trnb`), not the two-byte `BOOT_INTCODE(TRNB)`. (3) The printed install hint lacked `--image-only` and would have overwritten the installed ICINT20G.
+- **Work:** the tool now builds two MR10-kit BLIB variants (as preserved, and `BYTESPERWORD=4`) and the four-byte TRNB, selects the BLIBI variant that matches the CBR.3 SHA256 or the BLIBI module in the installed `CBR6COMP`, and compares every module of the new image with `CBR6COMP`. The install hint now names `--image-only`.
+- **Agent-checked:** 16 offline tests; not run on the bench.
+- **Outstanding:** owner merges and reruns the build (read-only); the install stays unrun and needs a separate OK.
+
+### 2026-12-12 — CBR.9 B2 step 1 build run and unit-copy fix (merged, PR 75)
 
 - **Revision:** branch `claude/cbr9-b2-unit-copy` from `main` `3f33db6` (PR 74 merged). Agent: Claude Code (Claude Sonnet 5.5).
 - **Owner-reported target evidence:** `tools/bootstrap/build-restored-compiler` on `3f33db6`: job 3846 `CBR9BLD`, all 28 steps RC 0, including the BLIB compile (`C12CMP`, `C12CG`), `SVBLIBI` and the ten `SU*` unit copies. The host stage then failed with "saved INTCODE unit 21 begin marker not found" (RC 1). The profile sections and BLIBI were extracted before that point.

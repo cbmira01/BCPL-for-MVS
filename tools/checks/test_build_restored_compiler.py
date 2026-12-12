@@ -16,8 +16,8 @@ CORE.batch_password = lambda config: "OFFLINE"
 def build_deck():
     config = CORE.load_config()
     with tempfile.TemporaryDirectory(dir=ROOT / "workarea") as work:
-        paths = TOOL["CANDIDATE"]["candidate_sources"](Path(work), TOOL["PROFILE"])
-        return TOOL["build_deck"](CORE, config, paths)
+        paths, blib_paths = TOOL["prepare_sources"](Path(work))
+        return TOOL["build_deck"](CORE, config, paths, blib_paths)
 
 
 class BuildJob(unittest.TestCase):
@@ -43,8 +43,9 @@ class BuildJob(unittest.TestCase):
         for unit in TOOL["UNITS"]:
             for prefix in ("SB", "SU", "SE"):
                 self.assertEqual(len(re.findall(rf"^//{prefix}{unit} +EXEC", self.deck, re.M)), 1)
-        self.assertIn("//SVBLIBI ", self.deck)
-        for section in TOOL["CANDIDATE"]["PROFILES"][TOOL["PROFILE"]]:
+        self.assertIn("//SVBLA ", self.deck.replace("SVBLA   ", "SVBLA "))
+        self.assertIn("//SVBLB ", self.deck.replace("SVBLB   ", "SVBLB "))
+        for section in TOOL["CANDIDATE"]["PROFILES"][TOOL["IMAGE_PROFILE"]]:
             self.assertIn(f"//SV{section} ", self.deck)
 
     def test_unit_copy_never_concatenates_unlike_block_sizes(self):
@@ -58,10 +59,17 @@ class BuildJob(unittest.TestCase):
         begins = re.findall(r"@@BCPL-INTCODE-(\d+)-BEGIN@@", self.deck)
         self.assertEqual(len(begins), len(set(begins)))
 
-    def test_blib_is_compiled_from_boot_source(self):
-        self.assertIn("DSN=HERC02.BCPL.BOOT.SOURCE(BLIB),DISP=SHR", self.deck)
+    def test_blib_variants_come_from_the_mr10_kit_source(self):
+        self.assertNotIn("BOOT.SOURCE(BLIB)", self.deck)
         self.assertEqual(self.deck.count("&&OC12,"), 2)  # OCODE out, CG in
-        self.assertIn("//INTCODE  DD  DSN=&&BLIBI,", self.deck)
+        self.assertEqual(self.deck.count("&&OC13,"), 2)
+        self.assertIn("//INTCODE  DD  DSN=&&BLIBIA,", self.deck)
+        self.assertIn("//INTCODE  DD  DSN=&&BLIBIB,", self.deck)
+        self.assertIn("BYTESPERWORD=4", self.deck)
+        self.assertIn("BYTESPERWORD=2", self.deck)
+
+    def test_trnb_is_the_four_byte_icint20_derivative(self):
+        self.assertIn("OCODE WRBYTE uses the four-byte ICINT20 word layout", self.deck)
 
     def test_records_fit(self):
         for line in self.deck.splitlines():
@@ -71,14 +79,14 @@ class BuildJob(unittest.TestCase):
 class HostStage(unittest.TestCase):
     def test_assemble_rejects_a_failed_step(self):
         codes = dict.fromkeys(TOOL["expected_steps"](), "0000")
-        codes["C12CG"] = "0008"
+        codes["C13CG"] = "0008"
         receipt = "\n".join(f"  {k} PGM RC={v}" for k, v in codes.items())
         with self.assertRaises(ValueError):
             TOOL["assemble"]("", receipt)
 
     def test_assemble_rejects_a_missing_step(self):
         codes = dict.fromkeys(TOOL["expected_steps"](), "0000")
-        del codes["SVBLIBI"]
+        del codes["SVBLB"]
         receipt = "\n".join(f"  {k} PGM RC={v}" for k, v in codes.items())
         with self.assertRaises(ValueError):
             TOOL["assemble"]("", receipt)
@@ -108,6 +116,34 @@ class HostStage(unittest.TestCase):
         self.assertIn("PGM=*.LKED.SYSLMOD", deck)
         self.assertIn("INTCODE(RSTCOMP),DISP=SHR", deck)
         self.assertEqual(tuple(re.findall(r"^//(\w+) +EXEC ", deck, re.M)), ("ASM", "LKED", "CPY", "V1"))
+
+
+class Hint(unittest.TestCase):
+    def test_printed_install_command_is_image_only(self):
+        source = (ROOT / "tools/bootstrap/build-restored-compiler").read_text()
+        self.assertIn("--install --image-only --from", source)
+        self.assertNotIn("--install --from {out}", source)
+
+
+class Oracle(unittest.TestCase):
+    def test_variant_selected_by_installed_module(self):
+        installed = "1 LIP2 X1 G60L60\nZ\n"
+        good = "1 LIP2 X1 G60L60\nZ\n"
+        bad = "1 LIP2 X2 G60L60\nZ\n"
+        chosen, table = TOOL["select_blibi"]({"A": bad, "B": good}, installed)
+        self.assertEqual(chosen, "B")
+        self.assertIn("variant A", table)
+
+    def test_no_variant_matches(self):
+        chosen, _ = TOOL["select_blibi"]({"A": "1 LIP2 X2 G60L60\nZ\n"}, "1 LIP2 X1 G60L60\nZ\n")
+        self.assertIsNone(chosen)
+
+    def test_compare_installed_reports_identical_and_different(self):
+        installed = "1 LIP2 X1 G60L60\nZ\n2 LIP2 X1 G70L70\nZ\n"
+        image = "1 LIP2 X1 G60L60\nZ\n2 LIP2 X9 G70L70\nZ\n"
+        rows = TOOL["compare_installed"](image, installed)
+        self.assertIn("identical", rows)
+        self.assertIn("differs", rows)
 
 
 if __name__ == "__main__":
