@@ -212,7 +212,16 @@ class Runner:
                             if spec.get('populate', False))
             if not re.search(rf'populate completed:\s*{generated}\s+ready member\(s\) written', output):
                 raise ReconstructionError('generated-only population count not verified')
+        elif op.check == 'restored-compiler':
+            for needle in ('== CBR.3 record', 'PASS CBR9BLD JOB', 'PASS CBR9INST JOB',
+                           'reads back identical to the built image',
+                           'incumbent BOOT_INTCODE member listing unchanged'):
+                if needle not in output:
+                    raise ReconstructionError('restored compiler stage evidence missing: ' + needle)
+            if re.search(r'^FAIL', output, re.M):
+                raise ReconstructionError('restored compiler stage reported FAIL')
         elif op.check in ('icint-members', 'trni-members', 'cambridge-members',
+                          'restored-load-members', 'restored-intcode-members',
                           'runtime-members', 'extensions-members',
                           'devobj-empty', 'extension-empty'):
             logical = op.command[-1]
@@ -221,6 +230,8 @@ class Runner:
             key = {'icint-members': logical,
                    'trni-members': 'BOOT_INTCODE_TRNI',
                    'cambridge-members': 'BOOT_INTCODE_COMPLETE',
+                   'restored-load-members': 'CAMB_LOAD_RESTORED',
+                   'restored-intcode-members': 'CAMB_INTCODE_RESTORED',
                    'runtime-members': 'BOOT_OBJ',
                    'extensions-members': 'EXT_OBJ',
                    'devobj-empty': 'BOOT_DEVOBJ',

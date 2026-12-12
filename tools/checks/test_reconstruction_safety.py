@@ -106,9 +106,9 @@ class DatasetContractTests(unittest.TestCase):
                                  for logical in REQUIRED_LOGICAL}}
         self.full = lambda cfg, spec: cfg['mvs']['hlq'] + '.' + spec['dsn']
 
-    def test_exact_29_inventory(self):
+    def test_exact_inventory(self):
         inv = mod.dataset_inventory(self.cfg, self.full, expected_logicals=REQUIRED_LOGICAL)
-        self.assertEqual(len(inv), 29)
+        self.assertEqual(len(inv), 30)
         self.assertIn('CAMB_LOAD', [x[0] for x in inv])
         self.assertIn('DIST_DOCS', [x[0] for x in inv])
 
@@ -159,7 +159,7 @@ class DatasetContractTests(unittest.TestCase):
         manifest = mod.command_manifest(inv)
         a = mod.canonical_digest(manifest)
         self.assertEqual(a, mod.canonical_digest(manifest))
-        self.assertEqual(len(manifest['operations']), 31)
+        self.assertEqual(len(manifest["operations"]), 34)
         commands = [' '.join(op.command) for op in mod.OPERATIONS]
         for forbidden in ('run-regression', 'run-project-regressions', 'run-suite',
                           'git tag', 'release', 'resume'):

@@ -14,6 +14,9 @@ Two separate gates, so that nothing is written to MVS before the owner says so:
                       wrappers, section replacement, audit, no BOOTHOST module,
                       G!311 wrapper, and compares every module with CBR6COMP.
                       Output (image, interpreter, decks, reports): workarea/.
+  --rebuild --out D   Canonical clean-rebuild stage: build as above into D, then install
+                      both CAMB_LOAD(ICINT20G) and CAMB_INTCODE(RSTCOMP) (neither may exist).
+                      Used by tools/reconstruction (stage 6); needs no CBR6COMP.
   --prepare-only      Write the build job and stop (no MVS access beyond config).
   --install --from D  Submit the install job for a saved build directory D
                       (add --image-only to leave CAMB_LOAD untouched):
@@ -359,11 +362,21 @@ def main():
     parser.add_argument("--install", action="store_true", help="submit the install job (writes the two CAMB members)")
     parser.add_argument("--from", dest="source", type=Path, help="with --install: saved build directory")
     parser.add_argument("--replace", action="store_true", help="allow overwriting exactly the two target members")
+    parser.add_argument("--rebuild", action="store_true",
+                        help="build, then install both members (CAMB_LOAD ICINT20G and CAMB_INTCODE RSTCOMP) in "
+                             "one run; for the canonical clean rebuild, where neither member exists yet")
+    parser.add_argument("--out", type=Path,
+                        help="with --rebuild: output directory (must be absent or empty; default is a "
+                             "temporary directory under workarea/)")
     parser.add_argument("--image-only", action="store_true",
                         help="with --install: write only CAMB_INTCODE(RSTCOMP); the interpreter is assembled "
                              "and linked into a temporary dataset and used for the smoke test, and "
                              "CAMB_LOAD is not written")
     args = parser.parse_args()
+    if args.rebuild and (args.install or args.source or args.image_only or args.prepare_only or args.replace):
+        parser.error("--rebuild takes only --out")
+    if args.out and not args.rebuild:
+        parser.error("--out is used with --rebuild")
     if args.install and not args.source:
         parser.error("--install needs --from DIR (the saved build directory)")
     if args.source and not args.install:
@@ -374,7 +387,13 @@ def main():
         config = COMPILER.core.load_config()
         if args.install:
             return install(args, config)
-        out = Path(tempfile.mkdtemp(prefix="cbr9-restored-", dir="workarea"))
+        if args.out:
+            out = args.out
+            require(not out.exists() or (out.is_dir() and not any(out.iterdir())),
+                    f"{out} must be absent or an empty directory")
+            out.mkdir(parents=True, exist_ok=True)
+        else:
+            out = Path(tempfile.mkdtemp(prefix="cbr9-restored-", dir="workarea"))
         print(f"Output: {out}", flush=True)
         paths, blib_paths = prepare_sources(out)
         deck = build_deck(COMPILER.core, config, paths, blib_paths)
@@ -387,7 +406,7 @@ def main():
         print(f"Prepared {jcl}; {len(steps)} steps")
         if args.prepare_only:
             return 0
-        preflight(replace=True)
+        preflight(replace=not args.rebuild)
         job, report, receipt = run_job(jcl, BUILD_JOB, out, "build", 0)
         units, replacements, variants = assemble(report, receipt)
         for variant, text in variants.items():
@@ -411,6 +430,10 @@ def main():
             print(f"comparison with {INSTALLED_IMAGE} (different profile: LEX and CG* may differ):\n{report_text}")
         interpreter = out / "icint20.asm"
         INST["interpreter_source"](interpreter)
+        if args.rebuild:
+            print(f"PASS {BUILD_JOB} JOB {job}; installing {LOAD_MEMBER} and {IMAGE_MEMBER}", flush=True)
+            args.source, args.replace, args.image_only = out, False, False
+            return install(args, config)
         print(f"PASS {BUILD_JOB} JOB {job}; nothing was installed. Install the image only (CAMB_LOAD "
               f"untouched) with: tools/bootstrap/build-restored-compiler --install --image-only --from {out}")
         return 0

@@ -187,6 +187,13 @@ class ReconstructionIntegration(unittest.TestCase):
                        ' RP: SCALAR 17 42\n'
                        ' RP: VECTOR 5 10 15 20\n'
                        ' EXECUTION CYCLES = 3290, CODE = 0\n')
+        if cmd[0] == 'tools/bootstrap/build-restored-compiler':
+            self.built_restored = True
+            return 0, ('BLIBI variant B: SHA256 dd9a7d95 == CBR.3 record; differs from the BLIBI module in CBR6COMP\n'
+                       'PASS CBR9BLD JOB 3871; installing ICINT20G and RSTCOMP\n'
+                       'PASS CBR9INST JOB 3881\n'
+                       'PASS CAMB_INTCODE(RSTCOMP) reads back identical to the built image\n'
+                       'PASS incumbent BOOT_INTCODE member listing unchanged\n')
         if cmd[1] == 'submit':
             member = cmd[-1]
             if member == 'CAMBBLD':
@@ -206,6 +213,10 @@ class ReconstructionIntegration(unittest.TestCase):
                 members = ('ICINT19',)
             elif logical == 'BOOT_INTCODE':
                 members = tuple(sorted(verify.CAMB_UNITS | {'TRNILRG', 'CAMBCOMP'})) if self.built_camb else ('TRNILRG',)
+            elif logical == 'CAMB_LOAD':
+                members = ('ICINT20G',) if getattr(self, 'built_restored', False) else ()
+            elif logical == 'CAMB_INTCODE':
+                members = ('RSTCOMP',) if getattr(self, 'built_restored', False) else ()
             elif logical == 'BOOT_OBJ':
                 members = tuple(sorted(verify.RUNTIME_MEMBERS))
             elif logical == 'EXT_OBJ':
