@@ -97,7 +97,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(a, b)
         self.assertEqual(errors, errors_b)
         self.assertFalse(errors, errors)
-        self.assertIn('Approved dataset count: 29', a)
+        self.assertIn('Approved dataset count: 30', a)
         self.assertIn('Guide 9: Install BCPLQSAM', a)
         self.assertNotIn('SECRET', a)
         self.assertEqual(before, self.git('status', '--porcelain'))

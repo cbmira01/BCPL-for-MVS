@@ -152,4 +152,7 @@ image for the ICINT20G host from tracked sources and the `BOOT_INTCODE` units
 default run is read-only on MVS datasets and writes its image and reports to
 `workarea/`. `--install --from DIR` is a separate step that writes only
 `CAMB_LOAD(ICINT20G)` and `CAMB_INTCODE(RSTCOMP)`; it refuses to overwrite
-without `--replace`. Design: [CBR.9 restored-build design](../../packaging/milestones/cambridge-compiler-bootstrap-restoration/cbr9-restored-build-design-20261212.md).
+without `--replace`. `--rebuild --out DIR` builds and then installs both members in one run; it is the
+canonical clean-rebuild stage 6B in `tools/reconstruction/contract.py` (neither
+member may exist, and no `CBR6COMP` is needed because BLIBI is checked against the
+CBR.3 record). Design: [CBR.9 restored-build design](../../packaging/milestones/cambridge-compiler-bootstrap-restoration/cbr9-restored-build-design-20261212.md).

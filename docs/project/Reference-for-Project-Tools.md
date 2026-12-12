@@ -21,7 +21,7 @@ The host environment requires Bash, Python 3, Docker with Compose, netcat and or
 | `workarea/` | Disposable host-generated inputs, output and test evidence; preserve required private evidence before cleanup |
 | `mvs-state/` | Persistent guest and emulator state, printers, logs, tape and protected evidence; not disposable workarea |
 
-Tracked defaults include `HERC02`, `HERC02.**` write boundary, `SYSDA`, container `mvs38j`, reader `127.0.0.1:3505`, Hercules HTTP port `8038` and printer `mvs-state/prt/prt00e.txt`. Consult [configuration notes](../../config/README.md) and effective settings. Individual utilities can have different hard-coded/default paths or explicit endpoint overrides; do not assume that changing DSPAL configuration retargets every tool or literal JCL DSN. The default map contains 29 managed PDSs, distinct from release manifests.
+Tracked defaults include `HERC02`, `HERC02.**` write boundary, `SYSDA`, container `mvs38j`, reader `127.0.0.1:3505`, Hercules HTTP port `8038` and printer `mvs-state/prt/prt00e.txt`. Consult [configuration notes](../../config/README.md) and effective settings. Individual utilities can have different hard-coded/default paths or explicit endpoint overrides; do not assume that changing DSPAL configuration retargets every tool or literal JCL DSN. The default map contains 30 managed PDSs, distinct from release manifests.
 
 | Operation class | Meaning |
 | --- | --- |

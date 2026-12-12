@@ -4,6 +4,8 @@ import os
 import re
 import runpy
 import tempfile
+import subprocess
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -123,6 +125,23 @@ class Hint(unittest.TestCase):
         source = (ROOT / "tools/bootstrap/build-restored-compiler").read_text()
         self.assertIn("--install --image-only --from", source)
         self.assertNotIn("--install --from {out}", source)
+
+
+class RebuildFlags(unittest.TestCase):
+    def run_tool(self, *args):
+        return subprocess.run([sys.executable, str(ROOT / "tools/bootstrap/build-restored-compiler"), *args],
+                              capture_output=True, text=True)
+
+    def test_rebuild_rejects_other_modes(self):
+        for extra in ("--install", "--image-only", "--prepare-only", "--replace"):
+            result = self.run_tool("--rebuild", extra)
+            self.assertEqual(result.returncode, 2, extra)
+            self.assertIn("--rebuild takes only --out", result.stderr)
+
+    def test_out_needs_rebuild(self):
+        result = self.run_tool("--out", "x")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--out is used with --rebuild", result.stderr)
 
 
 class Oracle(unittest.TestCase):

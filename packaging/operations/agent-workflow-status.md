@@ -10,13 +10,20 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr9-b2-clean` | CBR.9 B2 spool-noise and empty-module cleanup in build-restored-compiler | this PR | Owner merges, reruns read-only build |
+| Claude Code | `claude/cbr9-b3-stage6b` | CBR.9 B3: stage 6B in reconstruction contract; B2 evidence record | this PR | Owner merges; B4 destructive rebuild needs typed acknowledgment |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-12 — CBR.9 B2 evidence and B3 stage 6B (in review)
+
+- **Revision:** branch `claude/cbr9-b3-stage6b` from `main` `f1f0317`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** build job 3871 (BLIBI equals the CBR.3 record; 11 of 13 modules identical to `CBR6COMP`, CGA and CGE differ as the profile predicts) and install job 3881 (`CAMB_INTCODE(RSTCOMP)` installed, read-back identical, incumbents unchanged). Recorded in [round B2 evidence](../milestones/cambridge-compiler-bootstrap-restoration/cbr9-round-b2-evidence-20261212.md). The CGA/CGE hunk reading was reported by the owner and matches the profile source.
+- **Work:** `build-restored-compiler --rebuild --out DIR`; three new operations in `tools/reconstruction/contract.py` (build and install, then `ls CAMB_LOAD` and `ls CAMB_INTCODE`); runner and `verify.py` checks; the test fixture now includes `CAMB_INTCODE` (30 managed datasets, as in `config/dspal.yaml`; the label and doc count no longer say 29). All 1056 offline tests pass. The destructive rebuild was not run.
+- **Outstanding:** owner merges; B4 (full destructive rebuild) only with the typed acknowledgment from `tools/reconstruction/authorize`; round C regression follows.
 
 ### 2026-12-12 — CBR.9 B2 image cleanup (in review)
 

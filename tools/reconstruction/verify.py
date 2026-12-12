@@ -164,6 +164,8 @@ def required_inventory(logical: str, members: frozenset[str]) -> None:
         'MR10_OBJ': frozenset(('ICINT19',)),
         'BOOT_INTCODE_TRNI': frozenset(('TRNILRG',)),
         'BOOT_INTCODE_COMPLETE': frozenset((*CAMB_UNITS, 'TRNILRG', 'CAMBCOMP')),
+        'CAMB_LOAD_RESTORED': frozenset(('ICINT20G',)),
+        'CAMB_INTCODE_RESTORED': frozenset(('RSTCOMP',)),
         'BOOT_OBJ_CORE': RUNTIME_MEMBERS - {'BLIB', 'BCPLCO', 'COROUTIN'},
         'BOOT_OBJ': RUNTIME_MEMBERS,
         'BOOT_DEVOBJ': frozenset(),
