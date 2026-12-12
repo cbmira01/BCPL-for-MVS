@@ -143,3 +143,13 @@ The historical job-body steps for assembling, verifying, and installing
 binary FB80 records are preserved. No host build-blib driver exists.
 
 For the full from-scratch M3 reconstruction including MR10 demos and native regression, see [the clean-room PDS runbook](../../docs/Rebuild-BCPL-for-MVS-from-source.md). The obsolete host source-bootstrap driver and the one-time tools relocation script were retired; their sources remain in Git history.
+
+## Restored compiler build (CBR.9, B1)
+
+`tools/bootstrap/build-restored-compiler` rebuilds the interpreted compiler
+image for the ICINT20G host from tracked sources and the `BOOT_INTCODE` units
+(profile `cbr8float`, regenerated BLIBI, candidate ICLIB, no BOOTHOST). The
+default run is read-only on MVS datasets and writes its image and reports to
+`workarea/`. `--install --from DIR` is a separate step that writes only
+`CAMB_LOAD(ICINT20G)` and `CAMB_INTCODE(RSTCOMP)`; it refuses to overwrite
+without `--replace`. Design: [CBR.9 restored-build design](../../packaging/milestones/cambridge-compiler-bootstrap-restoration/cbr9-restored-build-design-20261212.md).
