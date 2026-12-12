@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/icint20g-cycles` | ICINT20G suite: ignore the cycle count in listing compare | this PR | Owner merges, then reruns the suite |
+| Claude Code | `claude/cbr8-tidyup-result` | CBR.8 tidy-up result record | this PR | Owner merges |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -18,7 +18,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-12 — ICINT20G suite second run (in review)
+### 2026-12-12 — CBR.8 tidy-up complete (in review)
+
+- **Revision:** branch `claude/cbr8-tidyup-result` from `main` `97263a7a`. Agent: Claude Code (Claude Sonnet 5.5). Docs only.
+- **Owner-reported target evidence:** third run of `run-project-regressions --run --suite icint20g` on `97263a7a`: 7 of 7 PASS, RC 0.
+- **Outstanding:** none for the tidy-up. CBR.9 opening, BOOTHOST retirement and the carried-forward qualifications remain owner decisions.
+
+### 2026-12-12 — ICINT20G suite second run (merged, PR 67)
 
 - **Revision:** branch `claude/icint20g-cycles` from `main` `8080ad9c`. Agent: Claude Code (Claude Sonnet 5.5).
 - **Owner-reported target evidence:** rerun after PR 66: still 5 of 7 PASS. The owner's diff showed the generated-code listings of baseline, K and F are identical except the final `EXECUTION CYCLES = n, CODE = 0` line and a trailing blank line. The owner also deleted the stale remote branch `claude/cbr8-round-d-plan` (my deletion attempt was refused by the proxy).
