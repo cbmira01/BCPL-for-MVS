@@ -63,5 +63,24 @@ class HostMode(unittest.TestCase):
         self.assertIn("INTCODE(CBR9IMG)", run.stdout)
 
 
+class CompatibilityRunner(unittest.TestCase):
+    """Cases 190 to 192 check the compile step's program name against the host."""
+
+    def steps(self, host):
+        env = dict(os.environ)
+        env.pop("CAMBRIDGE_HOST", None)
+        if host:
+            env["CAMBRIDGE_HOST"] = host
+        code = ("import runpy;m=runpy.run_path('tools/checks/run-bootstrap-compatibility.py');"
+                "print(m['CC_STEPS'][0][1])")
+        return subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                              env=env, cwd=ROOT).stdout.strip()
+
+    def test_expected_compile_program_follows_host(self):
+        self.assertEqual(self.steps(None), "ICINT19")
+        self.assertEqual(self.steps("icint19"), "ICINT19")
+        self.assertEqual(self.steps("icint20g"), "ICINT20G")
+
+
 if __name__ == "__main__":
     unittest.main()
