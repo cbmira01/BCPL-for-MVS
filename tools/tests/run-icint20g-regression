@@ -81,7 +81,12 @@ def code_text(text):
     start = next((i for i, l in enumerate(lines) if l.strip().startswith('Section "')), None)
     if start is None:
         return None
-    return [l.rstrip() for l in lines[start:] if "ICINT20" not in l and not l.strip().startswith("IEF")]
+    kept = [l.rstrip() for l in lines[start:]
+            if "ICINT20" not in l and not l.strip().startswith("IEF")
+            and not l.strip().startswith("EXECUTION CYCLES")]  # varies with the options
+    while kept and not kept[-1]:
+        kept.pop()
+    return kept
 
 
 def same_code(left, right):

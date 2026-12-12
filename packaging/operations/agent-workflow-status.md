@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/icint20g-codecompare` | ICINT20G suite: compare code listings instead of SYSGO | this PR | Owner merges, then reruns the suite |
+| Claude Code | `claude/icint20g-cycles` | ICINT20G suite: ignore the cycle count in listing compare | this PR | Owner merges, then reruns the suite |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -18,7 +18,15 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-12 — ICINT20G suite first bench run (in review)
+### 2026-12-12 — ICINT20G suite second run (in review)
+
+- **Revision:** branch `claude/icint20g-cycles` from `main` `8080ad9c`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** rerun after PR 66: still 5 of 7 PASS. The owner's diff showed the generated-code listings of baseline, K and F are identical except the final `EXECUTION CYCLES = n, CODE = 0` line and a trailing blank line. The owner also deleted the stale remote branch `claude/cbr8-round-d-plan` (my deletion attempt was refused by the proxy).
+- **Work:** the listing comparison ignores the cycle line and trailing blanks.
+- **Agent-checked:** `tools/checks` pass. Not run on the bench.
+- **Next:** owner merges and reruns `--suite icint20g`.
+
+### 2026-12-12 — ICINT20G suite first bench run (merged, PR 66)
 
 - **Revision:** branch `claude/icint20g-codecompare` from `main` `5e7d259c`. Agent: Claude Code (Claude Sonnet 5.5).
 - **Owner-reported target evidence:** `run-project-regressions --run --suite icint20g`: 5 of 7 PASS; `ig-option-unknown` and `ig-option-f` FAIL because the IEBCOMPR steps (RC 12) compared stale `SYSGO` contents; the compile steps themselves were RC 0 with the expected output. My test design fault, not an interpreter fault.

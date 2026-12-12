@@ -58,6 +58,9 @@ class Suite(unittest.TestCase):
         self.assertEqual({v[0] for v in verdicts.values()}, {"PASS"}, verdicts)
         segs["GF1"] = "Syntax error near line 5: Error in number"
         self.assertEqual(RUN["judge"](segs, rcs)["ig-float-literals"][0], "FAIL")
+        for step, cycles in (("GB0", 344407), ("GE4", 345647), ("GE5", 344476)):
+            segs[step] += f" EXECUTION CYCLES = {cycles}, CODE = 0\n" + ("\n" if step == "GE4" else "")
+        self.assertEqual({v[0] for v in RUN["judge"](segs, rcs).values()}, {"PASS"})
         segs["GE5"] = segs["GE5"].replace("0007", "9999")
         self.assertEqual(RUN["judge"](segs, rcs)["ig-option-f"][0], "FAIL")
         rcs = dict(RUN["EXPECTED_RC"]); segs["GT8"] = "RESULT=27"
