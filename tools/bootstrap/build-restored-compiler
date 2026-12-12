@@ -54,10 +54,13 @@ LOAD_MEMBER, IMAGE_MEMBER = "ICINT20G", "RSTCOMP"
 UNITS = ("BCPL", "SYN", "LEX", "TRNA", "TRNB", "CGA", "CGB", "CGC", "CGD", "CGE")
 UNIT_SAVE = {name: 21 + i for i, name in enumerate(UNITS)}
 # MR10 kit BLIB (richards-bcpltape/mr10/bcplkit/blib) variants: step number, save number.
-# CBR.2 job 2130 built the BLIBI "from the adapted MR10 library source"; the adaptation
-# is not recorded as a tool, so both candidates are built and the oracle selects.
+# CBR.2 job 2130 built the BLIBI "from the adapted MR10 library source". Bench comparison
+# (CBR.9 B2) showed the installed CBR6COMP BLIBI differs from the preserved source only in
+# PACKSTRING: four bytes per word (I = N/4; S!I := 0; PUTBYTE(S,I,X) for the original
+# V!I), as in cambridge-compiler/tests/icint20/packstring.bcpl. Variant B applies that
+# edit; A (as preserved) is kept as a control. The oracle still selects.
 BLIB_SOURCE = ROOT / "richards-bcpltape/mr10/bcplkit/blib"
-BLIB_VARIANTS = {"A": (12, 40), "B": (13, 41)}   # A as preserved; B with BYTESPERWORD=4
+BLIB_VARIANTS = {"A": (12, 40), "B": (13, 41)}   # A as preserved; B with the four-byte PACKSTRING
 CBR3_BLIBI_SHA256 = "dd9a7d95475840ba8a15bc4aa8a37ac0727b29827bf0725535764b74995c15c9"
 ICLIB = ROOT / "cambridge-compiler/source/iclib.int"
 SMOKE = ('SECTION "CBR9SMK"\nGET "LIBHDR"\n\nLET START() BE\n'
@@ -68,11 +71,29 @@ def read_ascii(path):
     return CBR3["ic"]["read_ascii"](path, "INTCODE")
 
 
+FOUR_BYTE_PACKSTRING = """AND PACKSTRING(V, S) = VALOF
+    $( LET N = V!0 & 255
+       LET I = N/4
+       LET X = V!I
+
+       // Preserve the source character if S and V are the same vector.
+       S!I := 0
+       FOR P = 0 TO N DO PUTBYTE(S, P, V!P)
+       PUTBYTE(S, I, X)
+       RESULTIS I  $)
+"""
+PRESERVED_PACKSTRING = re.compile(r"AND PACKSTRING\(V, S\) = VALOF\n.*?RESULTIS I  \$\)\n", re.S)
+
+
+def four_byte_blib(text):
+    require(len(PRESERVED_PACKSTRING.findall(text)) == 1, "expected one PACKSTRING in the MR10 BLIB source")
+    return PRESERVED_PACKSTRING.sub(lambda _: FOUR_BYTE_PACKSTRING, text)
+
+
 def blib_variant_sources(out):
     text = BLIB_SOURCE.read_text("ascii")
-    require(text.count("BYTESPERWORD=2") == 1, "expected one BYTESPERWORD=2 in the MR10 BLIB source")
     paths = {}
-    for name, body in (("A", text), ("B", text.replace("BYTESPERWORD=2", "BYTESPERWORD=4"))):
+    for name, body in (("A", text), ("B", four_byte_blib(text))):
         path = out / f"blib-{name.lower()}.bcpl"
         path.write_text(body, encoding="ascii")
         paths[name] = path
@@ -172,7 +193,8 @@ def expected_steps():
 
 
 def normalized(module):
-    return "\n".join(line.rstrip() for line in module.splitlines()).strip()
+    """Token stream: independent of line wrapping and '/' continuation records."""
+    return " ".join(re.sub(r"/[ \t]*\n", "", module).split())
 
 
 def library_modules(text):

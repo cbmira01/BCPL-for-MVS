@@ -49,4 +49,4 @@ One tracked tool, `tools/bootstrap/build-restored-compiler`, run after the exist
 
 ## Revision notes
 
-- None yet.
+- 2026-12-12 — Claude Code (Claude Sonnet 5.5): section 2 "Not yet traced" is resolved by bench comparison (owner-reported): the CBR.2 BLIBI is the MR10 kit `blib` with a four-byte `PACKSTRING` (as in `cambridge-compiler/tests/icint20/packstring.bcpl`); the `BYTESPERWORD` manifest is never read. The tool reproduces it as variant B and checks it against the installed BLIBI.
