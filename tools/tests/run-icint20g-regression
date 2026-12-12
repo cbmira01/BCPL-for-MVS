@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Permanent regression for the installed interpreter CAMB_LOAD(ICINT20G).
+
+Cases (manifest tests/icint20g/manifest.tsv), all run in ONE JES job with
+PGM=ICINT20G from CAMB_LOAD (nothing is assembled or linked):
+
+  ig-baseline, ig-float-literals (X46 + G!311), ig-option-unknown,
+  ig-option-f, ig-errors, ig-option-q: the installed compiler image
+  CAMB_INTCODE(CBR6COMP) compiles repository fixtures; expected results come
+  from the accepted CBR.8 round D behavior (jobs 3049 and 3051).
+  ig-trailing-blanks: the CBR.8 D8 trim. trimblank.bcpl is built with MR10
+  (one small separate job), then run under ICINT20G (RESULT=28).
+
+--check is host-only. --run submits two JES jobs and installs nothing; it
+needs separate owner authorization. Output: workarea/icint20g-regression/.
+"""
+import argparse
+import csv
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+MANIFEST = ROOT / "tests/icint20g/manifest.tsv"
+RUN_ROOT = ROOT / "workarea/icint20g-regression"
+JOB = "ICIGREG"
+IDS = ("ig-baseline", "ig-float-literals", "ig-option-unknown", "ig-option-f",
+       "ig-errors", "ig-option-q", "ig-trailing-blanks")
+STEPS = {"ig-baseline": "GB0", "ig-float-literals": "GF1", "ig-option-unknown": "GE4",
+         "ig-option-f": "GE5", "ig-errors": "GE1", "ig-option-q": "GE7",
+         "ig-trailing-blanks": "GT8"}
+EXPECTED_RC = {"GB0": 0, "GF1": 0, "GE4": 0, "GE5": 0, "GE1": 8, "GE7": 8, "GT8": 8,
+               "CK4": 0, "CK5": 0}
+COMPARES = (("CK4", "GB0", "GE4"), ("CK5", "GB0", "GE5"))
+TRIM_COMPLETION = "ICINT20 COMPLETION CLASS=PROGRAM PHASE=EXECUTION RC=8 RESULT=28 REASON=NONE"
+TRIM_SYSIN = "A  B\n\nC\n"
+DIAG = re.compile(r"(?i)error|failed|abort|unknown|warning|not provided|undeclared")
+
+
+class CheckError(ValueError):
+    pass
+
+
+def require(condition, message):
+    if not condition:
+        raise CheckError(message)
+
+
+def read_manifest():
+    require(MANIFEST.is_file(), f"missing manifest {MANIFEST}")
+    with MANIFEST.open(encoding="ascii", newline="") as handle:
+        rows = list(csv.DictReader(handle, delimiter="\t"))
+    require([r["case_id"] for r in rows] == list(IDS), "icint20g case identities changed")
+    for row in rows:
+        require(STEPS[row["case_id"]] == row["step"], f"{row['case_id']}: step mismatch")
+        fixture = ROOT / row["fixture"]
+        require(fixture.is_file(), f"missing fixture {row['fixture']}")
+        text = fixture.read_text("ascii")
+        require(all(len(line) <= 80 for line in text.splitlines()), f"overlong record in {row['fixture']}")
+    return rows
+
+
+def lines_of(text):
+    return [l.strip() for l in text.splitlines() if DIAG.search(l) and "ICINT20" not in l]
+
+
+def judge(segments, rcs):
+    """Return {case_id: (status, reason)} from step RCs and per-step output."""
+    out = {}
+
+    def case(cid, ok, reason):
+        out[cid] = ("PASS" if ok else "FAIL", "" if ok else reason)
+
+    seg = lambda s: segments.get(s, "")
+    rc = lambda s: rcs.get(s)
+    case("ig-baseline", rc("GB0") == 0, f"GB0 RC {rc('GB0')}")
+    case("ig-float-literals", rc("GF1") == 0 and "Error in number" not in seg("GF1")
+         and "UNSUPPORTED_INSTRUCTION" not in seg("GF1"), f"GF1 RC {rc('GF1')}")
+    case("ig-option-unknown", rc("GE4") == 0 and rc("CK4") == 0
+         and "Unknown compilation option K ignored" in seg("GE4"),
+         f"GE4 RC {rc('GE4')}, CK4 RC {rc('CK4')}, message {'Unknown compilation option K ignored' in seg('GE4')}")
+    case("ig-option-f", rc("GE5") == 0 and rc("CK5") == 0 and not lines_of(seg("GE5")),
+         f"GE5 RC {rc('GE5')}, CK5 RC {rc('CK5')}, diagnostics {lines_of(seg('GE5'))[:2]}")
+    e1 = seg("GE1")
+    case("ig-errors", rc("GE1") == 8 and "Name not declared" in e1 and "COMPILATION FAILED" in e1.upper()
+         and "OCODE size" in e1, f"GE1 RC {rc('GE1')}")
+    e7 = seg("GE7")
+    case("ig-option-q", rc("GE7") == 8 and "Name not declared" in e7 and "OCODE size" not in e7
+         and len(lines_of(e7)) == len(lines_of(e1)), f"GE7 RC {rc('GE7')}")
+    case("ig-trailing-blanks", rc("GT8") == 8 and TRIM_COMPLETION in seg("GT8"), f"GT8 RC {rc('GT8')}")
+    return out
+
+
+def checker():
+    """Host-only: manifest, fixtures and the judging logic's identities."""
+    read_manifest()
+    require(set(STEPS.values()) | {c[0] for c in COMPARES} == set(EXPECTED_RC), "expected-RC table mismatch")
+    return list(IDS)
+
+
+def build_deck(G, interpreter, config, trim_intin):
+    """One job: marker + installed-interpreter step per case, then compares."""
+    A, CBR3, CBR5, COMPILER = G["A"], G["CBR3"], G["CBR5"], G["COMPILER"]
+    load = COMPILER.core.full_dsn(config, config["datasets"]["CAMB_LOAD"])
+    code = COMPILER.core.full_dsn(config, config["datasets"]["CAMB_INTCODE"])
+    deck = ""
+    for row in read_manifest():
+        step = row["step"]
+        if step == "GT8":
+            deck += A["marker"](step) + (
+                f"//{step:<8} EXEC PGM=ICINT20G,REGION=384K,TIME=(,30)\n"
+                f"//STEPLIB  DD DSN={load},DISP=SHR\n"
+                "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
+                "//INTCODE  DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n"
+                + CBR5["inline"]("INTIN", trim_intin) + CBR5["inline"]("SYSIN", TRIM_SYSIN)
+                + "//SYSUDUMP DD SYSOUT=*\n")
+            continue
+        source = (ROOT / row["fixture"]).read_text("ascii")
+        case = (step, row["parm"], source, CBR3["dd"]("SYSGO", f"{step}C", new=True).replace("(TRK,(1,1))", "(TRK,(80,40))"))
+        text = CBR5["compiler_steps"](interpreter, "Z\n", config, [case], job=JOB)
+        text = text[text.index(f"//{step} "):]
+        anchor = "//INTIN    DD DATA,DLM=Z8\nZ\nZ8\n"
+        old_cond = ",COND=((0,NE,ASM),(0,NE,LKED))"
+        require(text.count(anchor) == 1 and text.count(old_cond) == 1
+                and text.count("EXEC PGM=*.LKED.SYSLMOD,") == 1, f"{step}: step anchors")
+        text = text.replace(anchor, f"//INTIN    DD DSN={code}(CBR6COMP),DISP=SHR\n")
+        text = text.replace("EXEC PGM=*.LKED.SYSLMOD,", "EXEC PGM=ICINT20G,").replace(old_cond, "")
+        text = text.replace("//SYSPRINT DD SYSOUT=*,DCB", f"//STEPLIB  DD DSN={load},DISP=SHR\n"
+                            "//SYSPRINT DD SYSOUT=*,DCB", 1)
+        deck += A["marker"](step) + text
+    for name, left, right in COMPARES:
+        deck += A["marker"](name) + A["compare_step"](name, left, right, after=[left, right])
+    return deck
+
+
+def job_card(G, interpreter, config):
+    """The JOB statement from the shared deck head (no ASM or LKED steps follow)."""
+    head = G["CBR5"]["compiler_steps"](interpreter, "Z\n", config,
+                                       [("X", "/LN/", "S\n", "")], job=JOB)
+    start = head.index("//ASM ")
+    return head[:start]
+
+
+def mr10_trim_intcode(G, workdir):
+    ic = G["CBR3"]["ic"]
+    result = subprocess.run(
+        ["tools/mr10/compile-and-run", "--save-intcode", "--artifact-dir", str(workdir),
+         "--jcl", str(workdir / "build.jcl"), "mr10-kit-compiler/asm/icintv19.asm",
+         "cambridge-compiler/tests/cbr8/trimblank.bcpl"], cwd=ROOT, capture_output=True, text=True)
+    log = result.stdout + result.stderr
+    (workdir / "build.log").write_text(log)
+    match = re.search(r"^JOB (\d+)$", log, re.M)
+    require(match, "MR10 build of trimblank has no job number\n" + log)
+    report = ic["wait_for_job_report"](int(match[1]), 300, 0.25)
+    (workdir / "build.report").write_text(report)
+    program = workdir / "trimblank.intcode"
+    require(result.returncode == 0 and program.is_file() and program.stat().st_size > 0,
+            "MR10 build of trimblank failed\n" + log)
+    intin, _ = ic["make_intin"](program, [ROOT / "cambridge-compiler/source/iclib.int"])
+    print(f"PASS MR10 build of trimblank JOB {match[1]}", flush=True)
+    return intin
+
+
+def conclude(G, job, report, receipt, out):
+    A = G["A"]
+    rcs = {s: int(rc) for s, rc in re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M)}
+    segments = A["segments"](report)
+    verdicts = judge(segments, rcs)
+    print(receipt.rstrip())
+    cases, ok = [], "JOB RESULT:" in receipt
+    for cid in IDS:
+        status, reason = verdicts[cid]
+        ok = ok and status == "PASS"
+        print(f"{status} {cid}: {reason or 'as expected'}", flush=True)
+        cases.append({"id": cid, "status": status, **({"reason": reason} if reason else {})})
+    counts = {k: [c["status"] for c in cases].count(k) for k in ("PASS", "FAIL")}
+    summary = {"schema": 1, "suite": "icint20g", "job": job, "status": "PASS" if ok else "FAIL",
+               "counts": counts, "selected_cases": list(IDS), "cases": cases,
+               "finished_utc": datetime.now(timezone.utc).isoformat()}
+    (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    print(f"{summary['status']} ICINT20G REGRESSION JOB {job}", flush=True)
+    return ok
+
+
+def run(prepare_only):
+    os.chdir(ROOT)
+    os.umask(0o077)
+    G = runpy.run_path(str(ROOT / "tools/checks/install-icint20g"))
+    out = Path(tempfile.mkdtemp(prefix=f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}-", dir=RUN_ROOT))
+    print(f"ICINT20G REGRESSION EVIDENCE: {out}", flush=True)
+    read_manifest()
+    config = G["COMPILER"].core.load_config()
+    interpreter = out / "icint20.asm"
+    G["interpreter_source"](interpreter)  # only to reuse the shared deck head
+    require(G["has_member"](G["members"]("CAMB_LOAD"), G["LOAD_MEMBER"]),
+            "CAMB_LOAD(ICINT20G) is not installed")
+    require(G["has_member"](G["members"]("CAMB_INTCODE"), G["IMAGE"]),
+            "CAMB_INTCODE(CBR6COMP) is not installed")
+    trim = mr10_trim_intcode(G, out) if not prepare_only else "Z\n"
+    deck = job_card(G, interpreter, config) + build_deck(G, interpreter, config, trim) + "//\n"
+    require(all(len(l) <= (71 if l.startswith("//") else 80) for l in deck.splitlines()), "overlong JCL record")
+    jcl = out / f"{JOB}.jcl"
+    jcl.write_text(deck, encoding="ascii")
+    steps = re.findall(r"^//(\w+) +EXEC ", deck, re.M)
+    require(not any(s in ("ASM", "LKED") for s in steps), "deck must not assemble or link")
+    if prepare_only:
+        print(f"Prepared {jcl}; steps {steps}")
+        return True
+    job = G["CBR3"]["submit"](jcl, JOB)
+    report = G["CBR3"]["ic"]["wait_for_job_report"](job, 1200, 0.5)
+    (out / "jes.report").write_text(report)
+    summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "8", str(job)],
+                             capture_output=True, text=True)
+    receipt = summary.stdout + summary.stderr
+    (out / "jes.summary").write_text(receipt)
+    return conclude(G, job, report, receipt, out)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true", help="host-only manifest and fixture check")
+    mode.add_argument("--run", action="store_true", help="submit the MR10 build and the ICIGREG job")
+    mode.add_argument("--prepare-only", action="store_true",
+                      help="write ICIGREG.jcl without submitting (still lists datasets)")
+    args = parser.parse_args(argv)
+    try:
+        if args.check:
+            print("ICINT20G suite cases: " + " ".join(checker()))
+            print("ICINT20G CHECK: PASS")
+            return 0
+        RUN_ROOT.mkdir(parents=True, exist_ok=True)
+        return 0 if run(args.prepare_only) else 1
+    except (CheckError, OSError, RuntimeError, ValueError) as error:
+        print(f"FAIL ICINT20G regression: {error}", flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/install-icint20g` | ICINT20G additive installer | PR 63 | Owner merges, then runs it |
+| Claude Code | `claude/cbr8-tidyup` | CBR.8 tidy-up: ICINT20G regression suite, status record | this PR | Owner merges, then runs the bench stanza |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -18,7 +18,15 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-11 — ICINT20G installed (in review)
+### 2026-12-12 — CBR.8 tidy-up (in review)
+
+- **Revision:** branch `claude/cbr8-tidyup` from `main` `cb86682`. Agent: Claude Code (Claude Sonnet 5.5). Owner direction: a small CBR.8 tidy-up march before CBR.9 (12 December 2026). Record: [CBR.8 tidy-up](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-tidyup-20261212.md).
+- **Work:** removed the stale in-flight row for `claude/install-icint20g` (PR 63, merged); new suite `icint20g` (7 cases, `tools/tests/run-icint20g-regression`, manifest `tests/icint20g/manifest.tsv`) registered in `run-project-regressions`.
+- **Agent-checked:** `tools/checks` suite (1028 tests) passes, including 5 new offline tests; `run-project-regressions --check` lists the new suite. No MVS job was run.
+- **Outstanding:** owner runs the new suite once on the bench; the stale remote branch `claude/cbr8-round-d-plan` is deleted only with the owner's explicit OK.
+- **Next:** owner merges and runs the stanza; then decides on CBR.9.
+
+### 2026-12-11 — ICINT20G installed (merged, PR 64)
 
 - **Revision:** branch `claude/icint20g-installed` from `main` `086afec4`. Agent: Claude Code (Claude Sonnet 5.5). Docs only.
 - **Owner-run installation (owner-reported):** `tools/checks/install-icint20g --install`, job 3062 `ICINT20G`: `ASM` (IFOX00) RC 0 with no flagged statements, `LKED` RC 0, smoke step `V1` (compile of float literals with the installed `CBR6COMP` image under the new interpreter) RC 0. `CAMB_LOAD(ICINT20G)` is present. The member listings of `BOOT_INTCODE`, `MR10_LOAD`, `CAMB_OBJ` and `CAMB_INTCODE` are unchanged. The earlier dry run (rc 0) passed preflight.
@@ -26,7 +34,7 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - **Not done:** no regression suite was run against `ICINT20G`; installed regressions still use the incumbent members. CBR.9 is not opened.
 - **Next:** owner decisions on CBR.9 and on any use of `ICINT20G`.
 
-### 2026-12-11 — ICINT20G installer (in review, PR 63)
+### 2026-12-11 — ICINT20G installer (merged, PR 63)
 
 - **Revision:** branch `claude/install-icint20g` from `main`. Agent: Claude Code (Claude Sonnet 5.5).
 - **Owner direction:** "Do install ICINT20 that includes X46" (11 December 2026 EST); card choice "New member ICINT20G" (additive; `ICINT20F` untouched).

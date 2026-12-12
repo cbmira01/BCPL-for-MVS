@@ -1,0 +1,8 @@
+case_id	step	parm	fixture	check
+ig-baseline	GB0	/LN/	cambridge-compiler/tests/cbr5/named.bcpl	clean compile, RC 0
+ig-float-literals	GF1	/LN/	cambridge-compiler/tests/cbr8/float-literals.bcpl	X46: float literals compile, RC 0
+ig-option-unknown	GE4	K/LN/	cambridge-compiler/tests/cbr5/named.bcpl	unknown option ignored with a message; CODE equals baseline
+ig-option-f	GE5	F/LN/	cambridge-compiler/tests/cbr5/named.bcpl	option F: no message; CODE equals baseline
+ig-errors	GE1	/LN/	cambridge-compiler/tests/cbr8/faulty.bcpl	faulty source: RC 8, Name not declared, COMPILATION FAILED
+ig-option-q	GE7	Q/LN/	cambridge-compiler/tests/cbr8/faulty.bcpl	option Q: RC 8, errors kept, OCODE size dropped
+ig-trailing-blanks	GT8	-	cambridge-compiler/tests/cbr8/trimblank.bcpl	D8: RESULT=28 (trailing blanks trimmed)

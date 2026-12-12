@@ -1,0 +1,92 @@
+"""Offline checks of the ICINT20G regression runner: no MVS job is submitted."""
+from pathlib import Path
+import os
+import runpy
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+RUN = runpy.run_path(str(ROOT / "tools/tests/run-icint20g-regression"))
+G = runpy.run_path(str(ROOT / "tools/checks/install-icint20g"))
+CORE = G["COMPILER"].core
+
+
+def deck():
+    os.chdir(ROOT)
+    CORE.batch_password = lambda config: "OFFLINE"
+    config = CORE.load_config()
+    with tempfile.TemporaryDirectory() as work:
+        interpreter = Path(work) / "icint20.asm"
+        G["interpreter_source"](interpreter)
+        return (RUN["job_card"](G, interpreter, config)
+                + RUN["build_deck"](G, interpreter, config, "TRIMINTCODE\nZ\n") + "//\n")
+
+
+class Suite(unittest.TestCase):
+    def test_manifest_check(self):
+        self.assertEqual(RUN["checker"](), list(RUN["IDS"]))
+
+    def test_deck_uses_installed_interpreter_only(self):
+        text = deck()
+        steps = [s for s in __import__("re").findall(r"(?m)^//(\w+) +EXEC (\S+)", text)]
+        names = [s for s, _ in steps]
+        for gone in ("ASM", "LKED"):
+            self.assertNotIn(gone, names)
+        runs = [s for s, program in steps if program.startswith("PGM=ICINT20G")]
+        self.assertEqual(runs, ["GB0", "GF1", "GE4", "GE5", "GE1", "GE7", "GT8"])
+        self.assertEqual(text.count("PGM=IEBCOMPR"), 2)
+        self.assertEqual(text.count("(CBR6COMP),DISP=SHR"), 6)
+        self.assertEqual(text.count("DSN=HERC02.BCPL.CAMBRIDG.LOAD,DISP=SHR"), 7)
+        self.assertNotIn("DISP=(NEW,KEEP)", text)
+        self.assertEqual(text.count("SPACE=(TRK,(80,40))"), 6)
+        self.assertNotIn("COND=((0,NE,ASM)", text)
+        self.assertTrue(text.startswith("//ICIGREG "))
+        for parm in ("'/LN/'", "'K/LN/'", "'F/LN/'", "'Q/LN/'"):
+            self.assertIn(f"PARM={parm}", text)
+        self.assertTrue(all(len(l) <= (71 if l.startswith("//") else 80) for l in text.splitlines()))
+
+    def test_judge_passes_on_accepted_behavior(self):
+        e1 = "Name not declared\nName not declared\nOCODE size = 15\nCOMPILATION FAILED\n"
+        segs = {"GB0": "", "GF1": "ok", "GE4": "Unknown compilation option K ignored\n", "GE5": "",
+                "GE1": e1, "GE7": e1.replace("OCODE size = 15\n", ""),
+                "GT8": RUN["TRIM_COMPLETION"] + "\n"}
+        rcs = dict(RUN["EXPECTED_RC"])
+        verdicts = RUN["judge"](segs, rcs)
+        self.assertEqual({v[0] for v in verdicts.values()}, {"PASS"}, verdicts)
+        segs["GF1"] = "Syntax error near line 5: Error in number"
+        self.assertEqual(RUN["judge"](segs, rcs)["ig-float-literals"][0], "FAIL")
+        rcs["CK5"] = 4
+        self.assertEqual(RUN["judge"](segs, rcs)["ig-option-f"][0], "FAIL")
+        rcs = dict(RUN["EXPECTED_RC"]); segs["GT8"] = "RESULT=27"
+        self.assertEqual(RUN["judge"](segs, rcs)["ig-trailing-blanks"][0], "FAIL")
+
+
+class Coordinator(unittest.TestCase):
+    COORD = runpy.run_path(str(ROOT / "tools/tests/run-project-regressions"))
+
+    def test_suite_registered_last_with_matching_identities(self):
+        self.assertEqual(self.COORD["SUITES"][-1], "icint20g")
+        self.assertEqual(list(self.COORD["ICINT20G_CASES"]), list(RUN["IDS"]))
+        self.assertEqual(self.COORD["suite_command"]("icint20g", {}, None, False)[-2:],
+                         [str(ROOT / "tools/tests/run-icint20g-regression"), "--run"])
+
+    def test_parse_reads_summary_and_fails_closed(self):
+        import json
+        root = ROOT / "workarea/icint20g-regression"
+        root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=root) as work:
+            cases = [{"id": i, "status": "PASS"} for i in RUN["IDS"]]
+            payload = {"schema": 1, "suite": "icint20g", "job": 1, "status": "PASS",
+                       "counts": {"PASS": 7, "FAIL": 0}, "cases": cases}
+            (Path(work) / "summary.json").write_text(json.dumps(payload))
+            log = f"ICINT20G REGRESSION EVIDENCE: {work}\n"
+            parse = self.COORD["parse_icint20g"]
+            self.assertEqual(parse(log, list(RUN["IDS"]), 0)["status"], "PASS")
+            with self.assertRaises(ValueError):
+                parse(log, list(RUN["IDS"]), 1)
+            with self.assertRaises(ValueError):
+                parse(log, list(reversed(RUN["IDS"])), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
