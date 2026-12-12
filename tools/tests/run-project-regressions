@@ -21,7 +21,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 NATIVE_SUITES = ("bootstrap", "runtime-extensions", "bcpltime", "bcplqsam", "coroutines")
-SUITES = ("mr10", "mr10-coroutines-supported", "mr10-coroutines", "mr10-probes", *NATIVE_SUITES, "coroutine-contract")
+SUITES = ("mr10", "mr10-coroutines-supported", "mr10-coroutines", "mr10-probes", *NATIVE_SUITES, "coroutine-contract", "icint20g")
 NATIVE = ROOT / "tools/tests/run-suite"
 MR10 = ROOT / "tools/mr10/run-regression-panel"
 MR10_PROBES = ROOT / "tools/mr10/run-dev-probes"
@@ -30,6 +30,9 @@ MR10_SUPPORTED_MANIFEST = ROOT / "mr10-kit-compiler/tests/10-coroutines/supporte
 COROUTINE_CONTRACT = ROOT / "tools/coroutines/run-co6-contract-regressions.py"
 COROUTINE_CONTRACT_MANIFEST = ROOT / "tests/suites/coroutine-contract.tsv"
 CO6_ACCEPTED_PAIRS = ("co6-pair", "co6-nested")
+ICINT20G_RUNNER = ROOT / "tools/tests/run-icint20g-regression"
+ICINT20G_CASES = ("ig-baseline", "ig-float-literals", "ig-option-unknown", "ig-option-f",
+                  "ig-errors", "ig-option-q", "ig-trailing-blanks")
 MR10_PROBES_MANIFEST = ROOT / "mr10-kit-compiler/tests/dev-probes-manifest.tsv"
 ACCEPTED_MR10_PROBES = (
     "04-module-test", "05-named-dd", "06-dynamic-streams",
@@ -66,6 +69,7 @@ PROGRESS_PROBES = re.compile(
 PROGRESS_NATIVE = re.compile(
     r"^(PASS|FAIL|SKIP|BLOCKED)\s+(\d{2,3})\s+\2-([a-z0-9-]+):")
 PROGRESS_CO6 = re.compile(r"^(PASS|FAIL)\s+(co6-(?:pair|nested)):")
+PROGRESS_IG = re.compile(r"^(PASS|FAIL)\s+(ig-[a-z0-9-]+):")
 
 
 class VerificationError(ValueError):
@@ -159,6 +163,16 @@ def coroutine_contract_cases() -> list[str]:
     return ids
 
 
+def icint20g_cases() -> list[str]:
+    """Host-only check of the installed-interpreter (CAMB_LOAD ICINT20G) suite."""
+    require(ICINT20G_RUNNER.is_file(), "missing ICINT20G regression runner")
+    check = subprocess.run([sys.executable, "-B", str(ICINT20G_RUNNER), "--check"],
+                           cwd=ROOT, capture_output=True, text=True, check=False)
+    require(check.returncode == 0, "ICINT20G host preflight failed: " +
+            ((check.stdout or "") + getattr(check, "stderr", "")).strip())
+    return list(ICINT20G_CASES)
+
+
 def inventory() -> dict[str, list[str]]:
     require(MR10.is_file(), f"missing MR10 runner: {MR10}")
     require(NATIVE.is_file(), f"missing native runner: {NATIVE}")
@@ -184,7 +198,8 @@ def inventory() -> dict[str, list[str]]:
                 "mr10-coroutines-supported": supported_coroutine_cases(),
                 "mr10-coroutines": list(MR10_COROUTINE_PROBES),
                 "mr10-probes": accepted,
-                "coroutine-contract": coroutine_contract_cases()}
+                "coroutine-contract": coroutine_contract_cases(),
+                "icint20g": icint20g_cases()}
     check = subprocess.run([str(NATIVE), "--check"], cwd=ROOT,
                            text=True, stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, check=False)
@@ -362,6 +377,35 @@ def parse_coroutine_contract(log: str, declared: list[str], rc: int) -> dict:
                           row["status"] == "PASS" else {})} for row in cases]}
 
 
+def parse_icint20g(log: str, declared: list[str], rc: int) -> dict:
+    """Fail-closed read of the ICINT20G suite's own summary.json."""
+    markers = re.findall(r"(?m)^ICINT20G REGRESSION EVIDENCE: (.+)\s*$", log)
+    require(len(markers) == 1, "ICINT20G: expected one evidence directory")
+    evidence = Path(markers[0].strip()).resolve()
+    require(evidence.parent == (ROOT / "workarea/icint20g-regression").resolve() and evidence.is_dir(),
+            "ICINT20G evidence outside the suite run root")
+    file = evidence / "summary.json"
+    require(file.is_file(), "ICINT20G summary missing")
+    payload = json.loads(file.read_text(encoding="utf-8"))
+    cases = payload.get("cases")
+    require(payload.get("schema") == 1 and payload.get("suite") == "icint20g"
+            and isinstance(cases, list) and [x.get("id") for x in cases] == declared,
+            "ICINT20G evidence identity or case order mismatch")
+    statuses = [row.get("status") for row in cases]
+    require(all(value in ("PASS", "FAIL") for value in statuses), "ICINT20G invalid case state")
+    counts = {key: statuses.count(key) for key in ("PASS", "FAIL")}
+    expected = "FAIL" if counts["FAIL"] else "PASS"
+    require(payload.get("status") == expected and payload.get("counts") == counts
+            and rc == (1 if counts["FAIL"] else 0), f"ICINT20G result/runner RC mismatch ({rc})")
+    return {"status": expected,
+            "counts": {"PASS": counts["PASS"], "FAIL": counts["FAIL"],
+                       "SKIP": 0, "BLOCKED": 0, "TOTAL": len(declared)},
+            "icint20g_job": payload.get("job"),
+            "evidence": str(evidence.relative_to(ROOT)),
+            "cases": [{"id": row["id"], "status": row["status"],
+                       **({"reason": row["reason"]} if row.get("reason") else {})} for row in cases]}
+
+
 def parse_native(log: str, suite: str, profile: str,
                  declared: list[str], rc: int) -> dict:
     matches = re.findall(r"(?m)^Evidence: (.+)\s*$", log)
@@ -408,11 +452,13 @@ def progress_case(suite: str, line: str) -> str | None:
         match = PROGRESS_PROBES.match(line)
     elif suite == "coroutine-contract":
         match = PROGRESS_CO6.match(line)
+    elif suite == "icint20g":
+        match = PROGRESS_IG.match(line)
     else:
         match = PROGRESS_NATIVE.match(line)
     if match is None:
         return None
-    if suite in ("mr10", "mr10-probes", "mr10-coroutines", "mr10-coroutines-supported", "coroutine-contract"):
+    if suite in ("mr10", "mr10-probes", "mr10-coroutines", "mr10-coroutines-supported", "coroutine-contract", "icint20g"):
         return f"{match.group(1):<7} {match.group(2)}"
     return f"{match.group(1):<7} {match.group(2)}  {match.group(3)}"
 
@@ -432,6 +478,8 @@ def suite_command(suite: str, cases: dict[str, list[str]],
         return [sys.executable, "-B", str(MR10_SUPPORTED), "--run"]
     if suite == "coroutine-contract":
         return [sys.executable, "-B", str(COROUTINE_CONTRACT), "--run"]
+    if suite == "icint20g":
+        return [sys.executable, "-B", str(ICINT20G_RUNNER), "--run"]
     command = [str(NATIVE), suite, "--run", "--profile", profile]
     if suite == "bcplqsam" and allow_device:
         command.append("--allow-device")
@@ -506,6 +554,8 @@ def execute(args: argparse.Namespace, cases: dict[str, list[str]]) -> int:
                        if suite == "mr10-coroutines-supported" else
                        parse_coroutine_contract(log, cases[suite], rc)
                        if suite == "coroutine-contract" else
+                       parse_icint20g(log, cases[suite], rc)
+                       if suite == "icint20g" else
                        parse_native(log, suite, args.profile, cases[suite], rc))
             entry.update(details)
             entry["runner_rc"] = rc
@@ -577,6 +627,7 @@ def main(argv: list[str] | None = None) -> int:
                    "supported MR10 coroutine regression" if name == "mr10-coroutines-supported" else
                    "interpreted MR10 probes" if name == "mr10-probes" else
                    "paired MR10/native System/370" if name == "coroutine-contract" else
+                   "installed interpreter CAMB_LOAD(ICINT20G)" if name == "icint20g" else
                    "native System/370"))
         print("PROJECT SUITE CHECK: PASS" if args.check else
               "PROJECT SUITE LIST: host-only")

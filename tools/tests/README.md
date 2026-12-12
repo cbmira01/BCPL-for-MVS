@@ -52,6 +52,16 @@ The coordinator uses the existing MR10 panel/probe manifests, five
 numbered native suite manifests and the separate paired coroutine manifest. It does not duplicate, renumber or relocate cases.
 The six still-unverified MR10 Development Probes are excluded.
 
+Suite `icint20g` (seven cases, `tests/icint20g/manifest.tsv`) exercises the
+installed interpreter `CAMB_LOAD(ICINT20G)` with the installed compiler image
+`CAMB_INTCODE(CBR6COMP)`: X46 float literals, the D8 trailing-blank trim and
+error/option behavior. It takes no `--profile`:
+
+```sh
+tools/tests/run-icint20g-regression --check     # host-only
+tools/tests/run-project-regressions --run --suite icint20g --progress
+```
+
 MR10 tests retain their `category/name` identities. Native cases retain
 their established numeric IDs. Each suite keeps independent outcome
 counts and records, without creating a combined acceptance total.
