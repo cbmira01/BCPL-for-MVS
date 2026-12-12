@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr8-tidyup` | CBR.8 tidy-up: ICINT20G regression suite, status record | this PR | Owner merges, then runs the bench stanza |
+| Claude Code | `claude/icint20g-codecompare` | ICINT20G suite: compare code listings instead of SYSGO | this PR | Owner merges, then reruns the suite |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -18,7 +18,15 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-12 — CBR.8 tidy-up (in review)
+### 2026-12-12 — ICINT20G suite first bench run (in review)
+
+- **Revision:** branch `claude/icint20g-codecompare` from `main` `5e7d259c`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** `run-project-regressions --run --suite icint20g`: 5 of 7 PASS; `ig-option-unknown` and `ig-option-f` FAIL because the IEBCOMPR steps (RC 12) compared stale `SYSGO` contents; the compile steps themselves were RC 0 with the expected output. My test design fault, not an interpreter fault.
+- **Work:** the two cases now compare the generated-code listings of the compile steps; IEBCOMPR steps dropped. Record updated.
+- **Agent-checked:** `tools/checks` (1028 tests) pass. The corrected suite has not been run.
+- **Next:** owner merges and reruns `--suite icint20g`.
+
+### 2026-12-12 — CBR.8 tidy-up (merged, PR 65)
 
 - **Revision:** branch `claude/cbr8-tidyup` from `main` `cb86682`. Agent: Claude Code (Claude Sonnet 5.5). Owner direction: a small CBR.8 tidy-up march before CBR.9 (12 December 2026). Record: [CBR.8 tidy-up](../milestones/cambridge-compiler-bootstrap-restoration/cbr8-tidyup-20261212.md).
 - **Work:** removed the stale in-flight row for `claude/install-icint20g` (PR 63, merged); new suite `icint20g` (7 cases, `tools/tests/run-icint20g-regression`, manifest `tests/icint20g/manifest.tsv`) registered in `run-project-regressions`.
