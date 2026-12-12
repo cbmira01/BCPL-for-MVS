@@ -36,8 +36,7 @@ STEPS = {"ig-baseline": "GB0", "ig-float-literals": "GF1", "ig-option-unknown": 
          "ig-option-f": "GE5", "ig-errors": "GE1", "ig-option-q": "GE7",
          "ig-trailing-blanks": "GT8"}
 EXPECTED_RC = {"GB0": 0, "GF1": 0, "GE4": 0, "GE5": 0, "GE1": 8, "GE7": 8, "GT8": 8,
-               "CK4": 0, "CK5": 0}
-COMPARES = (("CK4", "GB0", "GE4"), ("CK5", "GB0", "GE5"))
+               }
 TRIM_COMPLETION = "ICINT20 COMPLETION CLASS=PROGRAM PHASE=EXECUTION RC=8 RESULT=28 REASON=NONE"
 TRIM_SYSIN = "A  B\n\nC\n"
 DIAG = re.compile(r"(?i)error|failed|abort|unknown|warning|not provided|undeclared")
@@ -70,6 +69,26 @@ def lines_of(text):
     return [l.strip() for l in text.splitlines() if DIAG.search(l) and "ICINT20" not in l]
 
 
+def code_text(text):
+    """The generated-code listing of one compile step, from the Section line on.
+
+    The installed compiler image prints its generated code on SYSPRINT; the
+    SYSGO dataset does not hold it (first bench run: IEBCOMPR of the
+    SYSGO datasets compared stale disk contents). The header lines before the
+    Section line carry the PARM and option messages and are excluded.
+    """
+    lines = text.splitlines()
+    start = next((i for i, l in enumerate(lines) if l.strip().startswith('Section "')), None)
+    if start is None:
+        return None
+    return [l.rstrip() for l in lines[start:] if "ICINT20" not in l and not l.strip().startswith("IEF")]
+
+
+def same_code(left, right):
+    a, b = code_text(left), code_text(right)
+    return a is not None and a == b and any("CSECT" in l for l in a) and len(a) > 20
+
+
 def judge(segments, rcs):
     """Return {case_id: (status, reason)} from step RCs and per-step output."""
     out = {}
@@ -82,11 +101,13 @@ def judge(segments, rcs):
     case("ig-baseline", rc("GB0") == 0, f"GB0 RC {rc('GB0')}")
     case("ig-float-literals", rc("GF1") == 0 and "Error in number" not in seg("GF1")
          and "UNSUPPORTED_INSTRUCTION" not in seg("GF1"), f"GF1 RC {rc('GF1')}")
-    case("ig-option-unknown", rc("GE4") == 0 and rc("CK4") == 0
+    case("ig-option-unknown", rc("GE4") == 0 and same_code(seg("GB0"), seg("GE4"))
          and "Unknown compilation option K ignored" in seg("GE4"),
-         f"GE4 RC {rc('GE4')}, CK4 RC {rc('CK4')}, message {'Unknown compilation option K ignored' in seg('GE4')}")
-    case("ig-option-f", rc("GE5") == 0 and rc("CK5") == 0 and not lines_of(seg("GE5")),
-         f"GE5 RC {rc('GE5')}, CK5 RC {rc('CK5')}, diagnostics {lines_of(seg('GE5'))[:2]}")
+         f"GE4 RC {rc('GE4')}, code equals baseline {same_code(seg('GB0'), seg('GE4'))}, "
+         f"message {'Unknown compilation option K ignored' in seg('GE4')}")
+    case("ig-option-f", rc("GE5") == 0 and same_code(seg("GB0"), seg("GE5")) and not lines_of(seg("GE5")),
+         f"GE5 RC {rc('GE5')}, code equals baseline {same_code(seg('GB0'), seg('GE5'))}, "
+         f"diagnostics {lines_of(seg('GE5'))[:2]}")
     e1 = seg("GE1")
     case("ig-errors", rc("GE1") == 8 and "Name not declared" in e1 and "COMPILATION FAILED" in e1.upper()
          and "OCODE size" in e1, f"GE1 RC {rc('GE1')}")
@@ -100,12 +121,12 @@ def judge(segments, rcs):
 def checker():
     """Host-only: manifest, fixtures and the judging logic's identities."""
     read_manifest()
-    require(set(STEPS.values()) | {c[0] for c in COMPARES} == set(EXPECTED_RC), "expected-RC table mismatch")
+    require(set(STEPS.values()) == set(EXPECTED_RC), "expected-RC table mismatch")
     return list(IDS)
 
 
 def build_deck(G, interpreter, config, trim_intin):
-    """One job: marker + installed-interpreter step per case, then compares."""
+    """One job: marker + installed-interpreter step per case, """
     A, CBR3, CBR5, COMPILER = G["A"], G["CBR3"], G["CBR5"], G["COMPILER"]
     load = COMPILER.core.full_dsn(config, config["datasets"]["CAMB_LOAD"])
     code = COMPILER.core.full_dsn(config, config["datasets"]["CAMB_INTCODE"])
@@ -134,8 +155,6 @@ def build_deck(G, interpreter, config, trim_intin):
         text = text.replace("//SYSPRINT DD SYSOUT=*,DCB", f"//STEPLIB  DD DSN={load},DISP=SHR\n"
                             "//SYSPRINT DD SYSOUT=*,DCB", 1)
         deck += A["marker"](step) + text
-    for name, left, right in COMPARES:
-        deck += A["marker"](name) + A["compare_step"](name, left, right, after=[left, right])
     return deck
 
 

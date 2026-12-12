@@ -34,7 +34,7 @@ class Suite(unittest.TestCase):
             self.assertNotIn(gone, names)
         runs = [s for s, program in steps if program.startswith("PGM=ICINT20G")]
         self.assertEqual(runs, ["GB0", "GF1", "GE4", "GE5", "GE1", "GE7", "GT8"])
-        self.assertEqual(text.count("PGM=IEBCOMPR"), 2)
+        self.assertNotIn("IEBCOMPR", text)  # SYSGO is not the code stream
         self.assertEqual(text.count("(CBR6COMP),DISP=SHR"), 6)
         self.assertEqual(text.count("DSN=HERC02.BCPL.CAMBRIDG.LOAD,DISP=SHR"), 7)
         self.assertNotIn("DISP=(NEW,KEEP)", text)
@@ -47,7 +47,10 @@ class Suite(unittest.TestCase):
 
     def test_judge_passes_on_accepted_behavior(self):
         e1 = "Name not declared\nName not declared\nOCODE size = 15\nCOMPILATION FAILED\n"
-        segs = {"GB0": "", "GF1": "ok", "GE4": "Unknown compilation option K ignored\n", "GE5": "",
+        listing = 'Section "X"\nTree size 1\n' + "".join(f" DC X'{i:04d}'\n" for i in range(30)) + " CBR5APP CSECT\n"
+        segs = {"GB0": "BCPL Parm = /LN/\n" + listing, "GF1": "ok",
+                "GE4": "Unknown compilation option K ignored\nBCPL Parm = K/LN/\n" + listing,
+                "GE5": "BCPL Parm = F/LN/\n" + listing,
                 "GE1": e1, "GE7": e1.replace("OCODE size = 15\n", ""),
                 "GT8": RUN["TRIM_COMPLETION"] + "\n"}
         rcs = dict(RUN["EXPECTED_RC"])
@@ -55,7 +58,7 @@ class Suite(unittest.TestCase):
         self.assertEqual({v[0] for v in verdicts.values()}, {"PASS"}, verdicts)
         segs["GF1"] = "Syntax error near line 5: Error in number"
         self.assertEqual(RUN["judge"](segs, rcs)["ig-float-literals"][0], "FAIL")
-        rcs["CK5"] = 4
+        segs["GE5"] = segs["GE5"].replace("0007", "9999")
         self.assertEqual(RUN["judge"](segs, rcs)["ig-option-f"][0], "FAIL")
         rcs = dict(RUN["EXPECTED_RC"]); segs["GT8"] = "RESULT=27"
         self.assertEqual(RUN["judge"](segs, rcs)["ig-trailing-blanks"][0], "FAIL")
