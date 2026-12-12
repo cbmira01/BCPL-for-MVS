@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr9-round-a-evidence` | CBR.9 round A evidence record | this PR | Owner merges |
+| Claude Code | `claude/cbr9-restored-build-design` | CBR.9 restored-build design note | this PR | Owner reviews D9 to D13 |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -18,7 +18,14 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-12 — CBR.9 round A passed (in review)
+### 2026-12-12 — CBR.9 restored-build design note (in review)
+
+- **Revision:** branch `claude/cbr9-restored-build-design` from `main` after PR 72. Agent: Claude Code (Claude Sonnet 5.5). Docs only. Owner chose "new build tool and rebuild stage" on the decision card.
+- **Work:** [design note](../milestones/cambridge-compiler-bootstrap-restoration/cbr9-restored-build-design-20261212.md): proposed D9 to D13 for rebuilding ICINT20G and a restored compiler image (`RSTCOMP`) from source.
+- **Agent-read, not run:** the BLIBI generator provenance is untraced; first step of the work.
+- **Outstanding:** owner approval of D9 to D13; then tool and tests (one PR).
+
+### 2026-12-12 — CBR.9 round A passed (merged, PR 72)
 
 - **Revision:** branch `claude/cbr9-round-a-evidence` from `main` `c4384a7` (PR 71 merged). Agent: Claude Code (Claude Sonnet 5.5). Docs only.
 - **Owner-reported target evidence:** cases 190, 191, 192 under `CAMBRIDGE_HOST=icint20g`: 3 PASS, RC 0. With the earlier 146 PASS, all 149 required bootstrap cases pass on the ICINT20G host; 083 expected SKIP. Record: [round A evidence](../milestones/cambridge-compiler-bootstrap-restoration/cbr9-round-a-evidence-20261212.md).
