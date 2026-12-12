@@ -10,13 +10,20 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr9-b2-blibi` | CBR.9 B2 four-byte PACKSTRING BLIB variant in build-restored-compiler | this PR | Owner merges, reruns read-only build |
+| Claude Code | `claude/cbr9-b2-clean` | CBR.9 B2 spool-noise and empty-module cleanup in build-restored-compiler | this PR | Owner merges, reruns read-only build |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-12 — CBR.9 B2 image cleanup (in review)
+
+- **Revision:** branch `claude/cbr9-b2-clean` from `main` `114ad68`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** job 3865 (54 steps RC 0): variant B matches the BLIBI in `CBR6COMP`; modules LEX, TRNB, CGB, CGD, BLIBI, ICLIB and wrappers identical. BCPL, SYN, TRNA and CGC differed only by leading IEBGENER SYSPRINT text; a stray no-export module 10 was the same text plus the empty first module of the MR10 BLIBI deck. CGA and CGE showed label renumbering hunks.
+- **Work:** `clean_intcode` removes the IEBGENER banner lines and empty modules from every extracted stream; `compare_installed` now separates "identical except label numbers" from real differences. Offline tests pass (20). Not run on the bench.
+- **Outstanding:** owner reruns the read-only build; install is a separate approval.
 
 ### 2026-12-12 — CBR.9 B2 BLIBI derivation (in review)
 
