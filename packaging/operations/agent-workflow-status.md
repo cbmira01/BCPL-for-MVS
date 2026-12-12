@@ -10,13 +10,21 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr8-tidyup-result` | CBR.8 tidy-up result record | this PR | Owner merges |
+| Claude Code | `claude/cbr9-opening` | CBR.9 opening record, milestone status line | this PR | Owner reviews D1 to D8 |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-12 — CBR.9 opened (in review)
+
+- **Revision:** branch `claude/cbr9-opening` from `main` `f26eb4a`. Agent: Claude Code (Claude Sonnet 5.5). Docs only. Owner direction: "Yes, proceed with CBR9" (12 December 2026).
+- **Work:** [CBR.9 opening record](../milestones/cambridge-compiler-bootstrap-restoration/cbr9-opening-20261212.md) with proposed decisions D1 to D8; milestone status updated to OPEN.
+- **Agent-checked:** documents only; no MVS job was run.
+- **Outstanding:** owner approval of D1 to D8; every install, promotion and device run needs separate authorization.
+- **Next:** owner reviews and merges; stage 2 offline preparation follows approval.
 
 ### 2026-12-12 — CBR.8 tidy-up complete (in review)
 
