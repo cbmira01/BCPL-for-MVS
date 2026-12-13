@@ -131,6 +131,15 @@ class RunnerTests(unittest.TestCase):
                     with self.assertRaises(run.ReconstructionError):
                         runner.validate(20, op, 0, bad, config={})
 
+    def test_child_output_with_invalid_utf8_does_not_crash_the_controller(self):
+        rc, output = run.execute_project_command(
+            Path(__file__).resolve().parents[2],
+            [sys.executable, '-c',
+             'import sys; sys.stdout.buffer.write(b"Launcher: JOB 7\\nbad \\xe0\\xff byte\\nPayload: JOB 8\\n")'])
+        self.assertEqual(rc, 0)
+        self.assertEqual(run._payload_number_from_output(output), 8)
+        self.assertIn('bad ', output)
+
     def test_exact_payload_step_mapping(self):
         self.assertEqual(verify.EXPECTED_STEPS['IC19BLD'], ('ASM', 'LKED', 'SAVEOBJ'))
         self.assertEqual(len(verify.EXPECTED_STEPS['CAMBBLD']), 23)

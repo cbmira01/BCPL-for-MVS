@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr9-fix-decode` | Reconstruction runner: lenient decoding of child output | this PR | Owner merges, reruns the rebuild |
 | Claude Code | `claude/cbr9-fix-smoke-verifier` | Reconstruction runner: step 20 verifier matches current compile-mvs output | this PR | Owner merges, reruns the rebuild |
 | Claude Code | `claude/cbr9-fix-smoke-path` | Reconstruction contract: stale smoke-test fixture path | this PR | Owner merges, reruns the rebuild |
 | Claude Code | `claude/cbr9-round-c` | CBR.9 round C operator script; icint20g suite image selectable by environment | this PR | Owner merges; runs round C after the rebuild |
@@ -21,6 +22,14 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — Reconstruction runner decode fix (in review)
+
+- **Revision:** branch `claude/cbr9-fix-decode` from `main` `f62c837`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** third live B4 attempt on `f62c837`: steps 1 to 24 PASS (ICINT19 job 5167, CAMBCOMP job 5187, Core Runtime job 5217); step 25 "Build BLIB" failed with `UnicodeDecodeError`. An earlier block at the JES idle guard was transient console traffic (4 unrecognised lines beside `$HASP000 NO ACTIVE JOBS`).
+- **Cause (agent, from the exception type and the code; the traceback itself was not seen):** `execute_project_command` ran child tools with `text=True`, which decodes strictly; the BLIB job report contains bytes that are not valid UTF-8. A unit test reproduces the same exception on the old code.
+- **Work:** child output is decoded with `errors='replace'`. All checks are regexes over ASCII markers, so no verdict changes. 1064 offline tests pass.
+- **Outstanding:** owner merges and reruns the rebuild; steps 26 to 34 have not run live yet.
 
 ### 2026-12-13 — Reconstruction step 20 verifier (in review)
 

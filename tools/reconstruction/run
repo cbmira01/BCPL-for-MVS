@@ -333,7 +333,10 @@ class Runner:
 
 def execute_project_command(root: Path, command: list[str]) -> tuple[int, str]:
     """Run the declared project command without host-side submission locking."""
-    result = subprocess.run(command, cwd=root, text=True,
+    # Child output may contain bytes that are not valid UTF-8 (job reports echo EBCDIC-
+    # derived text); decode leniently so a report cannot crash the controller. Every
+    # check is a regex over ASCII markers, so replacement characters change no verdict.
+    result = subprocess.run(command, cwd=root, text=True, encoding='utf-8', errors='replace',
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             check=False)
     return result.returncode, result.stdout
