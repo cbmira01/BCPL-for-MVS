@@ -37,6 +37,20 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(guides, sorted(guides))
         self.assertNotIn(4, guides)  # Guide 4 is intentionally outside reconstruction
 
+    def test_every_repository_path_in_the_contract_exists(self):
+        # A dry-run plan never opens these; a live run found a relocated fixture at step 20.
+        root = Path(__file__).resolve().parents[2]
+        missing = []
+        for op in contract.OPERATIONS:
+            for arg in op.command[1:]:
+                if arg.startswith(('workarea/', '-')) or '/' not in arg:
+                    continue
+                if not (root / arg).exists():
+                    missing.append(arg)
+        self.assertEqual(missing, [])
+        self.assertTrue(all((root / op.command[0]).exists() for op in contract.OPERATIONS
+                            if '/' in op.command[0]))
+
     def test_no_regressions_or_release_side_effects(self):
         names = ' '.join(' '.join(op.command) for op in contract.OPERATIONS)
         self.assertNotIn('run-project-regressions', names)

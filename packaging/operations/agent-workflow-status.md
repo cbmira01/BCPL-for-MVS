@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr9-fix-smoke-path` | Reconstruction contract: stale smoke-test fixture path | this PR | Owner merges, reruns the rebuild |
 | Claude Code | `claude/cbr9-round-c` | CBR.9 round C operator script; icint20g suite image selectable by environment | this PR | Owner merges; runs round C after the rebuild |
 | Claude Code | `claude/cbr9-ack-y` | Reconstruction acknowledgment: single upper-case Y (`tools/reconstruction/authorize`, tests, README) | this PR | Owner merges, then runs the rebuild |
 | Claude Code | `claude/cbr9-b3-stage6b` | CBR.9 B3: stage 6B in reconstruction contract; B2 evidence record | this PR | Owner merges; B4 destructive rebuild needs typed acknowledgment |
@@ -19,6 +20,14 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — Reconstruction contract: stale smoke-test path (in review)
+
+- **Revision:** branch `claude/cbr9-fix-smoke-path` from `main` `c92d573`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** first live B4 attempt (evidence `mvs-state/reconstruction-evidence/20261213T004548Z-4x9e7jyr`): steps 1 to 19 PASS, including the 6B build and install and both member listings (CBR9BLD/CBR9INST ran); step 20 failed RC 2: `BCPL source does not exist: bootstrap-toolchain/regression/00-most-degenerate-bcpl-program/source.bcpl`. The JES idle guard passed on the retry; an earlier block was transient console traffic.
+- **Cause (agent, from the evidence and the tree):** the numbered regression fixtures moved to `tests/bootstrap/` in the Stage 2C relocation; `contract.py` still pointed at the old directory. A dry-run plan never opens that path.
+- **Work:** path corrected; a new offline test checks that every repository path in the contract exists. 1062 offline tests pass. All other contract paths exist; later steps (21 to 34) have not run live in this attempt, so further drift is possible.
+- **Outstanding:** owner merges and reruns `tools/reconstruction/run --run` (full rebuild from zero).
 
 ### 2026-12-13 — CBR.9 round C script (in review)
 
