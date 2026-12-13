@@ -113,6 +113,24 @@ class RunnerTests(unittest.TestCase):
                 with self.assertRaises(run.ReconstructionError):
                     runner.validate(11, op, 0, invalid, config={})
 
+    def test_asm_smoke_accepts_the_real_compile_mvs_receipt(self):
+        # compile-mvs prints only the job number and the saved-CODE line on success.
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            asm = root / 'workarea/m3-clean-smoke.s370.asm'
+            asm.parent.mkdir(parents=True)
+            asm.write_text('CSECT\nEXTRN BCPLMAIN\nEND\n')
+            runner = object.__new__(run.Runner)
+            runner.root = root
+            op = SimpleNamespace(check='asm-smoke', name='Smoke-test assembler output')
+            good = 'JOB 4963\nsaved Cambridge CODE: workarea/m3-clean-smoke.s370.asm\n'
+            self.assertEqual(runner.validate(20, op, 0, good, config={}), (None, None))
+            for bad in ('', 'JOB 4963\n', 'saved Cambridge CODE: workarea/m3-clean-smoke.s370.asm\n',
+                        good + good):
+                with self.subTest(bad=bad):
+                    with self.assertRaises(run.ReconstructionError):
+                        runner.validate(20, op, 0, bad, config={})
+
     def test_exact_payload_step_mapping(self):
         self.assertEqual(verify.EXPECTED_STEPS['IC19BLD'], ('ASM', 'LKED', 'SAVEOBJ'))
         self.assertEqual(len(verify.EXPECTED_STEPS['CAMBBLD']), 23)
