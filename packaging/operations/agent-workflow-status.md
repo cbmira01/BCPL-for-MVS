@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr9-retirement-record` | CBR.9 BOOTHOST-retirement evidence record; closure proposal update | this PR | Owner merges |
 | Claude Code | `claude/cbr9-fix-compat-host` | Bootstrap compat runner (cases 190 to 192) expects the default host's compile program | this PR | Owner merges, reruns round C |
 | Claude Code | `claude/cbr9-fix-blib-fixer` | BLIBBLD FIXASM accepts the correct minimum-integer card emitted by RSTCOMP | this PR | Owner merges, reruns rebuild |
 | Claude Code | `claude/cbr9-fix-cambbld-steps` | Reconstruction verifier step list for CAMBBLD; BLIBBLD COMP step moved to RSTCOMP under ICINT20G | this PR | Owner merges, reruns rebuild |
@@ -22,6 +23,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — CBR.9 BOOTHOST-retirement evidence (in review)
+
+- **Revision:** branch `claude/cbr9-retirement-record` from `main` `60819989`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** clean rebuild 34/34 PASS at `8e826972`; round C at `60819989` all as expected (`mvs-state/cbr9-round-c-20261213-170441`). See [the record](../milestones/cambridge-compiler-bootstrap-restoration/cbr9-boothost-retirement-evidence-20261213.md).
+- **Work:** evidence record; closure proposal updated (ledger rows 7 and 16). Docs only.
+- **Outstanding:** device cases 175 and 176 not rerun on the final build; D8 documentation sweep; owner acceptance of the closure proposal.
 
 ### 2026-12-13 — Compat runner default host (in review)
 
