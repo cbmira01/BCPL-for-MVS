@@ -93,6 +93,14 @@ class PayloadTests(unittest.TestCase):
         with self.assertRaisesRegex(v.VerificationError, '20'):
             v.verify_payload('CAMBBLD', 888, 777, summary, report)
 
+    def test_expected_steps_match_every_exec_step_in_job_decks(self):
+        import re, pathlib
+        root = pathlib.Path(__file__).resolve().parents[2]
+        deck = root.joinpath('bootstrap-toolchain/jcl/cambbld.jcl').read_text('ascii')
+        execs = re.findall(r'(?m)^//(\w+)\s+EXEC\s+PGM=(\w+)', deck)
+        self.assertEqual(tuple(n for n, _ in execs), v.EXPECTED_STEPS['CAMBBLD'])
+        self.assertEqual(dict(execs), v.EXPECTED_PROGRAMS['CAMBBLD'])
+
     def test_code_count_matches_cambbld_compile_steps(self):
         import re, pathlib
         deck = pathlib.Path(__file__).resolve().parents[2].joinpath('bootstrap-toolchain/jcl/cambbld.jcl').read_text('ascii')
