@@ -109,6 +109,10 @@ Scope: an audit-only refresh by static inspection of `main` at `42721056` (after
 - The hash comparison finds byte-identical copies only. Edited copies or paraphrases of tape files would not be detected.
 - Rights status of the tape is a legal question this audit cannot resolve.
 
+### Tape artifact scope (owner direction, 13 December 2026)
+
+For any future tape artifact the owner wants two compilers only: the MR10 Kit Compiler (with its interpreter `ICINT19`, as in RC4) and the eventual native Cambridge Compiler with its applications-oriented library. The bootstrap compiler is a repository-only object. That includes the interpreter `ICINT20G` (which exists to host the bootstrap compiler) and the restored compiler image `RSTCOMP`; neither is to be delivered on tape. No RC5 manifest is drafted. A tape release therefore waits on a future native-compiler milestone, and the open decisions below apply to it. This records a direction and does not change any approved manifest or frozen RC4 record.
+
 ### Open owner decisions (not acted on)
 
 1. **Author email in history.** Recommendation: leave history alone. A rewrite would invalidate the RC4 tag and every recorded commit identifier in the evidence records, and the address is already public. Alternative: only mask it going forward with a GitHub noreply address.
@@ -119,4 +123,4 @@ Scope: an audit-only refresh by static inspection of `main` at `42721056` (after
 
 ## Revision notes
 
-- 13 December 2026 — Claude Code (Claude Sonnet 5.5): added the "Refresh: 13 December 2026" section and this list; original text unchanged.
+- 13 December 2026 — Claude Code (Claude Sonnet 5.5): added the "Refresh: 13 December 2026" section (including the tape artifact scope direction) and this list; original text unchanged.
