@@ -21,6 +21,10 @@ No blanket conventional open-source license for every historical tape file was l
 
 Martin Richards' current BCPL page describes terms for a present-day BCPL distribution. Those terms should not automatically be extended to unrelated or older files on the transport tape.
 
+## Rights position (recorded 13 December 2026)
+
+The project keeps its preserve-first position. The tape material and everything derived from it (the byte-identical copies, demoted snapshots, reconstructed interpreters and compiler images built from them) is published as historical evidence with provenance, under the rights of its original authors. The MIT license covers only the project's own contributions. Public archival availability is provenance evidence, not a grant. No blanket license was found and none is claimed. No permission has been sought from rights holders, historical redistribution rights remain unresolved, and this is not legal advice. Any future artifact that includes tape-derived material carries the same notices and qualification. See `PUBLIC-RELEASE-AUDIT.md` for the audit trail.
+
 ## Historical working copies in project directories
 
 Several project files are byte-for-byte copies of files in `richards-bcpltape/`. They retain the provenance and rights status of the historical files. The 13 December 2026 audit refresh compared every tracked file against the tape files and found exactly these pairs:

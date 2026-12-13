@@ -53,7 +53,7 @@ System/370 `CODE` output. That operation submits an MVS job.
 | `options-large-tree.txt` | MR10 compiler tree-capacity option `L12000` |
 | `cambridge-options.txt` | FB80 `CAMBPARM` option record starting with `/N/`, slash-filled |
 | `compiler-options-and-parm.md` | Compiler/CG option phases, historical `EXEC PARM=`, and bootstrap `CAMBPARM` rules |
-| `check-cg370-diagnostic.py` | Compares ordinary and diagnostic CG370 assembler output after removing diagnostic comments; used by `tools/bootstrap/capture-writef-cg370` |
+| `check-cg370-diagnostic.py` | Compares ordinary and diagnostic CG370 assembler output after removing diagnostic comments; its one-shot driver `capture-writef-cg370` was retired on 13 December 2026 (see history) |
 
 ## Generated artifacts and demotion limits
 

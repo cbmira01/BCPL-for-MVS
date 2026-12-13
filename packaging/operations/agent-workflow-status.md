@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/public-release-audit-refresh` | Public-release audit refresh: PUBLIC-RELEASE-AUDIT.md, THIRD-PARTY-NOTICES.md, LICENSE.md | this PR | Owner merges; owner decisions listed in the audit |
+| Claude Code | `claude/audit-followups` | Audit follow-ups: ta2-* and CO.1 probe retirement, BOOTHOST doc paragraphs, rights position, scan record | this PR | Owner merges |
 | Claude Code | `claude/milestone-cbr-closure` | Milestone closure record; milestone indexes | this PR | Owner merges |
 | Claude Code | `claude/cbr9-closure` | CBR.9 formal closure record; milestone indexes | this PR | Owner merges |
 | Claude Code | `claude/cbr9-docs-sweep` | CBR.9 D8 documentation sweep; device-case rerun evidence | this PR | Owner merges, then accepts closure |
@@ -28,7 +28,14 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-13 — Public-release audit refresh (in review)
+### 2026-12-13 — Audit follow-ups: scan, retirements, docs, rights position (in review)
+
+- **Revision:** branch `claude/audit-followups` from `main` `edbe637c`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner direction:** "Run the secret scan, retire old scripts and tooling, update BOOTHOST paragraphs, and rights position on tape material." (13 December 2026). The rights wording was drafted by the agent; merging confirms it.
+- **Agent-checked evidence:** gitleaks 8.24.2 over 4,249 commits: one finding, a synthetic test string. Retirement: 14 `ta2-*` scripts, 8 CO.1 probe/oracle scripts, `capture-writef-cg370` and 28+7 dedicated tests removed after a transitive dependency check; distribution, manifest and `tools/checks` unit tests have the same failing set as before (51 pre-existing failures in manifest and compiler-source tests remain, none new; one failure disappeared with a removed test), `run-project-regressions --check` and `prepare-bootstrap --check-inputs` pass. No target evidence.
+- **Outstanding:** author email in history left unchanged (no decision); BT0021 `compiler-source` tools and `tools/distribution` library kept; the 51 remaining pre-existing offline failures are untouched and unexplained here.
+
+### 2026-12-13 — Public-release audit refresh (merged, PR 98)
 
 - **Revision:** branch `claude/public-release-audit-refresh` from `main` `42721056`. Agent: Claude Code (Claude Sonnet 5.5).
 - **Owner direction:** audit-only refresh, no bench work, no release candidate (13 December 2026).
