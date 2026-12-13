@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr9-d1s2-design` | CBR.9 D1 step 2 design record (BOOTHOST retirement) | this PR | Owner approves approach |
+| Claude Code | `claude/cbr9-boothost-retire` | CBR.9 D1 step 2: retire BOOTHOST and CAMBCOMP (CAMBBLD, compile-mvs default host, manifests, checks, docs) | this PR | Owner merges, reruns rebuild then round C |
 
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
@@ -18,6 +18,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — CBR.9 D1 step 2: BOOTHOST retired (in review)
+
+- **Revision:** branch `claude/cbr9-boothost-retire` from `main` after PR 88. Agent: Claude Code (Claude Sonnet 5.5).
+- **Work (agent-checked, 1065 offline tests pass):** `CAMBBLD` no longer compiles BOOTHOST or packs `CAMBCOMP` (20 compile steps); `compile-mvs` defaults to `--host icint20g`; BOOTHOST removed from `dspal.yaml`, `prepare-bootstrap`, `source-selection.json`, `verify.py`; reconstruction contract and docs updated; `build-restored-compiler` BLIB steps now template on `C10`. Correction recorded in the design record: no shim-free seed was needed.
+- **Not verified:** nothing has run on MVS. A full `tools/reconstruction/run --run` rebuild and round C are required.
+- **Outstanding:** owner merges; rebuild; round C; D8 docs sweep; closure proposal update.
 
 ### 2026-12-13 — CBR.9 D1 step 2 design (in review)
 

@@ -213,7 +213,7 @@ class ReconstructionIntegration(unittest.TestCase):
             if logical in ('MR10_LOAD', 'MR10_OBJ'):
                 members = ('ICINT19',)
             elif logical == 'BOOT_INTCODE':
-                members = tuple(sorted(verify.CAMB_UNITS | {'TRNILRG', 'CAMBCOMP'})) if self.built_camb else ('TRNILRG',)
+                members = tuple(sorted(verify.CAMB_UNITS | {'TRNILRG'})) if self.built_camb else ('TRNILRG',)
             elif logical == 'CAMB_LOAD':
                 members = ('ICINT20G',) if getattr(self, 'built_restored', False) else ()
             elif logical == 'CAMB_INTCODE':
@@ -330,7 +330,7 @@ class ReconstructionIntegration(unittest.TestCase):
         self.cfg['datasets']['BOOT_ASM']['generated_members'] = {
             'COROUTIN': 'workarea/co5-production/coroutin-prepared.asm'}
         _, errors = self.planner()
-        self.assertTrue(any('after CAMBCOMP' in e for e in errors))
+        self.assertTrue(any('after the resident compiler build' in e for e in errors))
 
     def test_host_cleanup_changed_during_prompt_refuses_without_operations(self):
         with self.assertRaises(auth.ApprovalError):

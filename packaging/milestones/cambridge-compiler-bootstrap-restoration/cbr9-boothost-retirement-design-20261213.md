@@ -25,4 +25,4 @@ Option A, in three PRs: (1) offline tool changes plus tests (seed image build mo
 
 ## Revision notes
 
-- None yet.
+- 2026-12-13 — Claude Code (Claude Sonnet 5.5): correction to section 1. Reading `build-restored-compiler` during implementation showed the restored build does not run the shim-carrying `CAMBCOMP`: it compiles with MR10 under ICINT19 and copies the ten units from `BOOT_INTCODE`. So no shim-free seed is needed. The implemented option A' drops the BOOTHOST steps and the `CAMBCOMP` pack step from `CAMBBLD`, stops producing `CAMBCOMP`, and defaults `compile-mvs` to `icint20g` (where the name `CAMBCOMP` maps to `RSTCOMP`). The BLIB variant builds now use `C10` (CGE) as their template.

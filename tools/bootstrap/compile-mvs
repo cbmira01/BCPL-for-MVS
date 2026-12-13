@@ -225,7 +225,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--host",
         choices=(HOST_ICINT19, HOST_ICINT20G),
-        default=os.environ.get("CAMBRIDGE_HOST", HOST_ICINT19),
+        default=os.environ.get("CAMBRIDGE_HOST", HOST_ICINT20G),
         help=(
             "interpreter hosting the compiler image: icint19 (default; resident "
             "BOOT_INTCODE image with the BOOTHOST shim) or icint20g (CAMB_LOAD "

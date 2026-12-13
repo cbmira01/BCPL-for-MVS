@@ -116,27 +116,27 @@ def prepare_sources(out):
 def blib_steps(core, config, variant, source):
     """MR10 compile of one BLIB variant to &&BLIBI<v>, saved to SYSOUT.
 
-    Modeled on CAMBBLD's last unit step (C11, BOOTHOST), which compiles one
+    Modeled on CAMBBLD's last unit step (C10, CGE), which compiles one
     BCPL source with SYNI/TRNILRG/BLIBI/ICLIB under ICINT19.
     """
     number, save_number = BLIB_VARIANTS[variant]
     template = (ROOT / "bootstrap-toolchain/jcl/cambbld.jcl").read_text("ascii")
     parts = []
     for suffix in ("CMP", "CG"):
-        match = re.search(rf"(?ms)^//C11{suffix} .*?^//SYSUDUMP DD  DUMMY\n", template)
-        require(match, f"missing C11{suffix} in CAMBBLD")
+        match = re.search(rf"(?ms)^//C10{suffix} .*?^//SYSUDUMP DD  DUMMY\n", template)
+        require(match, f"missing C10{suffix} in CAMBBLD")
         parts.append(match[0])
     compile_step, generate = parts
     n = f"C{number:02}"
     edit = CANDIDATE["edit"]
-    compile_step = edit(compile_step, "//C11CMP ", f"//{n}CMP ")
-    compile_step = edit(compile_step, "//SYSIN    DD  DSN=HERC02.BCPL.BOOT.SOURCE(BOOTHOST),DISP=SHR\n",
+    compile_step = edit(compile_step, "//C10CMP ", f"//{n}CMP ")
+    compile_step = edit(compile_step, "//SYSIN    DD  DSN=HERC02.BCPL.BOOT.SOURCE(CGE),DISP=SHR\n",
                         CANDIDATE["source_record_dd"]("SYSIN", source))
-    compile_step = edit(compile_step, "&&OC11,", f"&&OC{number},")
-    generate = edit(generate, "//C11CG ", f"//{n}CG ")
+    compile_step = edit(compile_step, "&&OC10,", f"&&OC{number},")
+    generate = edit(generate, "//C10CG ", f"//{n}CG ")
     generate = edit(generate, "REGION=256K,TIME=(,30)\n", f"REGION=256K,TIME=(,30),COND=(0,NE,{n}CMP)\n")
-    generate = edit(generate, "&&OC11,", f"&&OC{number},")
-    generate = edit(generate, "//INTCODE  DD  DSN=HERC02.BCPL.BOOT.INTCODE(BOOTHOST),DISP=SHR\n",
+    generate = edit(generate, "&&OC10,", f"&&OC{number},")
+    generate = edit(generate, "//INTCODE  DD  DSN=HERC02.BCPL.BOOT.INTCODE(CGE),DISP=SHR\n",
                     f"//INTCODE  DD  DSN=&&BLIBI{variant},UNIT=SYSDA,DISP=(NEW,PASS),\n"
                     "//             SPACE=(80,(1000,500)),\n"
                     "//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n")

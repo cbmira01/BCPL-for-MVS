@@ -73,11 +73,15 @@ tools/datasets/dspal ls BOOT_INTCODE
 
 Require `trnilrg_rebuilt` to be true in the generated manifest and the second population to finish at **RC=0**. This population writes the generated members; it does not replace tracked inputs. For optional batched installation, add `--batch` to the non-dry-run generated-only population command.
 
-## Step 6 — Build CAMBCOMP and prepare COROUTIN
+## Step 6 — Build the compiler units, the restored compiler, and prepare COROUTIN
 
 ```sh
 tools/datasets/dspal submit BOOT_JCL CAMBBLD
 tools/datasets/dspal ls BOOT_INTCODE
+
+tools/bootstrap/build-restored-compiler --rebuild --out workarea/cbr9-restored-rebuild
+tools/datasets/dspal ls CAMB_LOAD
+tools/datasets/dspal ls CAMB_INTCODE
 
 tools/bootstrap/compile-mvs \
     tests/bootstrap/00-most-degenerate-bcpl-program/source.bcpl \
@@ -100,7 +104,7 @@ tools/datasets/dspal put BOOT_ASM COROUTIN \
     workarea/co5-production/coroutin-prepared.asm
 ```
 
-Require `CAMBCOMP` to be present in `BOOT_INTCODE` and the compiler's interpreted phases to complete successfully. The coroutine library is compiled from Git-backed BCPL source, prepared as IFOX cards and staged as `BOOT_ASM(COROUTIN)`. **Do not copy a prior installed coroutine object into the new library.**
+Require the ten compiler units in `BOOT_INTCODE`, `ICINT20G` in `CAMB_LOAD`, `RSTCOMP` in `CAMB_INTCODE` (`compile-mvs` runs `RSTCOMP` under `ICINT20G` by default; `--host icint19` selects the retired shim path), and the compiler's interpreted phases to complete successfully. The coroutine library is compiled from Git-backed BCPL source, prepared as IFOX cards and staged as `BOOT_ASM(COROUTIN)`. **Do not copy a prior installed coroutine object into the new library.**
 
 ## Step 7 — Build the initial runtime and registration objects
 

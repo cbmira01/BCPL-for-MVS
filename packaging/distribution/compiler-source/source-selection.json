@@ -52,7 +52,6 @@
       "role": "support",
       "provenance": "project bootstrap support; historical dependency and rights qualifications retained",
       "members": {
-        "BOOTHOST": "bootstrap-toolchain/bootstrap-cambridge/bootstrap-host.bcpl",
         "CAMBPARM": "bootstrap-toolchain/bootstrap-cambridge/cambridge-options.txt",
         "CAMBBLD": "bootstrap-toolchain/jcl/cambbld.jcl"
       }
