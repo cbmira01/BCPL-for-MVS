@@ -8,7 +8,6 @@ its native-code output, and the regression suite:
 - `compile-mvs`: compile BCPL using the installed resident Cambridge compiler.
 - `BOOT_JCL(BLIBBLD)`: build the BLIB relocatable object module using `bootstrap-toolchain/jcl/blibbld.jcl`.
 - `run-regression`: run the native regression panel.
-- `capture-writef-cg370`: capture CG370 diagnostics.
 
 The `NATIVE_*` and `MR10_*` dataset names remain in use by this bootstrap
 toolchain. The `CAMB_*` names belong to the separate native compiler work
