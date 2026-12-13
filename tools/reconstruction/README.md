@@ -21,7 +21,7 @@ tools/reconstruction/authorize
 tools/reconstruction/authorize --probe
 ```
 
-`authorize` prints the full current read-only plan and asks the operator to type an exact `REBUILD <HLQ> <plan-fingerprint>` phrase on an **interactive terminal**. Piped input, a changed or blocked preflight, an incorrect phrase, and an interrupted prompt are rejected. After the typed acknowledgment, the plan is recomputed and must still match the original review.
+`authorize` prints the full current read-only plan and asks the operator to type a single upper-case `Y` on an **interactive terminal** (owner decision, 13 December 2026; it replaced the earlier typed `REBUILD <HLQ> <plan-fingerprint>` phrase, which is still shown as the plan fingerprint). Anything else, including lower-case `y`, cancels. Piped input, a changed or blocked preflight, an incorrect phrase, and an interrupted prompt are rejected. After the typed acknowledgment, the plan is recomputed and must still match the original review.
 
 **Important:** This is a safe exercise of the approval gate. It **does not initiate a rebuild** and **does not persist, export, or transfer approval**. The in-memory approval is discarded when the standalone program ends. The future execution runner must call the same approval function in *its own process* and validate that scope immediately before the first destructive action. No `--yes`, approval token file, or reusable bypass is provided.
 
@@ -55,7 +55,7 @@ Each of the nine build payloads is verified by its JES payload number, exact ste
 
 Reports, payload summaries, job details and diagnostic results are written outside disposable `workarea/` under `mvs-state/reconstruction-evidence/`; credentials are redacted. Reports are **diagnostic evidence only**, not completion checkpoints, release approval or baseline acceptance.
 
-**Guarded live entry point (pending acceptance):** `tools/reconstruction/run --run` invokes the existing in-process approval and JES safety gates only from an interactive terminal. It refuses noninteractive use (RC=2), prints the full target/destructive scope, and requires a fresh exact `REBUILD HERC02 <plan-fingerprint>` acknowledgment before any cleanup or MVS write. A successful read-only JES sample alone never grants authorization. No live reconstruction has been performed or accepted.
+**Guarded live entry point (pending acceptance):** `tools/reconstruction/run --run` invokes the existing in-process approval and JES safety gates only from an interactive terminal. It refuses noninteractive use (RC=2), prints the full target/destructive scope, and requires a fresh upper-case `Y` acknowledgment (after the full plan and fingerprint are displayed) before any cleanup or MVS write. A successful read-only JES sample alone never grants authorization. No live reconstruction has been performed or accepted.
 
 Offline verification from the checkout root:
 

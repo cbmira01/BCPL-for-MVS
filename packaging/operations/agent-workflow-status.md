@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr9-ack-y` | Reconstruction acknowledgment: single upper-case Y (`tools/reconstruction/authorize`, tests, README) | this PR | Owner merges, then runs the rebuild |
 | Claude Code | `claude/cbr9-b3-stage6b` | CBR.9 B3: stage 6B in reconstruction contract; B2 evidence record | this PR | Owner merges; B4 destructive rebuild needs typed acknowledgment |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
@@ -17,6 +18,12 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — Reconstruction acknowledgment simplified to Y (in review)
+
+- **Revision:** branch `claude/cbr9-ack-y` from `main` `603390e`. Agent: Claude Code (Claude Sonnet 5.5). Owner request: "I do not want to acknowledge with long strings ... just require a upper-case Y" (13 December 2026).
+- **Work:** `authorize.request_approval` accepts exactly `Y` (interactive terminal only). The plan, fingerprint, one-run scope, the second preflight against the displayed plan, and the JES idle guard are unchanged. Tests updated and extended (lower-case, padded and empty answers cancel). README updated. 1058 offline tests pass; the live gate was not exercised.
+- **Outstanding:** owner merges, then runs the B4 rebuild block.
 
 ### 2026-12-12 — CBR.9 B2 evidence and B3 stage 6B (in review)
 

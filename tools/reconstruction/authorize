@@ -82,17 +82,21 @@ def request_approval(planner: Callable[[], tuple[str, list[str]]],
     if not interactive:
         raise ApprovalError('interactive terminal required; piped acknowledgment rejected')
     digest = digest_report(report)
-    phrase = f'REBUILD {fields[1]} {digest[:12]}'
+    # Owner decision (13 December 2026): a single upper-case Y replaces the long typed
+    # phrase. The acknowledgment is still interactive-only, one-run, and re-verified
+    # against the displayed plan (verify_approval) before anything starts.
+    answer_required = 'Y'
     output.write('\nONE-RUN SCOPE ACKNOWLEDGMENT\n')
     output.write('This authorization is tied to the displayed Git revision, dataset targets, '
                  'host objects and exact operations. It is never persisted.\n')
-    output.write(f'Type exactly: {phrase}\n')
+    output.write(f'Type an upper-case Y to rebuild {fields[1]} from zero '
+                 f'(plan fingerprint {digest[:12]}).\n')
     output.flush()
     try:
-        answer = read_line('Acknowledgment (or Enter to cancel): ')
+        answer = read_line('Acknowledge with Y (anything else cancels): ')
     except (KeyboardInterrupt, EOFError):
         raise ApprovalError('operator acknowledgment cancelled', code=3) from None
-    if answer != phrase:
+    if answer != answer_required:
         raise ApprovalError('operator acknowledgment not exact; cancelled', code=3)
     granted = ApprovedPlan(digest, *fields)
     verify_approval(granted, planner)
