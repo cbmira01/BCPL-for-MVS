@@ -51,7 +51,7 @@ ASSEMBLER_COUNTS = {'IC19BLD': 1, 'BLDBMAIN': 7, 'BLIBBLD': 2,
                     'BCPLDEMO': 1, 'BCPLTIME': 1, 'BCPLQSAM': 1,
                     'BLDCORCO': 1, 'BLDCORLB': 1}
 ASSEMBLER_JOBS = frozenset(ASSEMBLER_COUNTS)
-CODE_COUNTS = {'CAMBBLD': 22, 'BLIBBLD': 1}
+CODE_COUNTS = {'CAMBBLD': 20, 'BLIBBLD': 1}
 JOB_HEADER = re.compile(r'^JOB\s+(\d+)\s+([A-Z0-9@$#]{1,8})\s*$', re.M)
 STEP_ROW = re.compile(r'^([A-Z0-9@$#]{1,8})\s+([^\s]+)\s+RC=(\d{4})\s*$', re.M)
 SUMMARY_SUCCESS = re.compile(r'^JOB RESULT: SUCCESS\s*$', re.M)

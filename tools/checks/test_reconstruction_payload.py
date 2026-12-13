@@ -52,10 +52,10 @@ class PayloadTests(unittest.TestCase):
 
     def test_cambridge_payload_accepts_cycle_count_code_records(self):
         summary, _ = fixture('CAMBBLD')
-        report = ('EXECUTION CYCLES = 3290, CODE = 0\n' * 22)
+        report = ('EXECUTION CYCLES = 3290, CODE = 0\n' * 20)
         result = v.verify_payload('CAMBBLD', 888, 777, summary, report)
-        self.assertEqual(result.interpreter_codes, 22)
-        with self.assertRaisesRegex(v.VerificationError, '22'):
+        self.assertEqual(result.interpreter_codes, 20)
+        with self.assertRaisesRegex(v.VerificationError, '20'):
             v.verify_payload('CAMBBLD', 888, 777, summary, report.replace(
                 'EXECUTION CYCLES = 3290, CODE = 0\n', '', 1))
 
@@ -88,15 +88,21 @@ class PayloadTests(unittest.TestCase):
         with self.assertRaisesRegex(v.VerificationError, 'nonzero'):
             v.verify_payload('BLDBMAIN', 888, 777, summary, report)
 
-    def test_missing_22nd_code_zero_rejected(self):
-        summary, report = fixture('CAMBBLD', interpreter_count=21)
-        with self.assertRaisesRegex(v.VerificationError, '22'):
+    def test_missing_final_code_zero_rejected(self):
+        summary, report = fixture('CAMBBLD', interpreter_count=19)
+        with self.assertRaisesRegex(v.VerificationError, '20'):
             v.verify_payload('CAMBBLD', 888, 777, summary, report)
 
+    def test_code_count_matches_cambbld_compile_steps(self):
+        import re, pathlib
+        deck = pathlib.Path(__file__).resolve().parents[2].joinpath('bootstrap-toolchain/jcl/cambbld.jcl').read_text('ascii')
+        steps = re.findall(r'(?m)^//C\d{2}(?:CMP|CG)\s+EXEC PGM=ICINT19', deck)
+        self.assertEqual(len(steps), v.CODE_COUNTS['CAMBBLD'])
+
     def test_jcl_comment_not_counted_as_interpreter_code(self):
-        summary, report = fixture('CAMBBLD', interpreter_count=21)
+        summary, report = fixture('CAMBBLD', interpreter_count=19)
         report += '//* BAD STEP CODE=0\n'
-        with self.assertRaisesRegex(v.VerificationError, '22'):
+        with self.assertRaisesRegex(v.VerificationError, '20'):
             v.verify_payload('CAMBBLD', 888, 777, summary, report)
 
     def test_missing_ifox_severity_is_rejected(self):
