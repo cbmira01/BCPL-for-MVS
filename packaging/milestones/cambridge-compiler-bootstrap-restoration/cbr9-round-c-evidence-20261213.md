@@ -1,6 +1,6 @@
 # CBR.9 B4 and round C evidence: clean rebuild and full regression on the restored system
 
-**Status** — B4 PASSED (34/34) and round C PASSED as expected (owner-reported target evidence), 13 December 2026; D12, D5, D7, D8 and D1 step 2 remain open
+**Status** — B4 PASSED (34/34), round C PASSED as expected and D5 device cases PASSED 17/17 (owner-reported target evidence), 13 December 2026; D7, D8 and D1 step 2 remain open
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 13 December 2026; owner direction and approvals recorded below
 
 Governing records: [opening](cbr9-opening-20261212.md) (D1 to D8) and [restored-build design](cbr9-restored-build-design-20261212.md) (D9 to D13). The owner approved D9 to D13 ("Ah that's it; proceed", 12 December 2026), directed the one-command rebuild with a single `Y` acknowledgment (13 December 2026), and ran both rounds himself.
@@ -41,16 +41,19 @@ Every result equals the pre-rebuild baseline (`mvs-state/cbr9-baseline-regressio
 
 ## Not demonstrated
 
-- Cases 175 and 176 (`qsam-fb80-sysout-punch`, `qsam-fba133-sysout-printer`) did not run (BLOCKED; JES device cases). D5 asks for a run once with `--allow-device` or a documented excuse.
-- The default `CAMBRIDGE_ICINT20_IMAGE` is still `CBR6COMP`; the icint20g and bootstrap runs above selected `RSTCOMP` by environment. D12 switches the default.
+- The default `CAMBRIDGE_ICINT20_IMAGE` was still `CBR6COMP` when round C ran; the icint20g and bootstrap runs above selected `RSTCOMP` by environment. D12 switched the default afterwards (see revision notes).
 - The resident `CAMBCOMP` path is unchanged and still hosted by ICINT19 (D1 step 2 is a separate owner decision).
 - Native compiler execution is outside CBR.9 scope and is not claimed.
 - Instrumented storage reclamation (083) remains a SKIP.
 
+## D5: device cases 175 and 176 run once
+
+On the owner's choice (decision card, 13 December 2026: "Run once with --allow-device"), the owner ran `tools/tests/run-project-regressions --run --suite bcplqsam --profile production --allow-device` on `main` `1efb99e7` after two CLEAR JES idle observations. Result: **bcplqsam 17/17 PASS, RC 0**, including 175 `qsam-fb80-sysout-punch` and 176 `qsam-fba133-sysout-printer`; evidence `mvs-state/cbr9-devcases-20261213-112941` (run 56 s). The BLOCKED qualification from round C is therefore cleared by this run. It was a single separate run, not part of the uninterrupted round C campaign.
+
 ## Next
 
-D12 default switch (own PR); D5 decision on 175/176; D7 ledger reconciliation and D8 documentation; D1 step 2 decision; then a closure proposal for owner acceptance. CBR.9 is not closed by this record.
+D7 ledger reconciliation and D8 documentation; D1 step 2 decision; then a closure proposal for owner acceptance. CBR.9 is not closed by this record.
 
 ## Revision notes
 
-- None yet.
+- 2026-12-13 — Claude Code (Claude Sonnet 5.5): added the D5 device-case result; D12 default switch to RSTCOMP made in the follow-up PR.

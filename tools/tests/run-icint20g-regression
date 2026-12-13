@@ -6,7 +6,7 @@ PGM=ICINT20G from CAMB_LOAD (nothing is assembled or linked):
 
   ig-baseline, ig-float-literals (X46 + G!311), ig-option-unknown,
   ig-option-f, ig-errors, ig-option-q: the installed compiler image
-  CAMB_INTCODE(CBR6COMP, or the member named by CAMBRIDGE_ICINT20_IMAGE) compiles repository fixtures; expected results come
+  CAMB_INTCODE(RSTCOMP, or the member named by CAMBRIDGE_ICINT20_IMAGE) compiles repository fixtures; expected results come
   from the accepted CBR.8 round D behavior (jobs 3049 and 3051).
   ig-trailing-blanks: the CBR.8 D8 trim. trimblank.bcpl is built with MR10
   (one small separate job), then run under ICINT20G (RESULT=28).
@@ -28,8 +28,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 # The shim-free compiler image under test. CAMBRIDGE_ICINT20_IMAGE selects it, as in
-# tools/bootstrap/compile-mvs; the default stays CBR6COMP until the D12 default switch.
-IMAGE_NAME = os.environ.get("CAMBRIDGE_ICINT20_IMAGE", "CBR6COMP").upper()
+# tools/bootstrap/compile-mvs; the default is RSTCOMP (D12).
+IMAGE_NAME = os.environ.get("CAMBRIDGE_ICINT20_IMAGE", "RSTCOMP").upper()
 MANIFEST = ROOT / "tests/icint20g/manifest.tsv"
 RUN_ROOT = ROOT / "workarea/icint20g-regression"
 JOB = "ICIGREG"

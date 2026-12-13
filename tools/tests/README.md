@@ -54,7 +54,7 @@ The six still-unverified MR10 Development Probes are excluded.
 
 Suite `icint20g` (seven cases, `tests/icint20g/manifest.tsv`) exercises the
 installed interpreter `CAMB_LOAD(ICINT20G)` with the installed compiler image
-`CAMB_INTCODE(CBR6COMP)`: X46 float literals, the D8 trailing-blank trim and
+`CAMB_INTCODE(RSTCOMP)`: X46 float literals, the D8 trailing-blank trim and
 error/option behavior. It takes no `--profile`:
 
 ```sh

@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr9-d12-rstcomp-default` | CBR.9 D12: default image RSTCOMP; D5 device-case evidence | this PR | Owner merges |
 | Claude Code | `claude/cbr9-round-c-record` | CBR.9 B4 and round C evidence record | this PR | Owner merges |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
@@ -17,6 +18,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — CBR.9 D12 default image and D5 evidence (in review)
+
+- **Revision:** branch `claude/cbr9-d12-rstcomp-default` from `main` `1efb99e7`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** `run-project-regressions --run --suite bcplqsam --profile production --allow-device`: 17/17 PASS, RC 0, including 175 and 176 (`mvs-state/cbr9-devcases-20261213-112941`).
+- **Work (agent-checked, 1065 offline tests pass):** `compile-mvs` `DEFAULT_ICINT20_IMAGE` and the `icint20g` suite default are now `RSTCOMP`; tests and tests README updated; round C record gains the D5 section.
+- **Outstanding:** `tools/checks/install-icint20g` and `run-cbr9-round-a` still name `CBR6COMP`, which the clean rebuild purged; they are historical one-shot tools and were left unchanged. D7, D8, D1 step 2 and the closure proposal remain.
 
 ### 2026-12-13 — CBR.9 B4 and round C evidence (in review)
 

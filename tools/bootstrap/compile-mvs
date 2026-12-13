@@ -43,7 +43,7 @@ def source_records(path: Path) -> list[str]:
 
 HOST_ICINT19 = "icint19"
 HOST_ICINT20G = "icint20g"
-DEFAULT_ICINT20_IMAGE = "CBR6COMP"
+DEFAULT_ICINT20_IMAGE = "RSTCOMP"
 
 
 def exec_parm(records: list[str]) -> str:
@@ -259,7 +259,7 @@ def main() -> int:
         compiler_image = args.compiler_image.upper()
         if args.host == HOST_ICINT20G and compiler_image == "CAMBCOMP":
             # Existing drivers name CAMBCOMP explicitly; under ICINT20G that name
-            # selects the shim-free image (default CAMB_INTCODE(CBR6COMP)).
+            # selects the shim-free image (default CAMB_INTCODE(RSTCOMP)).
             compiler_image = os.environ.get("CAMBRIDGE_ICINT20_IMAGE", DEFAULT_ICINT20_IMAGE).upper()
         if not re.fullmatch(r"[A-Z@$#][A-Z0-9@$#]{0,7}", compiler_image):
             raise ValueError("--compiler-image must be a valid PDS member name")

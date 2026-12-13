@@ -56,7 +56,7 @@ class HostMode(unittest.TestCase):
                               "--compiler-image", "CAMBCOMP", "--show-jcl"],
                              capture_output=True, text=True, env=env, cwd=ROOT)
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertIn("INTCODE(CBR6COMP)", run.stdout)
+        self.assertIn("INTCODE(RSTCOMP)", run.stdout)
         env["CAMBRIDGE_ICINT20_IMAGE"] = "CBR9IMG"
         run = subprocess.run([sys.executable, str(ROOT / "tools/bootstrap/compile-mvs"), str(SOURCE),
                               "--show-jcl"], capture_output=True, text=True, env=env, cwd=ROOT)
