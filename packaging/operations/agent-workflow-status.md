@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr9-fix-blib-fixer` | BLIBBLD FIXASM accepts the correct minimum-integer card emitted by RSTCOMP | this PR | Owner merges, reruns rebuild |
 | Claude Code | `claude/cbr9-fix-cambbld-steps` | Reconstruction verifier step list for CAMBBLD; BLIBBLD COMP step moved to RSTCOMP under ICINT20G | this PR | Owner merges, reruns rebuild |
 | Claude Code | `claude/cbr9-fix-cambbld-codes` | Reconstruction verifier: CAMBBLD interpreter CODE count 22 to 20 | this PR | Owner merges, reruns rebuild |
 | Claude Code | `claude/cbr9-boothost-retire` | CBR.9 D1 step 2: retire BOOTHOST and CAMBCOMP (CAMBBLD, compile-mvs default host, manifests, checks, docs) | this PR | Owner merges, reruns rebuild then round C |
@@ -20,6 +21,14 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — BLIB card fixer accepts the correct constant card (in review)
+
+- **Revision:** branch `claude/cbr9-fix-blib-fixer` from `main` `7f0035e4`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** rebuild step 25 failed (`20261213T193400Z-vgub7yty`): BLIBBLD job 6975, COMP/COMPRPT/PREPASM/PREPLK RC 0, FIXASM RC 8. Job 6975 report holds one `EXECUTION CYCLES = 8303174, CODE = 0` line. Diagnostic recompile BLIBDX job 6976 (`workarea/blib-rstcomp.asm`, 2143 lines): one ` CSECT` card, no garbled ` DC F'-./,),(-*,('` card, and one correct ` DC X'80000000'` card at line 2047.
+- **Cause (agent, from that evidence and the fixer source):** FIXASM required exactly one garbled card; the restored compiler emits the correct card, so the count was 0 and it returned 8.
+- **Work:** FIXASM now counts a correct card (either column form) toward the single required minimum-integer card and leaves it unchanged; the garbled form is still repaired; the total must still be exactly one. Static contract tests added. 1069 offline tests pass. **The assembler change itself has not been assembled or run offline**; the next rebuild is its first test.
+- **Outstanding:** owner merges and reruns the rebuild and round C.
 
 ### 2026-12-13 — Rebuild fixes: CAMBBLD step list and BLIBBLD compiler host (in review)
 

@@ -119,6 +119,10 @@ READLOOP GET   INDCB,CARD
          BE    FIXMIN
          CLC   CARD(80),BAD9
          BE    FIXMIN
+         CLC   CARD(80),GOOD1
+         BE    KEEPMIN
+         CLC   CARD(80),GOOD9
+         BE    KEEPMIN
          B     WRREC
 FIXSECT  L     2,SECTCNT
          LA    2,1(2)
@@ -129,6 +133,11 @@ FIXMIN   L     2,MINCNT
          LA    2,1(2)
          ST    2,MINCNT
          MVC   CARD(80),NEWMIN
+         B     WRREC
+* CBR.9: A CORRECT CARD (RSTCOMP OUTPUT) COUNTS AS THE ONE.
+KEEPMIN  L     2,MINCNT
+         LA    2,1(2)
+         ST    2,MINCNT
 WRREC    PUT   OUTDCB,CARD
          B     READLOOP
 EOF      CLOSE (INDCB)
@@ -159,6 +168,8 @@ SECT1    DC    CL80' CSECT'
 SECT9    DC    CL80'         CSECT'
 BAD1     DC    CL80' DC F''-./,),(-*,('''
 BAD9     DC    CL80'         DC F''-./,),(-*,('''
+GOOD1    DC    CL80' DC X''80000000'''
+GOOD9    DC    CL80'         DC X''80000000'''
 NEWSECT  DC    CL80'BLIB     CSECT'
 NEWMIN   DC    CL80'         DC X''80000000'''
 INDCB    DCB   DDNAME=RAW,DSORG=PS,MACRF=GM,EODAD=EOF
