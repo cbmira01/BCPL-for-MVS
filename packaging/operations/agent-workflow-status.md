@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr9-fix-cambbld-codes` | Reconstruction verifier: CAMBBLD interpreter CODE count 22 to 20 | this PR | Owner merges, reruns rebuild |
 | Claude Code | `claude/cbr9-boothost-retire` | CBR.9 D1 step 2: retire BOOTHOST and CAMBCOMP (CAMBBLD, compile-mvs default host, manifests, checks, docs) | this PR | Owner merges, reruns rebuild then round C |
 
 
@@ -18,6 +19,14 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — Reconstruction verifier CAMBBLD code count (in review)
+
+- **Revision:** branch `claude/cbr9-fix-cambbld-codes` from `main` after PR 89. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** first BOOTHOST-free rebuild (fingerprint `5f91f513ad5f`): steps 01 to 14 PASS (ICINT19 job 6477); step 15 "Build compiler units" failed with `VerificationError`; round C skipped.
+- **Cause (agent, from the code; the evidence directory was not read):** `verify.CODE_COUNTS['CAMBBLD']` still required 22 interpreted CODE=0 records; PR 89 removed two compile steps, so the job reports 20. My PR 89 offline run did not catch it because the tests used the same constant.
+- **Work:** count set to 20; payload tests updated; new test ties the count to the number of ICINT19 compile steps in `cambbld.jcl`. 1066 offline tests pass.
+- **Outstanding:** owner merges and reruns the rebuild (MVS is partly built; it starts from zero). Later steps (16 to 34) have not run with the new chain.
 
 ### 2026-12-13 — CBR.9 D1 step 2: BOOTHOST retired (in review)
 
