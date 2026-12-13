@@ -1,0 +1,74 @@
+#!/bin/bash
+# CBR.9 round C (operator script): the full regression after the clean rebuild.
+#
+# One command, from the repository root. It submits ordinary regression jobs on
+# the resident Hercules/MVS bench and installs nothing. It runs the baseline
+# list (the same suites, RC expectations and device exclusion as the pre-rebuild
+# baseline of 13 December 2026), plus two runs on the rebuilt compiler image
+# CAMB_INTCODE(RSTCOMP): the icint20g suite and the bootstrap suite with the
+# compiler hosted by ICINT20G. Logs go to workarea/cbr9-round-c-<stamp>/ and a
+# copy to mvs-state/cbr9-round-c-<stamp>/ (workarea is cleaned by a rebuild).
+#
+# Cases 175 and 176 (JES device cases) are not run; that is decided separately.
+# Do not add set -e/-u/pipefail or a top-level exit: this script is pasted in an
+# interactive shell (operator command policy).
+
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
+if [ -z "$ROOT" ] || [ ! -x "$ROOT/tools/tests/run-project-regressions" ]; then
+    echo "FAIL: run this from the repository checkout"
+else
+    cd "$ROOT"
+    STAMP=$(date +%Y%m%d-%H%M%S)
+    OUT="workarea/cbr9-round-c-$STAMP"
+    mkdir -p "$OUT"
+    git rev-parse HEAD > "$OUT/revision.txt"
+    echo "CBR.9 round C at $(git rev-parse --short HEAD), output in $OUT"
+
+    tools/datasets/dspal ls CAMB_LOAD > "$OUT/camb_load.ls" 2>&1
+    tools/datasets/dspal ls CAMB_INTCODE > "$OUT/camb_intcode.ls" 2>&1
+    if grep -qw ICINT20G "$OUT/camb_load.ls" && grep -qw RSTCOMP "$OUT/camb_intcode.ls"; then
+        echo "C0 PASS: CAMB_LOAD(ICINT20G) and CAMB_INTCODE(RSTCOMP) present"
+        : > "$OUT/summary.txt"
+
+        # name|suite|extra env|profile|expected RC
+        for ROW in \
+            "mr10|mr10||none|0" \
+            "mr10-probes|mr10-probes||none|1" \
+            "mr10-coroutines-supported|mr10-coroutines-supported||none|0" \
+            "coroutine-contract|coroutine-contract||none|0" \
+            "icint20g-rstcomp|icint20g|CAMBRIDGE_ICINT20_IMAGE=RSTCOMP|none|0" \
+            "bootstrap|bootstrap||production|0" \
+            "bootstrap-icint20g-rstcomp|bootstrap|CAMBRIDGE_HOST=icint20g CAMBRIDGE_ICINT20_IMAGE=RSTCOMP|production|0" \
+            "runtime-extensions|runtime-extensions||production|0" \
+            "bcpltime|bcpltime||production|0" \
+            "bcplqsam|bcplqsam||production|2" \
+            "coroutines|coroutines||production|0"
+        do
+            NAME=${ROW%%|*};  REST=${ROW#*|}
+            SUITE=${REST%%|*}; REST=${REST#*|}
+            ENVS=${REST%%|*};  REST=${REST#*|}
+            PROFILE=${REST%%|*}; WANT=${REST#*|}
+            if [ "$PROFILE" = none ]; then
+                env $ENVS tools/tests/run-project-regressions --run --suite "$SUITE" --progress \
+                    > "$OUT/$NAME.txt" 2>&1
+            else
+                env $ENVS tools/tests/run-project-regressions --run --suite "$SUITE" \
+                    --profile "$PROFILE" --progress > "$OUT/$NAME.txt" 2>&1
+            fi
+            GOT=$?
+            if [ "$GOT" = "$WANT" ]; then VERDICT="as expected"; else VERDICT="UNEXPECTED (expected $WANT)"; fi
+            echo "$NAME RC=$GOT $VERDICT" | tee -a "$OUT/summary.txt"
+        done
+
+        mkdir -p "mvs-state/cbr9-round-c-$STAMP"
+        cp -a "$OUT/." "mvs-state/cbr9-round-c-$STAMP/"
+        echo "saved copy to mvs-state/cbr9-round-c-$STAMP RC=$?"
+        echo "---- non-PASS lines"
+        grep -h -E "FAIL|BLOCKED|SKIP" "$OUT"/*.txt | head -40
+        echo "---- result lines"
+        grep -h -E "^(PASS|FAIL|BLOCKED) [a-z0-9-]+: " "$OUT"/*.txt
+        echo "Round C finished. Paste everything printed above."
+    else
+        echo "C0 FAIL: ICINT20G or RSTCOMP missing; see $OUT/camb_*.ls"
+    fi
+fi
