@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr9-fix-smoke-verifier` | Reconstruction runner: step 20 verifier matches current compile-mvs output | this PR | Owner merges, reruns the rebuild |
 | Claude Code | `claude/cbr9-fix-smoke-path` | Reconstruction contract: stale smoke-test fixture path | this PR | Owner merges, reruns the rebuild |
 | Claude Code | `claude/cbr9-round-c` | CBR.9 round C operator script; icint20g suite image selectable by environment | this PR | Owner merges; runs round C after the rebuild |
 | Claude Code | `claude/cbr9-ack-y` | Reconstruction acknowledgment: single upper-case Y (`tools/reconstruction/authorize`, tests, README) | this PR | Owner merges, then runs the rebuild |
@@ -20,6 +21,14 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — Reconstruction step 20 verifier (in review)
+
+- **Revision:** branch `claude/cbr9-fix-smoke-verifier` from `main` `a293f35`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** second live B4 attempt (evidence `mvs-state/reconstruction-evidence/20261213T011447Z-6oo4b0we`): steps 1 to 19 PASS again; step 20 `compile-mvs` returned RC 0 (job 4963) and printed `saved Cambridge CODE: workarea/m3-clean-smoke.s370.asm`, but the runner failed it: "expected exactly one interpreter CODE=0".
+- **Cause (agent, from the evidence and the tool source):** `compile-mvs` raises on a nonzero interpreter code itself and prints only `JOB n` and the saved-CODE line on success; the runner still looked for a `CODE=0` record, which that tool never prints. The test fixture faked an output the real tool does not produce, so the offline tests passed.
+- **Work:** the `asm-smoke` check now requires exactly one `JOB n` line and the saved-CODE line (the same contract as the coroutine-compile gate), plus the existing assembler-content checks. The fixture and a new test use the real output. Step names of all nine build payloads were compared with their tracked JCL (all match); prepare, stage and oracle output formats were compared with their tools. 1063 offline tests pass. Steps 21 to 34 have not run live in this attempt.
+- **Outstanding:** owner merges and reruns the rebuild.
 
 ### 2026-12-13 — Reconstruction contract: stale smoke-test path (in review)
 

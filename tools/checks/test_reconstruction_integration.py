@@ -148,7 +148,8 @@ class ReconstructionIntegration(unittest.TestCase):
                 path.write_text('         CSECT\n         END\n')
                 return 0, 'JOB 5991\nsaved Cambridge CODE: ' + str(rel) + '\n'
             (self.root/'workarea/m3-clean-smoke.s370.asm').write_text('CSECT\nEXTRN BCPLMAIN\nEND\n')
-            return 0, 'INTERPRETER CODE=0\n'
+            # Real compile-mvs output: the job number and the saved-CODE line only.
+            return 0, 'JOB 4963\nsaved Cambridge CODE: workarea/m3-clean-smoke.s370.asm\n'
         if cmd[0] == 'python3':
             if any(str(x).endswith('/prepare-production-library.py') for x in cmd):
                 rel = Path('workarea/co5-production/coroutin-prepared.asm')
