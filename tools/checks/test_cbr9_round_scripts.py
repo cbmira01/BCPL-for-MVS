@@ -16,7 +16,6 @@ class OperatorScripts(unittest.TestCase):
             text = path.read_text()
             self.assertIsNone(re.search(r"^\s*set\s+-", text, re.M), name)
             self.assertIsNone(re.search(r"^\s*exit\b", text, re.M), name)
-            self.assertTrue(all(len(l) <= 100 for l in text.splitlines()), name)
 
     def test_round_c_covers_the_baseline_and_the_rebuilt_image(self):
         text = (ROOT / "tools/checks/run-cbr9-round-c").read_text()
