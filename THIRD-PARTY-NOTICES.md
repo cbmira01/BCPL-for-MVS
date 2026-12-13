@@ -21,26 +21,32 @@ No blanket conventional open-source license for every historical tape file was l
 
 Martin Richards' current BCPL page describes terms for a present-day BCPL distribution. Those terms should not automatically be extended to unrelated or older files on the transport tape.
 
-## Historical working copies under `intcode/`
+## Historical working copies in project directories
 
-The interpreted bootstrap uses convenient working copies of several files from `richards-bcpltape/mr10/bcplkit/`:
+Several project files are byte-for-byte copies of files in `richards-bcpltape/`. They retain the provenance and rights status of the historical files. The 13 December 2026 audit refresh compared every tracked file against the tape files and found exactly these pairs:
 
 | Project path | Historical source |
 | --- | --- |
-| `intcode/blibi.int` | `richards-bcpltape/mr10/bcplkit/blibi` |
-| `intcode/cgi.int` | `richards-bcpltape/mr10/bcplkit/cgi` |
-| `intcode/syni.int` | `richards-bcpltape/mr10/bcplkit/syni` |
-| `intcode/trni.int` | `richards-bcpltape/mr10/bcplkit/trni` |
+| `mr10-kit-compiler/source/blibi.int` | `richards-bcpltape/mr10/bcplkit/blibi` |
+| `mr10-kit-compiler/source/cgi.int` | `richards-bcpltape/mr10/bcplkit/cgi` |
+| `mr10-kit-compiler/source/syni.int` | `richards-bcpltape/mr10/bcplkit/syni` |
+| `mr10-kit-compiler/source/trni.int` | `richards-bcpltape/mr10/bcplkit/trni` |
+| `bootstrap-toolchain/bootstrap-cambridge/source/syn` | `richards-bcpltape/bcplib/bcpl/syn` |
+| `bootstrap-toolchain/bootstrap-cambridge/source/trn` | `richards-bcpltape/bcplib/bcpl/trn` |
+| `cambridge-compiler/jcl/makelib.jcl` | `richards-bcpltape/bcplib/jcl/makelib` |
+| `cambridge-compiler/jcl/makeobj.jcl` | `richards-bcpltape/bcplib/jcl/makeobj` |
 
-At the time of the public-release audit these pairs are byte-for-byte identical in Git. They retain the provenance and rights status of the historical files.
+(The October 2026 audit listed the first four under the earlier path `intcode/`, which no longer exists.)
 
-`intcode/iclib.int` is project-side runtime support for the hosted interpreter and is not one of those byte-for-byte tape copies.
+`mr10-kit-compiler/source/iclib.int` is project-side runtime support for the hosted interpreter and is not one of those byte-for-byte tape copies.
 
-## Reconstructed ICINT
+## Derivatives of historical Cambridge sources
 
-The System/370 ICINT implementations under `asm/` are project reconstruction work based closely on the historical BCPL implementation in `richards-bcpltape/mr10/bcplkit/icint`. The reconstruction intentionally follows the historical operation and data model where practical, while adding the MVS-specific hosting, stream handling, character translation, diagnostics, and safeguards needed by this project.
+These are project-generated or project-adapted works with historical provenance. The MIT license covers only the project's own changes, not the underlying historical material:
 
-This is derivative/reconstruction work with historical source provenance; the presence of project-written assembler does not erase the provenance of the original design and implementation.
+- `bootstrap-toolchain/bootstrap-cambridge/demoted/` (`syn`, `lex`, `trna`, `trnb`) are tracked snapshots produced by `make-demoted.py` from the Cambridge `SYN`/`TRN` sources.
+- The restored compiler images (`RSTCOMP`, `ICINT20G`) and the other demoted sections (`BCPL`, `BLIB`, `CGA`–`CGE`) are generated on the build host from the sources above and the historical master/code-generator sources. They are build products and are not committed.
+- `cambridge-compiler/source/iclib.int` is a candidate derived from the MR10 `iclib.int`.
 
 ## Hercules
 
@@ -62,4 +68,4 @@ The container setup was informed by public Hercules/TK projects including `tk5-h
 
 ## AI assistance
 
-ChatGPT and Claude have been used during parts of the reconstruction for research, code review, drafting, and editing. The checked-in work has been selected and revised as part of the project; AI assistance is not a provenance claim for the historical material.
+ChatGPT (Codex) and Claude have been used during parts of the reconstruction for research, code review, drafting, and editing. Since December 2026 agent-assisted commits carry `Agent:` and `Co-Authored-By:` trailers (see `AGENTS.md`); earlier commits are not marked and their history has not been rewritten. The checked-in work has been selected and revised as part of the project; AI assistance is not a provenance claim for the historical material.

@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/public-release-audit-refresh` | Public-release audit refresh: PUBLIC-RELEASE-AUDIT.md, THIRD-PARTY-NOTICES.md, LICENSE.md | this PR | Owner merges; owner decisions listed in the audit |
 | Claude Code | `claude/cbr9-closure` | CBR.9 formal closure record; milestone indexes | this PR | Owner merges |
 | Claude Code | `claude/cbr9-docs-sweep` | CBR.9 D8 documentation sweep; device-case rerun evidence | this PR | Owner merges, then accepts closure |
 | Claude Code | `claude/cbr9-retirement-record` | CBR.9 BOOTHOST-retirement evidence record; closure proposal update | this PR | Owner merges |
@@ -25,6 +26,14 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — Public-release audit refresh (in review)
+
+- **Revision:** branch `claude/public-release-audit-refresh` from `main` `42721056`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner direction:** audit-only refresh, no bench work, no release candidate (13 December 2026).
+- **Agent-checked evidence (static):** history path and pattern scans for credentials; hash comparison of all tracked files against the 59 tape files (eight identical pairs, four of them newly listed); stale `intcode/` and `asm/` paths in the notices corrected. No history scanner was run; no target evidence.
+- **Work:** dated refresh section in `PUBLIC-RELEASE-AUDIT.md`; notices and `LICENSE.md` path/provenance corrections. Docs only.
+- **Outstanding:** owner decisions listed under "Open owner decisions" in the audit (author email in history, legacy `ta2-*` chain, historical rights, history scan, two stale doc paragraphs).
 
 ### 2026-12-13 — CBR.9 formal qualified closure (in review)
 

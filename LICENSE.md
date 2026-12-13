@@ -3,7 +3,7 @@ Original work created for this repository is Copyright (c) 2026 Calvin Miracle a
 The MIT License does **not** apply merely because third-party or historical material is present in this repository. In particular, it does not relicense:
 
 - `richards-bcpltape/` or other preserved historical BCPL material;
-- byte-for-byte historical working copies under `intcode/`;
+- byte-for-byte working copies of historical files elsewhere in the tree (listed in `THIRD-PARTY-NOTICES.md`), and derivatives of historical sources;
 - Hercules;
 - MVS Turnkey 5 / TK5 or its contents; or
 - other third-party software used by the build and test environment.
