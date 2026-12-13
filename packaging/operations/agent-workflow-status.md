@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr9-closure` | CBR.9 formal closure record; milestone indexes | this PR | Owner merges |
 | Claude Code | `claude/cbr9-docs-sweep` | CBR.9 D8 documentation sweep; device-case rerun evidence | this PR | Owner merges, then accepts closure |
 | Claude Code | `claude/cbr9-retirement-record` | CBR.9 BOOTHOST-retirement evidence record; closure proposal update | this PR | Owner merges |
 | Claude Code | `claude/cbr9-fix-compat-host` | Bootstrap compat runner (cases 190 to 192) expects the default host's compile program | this PR | Owner merges, reruns round C |
@@ -24,6 +25,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — CBR.9 formal qualified closure (in review)
+
+- **Revision:** branch `claude/cbr9-closure` from `main` after PR 95. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner direction:** "CBR.9 closure proposal aacepted, proceed" (13 December 2026).
+- **Work:** [closure record](../milestones/cambridge-compiler-bootstrap-restoration/cbr9-formal-qualified-closure-20261213.md) with the accepted ledger; milestone and milestones indexes show CBR.9 CLOSED (qualified); proposal marked accepted. Closing the Cambridge Compiler Bootstrap Restoration milestone itself is not recorded and needs its own owner act.
+- **Outstanding:** none for CBR.9. Carried items are listed in the record.
 
 ### 2026-12-13 — CBR.9 D8 documentation sweep (in review)
 

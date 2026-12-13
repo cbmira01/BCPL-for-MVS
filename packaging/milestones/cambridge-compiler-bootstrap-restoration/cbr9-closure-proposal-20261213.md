@@ -1,6 +1,6 @@
-# CBR.9 closure proposal (DRAFT, awaiting owner acceptance)
+# CBR.9 closure proposal (ACCEPTED 13 December 2026; see the formal closure record)
 
-**Status** — PROPOSAL ONLY (updated 13 December 2026 after D1 step 2). CBR.9 remains OPEN. Nothing here is accepted; owner acceptance is recorded separately.
+**Status** — Accepted by the owner on 13 December 2026 as written ([closure record](cbr9-formal-qualified-closure-20261213.md)). Nothing here is accepted; owner acceptance is recorded separately.
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 13 December 2026; owner direction recorded in the project thread
 
 Evidence: [opening](cbr9-opening-20261212.md), [stage 2 audit](cbr9-stage2-audit-20261212.md), [round A](cbr9-round-a-evidence-20261212.md), [round B2](cbr9-round-b2-evidence-20261212.md), [B4 and round C](cbr9-round-c-evidence-20261213.md).
@@ -48,4 +48,4 @@ CLOSED (qualified), with the D8 documentation sweep done (docs PR) and on owner 
 
 ## Revision notes
 
-- 2026-12-13 — Claude Code (Claude Sonnet 5.5): D1 step 2 completed; ledger rows 7 and 16 updated.
+- 2026-12-13 — Claude Code (Claude Sonnet 5.5): marked accepted. Earlier: D1 step 2 completed; ledger rows 7 and 16 updated.
