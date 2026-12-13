@@ -6,7 +6,7 @@ PGM=ICINT20G from CAMB_LOAD (nothing is assembled or linked):
 
   ig-baseline, ig-float-literals (X46 + G!311), ig-option-unknown,
   ig-option-f, ig-errors, ig-option-q: the installed compiler image
-  CAMB_INTCODE(CBR6COMP) compiles repository fixtures; expected results come
+  CAMB_INTCODE(CBR6COMP, or the member named by CAMBRIDGE_ICINT20_IMAGE) compiles repository fixtures; expected results come
   from the accepted CBR.8 round D behavior (jobs 3049 and 3051).
   ig-trailing-blanks: the CBR.8 D8 trim. trimblank.bcpl is built with MR10
   (one small separate job), then run under ICINT20G (RESULT=28).
@@ -27,6 +27,9 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+# The shim-free compiler image under test. CAMBRIDGE_ICINT20_IMAGE selects it, as in
+# tools/bootstrap/compile-mvs; the default stays CBR6COMP until the D12 default switch.
+IMAGE_NAME = os.environ.get("CAMBRIDGE_ICINT20_IMAGE", "CBR6COMP").upper()
 MANIFEST = ROOT / "tests/icint20g/manifest.tsv"
 RUN_ROOT = ROOT / "workarea/icint20g-regression"
 JOB = "ICIGREG"
@@ -155,7 +158,7 @@ def build_deck(G, interpreter, config, trim_intin):
         old_cond = ",COND=((0,NE,ASM),(0,NE,LKED))"
         require(text.count(anchor) == 1 and text.count(old_cond) == 1
                 and text.count("EXEC PGM=*.LKED.SYSLMOD,") == 1, f"{step}: step anchors")
-        text = text.replace(anchor, f"//INTIN    DD DSN={code}(CBR6COMP),DISP=SHR\n")
+        text = text.replace(anchor, f"//INTIN    DD DSN={code}({IMAGE_NAME}),DISP=SHR\n")
         text = text.replace("EXEC PGM=*.LKED.SYSLMOD,", "EXEC PGM=ICINT20G,").replace(old_cond, "")
         text = text.replace("//SYSPRINT DD SYSOUT=*,DCB", f"//STEPLIB  DD DSN={load},DISP=SHR\n"
                             "//SYSPRINT DD SYSOUT=*,DCB", 1)
@@ -224,8 +227,8 @@ def run(prepare_only):
     G["interpreter_source"](interpreter)  # only to reuse the shared deck head
     require(G["has_member"](G["members"]("CAMB_LOAD"), G["LOAD_MEMBER"]),
             "CAMB_LOAD(ICINT20G) is not installed")
-    require(G["has_member"](G["members"]("CAMB_INTCODE"), G["IMAGE"]),
-            "CAMB_INTCODE(CBR6COMP) is not installed")
+    require(G["has_member"](G["members"]("CAMB_INTCODE"), IMAGE_NAME),
+            f"CAMB_INTCODE({IMAGE_NAME}) is not installed")
     trim = mr10_trim_intcode(G, out) if not prepare_only else "Z\n"
     deck = job_card(G, interpreter, config) + build_deck(G, interpreter, config, trim) + "//\n"
     require(all(len(l) <= (71 if l.startswith("//") else 80) for l in deck.splitlines()), "overlong JCL record")

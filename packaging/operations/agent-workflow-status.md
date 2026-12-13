@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr9-round-c` | CBR.9 round C operator script; icint20g suite image selectable by environment | this PR | Owner merges; runs round C after the rebuild |
 | Claude Code | `claude/cbr9-ack-y` | Reconstruction acknowledgment: single upper-case Y (`tools/reconstruction/authorize`, tests, README) | this PR | Owner merges, then runs the rebuild |
 | Claude Code | `claude/cbr9-b3-stage6b` | CBR.9 B3: stage 6B in reconstruction contract; B2 evidence record | this PR | Owner merges; B4 destructive rebuild needs typed acknowledgment |
 
@@ -18,6 +19,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — CBR.9 round C script (in review)
+
+- **Revision:** branch `claude/cbr9-round-c` from `main`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** pre-rebuild baseline on `603390e` (13 December 2026), saved under `mvs-state/cbr9-baseline-regression/`: mr10 12/12; mr10-probes 7 PASS and 1 known FAIL (`fixed-stack-producer-consumer`, RC 1); mr10-coroutines-supported 5/5; coroutine-contract 2/2; icint20g 7/7; bootstrap 149 PASS and 1 SKIP (083); runtime-extensions 17/17; bcpltime 4/4; bcplqsam 15 PASS and 2 BLOCKED (175, 176; RC 2); coroutines 13/13.
+- **Work:** `tools/checks/run-cbr9-round-c` runs that list once on the rebuilt image, adds the icint20g suite and the bootstrap suite on `CAMB_INTCODE(RSTCOMP)` (`CAMBRIDGE_ICINT20_IMAGE`), flags any RC differing from the baseline, and saves logs under `mvs-state/`. `tools/tests/run-icint20g-regression` takes the image from `CAMBRIDGE_ICINT20_IMAGE` (default unchanged: CBR6COMP). Offline tests pass (1061); nothing was run on the bench.
+- **Outstanding:** owner merges, runs the B4 rebuild, then round C. The D12 default switch to RSTCOMP follows a passing round C.
 
 ### 2026-12-13 — Reconstruction acknowledgment simplified to Y (in review)
 

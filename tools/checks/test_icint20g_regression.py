@@ -22,6 +22,29 @@ def deck():
                 + RUN["build_deck"](G, interpreter, config, "TRIMINTCODE\nZ\n") + "//\n")
 
 
+class ImageSelection(unittest.TestCase):
+    def test_image_member_follows_environment(self):
+        saved = os.environ.get("CAMBRIDGE_ICINT20_IMAGE")
+        os.environ["CAMBRIDGE_ICINT20_IMAGE"] = "rstcomp"
+        try:
+            other = runpy.run_path(str(ROOT / "tools/tests/run-icint20g-regression"))
+        finally:
+            if saved is None:
+                os.environ.pop("CAMBRIDGE_ICINT20_IMAGE")
+            else:
+                os.environ["CAMBRIDGE_ICINT20_IMAGE"] = saved
+        self.assertEqual(other["IMAGE_NAME"], "RSTCOMP")
+        os.chdir(ROOT)
+        CORE.batch_password = lambda config: "OFFLINE"
+        config = CORE.load_config()
+        with tempfile.TemporaryDirectory() as work:
+            interpreter = Path(work) / "icint20.asm"
+            G["interpreter_source"](interpreter)
+            text = other["build_deck"](G, interpreter, config, "TRIMINTCODE\nZ\n")
+        self.assertEqual(text.count("(RSTCOMP),DISP=SHR"), 6)
+        self.assertNotIn("CBR6COMP", text)
+
+
 class Suite(unittest.TestCase):
     def test_manifest_check(self):
         self.assertEqual(RUN["checker"](), list(RUN["IDS"]))
