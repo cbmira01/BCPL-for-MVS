@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr9-fix-compat-host` | Bootstrap compat runner (cases 190 to 192) expects the default host's compile program | this PR | Owner merges, reruns round C |
 | Claude Code | `claude/cbr9-fix-blib-fixer` | BLIBBLD FIXASM accepts the correct minimum-integer card emitted by RSTCOMP | this PR | Owner merges, reruns rebuild |
 | Claude Code | `claude/cbr9-fix-cambbld-steps` | Reconstruction verifier step list for CAMBBLD; BLIBBLD COMP step moved to RSTCOMP under ICINT20G | this PR | Owner merges, reruns rebuild |
 | Claude Code | `claude/cbr9-fix-cambbld-codes` | Reconstruction verifier: CAMBBLD interpreter CODE count 22 to 20 | this PR | Owner merges, reruns rebuild |
@@ -21,6 +22,14 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — Compat runner default host (in review)
+
+- **Revision:** branch `claude/cbr9-fix-compat-host` from `main` `8e826972`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** rebuild at `8e826972` completed 34/34 RC 0 (BLIB job 7231). Round C (`workarea/cbr9-round-c-20261213-150949`, saved to `mvs-state`): every suite as expected except the plain `bootstrap` run (RC 1, 146 PASS, FAIL 190, 191, 192); `bootstrap-icint20g-rstcomp` 149 PASS, RC 0.
+- **Cause (agent, from the runner source; the 190 to 192 job reports were not read):** `run-bootstrap-compatibility.py` derived the expected compile program from `CAMBRIDGE_HOST` with default `icint19`, while `compile-mvs` now defaults to `icint20g`. The cases compiled correctly under ICINT20G and the runner then rejected the unexpected program name. The run with `CAMBRIDGE_HOST=icint20g` set explicitly passed, which fits this cause.
+- **Work:** runner default changed to `icint20g`; test updated; new test compares the runner's default with the program in `compile-mvs --show-jcl`. 1070 offline tests pass.
+- **Outstanding:** owner merges and reruns round C only (the rebuild is unaffected).
 
 ### 2026-12-13 — BLIB card fixer accepts the correct constant card (in review)
 

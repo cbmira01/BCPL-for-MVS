@@ -77,9 +77,30 @@ class CompatibilityRunner(unittest.TestCase):
                               env=env, cwd=ROOT).stdout.strip()
 
     def test_expected_compile_program_follows_host(self):
-        self.assertEqual(self.steps(None), "ICINT19")
+        self.assertEqual(self.steps(None), "ICINT20G")  # default host since CBR.9
         self.assertEqual(self.steps("icint19"), "ICINT19")
         self.assertEqual(self.steps("icint20g"), "ICINT20G")
+
+
+class CompatRunnerHostDefault(unittest.TestCase):
+    """Bootstrap cases 190 to 192 expect the compile program of compile-mvs's default host."""
+
+    def test_runner_default_matches_compile_mvs_default(self):
+        import re
+        import runpy
+        env = dict(os.environ)
+        env.pop("CAMBRIDGE_HOST", None)
+        saved = os.environ.pop("CAMBRIDGE_HOST", None)
+        try:
+            runner = runpy.run_path(str(ROOT / "tools/checks/run-bootstrap-compatibility.py"))
+        finally:
+            if saved is not None:
+                os.environ["CAMBRIDGE_HOST"] = saved
+        run = subprocess.run([sys.executable, str(ROOT / "tools/bootstrap/compile-mvs"), str(SOURCE),
+                              "--show-jcl"], capture_output=True, text=True, env=env, cwd=ROOT)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        program = re.search(r"(?m)^//COMP +EXEC PGM=(\w+)", run.stdout).group(1)
+        self.assertEqual(runner["COMPILE_PROGRAM"], program)
 
 
 if __name__ == "__main__":
