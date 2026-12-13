@@ -10,7 +10,7 @@ This guide separates recipient MVS application JCL from development-host automat
 | --- | --- | --- |
 | RC4 MR10 or COMBINED | SYNI/TRNI then CGI under installed ICINT19 | Application INTCODE under ICINT19 |
 | RC4 NATIVE | No supported compiler | Inventory/source study |
-| Reconstructed development system | Interpreter-hosted demoted Cambridge Compiler (CAMBCOMP) | Generated native System/370 through IFOX/IEWL |
+| Reconstructed development system | Interpreter-hosted restored Cambridge Compiler (RSTCOMP under ICINT20G) | Generated native System/370 through IFOX/IEWL |
 | Native-running Cambridge Compiler | Unfinished | Not a supported workflow |
 
 RC4 does not include CAMBCOMP or a usable native-running Cambridge Compiler. The native development pipeline is not an RC4 functional acceptance claim. See [Explanation of BCPL Compilers](Explanation-of-BCPL-Compilers.md).
@@ -247,7 +247,7 @@ This submits real MVS jobs and resolves the development manifest, not a recipien
 
 ## 5. Compile native applications on the development system — CAMBCOMP, IFOX, IEWL and GO
 
-Prerequisites: installed ICINT19, resident BOOT_INTCODE(CAMBCOMP), appropriate BOOT_SOURCE headers and CAMBPARM, accepted production BOOT_OBJ and MVS IFOX/IEWL. The [bootstrap guide](../../bootstrap-toolchain/bootstrap-cambridge/README.md) explains the compiler image. This is a development workflow, not supported RC4 recipient use.
+Prerequisites: installed CAMB_LOAD(ICINT20G), resident CAMB_INTCODE(RSTCOMP), appropriate BOOT_SOURCE headers (options pass by EXEC PARM), accepted production BOOT_OBJ and MVS IFOX/IEWL. The [bootstrap guide](../../bootstrap-toolchain/bootstrap-cambridge/README.md) explains the compiler image. This is a development workflow, not supported RC4 recipient use.
 
 Use [native regression 075](../../tests/bootstrap/075-blib-writef-mixed-object/source.bcpl) as a complete known application:
 
@@ -276,7 +276,7 @@ Its expected record is [075 golden](../../tests/bootstrap/075-blib-writef-mixed-
 C:Z S:HI N:42
 ```
 
-The runner compiles the BCPL source on MVS under ICINT19/CAMBCOMP, assembles recovered System/370 CODE with IFOX, link-edits with IEWL and runs native GO. It checks actual output; the [075 evidence](../../tests/bootstrap/075-blib-writef-mixed-object/README.md) preserves an earlier wrong-output run and the subsequent G!76 binding correction.
+The runner compiles the BCPL source on MVS under ICINT20G/RSTCOMP, assembles recovered System/370 CODE with IFOX, link-edits with IEWL and runs native GO. It checks actual output; the [075 evidence](../../tests/bootstrap/075-blib-writef-mixed-object/README.md) preserves an earlier wrong-output run and the subsequent G!76 binding correction.
 
 For a separate compilation step (does not assemble/link/run the recovered application), the existing [compile-mvs driver](../../tools/bootstrap/compile-mvs) accepts a source path and disposable output path. Example invocation, not a newly executed job:
 

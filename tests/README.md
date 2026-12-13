@@ -145,7 +145,7 @@ for accepted scope; the numbered coroutine cases still use source-selected assem
 
 ## DR.5 compiler compatibility (190–192)
 
-These non-installing Bootstrap regressions use the resident CAMBCOMP and
+These non-installing Bootstrap regressions use the resident compiler (RSTCOMP under ICINT20G; the name CAMBCOMP maps to it) and
 installed production Core Runtime/Base Library. Case 190 checks both logical
 newline representations, ordinary EBCDIC A and exact FB132 records/EOF using
 an independent QSAM assembler verifier. Case 191 checks unknown/numeric

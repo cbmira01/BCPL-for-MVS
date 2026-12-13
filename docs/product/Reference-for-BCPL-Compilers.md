@@ -11,7 +11,7 @@ See the [compiler explanation](Explanation-of-BCPL-Compilers.md) for architectur
 | Environment | Invocation / implementation | Scope |
 | --- | --- | --- |
 | MR10 Kit Compiler | ICINT19 running SYNI/TRNI and CGI | Released compiler; interpreted applications |
-| Interpreter-hosted demoted Cambridge Compiler | ICINT19 running BOOT_INTCODE(CAMBCOMP) | Development compiler; native applications through textual CODE, IFOX, IEWL |
+| Interpreter-hosted demoted Cambridge Compiler | ICINT20G running CAMB_INTCODE(RSTCOMP) (CBR.9; formerly ICINT19 with the BOOTHOST shim image CAMBCOMP) | Development compiler; native applications through textual CODE, IFOX, IEWL |
 | Native-running Cambridge Compiler | Historical PGM=BCPL interface, intended native load module | Unfinished reconstruction; historical interface only |
 
 RC4 (BCPL-0.1.0-rc4, volume BC0004) includes the MR10 Kit Compiler, ICINT19, sources, JCL, library and tests in the MR10 and COMBINED profiles. It does not include CAMBCOMP or a usable native-running compiler. Native components are supplied as work in progress. The [RC4 companion guide](../../packaging/distribution/publication/RC4-README.md) and frozen release manifest govern that distribution.
@@ -81,7 +81,7 @@ The [bootstrap compiler build guide](../../bootstrap-toolchain/bootstrap-cambrid
 | DD | Role |
 | --- | --- |
 | STEPLIB | Installed ICINT19 load library |
-| INTIN | CAMBCOMP image |
+| INTIN | RSTCOMP image (name CAMBCOMP maps to it under ICINT20G) |
 | SYSIN | Application BCPL source |
 | CAMBPARM | Bootstrap option record, normally BOOT_SOURCE(CAMBPARM) |
 | LIBHDR, SYNHDR, TRNHDR, CGHDR | Named header inputs supplied by driver |

@@ -333,7 +333,7 @@ MR10 Kit Compiler:
   INTCODE + interpreted libraries -> ICINT19 under MVS
 
 Demoted Cambridge Compiler development path:
-  resident CAMBCOMP INTCODE under ICINT19
+  resident RSTCOMP INTCODE under ICINT20G
   BCPL source -> generated S/370 assembler
   IFOX00 -> relocatable application object
   IEWL + selected runtime/libraries -> load module

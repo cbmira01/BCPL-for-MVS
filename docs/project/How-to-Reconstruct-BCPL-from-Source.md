@@ -107,7 +107,7 @@ The [9 November batch closure](../../packaging/distribution/clean-room-batch-rec
 | 2 | Purge, allocate, populate Git-backed members | Approved datasets recreated; first-pass generated-member exception only |
 | 3 | `MR10_JCL(IC19BLD)` and SCALVEC smoke test | Installed `MR10_LOAD(ICINT19)` and `MR10_OBJ(ICINT19)`; successful interpreted execution |
 | 5 | Prepare bootstrap inputs with TRNILRG and populate generated members | Generation manifest and generated-only transfer successful |
-| 6 | `BOOT_JCL(CAMBBLD)`; compile a smoke program and coroutine library | Resident `BOOT_INTCODE(CAMBCOMP)`, nonempty native assembler output and staged `BOOT_ASM(COROUTIN)` |
+| 6 | `BOOT_JCL(CAMBBLD)`; compile a smoke program and coroutine library | Ten compiler units in `BOOT_INTCODE`, restored `CAMB_LOAD(ICINT20G)` and `CAMB_INTCODE(RSTCOMP)` (stage 6B), nonempty native assembler output and staged `BOOT_ASM(COROUTIN)` |
 | 7 | `BOOT_JCL(BLDBMAIN)` | Seven initial runtime/registration object members |
 | 8 | `BLIBBLD`, `BLDCORCO`, `BLDCORLB` | Exact ten-member installed baseline and independent installed-coroutine verification |
 | 9 | `BCPLDEMO`, `BCPLTIME`, `BCPLQSAM` jobs | Three installed optional extension objects and read-back evidence |
@@ -255,7 +255,7 @@ tools/datasets/dspal ls BOOT_INTCODE
 
 Require `trnilrg_rebuilt` to be true, generated input/output manifest consistency and RC=0 for the generated-only population. Add `--batch` to the actual generated-only population only if desired. The preparation tool does not itself populate PDSs.
 
-### Step 6 — rebuild CAMBCOMP and prepare COROUTIN
+### Step 6 — build the compiler units and the restored compiler, and prepare COROUTIN
 
 ```sh
 tools/datasets/dspal submit BOOT_JCL CAMBBLD
@@ -278,7 +278,7 @@ tools/datasets/dspal put BOOT_ASM COROUTIN \
     workarea/co5-production/coroutin-prepared.asm
 ```
 
-Require CAMBCOMP in the expected library and successful interpreted compiler phase completion. Inspect generated assembler and prepared output before staging. Do not reuse an earlier installed coroutine object. Treat the selected compiler PARM as part of the source-controlled production build contract.
+Require the ten units in `BOOT_INTCODE`, `ICINT20G` in `CAMB_LOAD` and `RSTCOMP` in `CAMB_INTCODE` and successful interpreted compiler phase completion. Inspect generated assembler and prepared output before staging. Do not reuse an earlier installed coroutine object. Treat the selected compiler PARM as part of the source-controlled production build contract.
 
 ### Step 7 — initial runtime and registration objects
 

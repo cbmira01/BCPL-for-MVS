@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr9-docs-sweep` | CBR.9 D8 documentation sweep; device-case rerun evidence | this PR | Owner merges, then accepts closure |
 | Claude Code | `claude/cbr9-retirement-record` | CBR.9 BOOTHOST-retirement evidence record; closure proposal update | this PR | Owner merges |
 | Claude Code | `claude/cbr9-fix-compat-host` | Bootstrap compat runner (cases 190 to 192) expects the default host's compile program | this PR | Owner merges, reruns round C |
 | Claude Code | `claude/cbr9-fix-blib-fixer` | BLIBBLD FIXASM accepts the correct minimum-integer card emitted by RSTCOMP | this PR | Owner merges, reruns rebuild |
@@ -23,6 +24,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — CBR.9 D8 documentation sweep (in review)
+
+- **Revision:** branch `claude/cbr9-docs-sweep` from `main` `743eb94e`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** bcplqsam with `--allow-device` on the final build: 17/17 PASS, RC 0 (175 and 176 included).
+- **Work:** current development docs now describe `RSTCOMP` under `ICINT20G` and the retired shim/CAMBCOMP (README, rebuild guides, tool reference, compiler docs, tests README, repository map, bootstrap READMEs). RC4 statements ("RC4 does not include CAMBCOMP") and archive/milestone records are unchanged. Closure proposal and evidence record updated with the device rerun.
+- **Outstanding:** owner acceptance of the closure proposal (CLOSED (qualified)); nothing else pending in CBR.9.
 
 ### 2026-12-13 — CBR.9 BOOTHOST-retirement evidence (in review)
 

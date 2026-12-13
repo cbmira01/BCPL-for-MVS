@@ -36,7 +36,7 @@ MR10 translator into `trni-large-names.int`.
 The authoritative runbook stages those generated members using
 `dspal populate all --generated-only`. The source of
 `BOOT_JCL(CAMBBLD)` is [`jcl/cambbld.jcl`](../jcl/cambbld.jcl);
-it builds `BOOT_INTCODE(CAMBCOMP)` using installed `ICINT19` and
+it builds the ten compiler units in `BOOT_INTCODE` (no `CAMBCOMP` or BOOTHOST since CBR.9) using installed `ICINT19` and
 `BOOT_INTCODE(TRNILRG)`. Use `tools/bootstrap/compile-mvs` to invoke
 the installed compiler against a BCPL source and recover its textual
 System/370 `CODE` output. That operation submits an MVS job.
@@ -90,7 +90,7 @@ output; the present compiler driver recovers textual `CODE`.
 `CAMBPARM` is a bootstrap DD input, not the native compiler's historical
 `FINDPARM` interface over `EXEC PARM=`.
 
-Verify MVS-side `CAMBBLD` and `CAMBCOMP` results through the actual JES
+Verify MVS-side `CAMBBLD` and restored-compiler (`RSTCOMP`) results through the actual JES
 report, ICINT `CODE` and generated assembler, not JES step RC alone.
 Dated experiments belong in
 [`packaging/archive/bootstrap/`](../../packaging/archive/bootstrap/);

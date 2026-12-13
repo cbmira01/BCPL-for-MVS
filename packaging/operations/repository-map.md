@@ -30,7 +30,7 @@ clean-room rebuild, see
 1. The reconstructed **ICINT19** interpreter is assembler code running
    on MVS; the demoted Cambridge compiler is **INTCODE executed under
    ICINT19**, not an S/370 native load module.
-2. `BOOT_INTCODE(CAMBCOMP)` generates S/370 assembly for native BCPL
+2. `CAMB_INTCODE(RSTCOMP)` (under `CAMB_LOAD(ICINT20G)`) generates S/370 assembly for native BCPL
    applications. IFOX assembles it, IEWL links it with runtime objects,
    and a GO step executes it under MVS.
 3. The current clean-room target rebuilds all five canonical runtime
