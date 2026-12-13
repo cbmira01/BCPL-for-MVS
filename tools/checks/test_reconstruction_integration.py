@@ -232,7 +232,7 @@ class ReconstructionIntegration(unittest.TestCase):
     def grant(self, mutator=None):
         report, errors = self.planner()
         self.assertFalse(errors, errors)
-        phrase = 'REBUILD HERC02 ' + auth.digest_report(report)[:12]
+        phrase = 'Y'
         def read_line(prompt):
             if mutator:
                 mutator()
@@ -353,7 +353,7 @@ class ReconstructionIntegration(unittest.TestCase):
     def test_false_guard_cannot_reach_cleanup_or_purge(self):
         report, errors = self.planner()
         self.assertFalse(errors)
-        phrase = 'REBUILD HERC02 ' + auth.digest_report(report)[:12]
+        phrase = 'Y'
         with patch('sys.stdout', new_callable=io.StringIO):
             with self.assertRaisesRegex(run.ReconstructionError, 'JES idle'):
                 run.authorized_run(self.root, plan, auth, self.core, self.execute,

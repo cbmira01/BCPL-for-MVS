@@ -44,7 +44,7 @@ class AuthorizeTests(unittest.TestCase):
         return self.report, []
 
     def approve(self, answer=None, interactive=True):
-        phrase = 'REBUILD HERC02 ' + authorize.digest_report(self.report)[:12]
+        phrase = 'Y'
         return authorize.request_approval(self.planner, output=self.output,
                                           read_line=lambda prompt: phrase if answer is None else answer,
                                           interactive=interactive)
@@ -87,6 +87,20 @@ class AuthorizeTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 3)
         self.assertEqual(self.calls, 1)
 
+    def test_only_an_exact_upper_case_y_authorizes(self):
+        for answer in ('y', 'Y ', ' Y', 'YY', '', 'yes', 'REBUILD HERC02'):
+            with self.assertRaises(authorize.ApprovalError, msg=repr(answer)) as raised:
+                self.approve(answer=answer)
+            self.assertEqual(raised.exception.code, 3)
+        self.assertEqual(self.approve(answer='Y').hlq, 'HERC02')
+
+    def test_prompt_shows_hlq_and_fingerprint_not_the_phrase(self):
+        self.approve()
+        shown = self.output.getvalue()
+        self.assertIn('upper-case Y', shown)
+        self.assertIn(authorize.digest_report(self.report)[:12], shown)
+        self.assertNotIn('REBUILD HERC02 ', shown)
+
     def test_eof_cancels(self):
         def eof(prompt):
             raise EOFError()
@@ -105,7 +119,7 @@ class AuthorizeTests(unittest.TestCase):
     def test_preflight_drift_during_prompt_refuses(self):
         def change(prompt):
             self.report = self.report.replace('c'*64, 'f'*64)
-            return 'REBUILD HERC02 ' + authorize.digest_report(ready_report())[:12]
+            return 'Y'
         with self.assertRaisesRegex(authorize.ApprovalError, 'scope changed'):
             authorize.request_approval(self.planner, output=self.output,
                                        read_line=change, interactive=True)
@@ -116,7 +130,7 @@ class AuthorizeTests(unittest.TestCase):
             return self.report, ([] if self.calls == 1 else ['BLOCKED'])
         with self.assertRaisesRegex(authorize.ApprovalError, 'BLOCKED'):
             authorize.request_approval(drifting, output=self.output,
-                                       read_line=lambda _: 'REBUILD HERC02 ' + authorize.digest_report(self.report)[:12],
+                                       read_line=lambda _: 'Y',
                                        interactive=True)
 
     def test_missing_dataset_scope_blocked(self):
