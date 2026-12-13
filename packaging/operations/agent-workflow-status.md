@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/milestone-cbr-closure` | Milestone closure record; milestone indexes | this PR | Owner merges |
 | Claude Code | `claude/cbr9-closure` | CBR.9 formal closure record; milestone indexes | this PR | Owner merges |
 | Claude Code | `claude/cbr9-docs-sweep` | CBR.9 D8 documentation sweep; device-case rerun evidence | this PR | Owner merges, then accepts closure |
 | Claude Code | `claude/cbr9-retirement-record` | CBR.9 BOOTHOST-retirement evidence record; closure proposal update | this PR | Owner merges |
@@ -25,6 +26,10 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — Milestone closure record (this PR)
+
+Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualified) on the owner's direction. Checked by the agent: milestone section 4 against the CBR.8 and CBR.9 closure records; indexes updated. Owner-reported evidence is as recorded in those closures. Obligations: the native-compiler milestone is named, not opened. Next action: owner merges, then decides whether and how to open the follow-on milestone.
 
 ### 2026-12-13 — CBR.9 formal qualified closure (in review)
 
@@ -574,3 +579,4 @@ Newest first. Each entry records the revision, the work, evidence the agent chec
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B parser repair (in-flight row and log entry).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B per-section text path (in-flight row and log entry).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B result and round C plan (in-flight row and log entry).
+- 2026-12-13 — Claude Code (Claude Sonnet 5.5): milestone closure record row and log entry.

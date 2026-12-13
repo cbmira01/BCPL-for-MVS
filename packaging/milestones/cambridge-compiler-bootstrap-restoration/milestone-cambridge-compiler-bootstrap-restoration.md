@@ -3,7 +3,7 @@
 **Project:** BCPL for MVS 3.8 Reconstruction  
 **Date:** 28 November 2026 EST  
 **Review baseline:** `3db2daab9d2b016e2185e2340e05212bb675ec85`  
-**Status:** OPEN — established 28 November 2026 by owner approval; CBR.0 CLOSED (qualified), 29 November 2026; CBR.1 CLOSED, 1 December 2026; CBR.2 CLOSED, 3 December 2026 EST; CBR.3 CLOSED, 5 December 2026 EST; CBR.4 CLOSED (qualified), 7 December 2026 EST; CBR.5 CLOSED (qualified), 8 December 2026 EST; CBR.6 CLOSED (qualified), 9 December 2026 EST; CBR.7 CLOSED (qualified), 10 December 2026 EST; [CBR.8 CLOSED (qualified)](cbr8-formal-qualified-closure-20261211.md), 11 December 2026 EST; [CBR.9 CLOSED (qualified)](cbr9-formal-qualified-closure-20261213.md), 13 December 2026 EST.
+**Status:** [CLOSED (qualified)](milestone-formal-qualified-closure-20261213.md), 13 December 2026 EST — established 28 November 2026 by owner approval; CBR.0 CLOSED (qualified), 29 November 2026; CBR.1 CLOSED, 1 December 2026; CBR.2 CLOSED, 3 December 2026 EST; CBR.3 CLOSED, 5 December 2026 EST; CBR.4 CLOSED (qualified), 7 December 2026 EST; CBR.5 CLOSED (qualified), 8 December 2026 EST; CBR.6 CLOSED (qualified), 9 December 2026 EST; CBR.7 CLOSED (qualified), 10 December 2026 EST; [CBR.8 CLOSED (qualified)](cbr8-formal-qualified-closure-20261211.md), 11 December 2026 EST; [CBR.9 CLOSED (qualified)](cbr9-formal-qualified-closure-20261213.md), 13 December 2026 EST.
 
 ## 1. Objective
 
@@ -136,7 +136,7 @@ A separately named official project charter could not be located in accessible r
 
 **Owner direction:** “Commit the documents, and open CBR0.”
 
-**Disposition:** Cambridge Compiler Bootstrap Restoration OPEN; CBR.0 — Architecture and Dependency Reconciliation OPEN. CBR.1–CBR.9 remain NOT STARTED.
+**Disposition:** Cambridge Compiler Bootstrap Restoration OPEN; CBR.0 — Architecture and Dependency Reconciliation OPEN. CBR.1–CBR.9 remain NOT STARTED. (Establishment-time text; all marches are now closed. See the [milestone closure](milestone-formal-qualified-closure-20261213.md).)
 
 Begin with read-only, source-grounded dependency reconciliation and the inventory of existing allocations, instructions and demotion transformations. Establish the X-class registry foundation before any new instruction allocation; no replacement DEBUGINT global or X38/X39 assignment is authorized. Bring unresolved architecture choices to the owner individually. Preserve all accepted baselines, qualifications and historical sources. No MVS submission, runtime or compiler implementation, destructive operation, installation, promotion, release production or native compiler execution is authorized by this opening.
 
