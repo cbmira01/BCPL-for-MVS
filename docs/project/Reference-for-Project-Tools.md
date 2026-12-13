@@ -132,14 +132,14 @@ For [development probes](../../tools/mr10/run-dev-probes), `--all-provisional` s
 
 ## 5. Bootstrap/native tools — prepare, compile, assemble and install
 
-These tools build the interpreter-hosted demoted Cambridge Compiler and native application artifacts. CAMBCOMP is INTCODE executed by ICINT19; the native-running Cambridge Compiler remains unfinished.
+These tools build the interpreter-hosted demoted Cambridge Compiler and native application artifacts. Since CBR.9 the resident compiler is `CAMB_INTCODE(RSTCOMP)` executed by `CAMB_LOAD(ICINT20G)` (the BOOTHOST shim and the ICINT19-hosted `CAMBCOMP` image are retired; `--host icint19` remains selectable for historical runs); the native-running Cambridge Compiler remains unfinished.
 
 | Tool (under tools/bootstrap/) | Interface and side effects |
 | --- | --- |
 | `prepare-bootstrap --check-inputs` | Check tracked input paths without writing; host-only |
 | `prepare-bootstrap` | Generate disposable demoted inputs and provenance manifest; no PDS population |
 | `prepare-bootstrap --with-trnilrg` | Additionally build TRNILRG through live MR10 compiler; MVS required |
-| `compile-mvs SOURCE [--compiler-image MEMBER] [--cambridge-parm PATH] [--job-name NAME] [--output PATH] [--show-jcl]` | Compile using resident image, default CAMBCOMP (or CAMBRIDGE_IMAGE); output recovered CODE to workarea/SOURCESTEM.s370.asm by default |
+| `compile-mvs SOURCE [--compiler-image MEMBER] [--cambridge-parm PATH] [--job-name NAME] [--output PATH] [--show-jcl] [--host icint19|icint20g]` | Compile using the resident image under ICINT20G (default host, or CAMBRIDGE_HOST); the name CAMBCOMP, the default (or CAMBRIDGE_IMAGE), maps to RSTCOMP (or CAMBRIDGE_ICINT20_IMAGE); output recovered CODE to workarea/SOURCESTEM.s370.asm by default |
 | `run-production-regression START [END]` | Installed BOOT_OBJ native profile, inclusive numbered range; live tests |
 | `run-installed-r5-t1-regression START [END]` | Installed R.5/T.1 optional extension objects and macros, same native runtime; live tests |
 | `run-regression START [END]` | Lower-level native harness; environment/profile-sensitive, not preferred for ordinary suite selection |

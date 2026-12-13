@@ -85,7 +85,7 @@ Historical Cambridge compiler source
     -> controlled source derivation -> MR10 compilation -> CAMBCOMP INTCODE
 
 Application BCPL source
-    -> CAMBCOMP running under ICINT19
+    -> RSTCOMP running under ICINT20G (CBR.9; formerly CAMBCOMP under ICINT19)
     -> Cambridge OCODE -> CG370 -> System/370 assembler
     -> IFOX -> IEWL -> native application
 ```
@@ -124,7 +124,7 @@ A successful compiler run proves neither IFOX acceptance of the generated listin
 | Environment | Compiler executes as | Application executes as | Status |
 | --- | --- | --- | --- |
 | MR10 Kit Compiler | INTCODE under ICINT19 | INTCODE under ICINT19 | Independently usable, distributed in RC4 |
-| Interpreter-hosted demoted Cambridge Compiler | CAMBCOMP INTCODE under ICINT19 | System/370 machine code after IFOX/IEWL | Verified development toolchain; CAMBCOMP not distributed in RC4 |
+| Interpreter-hosted demoted Cambridge Compiler | RSTCOMP INTCODE under ICINT20G (formerly CAMBCOMP under ICINT19) | System/370 machine code after IFOX/IEWL | Verified development toolchain; CAMBCOMP not distributed in RC4 |
 | Native-running Cambridge Compiler | Intended System/370 MVS load module | Intended System/370 machine code | Unfinished; historical sources and native components distributed as work in progress |
 
 The [RC4 companion](../../packaging/distribution/publication/RC4-README.md) records 80/80 functional cases across MR10 and COMBINED installations. Native-only installation acceptance is inventory acceptance, not native functional certification. No independent IPL or alternate HLQ/site test is claimed.

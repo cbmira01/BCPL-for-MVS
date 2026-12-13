@@ -13,7 +13,7 @@ The first public prerelease, [Cambridge BCPL Programming System for MVS 3.8J —
 | Environment | Status and purpose |
 | --- | --- |
 | [MR10 Kit Compiler](mr10-kit-compiler/) | Independently usable on MVS through ICINT19; included and functionally verified in RC4. |
-| [Bootstrap toolchain](bootstrap-toolchain/) | Development toolchain: interpreter-hosted demoted Cambridge Compiler and CG370 generate native System/370 applications. The compiler itself runs as INTCODE. CAMBCOMP is not included in RC4. |
+| [Bootstrap toolchain](bootstrap-toolchain/) | Development toolchain: interpreter-hosted demoted Cambridge Compiler and CG370 generate native System/370 applications. The compiler itself runs as INTCODE (RSTCOMP under ICINT20G since CBR.9). The development compiler is not included in RC4. |
 | [Cambridge Compiler](cambridge-compiler/) | Native-running MVS compiler reconstruction is unfinished. Historical Cambridge sources, native runtime, libraries and System Extensions are distributed in RC4 as work in progress. |
 
 All three installation profiles passed on actual MVS 3.8J in fresh namespaces on the existing system. MR10 and COMBINED passed 80 functional cases in total. Independent IPL, alternate HLQ/site verification and native functional certification were not established.

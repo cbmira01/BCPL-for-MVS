@@ -54,6 +54,8 @@ assembly copies and expect HOST RC16.
 
 ## Demoted Cambridge compiler storage panel
 
+> **Historical (CBR.9):** this panel measures the shim-carrying `BOOT_INTCODE(CAMBCOMP)` image, which the clean rebuild no longer produces. It is kept as dated measurement tooling and needs that member to have been built by an earlier revision.
+
 With the rebuilt `BOOT_INTCODE(CAMBCOMP)`, its matching `BOOT_SOURCE`
 members and installed `MR10_LOAD(ICINT19)` available, run:
 

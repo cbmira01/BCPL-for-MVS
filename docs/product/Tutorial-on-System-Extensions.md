@@ -47,7 +47,7 @@ The [selection file](../../tests/runtime-extensions/148-bcpldemo-query-fields/ex
          BCXREQ BCPLDEMO
 ```
 
-The runner compiles under ICINT19/CAMBCOMP, assembles the application and registry through IFOX, includes the required runtime and selected package through IEWL, and executes native GO. BCXREQ selects the package and records its requirement in BCPLREG.
+The runner compiles under ICINT20G/RSTCOMP, assembles the application and registry through IFOX, includes the required runtime and selected package through IEWL, and executes native GO. BCXREQ selects the package and records its requirement in BCPLREG.
 
 From the development repository root use the existing MVS-facing runner:
 
