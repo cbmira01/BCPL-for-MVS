@@ -142,7 +142,7 @@ class PayloadTests(unittest.TestCase):
 
     def test_complete_cambcomp_inventory(self):
         v.required_inventory('BOOT_INTCODE_COMPLETE',
-            frozenset((*v.CAMB_UNITS, 'CAMBCOMP', 'TRNILRG')))
+            frozenset((*v.CAMB_UNITS, 'TRNILRG')))
 
     def test_duplicate_inventory_rejected(self):
         with self.assertRaisesRegex(v.VerificationError, 'duplicate'):

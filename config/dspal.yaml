@@ -440,7 +440,6 @@ datasets:
       SYNHDR: richards-bcpltape/bcplib/bcpl/synhdr
       TRNHDR: richards-bcpltape/bcplib/bcpl/trnhdr
       CGHDR: richards-bcpltape/bcplib/bcpl/cghdr
-      BOOTHOST: bootstrap-toolchain/bootstrap-cambridge/bootstrap-host.bcpl
       OPTIONS: bootstrap-toolchain/bootstrap-cambridge/options-large-tree.txt
       CAMBPARM: bootstrap-toolchain/bootstrap-cambridge/cambridge-options.txt
       COROUTIN: bootstrap-toolchain/library/coroutines.bcpl
@@ -495,7 +494,7 @@ datasets:
       BCPLRGS: bootstrap-toolchain/asm/bcplrgs.asm
       BCPLREG: bootstrap-toolchain/asm/bcplreg-empty.asm
       BCPLCO: bootstrap-toolchain/asm/bcplco-production.asm
-      # COROUTIN is generated only AFTER resident CAMBCOMP is rebuilt.
+      # COROUTIN is generated only AFTER the resident compiler image (RSTCOMP) is built.
       # The reconstruction entry points compile, prepare and stage it;
       # it is intentionally not part of first-pass manifest population.
 

@@ -26,7 +26,6 @@ INPUTS = (
     "bootstrap-toolchain/bootstrap-cambridge/build-mr10-trni-large-names.sh",
     "bootstrap-toolchain/bootstrap-cambridge/source/syn",
     "bootstrap-toolchain/bootstrap-cambridge/source/trn",
-    "bootstrap-toolchain/bootstrap-cambridge/bootstrap-host.bcpl",
     "richards-bcpltape/bcplib/bcpl/bcpl",
     "richards-bcpltape/bcplib/bcpl/blib",
     "richards-bcpltape/bcplib/bcpl/cg",

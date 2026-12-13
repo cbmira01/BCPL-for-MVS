@@ -113,19 +113,19 @@ tools/datasets/dspal put BOOT_JCL CAMBBLD bootstrap-toolchain/jcl/cambbld.jcl
 tools/datasets/dspal submit BOOT_JCL CAMBBLD
 ```
 
-The manifest-driven population transfers BLIB and ten demoted compiler units, `BOOTHOST`,
+The manifest-driven population transfers BLIB and ten demoted compiler units,
 `OPTIONS`, and `CAMBPARM` into `BOOT_SOURCE`; it never allocates a
 dataset. `BOOT_SOURCE` headers are populated directly by the manifest.
 The generated resident build uses MR10 INTCODE phases, the installed MR10
 interpreter, and writes `BCPL`, `SYN`, `LEX`, `TRNA`, `TRNB`,
-`CGA` through `CGE`, `BOOTHOST`, and `CAMBCOMP` into
-`BOOT_INTCODE`. All outputs are disposable.
+and `CGA` through `CGE` into
+`BOOT_INTCODE` (no `BOOTHOST` or `CAMBCOMP` since CBR.9; the resident compiler is `RSTCOMP`). All outputs are disposable.
 
 The authoritative build JCL source is
 `bootstrap-toolchain/jcl/cambbld.jcl` and is installed as `BOOT_JCL(CAMBBLD)` through `dspal put`. No separate
 host-side JCL-generation driver is maintained. JES return codes are insufficient
 to establish interpreted compilation success; inspect the ICINT completion
-codes in the job report and confirm the `BOOT_INTCODE(CAMBCOMP)` member.
+codes in the job report and confirm the ten unit members in `BOOT_INTCODE`.
 
 ## Runtime assembly and object build jobs (M3)
 

@@ -110,7 +110,7 @@ def inspect_manifest(root: Path, cfg: dict, core):
     asm = cfg['datasets']['BOOT_ASM']
     if ('COROUTIN' in asm.get('members', {}) or
             'COROUTIN' in asm.get('generated_members', {})):
-        errors.append('BOOT_ASM(COROUTIN) must be generated after CAMBCOMP, not populated in Step 2/5')
+        errors.append('BOOT_ASM(COROUTIN) must be generated after the resident compiler build, not populated in Step 2/5')
     for logical, members in REQUIRED_BUILD_MEMBERS.items():
         existing = cfg['datasets'][logical].get('members', {})
         for member in members:

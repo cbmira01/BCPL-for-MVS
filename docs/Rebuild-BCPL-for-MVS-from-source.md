@@ -2,7 +2,7 @@
 
 Use this guide to rebuild the supported BCPL programming environment on a dedicated Hercules/TK5 MVS 3.8J system. Run all commands from the Git repository root.
 
-The rebuild creates the `ICINT19` interpreter, the interpreter-hosted Cambridge Compiler (`CAMBCOMP`), the native Core Runtime, historical `BLIB`, native coroutine support (`BCPLCO` and `COROUTIN`), and the installed System Extensions (`BCPLDEMO`, `BCPLTIME`, and `BCPLQSAM`). **It does not build the separately planned native-running Cambridge Compiler.**
+The rebuild creates the `ICINT19` interpreter, the interpreter-hosted Cambridge Compiler (`RSTCOMP` under `ICINT20G`; the `BOOTHOST` shim and `CAMBCOMP` image were retired in CBR.9), the native Core Runtime, historical `BLIB`, native coroutine support (`BCPLCO` and `COROUTIN`), and the installed System Extensions (`BCPLDEMO`, `BCPLTIME`, and `BCPLQSAM`). **It does not build the separately planned native-running Cambridge Compiler.**
 
 ## 1. Check before starting
 
@@ -52,7 +52,7 @@ tools/reconstruction/rebuild-from-source --unattended --batch-populate
 | 2 | Recreate the managed BCPL datasets and install Git-tracked sources. |
 | 3 | Assemble and run `ICINT19`. |
 | 5 | Generate and install the Cambridge bootstrap inputs. |
-| 6 | Rebuild `CAMBCOMP`; rebuild `CAMB_LOAD(ICINT20G)` and `CAMB_INTCODE(RSTCOMP)` (shim-free restored compiler); compile and stage the coroutine library source. |
+| 6 | Build the ten compiler units; rebuild `CAMB_LOAD(ICINT20G)` and `CAMB_INTCODE(RSTCOMP)` (shim-free restored compiler); compile and stage the coroutine library source. |
 | 7 | Build the seven initial Core Runtime/registration objects. |
 | 8 | Install `BLIB`, `BCPLCO`, and `COROUTIN`; verify the ten production objects and run the installed-coroutine check. |
 | 9 | Install `BCPLDEMO`, `BCPLTIME`, and `BCPLQSAM`. |

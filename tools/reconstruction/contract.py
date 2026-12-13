@@ -50,7 +50,7 @@ OPERATIONS = (
     Operation('5', 'Generate bootstrap and TRNILRG', (BOOTSTRAP, '--with-trnilrg'), 'bootstrap', ('host:workarea/bootstrap-cambridge/*',)),
     Operation('5', 'Populate generated-only members', (DSPAL, 'populate', 'all', '--generated-only'), 'generated-populate', ('MVS:generated members from manifest',)),
     Operation('5', 'Verify installed translator', (DSPAL, 'ls', 'BOOT_INTCODE'), 'trni-members'),
-    Operation('6', 'Build CAMBCOMP', (DSPAL, 'submit', 'BOOT_JCL', 'CAMBBLD'), 'cambridge', ('MVS:BOOT_INTCODE(CAMBCOMP and 11 units)',)),
+    Operation('6', 'Build compiler units', (DSPAL, 'submit', 'BOOT_JCL', 'CAMBBLD'), 'cambridge', ('MVS:BOOT_INTCODE(10 compiler units)',)),
     Operation('6', 'Verify installed compiler INTCODE', (DSPAL, 'ls', 'BOOT_INTCODE'), 'cambridge-members'),
     Operation('6', 'Build ICINT20G and restored compiler RSTCOMP', ('tools/bootstrap/build-restored-compiler', '--rebuild', '--out', 'workarea/cbr9-restored-rebuild'), 'restored-compiler', ('MVS:CAMB_LOAD(ICINT20G), CAMB_INTCODE(RSTCOMP)', 'host:workarea/cbr9-restored-rebuild/*')),
     Operation('6', 'Verify restored interpreter member', (DSPAL, 'ls', 'CAMB_LOAD'), 'restored-load-members'),
