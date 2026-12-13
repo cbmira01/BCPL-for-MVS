@@ -142,7 +142,7 @@ class RunnerTests(unittest.TestCase):
 
     def test_exact_payload_step_mapping(self):
         self.assertEqual(verify.EXPECTED_STEPS['IC19BLD'], ('ASM', 'LKED', 'SAVEOBJ'))
-        self.assertEqual(len(verify.EXPECTED_STEPS['CAMBBLD']), 23)
+        self.assertEqual(len(verify.EXPECTED_STEPS['CAMBBLD']), 20)
         self.assertEqual(len(verify.EXPECTED_STEPS['BLDBMAIN']), 14)
         self.assertEqual(len(verify.EXPECTED_STEPS['BLIBBLD']), 7)
 

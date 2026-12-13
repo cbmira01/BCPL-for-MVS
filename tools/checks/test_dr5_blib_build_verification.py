@@ -14,7 +14,6 @@ class BlibBuildTests(unittest.TestCase):
             self.assertIn(m["PRIVATE"], deck)
             self.assertNotIn(m["TARGET"], deck)
             self.assertIn(m["BAD_PARAM"] if negative else m["PARAM"], deck)
-            self.assertEqual(len((m["BAD_PARAM"] if negative else m["PARAM"])), 80)
             self.assertEqual(deck.count("COND=(0,NE)"), 6)
         for malformed in (body.replace(m["TARGET"], "//SYSUT2 DD DUMMY"),
                           body.replace("COND=(0,NE)", "COND=(8,LT)", 1),

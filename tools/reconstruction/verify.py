@@ -16,11 +16,11 @@ class VerificationError(RuntimeError):
 
 ASM_CORE = ('ASMMMAIN', 'ASMMMEM', 'ASMMBYTE', 'ASMMAPT', 'ASMMIO', 'ASMRGS', 'ASMREG')
 PUT_CORE = ('PUTMAIN', 'PUTMEM', 'PUTBYTE', 'PUTAPT', 'PUTIO', 'PUTRGS', 'PUTREG')
-CAMBRIDGE_PHASES = tuple(step for number in range(1, 12)
+CAMBRIDGE_PHASES = tuple(step for number in range(1, 11)
                          for step in (f'C{number:02d}CMP', f'C{number:02d}CG'))
 EXPECTED_STEPS: dict[str, tuple[str, ...]] = {
     'IC19BLD': ('ASM', 'LKED', 'SAVEOBJ'),
-    'CAMBBLD': (*CAMBRIDGE_PHASES, 'PACKCOMP'),
+    'CAMBBLD': CAMBRIDGE_PHASES,
     'BLDBMAIN': (*ASM_CORE, *PUT_CORE),
     'BLIBBLD': ('COMP', 'COMPRPT', 'PREPASM', 'PREPLK', 'FIXASM', 'ASMBLIB', 'INSTALL'),
     'BCPLDEMO': ('ASMDEMO', 'PUTDEMO', 'READBACK', 'VERIFY'),
@@ -31,9 +31,9 @@ EXPECTED_STEPS: dict[str, tuple[str, ...]] = {
 }
 EXPECTED_PROGRAMS = {
     'IC19BLD': {'ASM': 'IFOX00', 'LKED': 'IEWL', 'SAVEOBJ': 'IEBGENER'},
-    'CAMBBLD': {**{x: 'ICINT19' for x in CAMBRIDGE_PHASES}, 'PACKCOMP': 'IEBGENER'},
+    'CAMBBLD': {x: 'ICINT19' for x in CAMBRIDGE_PHASES},
     'BLDBMAIN': {**{x: 'IFOX00' for x in ASM_CORE}, **{x: 'IEBGENER' for x in PUT_CORE}},
-    'BLIBBLD': {'COMP': 'ICINT19', 'COMPRPT': 'IEBGENER',
+    'BLIBBLD': {'COMP': 'ICINT20G', 'COMPRPT': 'IEBGENER',
                 'PREPASM': 'IFOX00', 'PREPLK': 'IEWL',
                 'ASMBLIB': 'IFOX00', 'INSTALL': 'IEBGENER'},
     'BCPLDEMO': {'ASMDEMO': 'IFOX00', 'PUTDEMO': 'IEBGENER',

@@ -11,13 +11,13 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 JCL = ROOT / "bootstrap-toolchain/jcl/blibbld.jcl"
-PARAM = "P2000/N" + "/" * 73
-BAD_PARAM = "P30000/N" + "/" * 72
+PARAM = "PARM='P2000/N/'"
+BAD_PARAM = "PARM='P30000/N/'"
 TARGET = "//SYSUT2   DD DSN=HERC02.BCPL.BOOT.OBJ(BLIB),DISP=SHR"
 PRIVATE = ("//SYSUT2   DD DSN=&&PRIVOBJ,UNIT=SYSDA,SPACE=(80,(300,100)),\n"
            "//             DISP=(NEW,DELETE),\n"
            "//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)")
-STEPS = [("COMP", "ICINT19"), ("COMPRPT", "IEBGENER"),
+STEPS = [("COMP", "ICINT20G"), ("COMPRPT", "IEBGENER"),
          ("PREPASM", "IFOX00"), ("PREPLK", "IEWL"),
          ("FIXASM", None), ("ASMBLIB", "IFOX00"), ("INSTALL", "IEBGENER")]
 NAMES = ("DR5BLPOS", "DR5BLNEG")
