@@ -11,6 +11,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
 | Claude Code | `claude/audit-followups` | Audit follow-ups: ta2-* and CO.1 probe retirement, BOOTHOST doc paragraphs, rights position, scan record | this PR | Owner merges |
+| Claude Code | `claude/fix-stale-offline-tests` | Stale distribution offline tests; workarea temp dirs; CI gates | this PR | Owner merges |
 | Claude Code | `claude/milestone-cbr-closure` | Milestone closure record; milestone indexes | this PR | Owner merges |
 | Claude Code | `claude/cbr9-closure` | CBR.9 formal closure record; milestone indexes | this PR | Owner merges |
 | Claude Code | `claude/cbr9-docs-sweep` | CBR.9 D8 documentation sweep; device-case rerun evidence | this PR | Owner merges, then accepts closure |
@@ -27,6 +28,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — Fix stale distribution offline tests (in review)
+
+- **Revision:** branch `claude/fix-stale-offline-tests` from `main`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner direction:** "Yes, let's fix those up as you recommend" (13 December 2026).
+- **Agent-checked evidence:** before, 51 failures in `packaging/distribution/{manifest,compiler-source}/tests`; after, all four distribution test suites pass (manifest 393, compiler-source 162, create-tape 218, install-from-tape), also with `TMPDIR` under `workarea/` as CI sets it. Causes: 46 tests used `/tmp` where the tools require `workarea/` (now default to `workarea/unit-test-tmp`); `test_mvs_build_evidence` fixtures lacked the BLIBBLD `COMPRPT` step and the `EXECUTION CYCLES` completion record that CBR.9 tooling expects; `test_pack` expected the 29-entry selection from before the BOOTHOST removal (now 28; support 2). The four suites were added as gates to the DR.5 offline workflow; not yet run on GitHub.
+- **Outstanding:** confirm the workflow run after merge.
 
 ### 2026-12-13 — Audit follow-ups: scan, retirements, docs, rights position (in review)
 

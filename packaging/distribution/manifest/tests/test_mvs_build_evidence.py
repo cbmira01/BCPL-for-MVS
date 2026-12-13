@@ -38,7 +38,9 @@ class OfflineMvsEvidence(unittest.TestCase):
                 summary.append(f'{step} {program} RC=0000')
             summary.extend(['JOB RESULT: SUCCESS', 'HIGHEST RC: 0000', 'Highest severity: 0'])
             report = ['HIGHEST SEVERITY WAS 0'] * audit.verify.ASSEMBLER_COUNTS[name]
-            report += ['CODE=0'] * audit.verify.CODE_COUNTS.get(name, 0)
+            # BLIBBLD's compiler now reports its completion as an EXECUTION CYCLES record (CBR.9).
+            record = 'EXECUTION CYCLES = 1234, CODE = 0' if name == 'BLIBBLD' else 'CODE=0'
+            report += [record] * audit.verify.CODE_COUNTS.get(name, 0)
             jobs.append({'name': name, 'launcher_job': payload - 1,
                          'payload_job': payload,
                          'summary': self._put(f'jobs/{name}-summary.txt', '\n'.join(summary) + '\n'),
@@ -164,9 +166,9 @@ class OfflineMvsEvidence(unittest.TestCase):
     def test_missing_interpreter_code_receipt(self):
         row = next(x for x in self.index['jobs'] if x['name'] == 'BLIBBLD')
         p = self.folder / row['report']['path']
-        row['report'] = self._put(row['report']['path'], p.read_text().replace('CODE=0\n', ''))
+        row['report'] = self._put(row['report']['path'], p.read_text().replace('EXECUTION CYCLES = 1234, CODE = 0\n', ''))
         self._save()
-        with self.assertRaisesRegex(audit.EvidenceError, 'expected 1 interpreted CODE=0'):
+        with self.assertRaisesRegex(audit.EvidenceError, 'exact successful compiler completion missing'):
             self.run_audit()
 
     def test_payload_job_identity(self):

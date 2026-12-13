@@ -14,6 +14,13 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+
+def workarea_tmp():
+    """Private temp parent under repository workarea/ (the tools under test require it)."""
+    base = Path(__file__).resolve().parents[4] / 'workarea' / 'unit-test-tmp'
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+
 SRC = Path(__file__).resolve().parents[4] / 'tools/distribution/verify-iehlist-load-directory.py'
 SPEC = importlib.util.spec_from_file_location('ta0_iehlist_review', SRC)
 assert SPEC and SPEC.loader
@@ -124,7 +131,7 @@ class ParseExamples(unittest.TestCase):
 
 class PinnedEvidence(unittest.TestCase):
     def setUp(self):
-        self.temp=tempfile.TemporaryDirectory()
+        self.temp=tempfile.TemporaryDirectory(dir=workarea_tmp())
         self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name)
         self.evidence=self.root/'existing'
