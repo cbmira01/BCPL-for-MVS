@@ -10,18 +10,19 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/cbr9-fix-decode` | Reconstruction runner: lenient decoding of child output | this PR | Owner merges, reruns the rebuild |
-| Claude Code | `claude/cbr9-fix-smoke-verifier` | Reconstruction runner: step 20 verifier matches current compile-mvs output | this PR | Owner merges, reruns the rebuild |
-| Claude Code | `claude/cbr9-fix-smoke-path` | Reconstruction contract: stale smoke-test fixture path | this PR | Owner merges, reruns the rebuild |
-| Claude Code | `claude/cbr9-round-c` | CBR.9 round C operator script; icint20g suite image selectable by environment | this PR | Owner merges; runs round C after the rebuild |
-| Claude Code | `claude/cbr9-ack-y` | Reconstruction acknowledgment: single upper-case Y (`tools/reconstruction/authorize`, tests, README) | this PR | Owner merges, then runs the rebuild |
-| Claude Code | `claude/cbr9-b3-stage6b` | CBR.9 B3: stage 6B in reconstruction contract; B2 evidence record | this PR | Owner merges; B4 destructive rebuild needs typed acknowledgment |
+| Claude Code | `claude/cbr9-round-c-record` | CBR.9 B4 and round C evidence record | this PR | Owner merges |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — CBR.9 B4 and round C evidence (in review)
+
+- **Revision:** branch `claude/cbr9-round-c-record` from `main` `592593c9`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported target evidence:** clean rebuild 34/34 PASS; round C every suite as expected (bootstrap 149/150 on both hosts, icint20g 7/7, bcplqsam 175/176 BLOCKED, mr10-probes known failure). Details in [the record](../milestones/cambridge-compiler-bootstrap-restoration/cbr9-round-c-evidence-20261213.md).
+- **Outstanding:** D12 default switch, D5 (175/176), D7, D8, D1 step 2, closure proposal.
 
 ### 2026-12-13 — Reconstruction runner decode fix (in review)
 
