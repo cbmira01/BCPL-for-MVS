@@ -1,6 +1,8 @@
 # Public-release audit
 
-Audit date: 4 October 2026.
+Audit date: 4 October 2026. Refreshed 13 December 2026 (see [Refresh](#refresh-13-december-2026) below; the original findings are unchanged).
+
+**Prepared by** — Claude Code (Claude Sonnet 5.5), 13 December 2026 (refresh); owner direction: audit-only refresh, no bench work, no new release candidate
 
 This note records the repository review performed before changing the GitHub repository from private to public. It is a release checklist, not a warranty or legal opinion.
 
@@ -74,3 +76,51 @@ TK5 and Hercules are dependencies, not vendored source trees in this repository.
 All README files present at audit time were reviewed. Stale references to the abandoned Cambridge-first bootstrap direction and to a hypothetical new System/370 code generator were removed or corrected. Repetitive one-paragraph demo READMEs were consolidated into `suite/README.md`. Obsolete `pdspal`/early-`dspal` planning notes were removed from the current tree; their history remains in Git.
 
 AI assistance is acknowledged briefly in `THIRD-PARTY-NOTICES.md`. Project documentation no longer uses lengthy process descriptions of AI drafting as a substitute for technical provenance.
+
+## Refresh: 13 December 2026
+
+Scope: an audit-only refresh by static inspection of `main` at `42721056` (after PR 96; PR 97, the milestone closure, was still open and is docs-only). It covers the 4,408-commit history and the tree. No bench work was done, no release candidate was built, and nothing was published. The sections above are retained as the 4 October record. This is a release checklist, not a warranty or legal opinion.
+
+### What still holds
+
+- **Credentials.** No `.env`, `id_rsa`, `*.pem`, `*.key` or `config/dspal.local.yaml` path appears anywhere in the history of any ref. A pattern scan of the current tree (private-key headers, AWS/GitHub/Slack token shapes, `password:`/`api_key:` assignments) found only the documented placeholders (`batch_password: null`, `YOURPASS`) and code that passes `redact_password=False` to the JOB-card helper, which is code, not a credential. The only added history touching `batch_password` since October is the 4 October documentation commit already reviewed. Only `main` and the open PR branch `claude/milestone-cbr-closure` exist on the remote.
+- **Preserve-first.** `richards-bcpltape/` remains in the tree as preserved evidence (59 tracked files), with its provenance files. The October release decision is unchanged and so is the rights position: no blanket licence for the tape was found, and historical redistribution rights remain unresolved.
+- **RC4.** Tag `v0.1.0-rc4` and its GitHub prerelease asset (`BCPL-0.1.0-rc4-BC0004.zip`) exist. The RC4 manifests, registry reservations, companion and release notes are frozen and carry the same unresolved-rights notice. Their statements that `CAMBCOMP` and a native compiler are not included are correct for RC4 and are intentionally unchanged.
+- **Docker/TK5.** TK5 and Hercules are still downloaded at build time, not committed. No binary file was found in the tracked tree outside `richards-bcpltape/`; the largest tracked files are text.
+
+### Corrections made by this refresh
+
+- **`THIRD-PARTY-NOTICES.md` paths were stale.** It cited `intcode/` and `asm/`, which no longer exist after the repository reorganization. The four working copies now live in `mr10-kit-compiler/source/` and are still byte-for-byte identical to `richards-bcpltape/mr10/bcplkit/`. The notices now name the current paths.
+- **Additional byte-identical copies of tape files** that the October notices did not list: `bootstrap-toolchain/bootstrap-cambridge/source/syn` and `trn` (from `richards-bcpltape/bcplib/bcpl/`), and `cambridge-compiler/jcl/makelib.jcl` and `makeobj.jcl` (from `richards-bcpltape/bcplib/jcl/`). A hash comparison of every tracked file against the 59 tape files found these eight identical pairs and no others.
+- **Derivatives of historical source** not previously covered: the tracked `bootstrap-cambridge/demoted/` snapshots (generated from the Cambridge `SYN`, `TRN` and related sources by `make-demoted.py`), `cambridge-compiler/asm/icintv20.asm` (derived from ICINT19 and, through it, the historical ICINT), and `cambridge-compiler/source/iclib.int` (derived from the MR10 ICLIB). The restored compiler images (`RSTCOMP`, `ICINT20G`) are generated on the bench from these inputs and are not committed. They carry the provenance and rights status of their historical sources.
+- **AI assistance and attribution.** The notice now records that agent-assisted commits carry `Agent:` and `Co-Authored-By` trailers (`AGENTS.md` section 9).
+
+### Findings since October
+
+- **Author metadata.** History now has 4,294 commits by the owner, 112 by `Claude` (committer/author `noreply@anthropic.com`), 2 by `Codex` (`codex@openai.com`) and one automation commit. The owner's personal email address remains in historical metadata as in October. No email address appears in the tracked tree apart from `test@example.invalid` and `git@github.com` strings.
+- **Workflows.** Two GitHub Actions workflows now exist (`cbr0-dependency-audit.yml`, `dr5-offline-verification.yml`). Both use `permissions: contents: read`, pin actions by SHA and set `persist-credentials: false`; neither uses secrets or publishes anything.
+- **Post-release cleanup (24 November).** The audit's `.gitkeep` and consumed-script retirements were carried out (54 files removed from the active tree, with history pinned). The only remaining `.gitkeep` files are the eight under `mvs-state/`, which keep the empty runtime directories and are intentional. The remaining legacy tape-production chain (22 `ta2-*` scripts under `packaging/distribution/create-tape/scripts/` and their dependents) is kept deliberately; retiring it is not part of this audit.
+- **Third-party tests and fixtures.** The new tests and oracles under `tests/`, `cambridge-compiler/tests/` and `mr10-kit-compiler/tests/` are project-written, except the Richards factorial example already listed in October. No new third-party source was found by the hash comparison above; text provenance of every file was not reviewed line by line.
+- **Documentation.** Current documentation describes `RSTCOMP` under `ICINT20G` and the retired `BOOTHOST` shim (PR 95 sweep). One long historical-detail paragraph in `docs/product/Reference-for-BCPL-Compilers.md` and the `ICLIB` paragraph in the runtime reference still describe the retired `CAMBCOMP`/`BOOTHOST` arrangement in the past-tense, DR.5-era context; they are accurate history but could mislead a reader and may be tidied separately. The RC4 data-set and compile notes (`packaging/distribution/docs/`) describe `CAMBCOMP` under `ICINT19` because they are frozen RC4 content.
+
+### Limitations
+
+- Static inspection only. No `gitleaks` or `trufflehog` scan was run (neither is installed in the audit environment), so the October recommendation to run a dedicated history scanner against all revisions still stands and is not discharged.
+- The hash comparison finds byte-identical copies only. Edited copies or paraphrases of tape files would not be detected.
+- Rights status of the tape is a legal question this audit cannot resolve.
+
+### Tape artifact scope (owner direction, 13 December 2026)
+
+For any future tape artifact the owner wants two compilers only: the MR10 Kit Compiler (with its interpreter `ICINT19`, as in RC4) and the eventual native Cambridge Compiler with its applications-oriented library. The bootstrap compiler is a repository-only object. That includes the interpreter `ICINT20G` (which exists to host the bootstrap compiler) and the restored compiler image `RSTCOMP`; neither is to be delivered on tape. No RC5 manifest is drafted. A tape release therefore waits on a future native-compiler milestone, and the open decisions below apply to it. This records a direction and does not change any approved manifest or frozen RC4 record.
+
+### Open owner decisions (not acted on)
+
+1. **Author email in history.** Recommendation: leave history alone. A rewrite would invalidate the RC4 tag and every recorded commit identifier in the evidence records, and the address is already public. Alternative: only mask it going forward with a GitHub noreply address.
+2. **Legacy `ta2-*` tape-production chain.** Retire (with a pinned revision, as in November) or keep as the RC4 producer record.
+3. **Historical redistribution rights.** Whether to seek written clarification from Martin Richards or the archive holders before any further release that includes tape-derived content, including the derivatives listed above.
+4. **Mechanical history scan** with `gitleaks` or `trufflehog` before the next public release.
+5. **Tidy** of the two stale documentation paragraphs noted above.
+
+## Revision notes
+
+- 13 December 2026 — Claude Code (Claude Sonnet 5.5): added the "Refresh: 13 December 2026" section (including the tape artifact scope direction) and this list; original text unchanged.
