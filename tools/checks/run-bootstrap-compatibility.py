@@ -14,9 +14,9 @@ CODE = re.compile(r"EXECUTION CYCLES\s*=\s*\d+,\s*CODE\s*=\s*(-?\d+)")
 JOB = re.compile(r"^JOB\s+(\d+)\s*$", re.M)
 STEP = re.compile(r"^[ \t]*([A-Z0-9]+)[ \t]+(\S*?)[ \t]+RC=(\d{4})[ \t]*$", re.M)
 # The compile step runs under the interpreter chosen by CAMBRIDGE_HOST
-# (tools/bootstrap/compile-mvs): ICINT19 by default, ICINT20G when selected.
+# (tools/bootstrap/compile-mvs): ICINT20G by default since CBR.9 (BOOTHOST retired), ICINT19 when selected.
 COMPILE_PROGRAM = {"icint19": "ICINT19", "icint20g": "ICINT20G"}[
-    os.environ.get("CAMBRIDGE_HOST", "icint19")]
+    os.environ.get("CAMBRIDGE_HOST", "icint20g")]
 CC_STEPS = [("COMP", COMPILE_PROGRAM), ("SVCODE", "IEBGENER")]
 GO_STEPS = [("ASMAP", "IFOX00"), ("LKED", "IEWL"), ("GO", None)]
 RECORD_STEPS = GO_STEPS + [("VASM", "IFOX00"), ("VLINK", "IEWL"),
