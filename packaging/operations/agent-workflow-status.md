@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr9-d1s2-design` | CBR.9 D1 step 2 design record (BOOTHOST retirement) | this PR | Owner approves approach |
 | Claude Code | `claude/cbr9-d12-rstcomp-default` | CBR.9 D12: default image RSTCOMP; D5 device-case evidence | this PR | Owner merges |
 | Claude Code | `claude/cbr9-round-c-record` | CBR.9 B4 and round C evidence record | this PR | Owner merges |
 
@@ -18,6 +19,12 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — CBR.9 D1 step 2 design (in review)
+
+- **Revision:** branch `claude/cbr9-d1s2-design` from `main`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Work:** [design record](../milestones/cambridge-compiler-bootstrap-restoration/cbr9-boothost-retirement-design-20261213.md). Finding: the shim-carrying `CAMBCOMP` is also the seed that builds `RSTCOMP` under ICINT19, so retirement needs a shim-free seed under `ICINT20G`. Docs only.
+- **Outstanding:** owner approval of option A or B.
 
 ### 2026-12-13 — CBR.9 D12 default image and D5 evidence (in review)
 
