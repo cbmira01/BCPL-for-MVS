@@ -23,6 +23,15 @@ def deck():
 
 
 class ImageSelection(unittest.TestCase):
+    def test_default_image_is_rstcomp(self):
+        saved = os.environ.pop("CAMBRIDGE_ICINT20_IMAGE", None)
+        try:
+            other = runpy.run_path(str(ROOT / "tools/tests/run-icint20g-regression"))
+        finally:
+            if saved is not None:
+                os.environ["CAMBRIDGE_ICINT20_IMAGE"] = saved
+        self.assertEqual(other["IMAGE_NAME"], "RSTCOMP")
+
     def test_image_member_follows_environment(self):
         saved = os.environ.get("CAMBRIDGE_ICINT20_IMAGE")
         os.environ["CAMBRIDGE_ICINT20_IMAGE"] = "rstcomp"
@@ -58,7 +67,7 @@ class Suite(unittest.TestCase):
         runs = [s for s, program in steps if program.startswith("PGM=ICINT20G")]
         self.assertEqual(runs, ["GB0", "GF1", "GE4", "GE5", "GE1", "GE7", "GT8"])
         self.assertNotIn("IEBCOMPR", text)  # SYSGO is not the code stream
-        self.assertEqual(text.count("(CBR6COMP),DISP=SHR"), 6)
+        self.assertEqual(text.count("(RSTCOMP),DISP=SHR"), 6)
         self.assertEqual(text.count("DSN=HERC02.BCPL.CAMBRIDG.LOAD,DISP=SHR"), 7)
         self.assertNotIn("DISP=(NEW,KEEP)", text)
         self.assertEqual(text.count("SPACE=(TRK,(80,40))"), 6)
