@@ -165,3 +165,28 @@ class PayloadTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class BlibFixerContract(unittest.TestCase):
+    """blibbld.jcl FIXASM must count exactly one minimum-integer card in either form."""
+
+    def setUp(self):
+        import pathlib
+        root = pathlib.Path(__file__).resolve().parents[2]
+        self.deck = root.joinpath('bootstrap-toolchain/jcl/blibbld.jcl').read_text('ascii')
+
+    def test_correct_card_form_is_counted_not_rewritten(self):
+        d = self.deck
+        self.assertIn("GOOD1    DC    CL80' DC X''80000000'''", d)
+        self.assertIn("GOOD9    DC    CL80'         DC X''80000000'''", d)
+        self.assertEqual(d.count('BE    KEEPMIN'), 2)
+        keep = d[d.index('KEEPMIN  L     2,MINCNT'):d.index('WRREC    PUT')]
+        self.assertIn('ST    2,MINCNT', keep)
+        self.assertNotIn('MVC', keep)       # the correct card is written unchanged
+
+    def test_garbled_card_is_still_repaired_and_total_must_be_one(self):
+        d = self.deck
+        self.assertIn('MVC   CARD(80),NEWMIN', d)
+        tail = d[d.index('EOF      CLOSE (INDCB)'):d.index('BADEND   L')]
+        self.assertIn("C     2,=F'1'", tail)
+        self.assertEqual(tail.count("C     2,=F'1'"), 2)   # one CSECT, one minimum-integer card
