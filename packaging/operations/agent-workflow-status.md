@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/cbr9-closure-proposal` | CBR.9 closure proposal draft (D7 ledger) | this PR | Owner merges; decides D1 step 2 |
 | Claude Code | `claude/cbr9-d12-rstcomp-default` | CBR.9 D12: default image RSTCOMP; D5 device-case evidence | this PR | Owner merges |
 | Claude Code | `claude/cbr9-round-c-record` | CBR.9 B4 and round C evidence record | this PR | Owner merges |
 
@@ -18,6 +19,12 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-13 — CBR.9 closure proposal draft (in review)
+
+- **Revision:** branch `claude/cbr9-closure-proposal` from `main` after PR 86. Agent: Claude Code (Claude Sonnet 5.5).
+- **Work:** [closure proposal](../milestones/cambridge-compiler-bootstrap-restoration/cbr9-closure-proposal-20261213.md) with the D7 ledger dispositions. Docs only; CBR.9 stays OPEN.
+- **Outstanding:** owner decision on D1 step 2; D8 documentation PR; owner acceptance.
 
 ### 2026-12-13 — CBR.9 D12 default image and D5 evidence (in review)
 
