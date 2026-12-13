@@ -13,6 +13,13 @@ import sys
 import tempfile
 import unittest
 
+
+def workarea_tmp():
+    """Private temp parent under repository workarea/ (the tools under test require it)."""
+    base = Path(__file__).resolve().parents[4] / 'workarea' / 'unit-test-tmp'
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 SRC = ROOT / 'tools/distribution/decode-iebptpch-multi.py'
@@ -91,7 +98,7 @@ def repin(directory: Path, name: str, payload: bytes) -> None:
 
 class DecodeMulti(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
+        self.temp = tempfile.TemporaryDirectory(dir=workarea_tmp())
         self.addCleanup(self.temp.cleanup)
         self.home = Path(self.temp.name)
         self.evidence = self.home / 'evidence'

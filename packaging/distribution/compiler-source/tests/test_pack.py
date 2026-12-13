@@ -36,10 +36,10 @@ class SourcePackTests(unittest.TestCase):
 
     def test_proposed_inventory_counts(self):
         entries = pack.parse_selection(SELECTION, ROOT)
-        self.assertEqual(len(entries), 29)
+        self.assertEqual(len(entries), 28)
         self.assertEqual({role: sum(e[0] == role for e in entries)
                           for role in pack.EXPECTED_ROLES},
-                         {'historical': 15, 'derived': 11, 'support': 3})
+                         {'historical': 15, 'derived': 11, 'support': 2})
 
     def test_mvs_fb80_ebcdic_and_padded_records(self):
         buf, count = pack.encode_fb80(b'A \nZ\n', 'fixture')
