@@ -14,6 +14,8 @@ DEBUGINT = runpy.run_path(str(CHECKS / "run-cbr4-debugint"))
 CENSUS = runpy.run_path(str(CHECKS / "run-dr5-blib-trailer.py"))
 ASM = runpy.run_path(str(CENSUS["PROBE"] / "make-job.py"))
 COMMON = DEBUGINT["COMMON"]
+HOST, IMAGE, HOST_LABEL = DEBUGINT["HOST"], DEBUGINT["IMAGE"], DEBUGINT["HOST_LABEL"]
+CC_STEPS = DEBUGINT["CC_STEPS"]
 COMPILER = DEBUGINT["COMPILER"]
 require = DEBUGINT["require"]
 replace_once = DEBUGINT["replace_once"]
@@ -177,20 +179,20 @@ def run_negative_links(folder, source_run, env):
 
 
 def compile_unit(folder, source, name, expected, config, env, parm, override=False):
-    deck = COMPILER["build_deck"](config, source, name, False, parm, "CAMBCOMP")
+    deck = COMPILER["build_deck"](config, source, name, False, parm, IMAGE, host=HOST)
     if override:
         deck = library_compile_deck(deck)
     output = folder / f"{name}.asm"
 
     def verify(report):
-        require(COMPILER["execution_code"](report) == 0, "nonzero ICINT19 result")
+        require(COMPILER["execution_code"](report) == 0, f"nonzero {HOST_LABEL} result")
         code = COMPILER["extract_code"](report)
         actual = exports(code)
         require(actual == expected, f"G! exports {actual}, expected {expected}")
         output.write_text(code, encoding="latin-1")
-        return ["ICINT19 CODE=0", f"G! exports {actual}"]
+        return [f"{HOST_LABEL} CODE=0", f"G! exports {actual}"]
 
-    if run_job(folder, name, deck, COMMON["CC_STEPS"], env, verify):
+    if run_job(folder, name, deck, CC_STEPS, env, verify):
         return output
     return None
 

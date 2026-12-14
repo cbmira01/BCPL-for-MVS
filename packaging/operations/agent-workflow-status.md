@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/promote-round-tests` | Promote CBR round tests: six suites, `run-promoted-suite`, bench script, CBR.4 host retarget | this PR | Owner merges, then runs `tools/checks/run-promoted-suites-bench` |
 | Claude Code | `claude/audit-followups` | Audit follow-ups: ta2-* and CO.1 probe retirement, BOOTHOST doc paragraphs, rights position, scan record | this PR | Owner merges |
 | Claude Code | `claude/fix-stale-offline-tests` | Stale distribution offline tests; workarea temp dirs; CI gates | this PR | Owner merges |
 | Claude Code | `claude/milestone-cbr-closure` | Milestone closure record; milestone indexes | this PR | Owner merges |
@@ -28,6 +29,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-14 — Promote CBR round tests into the regression panel (in review)
+
+- **Revision:** branch `claude/promote-round-tests` from `main` `51f465f`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner direction:** survey the outside-the-panel tests and promote the useful ones; "Let's do all six in one PR, one command" (14 December 2026).
+- **Agent-checked evidence (offline only):** manifests and decks for the six suites, judging against synthetic output, coordinator registration, 20 new or updated unit tests pass; the CBR.4 unit tests and `--check` modes pass after the host change. No target evidence: none of the new suites has run on the bench.
+- **Outstanding:** owner runs `tools/checks/run-promoted-suites-bench` and pastes the output; expect one or two settling rounds. `run-cbr5-limits`, `run-cbr5-static` and `run-cbr7-round-b` are not promoted yet (see the record).
 
 ### 2026-12-13 — Fix stale distribution offline tests (in review)
 

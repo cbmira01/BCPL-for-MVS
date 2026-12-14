@@ -221,3 +221,12 @@ Earlier reported counts remain historical, not expanded passing results.
 ## DR.5 — Final consolidated production campaign
 
 The [final DR.5 evidence reconciliation](../packaging/milestones/documentation-refactoring/dr5-final-evidence-reconciliation-and-closure-recommendation-20261127.md) records the eight-suite production campaign at `a70a424567d670ca8ff60d29da1663903663d09d`: 219 PASS, 0 FAIL, 1 expected SKIP (083), 0 BLOCKED (220 selected), including authorized device cases 175–176 and private cases 198–200. Historical separate runs and failures remain unchanged. This is development-target verification, not RC4 native certification.
+
+## Promoted round-test suites
+
+`icint20g` (`tests/icint20g/`) and five suites promoted from the CBR.1 to CBR.8 round checks
+(`tests/icint20-interp/`, `tests/native-float/`, `tests/native-checking/`,
+`tests/native-compiler-build/`, `tests/native-runtime-candidate/`) are not part of the numbered native suites
+above. Each has a `manifest.tsv` (`case_id`, `source`, `check`) and takes no `--profile`. See
+[tools/tests/README.md](../tools/tests/README.md) and the
+[promoted round tests](../packaging/operations/promoted-round-tests-20261214.md) record.

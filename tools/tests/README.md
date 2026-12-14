@@ -52,15 +52,41 @@ The coordinator uses the existing MR10 panel/probe manifests, five
 numbered native suite manifests and the separate paired coroutine manifest. It does not duplicate, renumber or relocate cases.
 The six still-unverified MR10 Development Probes are excluded.
 
-Suite `icint20g` (seven cases, `tests/icint20g/manifest.tsv`) exercises the
+Suite `icint20g` (nine cases, `tests/icint20g/manifest.tsv`) exercises the
 installed interpreter `CAMB_LOAD(ICINT20G)` with the installed compiler image
-`CAMB_INTCODE(RSTCOMP)`: X46 float literals, the D8 trailing-blank trim and
-error/option behavior. It takes no `--profile`:
+`CAMB_INTCODE(RSTCOMP)`: X46 float literals, the D8 trailing-blank trim,
+error/option behavior, the missing-GET diagnostic and the five malformed float
+literals. It takes no `--profile`:
 
 ```sh
 tools/tests/run-icint20g-regression --check     # host-only
 tools/tests/run-project-regressions --run --suite icint20g --progress
 ```
+
+Five further suites were promoted from the CBR.1 to CBR.8 round checks (index and
+disposition of every round script: [promoted round tests](../../packaging/operations/promoted-round-tests-20261214.md)).
+They share one runner, `run-promoted-suite <suite> --check|--prepare-only|--run`,
+manifests `tests/<suite>/manifest.tsv`, and no `--profile`:
+
+| Suite | Cases | What it protects |
+| --- | ---: | --- |
+| `icint20-interp` | 42 | the ICINT20 interpreter fixtures (completion class, phase, RC, result) |
+| `native-float` | 5 | System/370 FP oracle probe; float programs vs the host model, both paths |
+| `native-checking` | 12 | C, K, P, CK, CP counting and checking, both paths, frame words |
+| `native-compiler-build` | 8 | the 11 restored compiler sections on both paths, static link to a job-private CBRCOMP (never run), object-deck and run checks |
+| `native-runtime-candidate` | 17 | CBR.4 runtime services as job-private patches of the production sources |
+
+```sh
+tools/tests/run-promoted-suite native-float --check        # host-only, per suite
+tools/tests/run-project-regressions --run --suite native-float --progress
+tools/checks/run-promoted-suites-bench                       # offline checks, then all six, one command
+```
+
+Compiler-hosted jobs run `CAMB_INTCODE(RSTCOMP)` (`CAMBRIDGE_ICINT20_IMAGE` selects another
+member) under an interpreter assembled in the job from the repository source, and link with
+the installed `BOOT_OBJ` objects. They write no permanent dataset. Evidence:
+`workarea/promoted-suites/<suite>/<stamp>/summary.json`. The suites take no case or tag
+selection; each is one coordinated run.
 
 MR10 tests retain their `category/name` identities. Native cases retain
 their established numeric IDs. Each suite keeps independent outcome

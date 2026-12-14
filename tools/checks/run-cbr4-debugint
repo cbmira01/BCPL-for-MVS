@@ -20,6 +20,15 @@ COMPILER = runpy.run_path(str(ROOT / "tools/bootstrap/compile-mvs"))
 TRAILER = runpy.run_path(str(ROOT / "bootstrap-toolchain/regression/prepare-native-global.py"))
 require = COMMON["require"]
 replace_once = PRIVATE["replace_once"]
+# The compile step runs under the host chosen by CAMBRIDGE_HOST (as in
+# tools/bootstrap/compile-mvs): ICINT20G with the shim-free image since CBR.9;
+# ICINT19 only to replay the historical CBR.4 evidence.
+HOST = os.environ.get("CAMBRIDGE_HOST", "icint20g")
+require(HOST in ("icint19", "icint20g"), f"unknown CAMBRIDGE_HOST {HOST}")
+IMAGE = ("CAMBCOMP" if HOST == "icint19"
+         else os.environ.get("CAMBRIDGE_ICINT20_IMAGE", "RSTCOMP").upper())
+HOST_LABEL = HOST.upper()
+CC_STEPS = [("COMP", HOST_LABEL), ("SVCODE", "IEBGENER")]
 
 
 def candidate(source, formtree):
@@ -136,16 +145,16 @@ def run_case(folder, fixture, number, expected, source, config, env):
     native_name = f"RG{number:03d}R"
     generated = folder / f"{fixture}.s370.asm"
     compile_deck = COMPILER["build_deck"](config, FIXTURES / f"{fixture}.bcpl",
-                                          compile_name, False, PARM, "CAMBCOMP")
+                                          compile_name, False, PARM, IMAGE, host=HOST)
 
     def verify_compile(report):
-        require(COMPILER["execution_code"](report) == 0, "nonzero ICINT19 result")
+        require(COMPILER["execution_code"](report) == 0, f"nonzero {HOST_LABEL} result")
         code = COMPILER["extract_code"](report)
         generated.write_text(code, encoding="latin-1")
         check_codegen(code, formtree)
-        return ["ICINT19 CODE=0", f"application exports {('G!1,G!150' if formtree else 'G!1')}"]
+        return [f"{HOST_LABEL} CODE=0", f"application exports {('G!1,G!150' if formtree else 'G!1')}"]
 
-    if not run_job(folder, compile_name, compile_deck, COMMON["CC_STEPS"],
+    if not run_job(folder, compile_name, compile_deck, CC_STEPS,
                    env, verify_compile):
         return False
     template = folder / f"{native_name}-template.jcl"
