@@ -22,7 +22,7 @@ Per the owner's tape rule of 13 December 2026, release tapes carry only the MR10
 
 ## Sequencing
 
-**Regression registry (proposed, 14 December 2026)** — the [proposed Regression Test Registry milestone](../regression-test-registry/milestone-regression-test-registry.md) is proposed to complete through RTR.2 before NCC.0, so the suites this milestone adds are registered from the start. Its decision D2 is open; nothing here is changed by it.
+**Regression registry (proposed, 14 December 2026)** — the [proposed Regression Test Registry milestone](../regression-test-registry/milestone-regression-test-registry.md) is to complete through RTR.2 before NCC.0 opens (owner decision D2 of that proposal, 14 December 2026), so the suites this milestone adds are registered from the start. Nothing else here is changed by it.
 
 **Cambridge compiler first, then BSL** (owner direction, 14 December 2026). The [proposed BSL milestone](../bcpl-standard-library/milestone-bcpl-standard-library.md) follows this one. BSL design work (BSL.0) may run alongside only if the owner decides so; its D1 stays open.
 
@@ -110,3 +110,4 @@ March count and order are proposals; NCC.0 may split or merge them with owner ap
 
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): initial proposal.
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): sequencing note for the proposed Regression Test Registry milestone.
+- 2026-12-14 — Claude Code (Claude Sonnet 5.5): sequencing note updated: NCC.0 waits for RTR.2.

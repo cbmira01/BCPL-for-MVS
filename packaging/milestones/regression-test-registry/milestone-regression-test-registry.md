@@ -31,12 +31,15 @@ What works and is kept: per-suite counts with no combined acceptance total, fixt
 5. Existing tests are **migrated** to the new structure: **renumbered from 0001 with permanent aliases** for the old identities.
 6. **160 and 161** (and, by the same rule, the `nr-coroutine-*` tests) go in the **suite they exercise**.
 7. The registry has a **`unit` column**.
+8. **NCC.0 waits for RTR.2** (D2).
+9. **`family` stays an attribute**, not a level (D4).
+10. The registry is **YAML**, as a standing preference (D10).
 
-**Structure above the suite level:** none as a numbered level. Recommendation, pending owner decision D4: a `family` attribute in the registry (MR10 kit, numbered native, coroutine contract, interpreter and compiler, promoted), plus named gate sets (for example the DR.5 CI set, the post-rebuild round C set) as lists of suites. Reason: families overlap with engine, profile class and milestone as selection keys, a numbered or nested level would force one placement and re-create ranges that encode meaning (the cause of today's scatter), and there are about 15 suites. Revisit if the suite count passes about 50.
+**Structure above the suite level:** none as a numbered level (owner decision D4, 14 December 2026): a `family` attribute in the registry (MR10 kit, numbered native, coroutine contract, interpreter and compiler, promoted), plus named gate sets (for example the DR.5 CI set, the post-rebuild round C set) as lists of suites. Reason: families overlap with engine, profile class and milestone as selection keys, a numbered or nested level would force one placement and re-create ranges that encode meaning (the cause of today's scatter), and there are about 15 suites. Revisit if the suite count passes about 50.
 
 ## Proposed registry content
 
-One row per suite and one row per test, in repository-tracked tab-separated files with a validator (the format family the suite manifests already use).
+One entry per suite and one entry per test, in repository-tracked **YAML** files with a validator. YAML is the owner's standing preference for registry and configuration data. The existing tab-separated suite manifests stay in place and are validated against the registry until their fate is decided (D7).
 
 | Field | Meaning |
 | --- | --- |
@@ -68,13 +71,13 @@ Directory or fixture moves; changes to fixtures, expected outputs, oracles or re
 
 ## Sequencing
 
-Proposed **before NCC.0**, so the Native Cambridge Compiler and BSL suites are registered from the start. NCC.0 may open once RTR.2 is accepted if the owner prefers to overlap; D2 below. Nothing here changes the Native Cambridge Compiler or BSL scope.
+**Before NCC.0** (owner decision D2, 14 December 2026): NCC.0 waits for RTR.2, so the Native Cambridge Compiler and BSL suites are registered from the start. Nothing here changes the Native Cambridge Compiler or BSL scope.
 
 ## Proposed marches
 
 | March | Scope | Exit gate |
 | --- | --- | --- |
-| **RTR.0 — Contract and inventory** | Registry schema and file format, identity assignment rule, alias rules, family and gate-set lists, `unit` semantics, per-test suite placement (including 160/161 and `nr-coroutine-*`), inventory of every test with proposed new and legacy identities, treatment of the six unverified MR10 probes | Approved contract and inventory; owner decisions D3 to D9 settled |
+| **RTR.0 — Contract and inventory** | Registry schema and file format, identity assignment rule, alias rules, family and gate-set lists, `unit` semantics, per-test suite placement (including 160/161 and `nr-coroutine-*`), inventory of every test with proposed new and legacy identities, a **closer study of the MR10 probes** (see D8) and the resulting treatment of the accepted, failing and six unverified probes | Approved contract and inventory; owner decisions D3, D5 to D9 settled |
 | **RTR.1 — Registry and validator** | Registry files; host-only validator; alias-resolution check over tracked records; parity check that the registry reproduces every current suite listing and count | Offline parity at the same revision; unit tests pass; no MVS |
 | **RTR.2 — Registry-driven coordinator** | Coordinator reads the registry; policy columns replace hard-coded cases; new selectors; legacy identities shown beside new ones; old manifests retained until parity is accepted | Host-only equivalence of `--list` and `--check`; focused unit tests |
 | **RTR.3 — Bench parity round** | One consolidated operator script runs the registry-driven coordinator over all suites against the recorded pre-change baseline | Owner-reported results equal the baseline (expected SKIP, BLOCKED and known-FAIL cases unchanged); failures preserved |
@@ -102,21 +105,22 @@ March count and order are proposals; RTR.0 may split or merge them with owner ap
 
 ## Decisions for the owner
 
-Settled on 14 December 2026: one suite per test; suites 001 to 999 and tests 0001 to 9999 with names; registry; renumber from 0001 with permanent aliases; 160/161 and `nr-coroutine-*` in the suite they exercise; keep the `unit` column; write this proposal.
+Settled on 14 December 2026: one suite per test; suites 001 to 999 and tests 0001 to 9999 with names; registry; renumber from 0001 with permanent aliases; 160/161 and `nr-coroutine-*` in the suite they exercise; keep the `unit` column; write this proposal; **D2** NCC.0 waits for RTR.2; **D4** `family` is an attribute; **D10** YAML, always. **D8** is deferred to a study task in RTR.0. **D3** is still open.
 
 | ID | Decision | Recommendation |
 | --- | --- | --- |
 | D1 | **Name and prefix:** "Regression Test Registry", marches `RTR.n`, directory `packaging/milestones/regression-test-registry/`. | Accept, or give names. |
-| D2 | **Sequencing:** before NCC.0, or overlapping once RTR.2 is accepted. | Complete through RTR.2 before NCC.0 so NCC suites are registered from the start. |
+| D2 | **Sequencing:** **SETTLED** — NCC.0 waits for RTR.2. | — |
 | D3 | **Assignment of numbers:** suite numbers in the order of the current coordinator listing and new suites at the next free number (no meaning encoded in ranges); test numbers in each suite follow ascending legacy order, consecutive from 0001. | Accept, with the full table in RTR.0. |
-| D4 | **Above the suite level:** `family` attribute and named gate sets, no numbered level. | Accept; revisit past about 50 suites. |
+| D4 | **Above the suite level:** **SETTLED** — `family` attribute and named gate sets, no numbered level; revisit past about 50 suites. | — |
 | D5 | **Display of identities:** new identity first with the legacy identity beside it in reports and evidence; how long the legacy form stays displayed. | Show both until you retire the legacy display; aliases stay permanently. |
 | D6 | **Fixture directories:** remain where they are, referenced by the `fixture` field; any later move is a separate decision. | Defer moves. |
 | D7 | **Old manifests:** retained and validated against the registry until parity is accepted, then retired or generated from the registry. | Decide in RTR.4. |
-| D8 | **`expected-fail` policy:** the known `mr10-probes` failure becomes a registered expected-fail with a reason, and a pass would be reported as unexpected. Also the home for the six unverified MR10 probes: registered inactive, or left out. | Register the known failure; register the unverified probes as inactive. |
+| D8 | **MR10 probes and `expected-fail` policy:** **DEFERRED** — the owner wants the MR10 probes studied more closely before deciding. RTR.0 includes that study (what each accepted, failing and unverified probe protects, how the known `mr10-probes` failure arose, and whether it is an `expected-fail`, a fix, or a retirement) and brings the result back as a decision. | Decide in RTR.0 after the study. |
 | D9 | **Evidence location:** keep the existing `workarea/` locations during this milestone, or begin converging them. | Keep; convergence is a later decision. |
-| D10 | **Registry file format:** tab-separated files as the suite manifests use today, or YAML like `config/dspal.yaml`. | Tab-separated files with a validator, for continuity with the existing manifests and CI. |
+| D10 | **Registry file format:** **SETTLED** — YAML, always (standing preference). | — |
 
 ## Revision notes
 
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): initial proposal.
+- 2026-12-14 — Claude Code (Claude Sonnet 5.5): recorded owner decisions D2, D4, D10 (settled) and D8 (study in RTR.0); YAML registry; D3 left open.
