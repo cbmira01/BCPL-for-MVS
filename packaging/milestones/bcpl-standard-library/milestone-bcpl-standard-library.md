@@ -6,6 +6,8 @@
 
 **Basis** — The [BSL scope and module design discussion](../../architecture/bsl-scope-and-module-design-20261103.md) (3 November 2026), the [runtime and library nomenclature](../../architecture/runtime-and-library-nomenclature.md), the [post-Documentation-Refactoring direction](../../architecture/post-documentation-refactoring-development-direction-20261128.md) (which deferred Standard Libraries until after the native-running Cambridge Compiler) and the [Cambridge Compiler Bootstrap Restoration closure](../cambridge-compiler-bootstrap-restoration/milestone-formal-qualified-closure-20261213.md). Where this proposal and the 3 November note differ, the note's boundaries stand until the owner decides otherwise.
 
+**Sequencing note (14 December 2026)** — Owner direction: the [Native Cambridge Compiler milestone](../native-cambridge-compiler/milestone-native-cambridge-compiler.md) comes first, then BSL. D1 below remains open for whether BSL.0 design may run alongside.
+
 ## Objective
 
 Provide a Cambridge-distributed, optional, reusable library of application facilities written predominantly in BCPL (strings, conversion, mathematics, arrays, sorting, collections), usable by native System/370 programs under MVS 3.8J. It is the "applications-oriented library" that ships with the native Cambridge Compiler. It is a project-developed addition, **not** part of the recovered historical Cambridge distribution, and is distinct from the historical Base Library (`BLIB`), the Core Runtime and the System Extensions.
@@ -80,3 +82,4 @@ Counts and cohort are proposals; BSL.0 may split or merge marches with owner app
 ## Revision notes
 
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): initial proposal.
+- 2026-12-14 — Claude Code (Claude Sonnet 5.5): sequencing note (Native Cambridge Compiler first).
