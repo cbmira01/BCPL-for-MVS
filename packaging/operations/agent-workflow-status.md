@@ -23,6 +23,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/cbr9-boothost-retire` | CBR.9 D1 step 2: retire BOOTHOST and CAMBCOMP (CAMBBLD, compile-mvs default host, manifests, checks, docs) | this PR | Owner merges, reruns rebuild then round C |
 | Claude Code | `claude/bsl-milestone-proposal` | BSL milestone proposal (docs only); milestone and architecture indexes | this PR | Owner reviews and merges |
 | Claude Code | `claude/native-cambridge-compiler-proposal` | Native Cambridge Compiler milestone proposal (docs only); milestone index; BSL sequencing note | this PR | Owner reviews and merges |
+| Claude Code | `claude/regression-registry-proposal` | Regression Test Registry milestone proposal (docs only); milestone index; NCC sequencing note | this PR | Owner reviews and merges |
 
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
@@ -30,6 +31,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-14 — Regression Test Registry milestone proposal (in review)
+
+- **Revision:** branch `claude/regression-registry-proposal` from `main` `696c7be`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Work:** [proposed milestone](../milestones/regression-test-registry/milestone-regression-test-registry.md) (proposed, not started), from a read-only audit of the regression panel and the owner's structure; milestone index and a sequencing note in the Native Cambridge Compiler proposal. Documentation only.
+- **Agent-checked:** inventory counts and the citation counts come from the repository at `696c7be`; links resolve; no code, JCL or MVS change.
+- **Outstanding:** owner decisions D1 to D10 in the proposal; opening is the owner's call.
 
 ### 2026-12-14 — Native Cambridge Compiler milestone proposal (in review)
 
