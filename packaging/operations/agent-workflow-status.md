@@ -23,7 +23,6 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/cbr9-boothost-retire` | CBR.9 D1 step 2: retire BOOTHOST and CAMBCOMP (CAMBBLD, compile-mvs default host, manifests, checks, docs) | this PR | Owner merges, reruns rebuild then round C |
 | Claude Code | `claude/bsl-milestone-proposal` | BSL milestone proposal (docs only); milestone and architecture indexes | this PR | Owner reviews and merges |
 | Claude Code | `claude/native-cambridge-compiler-proposal` | Native Cambridge Compiler milestone proposal (docs only); milestone index; BSL sequencing note | this PR | Owner reviews and merges |
-| Claude Code | `claude/regression-registry-proposal` | Regression Test Registry milestone proposal (docs only); milestone index; NCC sequencing note | this PR | Owner reviews and merges |
 
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
@@ -32,7 +31,15 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-14 — Regression Test Registry milestone proposal (in review)
+### 2026-12-14 — RTR.0 CLOSED by owner direction
+
+- **Revision** — main, this record's publication commit after `11754a8c6f34b0d298a829766b56a775647f97f7` (PR #106). Agent — ChatGPT Codex (GPT-6).
+- **Work** — published [RTR.0 closure](../milestones/regression-test-registry/rtr0-closure-20261214.md), opening, approved contract, inventory, selection crosswalk and MR10 study.
+- **Agent-checked** — 320 identities, 329 ordered references, 16 selectors, primary fixture paths, gate definitions, YAML examples and both TSV checksums.
+- **Owner evidence** — historical receipts retained. No new target runs.
+- **Next** — await owner approval to open RTR.1 for the registry and offline validator.
+
+### 2026-12-14 — Regression Test Registry milestone proposal (merged in PR #106)
 
 - **Revision:** branch `claude/regression-registry-proposal` from `main` `696c7be`. Agent: Claude Code (Claude Sonnet 5.5).
 - **Work:** [proposed milestone](../milestones/regression-test-registry/milestone-regression-test-registry.md) (proposed, not started), from a read-only audit of the regression panel and the owner's structure; milestone index and a sequencing note in the Native Cambridge Compiler proposal. Documentation only.
@@ -641,3 +648,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B per-section text path (in-flight row and log entry).
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B result and round C plan (in-flight row and log entry).
 - 2026-12-13 — Claude Code (Claude Sonnet 5.5): milestone closure record row and log entry.
+- 2026-12-14 — ChatGPT Codex (GPT-6) recorded owner approval of Regression Test Registry and closure of RTR.0.

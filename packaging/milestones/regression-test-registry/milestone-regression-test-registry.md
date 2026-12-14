@@ -1,10 +1,14 @@
 # Milestone Regression Test Registry
 
-**Status** — **Proposed, not started** (14 December 2026). Nothing here is approved, opened or allocated. Opening requires separate owner approval (`AGENTS.md` section 3). The name, the `RTR.n` prefix and the marches below are proposals.
+**Status** — OPEN, 14 December 2026 EST. [RTR.0 — Contract and inventory](rtr0-closure-20261214.md) CLOSED by owner direction. RTR.1 awaits separate approval.
 
-**Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-14; drafted at the owner's request after a guided audit of the regression panel and a discussion with the owner on 14 December 2026. The structure in "Owner's structure" is the owner's proposal; the owner's decisions of that date are recorded below. Owner approval of this milestone: none yet.
+**Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-14; drafted at the owner's request after a guided audit of the regression panel and a discussion with the owner on 14 December 2026. The structure in "Owner's structure" is the owner's proposal; the owner's decisions of that date are recorded below.
 
 **Basis** — [Regression suite separation note](../../architecture/regression-suite-separation-20261103.md) (its staged proposal, "retain existing IDs", is superseded for numbering by the owner's decision below); [suite contracts](../../../tests/README.md); [test coordinator](../../../tools/tests/README.md); [promoted round tests record](../../operations/promoted-round-tests-20261214.md).
+
+## Approved RTR.0 baseline
+
+The [opening](rtr0-opening-20261214.md), [contract](rtr0-contract.md), [inventory](rtr0-inventory.tsv), [selection crosswalk](rtr0-selections.tsv) and [MR10 study](rtr0-mr10-study.md) govern the migration. They supersede preliminary estimates and recommendations below. The owner settled D1–D10. D7 retains the manifests through parity with final disposition in RTR.4. D8 preserves the original fixed-stack FAIL and recognizes the anticipated campaign outcome separately.
 
 ## Objective
 
@@ -103,7 +107,7 @@ March count and order are proposals; RTR.0 may split or merge them with owner ap
 - Source revision, build inputs and job identity are recorded; owner-reported bench evidence is kept separate from agent-checked evidence.
 - No claim of historical compatibility or release certification is made.
 
-## Decisions for the owner
+## Original decision table at proposal time
 
 Settled on 14 December 2026: one suite per test; suites 001 to 999 and tests 0001 to 9999 with names; registry; renumber from 0001 with permanent aliases; 160/161 and `nr-coroutine-*` in the suite they exercise; keep the `unit` column; write this proposal; **D2** NCC.0 waits for RTR.2; **D4** `family` is an attribute; **D10** YAML, always; **D3** plain order. **D8** is deferred to a study task in RTR.0.
 
@@ -125,3 +129,4 @@ Settled on 14 December 2026: one suite per test; suites 001 to 999 and tests 000
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): initial proposal.
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): recorded owner decisions D2, D4, D10 (settled) and D8 (study in RTR.0); YAML registry; D3 left open.
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): recorded owner decision D3 (plain order).
+- 2026-12-14 — ChatGPT Codex (GPT-6) recorded owner approval of Regression Test Registry and closure of RTR.0.
