@@ -10,7 +10,6 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/promote-round-tests` | Promote CBR round tests: six suites, `run-promoted-suite`, bench script, CBR.4 host retarget | this PR | Owner merges, then runs `tools/checks/run-promoted-suites-bench` |
 | Claude Code | `claude/audit-followups` | Audit follow-ups: ta2-* and CO.1 probe retirement, BOOTHOST doc paragraphs, rights position, scan record | this PR | Owner merges |
 | Claude Code | `claude/fix-stale-offline-tests` | Stale distribution offline tests; workarea temp dirs; CI gates | this PR | Owner merges |
 | Claude Code | `claude/milestone-cbr-closure` | Milestone closure record; milestone indexes | this PR | Owner merges |
@@ -30,12 +29,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
-### 2026-12-14 — Promoted suites, first bench round (fix in review)
+### 2026-12-14 — Promoted suites, first bench round (merged, PRs 101 and 102)
 
 - **Revision:** branch `claude/fix-promoted-build-judge` from `main` `c5d6b74e`. Agent: Claude Code (Claude Sonnet 5.5).
 - **Owner-reported evidence:** bench round at `c5d6b74e`: icint20g 9/9, icint20-interp 42/42, native-float 5/5, native-checking 12/12, native-runtime-candidate 17/17 PASS. native-compiler-build ran jobs CBR8RDC 8826 and CBR5OBJ 8827, then the runner crashed in its judging step (`check_receipt()` needs `private=`), so no summary was written.
 - **Agent-checked:** the call is fixed, a runner crash now writes an all-FAIL summary with the reason, and `--run --replay <evidence dir>` judges saved reports without a new job; unit tests pass offline.
-- **Outstanding:** owner replays the saved native-compiler-build reports.
+- **Owner-reported replay (`885e736e`):** the saved reports of jobs 8826 and 8827 judged by the fixed runner: native-compiler-build 8 PASS / 0 FAIL. All six promoted suites are green, 93 cases; native-compiler-build has no uninterrupted fresh run.
+- **Outstanding:** `run-cbr5-limits`, `run-cbr5-static` and `run-cbr7-round-b` are not promoted; native F/ABORT and a native compiler run are the native-compiler milestone's.
 
 ### 2026-12-14 — Promote CBR round tests into the regression panel (in review)
 
