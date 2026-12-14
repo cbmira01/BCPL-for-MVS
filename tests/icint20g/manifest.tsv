@@ -6,3 +6,5 @@ ig-option-f	GE5	F/LN/	cambridge-compiler/tests/cbr5/named.bcpl	option F: no mess
 ig-errors	GE1	/LN/	cambridge-compiler/tests/cbr8/faulty.bcpl	faulty source: RC 8, Name not declared, COMPILATION FAILED
 ig-option-q	GE7	Q/LN/	cambridge-compiler/tests/cbr8/faulty.bcpl	option Q: RC 8, errors kept, OCODE size dropped
 ig-trailing-blanks	GT8	-	cambridge-compiler/tests/cbr8/trimblank.bcpl	D8: RESULT=28 (trailing blanks trimmed)
+ig-missing-get	GM1	/LN/	cambridge-compiler/tests/cbr8/missing-get.bcpl	GET of an absent member: RC 8, not provided for GET
+ig-float-malformed	GN	/	tests/icint20g/malformed-literal-1.bcpl	five malformed or out-of-range float literals (malformed-literal-1..5): each RC 8, Error in number, no ABEND

@@ -1,0 +1,6 @@
+case_id	source	check
+nf-fp-hardware	cambridge-compiler/tests/cbr6/fpprobe.asm	hardware floating point records equal the independent host model (cbr6_hfp.py)
+nf-ops-text	cambridge-compiler/tests/cbr6/float-ops.bcpl	float operators: native records equal the model; textual CODE path
+nf-ops-direct	cambridge-compiler/tests/cbr6/float-ops.bcpl	float operators: native records equal the model; direct SYSGO path
+nf-expr-text	cambridge-compiler/tests/cbr6/float-expr.bcpl	float expressions and recursion: records equal the model; textual CODE path
+nf-expr-direct	cambridge-compiler/tests/cbr6/float-expr.bcpl	float expressions and recursion: records equal the model; direct SYSGO path

@@ -1,0 +1,71 @@
+#!/bin/bash
+# Promoted round-test suites (operator script): register check, then run them on the bench.
+#
+# One command, from the repository root, on a checkout of the branch that holds
+# the promoted suites. It submits ordinary regression jobs on the resident
+# Hercules/MVS bench and installs nothing. It first runs the offline checks
+# (no JES), then runs, one coordinator invocation per suite so that one failure
+# does not hide the others:
+#
+#   icint20g                  (now 9 cases: adds missing GET and malformed literals)
+#   icint20-interp            (42 interpreter fixtures)
+#   native-float              (FP hardware probe + float programs on both paths)
+#   native-checking           (C K P CK CP counting and checking, both paths)
+#   native-compiler-build     (11 sections, both paths, static link, object decks)
+#   native-runtime-candidate  (CBR.4 runtime services as private patches)
+#
+# None of them takes --profile. Compiler-hosted jobs use CAMB_INTCODE(RSTCOMP) and the
+# production BOOT_OBJ objects; nothing permanent is written. Output goes to
+# workarea/promoted-bench-<stamp>/ (untracked).
+#
+# Do not add set -e/-u/pipefail or a top-level exit: this script is pasted in an
+# interactive shell (operator command policy).
+
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
+if [ -z "$ROOT" ] || [ ! -x "$ROOT/tools/tests/run-promoted-suite" ]; then
+    echo "FAIL: run this from the repository checkout of the promoted-suites branch"
+else
+    cd "$ROOT"
+    STAMP=$(date +%Y%m%d-%H%M%S)
+    OUT="workarea/promoted-bench-$STAMP"
+    mkdir -p "$OUT"
+    git rev-parse HEAD > "$OUT/revision.txt"
+    echo "Promoted suites at $(git rev-parse --short HEAD), output in $OUT"
+
+    # P0: offline checks (read-only, no JES).
+    tools/tests/run-project-regressions --check > "$OUT/p0-check.txt" 2>&1
+    P0=$?
+    python3 -m unittest tools/checks/test_promoted_suites.py tools/checks/test_icint20g_regression.py \
+        > "$OUT/p0-unittest.txt" 2>&1
+    P0U=$?
+    echo "P0 registration check RC=$P0, unit tests RC=$P0U"
+
+    # P1: the CAMB_LOAD and CAMB_INTCODE members the compiler-hosted suites read.
+    tools/datasets/dspal ls CAMB_LOAD > "$OUT/camb_load.ls" 2>&1
+    tools/datasets/dspal ls CAMB_INTCODE > "$OUT/camb_intcode.ls" 2>&1
+    if [ "$P0" = 0 ] && [ "$P0U" = 0 ] && grep -qw ICINT20G "$OUT/camb_load.ls" \
+            && grep -qw RSTCOMP "$OUT/camb_intcode.ls"; then
+        echo "P1 PASS: CAMB_LOAD(ICINT20G) and CAMB_INTCODE(RSTCOMP) present"
+        : > "$OUT/summary.txt"
+        for SUITE in icint20g icint20-interp native-float native-checking \
+                     native-compiler-build native-runtime-candidate
+        do
+            tools/tests/run-project-regressions --run --suite "$SUITE" --progress \
+                > "$OUT/$SUITE.txt" 2>&1
+            GOT=$?
+            if [ "$GOT" = 0 ]; then VERDICT="PASS"; else VERDICT="FAIL"; fi
+            echo "$SUITE RC=$GOT $VERDICT" | tee -a "$OUT/summary.txt"
+        done
+        echo "---- non-PASS case lines"
+        grep -h -E "^FAIL " "$OUT"/*.txt | head -60
+        echo "---- result lines"
+        grep -h -E "^(PASS|FAIL) [a-z0-9-]+: " "$OUT"/icint20g.txt "$OUT"/native-*.txt "$OUT"/icint20-interp.txt \
+            | cut -c1-200
+        echo "---- evidence directories"
+        grep -h -E "EVIDENCE" "$OUT"/*.txt
+        echo "Promoted suites finished. Paste everything printed above."
+    else
+        echo "P1 FAIL: offline checks failed, or ICINT20G / RSTCOMP missing; see $OUT/p0-*.txt and $OUT/camb_*.ls"
+        tail -5 "$OUT/p0-check.txt" "$OUT/p0-unittest.txt"
+    fi
+fi

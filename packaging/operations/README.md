@@ -4,6 +4,7 @@
 - [WSL operator command policy](operator-wsl-command-policy.md) — guarded commands, no fail-fast, approvals and reporting
 - [Agent workflow status](agent-workflow-status.md) — in-flight agent work, open PRs and next steps
 - [Repository map](repository-map.md) — directories, sources, build and test entry points
+- [Promoted round tests](promoted-round-tests-20261214.md) — CBR.1 to CBR.8 checks promoted to permanent suites, and the disposition of every round script
 - [Runtime development workflow](runtime-development-workflow.md)
 - [Runtime object promotion](runtime-object-promotion.md)
 - [Maintenance](maintenance/) — historical repository/regression maintenance notes

@@ -50,7 +50,7 @@ class ImageSelection(unittest.TestCase):
             interpreter = Path(work) / "icint20.asm"
             G["interpreter_source"](interpreter)
             text = other["build_deck"](G, interpreter, config, "TRIMINTCODE\nZ\n")
-        self.assertEqual(text.count("(RSTCOMP),DISP=SHR"), 6)
+        self.assertEqual(text.count("(RSTCOMP),DISP=SHR"), 12)
         self.assertNotIn("CBR6COMP", text)
 
 
@@ -65,12 +65,13 @@ class Suite(unittest.TestCase):
         for gone in ("ASM", "LKED"):
             self.assertNotIn(gone, names)
         runs = [s for s, program in steps if program.startswith("PGM=ICINT20G")]
-        self.assertEqual(runs, ["GB0", "GF1", "GE4", "GE5", "GE1", "GE7", "GT8"])
+        self.assertEqual(runs, ["GB0", "GF1", "GE4", "GE5", "GE1", "GE7", "GT8",
+                                "GM1", "GN1", "GN2", "GN3", "GN4", "GN5"])
         self.assertNotIn("IEBCOMPR", text)  # SYSGO is not the code stream
-        self.assertEqual(text.count("(RSTCOMP),DISP=SHR"), 6)
-        self.assertEqual(text.count("DSN=HERC02.BCPL.CAMBRIDG.LOAD,DISP=SHR"), 7)
+        self.assertEqual(text.count("(RSTCOMP),DISP=SHR"), 12)
+        self.assertEqual(text.count("DSN=HERC02.BCPL.CAMBRIDG.LOAD,DISP=SHR"), 13)
         self.assertNotIn("DISP=(NEW,KEEP)", text)
-        self.assertEqual(text.count("SPACE=(TRK,(80,40))"), 6)
+        self.assertEqual(text.count("SPACE=(TRK,(80,40))"), 12)
         self.assertNotIn("COND=((0,NE,ASM)", text)
         self.assertTrue(text.startswith("//ICIGREG "))
         for parm in ("'/LN/'", "'K/LN/'", "'F/LN/'", "'Q/LN/'"):
@@ -84,7 +85,9 @@ class Suite(unittest.TestCase):
                 "GE4": "Unknown compilation option K ignored\nBCPL Parm = K/LN/\n" + listing,
                 "GE5": "BCPL Parm = F/LN/\n" + listing,
                 "GE1": e1, "GE7": e1.replace("OCODE size = 15\n", ""),
-                "GT8": RUN["TRIM_COMPLETION"] + "\n"}
+                "GT8": RUN["TRIM_COMPLETION"] + "\n",
+                "GM1": "member not provided for GET\n",
+                **{f"GN{n}": "Error in number\n" for n in range(1, 6)}}
         rcs = dict(RUN["EXPECTED_RC"])
         verdicts = RUN["judge"](segs, rcs)
         self.assertEqual({v[0] for v in verdicts.values()}, {"PASS"}, verdicts)
@@ -98,13 +101,23 @@ class Suite(unittest.TestCase):
         self.assertEqual(RUN["judge"](segs, rcs)["ig-option-f"][0], "FAIL")
         rcs = dict(RUN["EXPECTED_RC"]); segs["GT8"] = "RESULT=27"
         self.assertEqual(RUN["judge"](segs, rcs)["ig-trailing-blanks"][0], "FAIL")
+        segs["GT8"] = RUN["TRIM_COMPLETION"]
+        segs["GM1"] = "no such message"
+        self.assertEqual(RUN["judge"](segs, rcs)["ig-missing-get"][0], "FAIL")
+        segs["GM1"] = "not provided for GET"
+        segs["GN3"] = "silent"
+        self.assertEqual(RUN["judge"](segs, rcs)["ig-float-malformed"][0], "FAIL")
+        segs["GN3"] = "Error in number"
+        rcs["GN2"] = 0
+        self.assertEqual(RUN["judge"](segs, rcs)["ig-float-malformed"][0], "FAIL")
 
 
 class Coordinator(unittest.TestCase):
     COORD = runpy.run_path(str(ROOT / "tools/tests/run-project-regressions"))
 
     def test_suite_registered_last_with_matching_identities(self):
-        self.assertEqual(self.COORD["SUITES"][-1], "icint20g")
+        self.assertIn("icint20g", self.COORD["SUITES"])
+        self.assertEqual(self.COORD["SUITES"][-6], "icint20g")  # the promoted suites follow it
         self.assertEqual(list(self.COORD["ICINT20G_CASES"]), list(RUN["IDS"]))
         self.assertEqual(self.COORD["suite_command"]("icint20g", {}, None, False)[-2:],
                          [str(ROOT / "tools/tests/run-icint20g-regression"), "--run"])
@@ -116,7 +129,7 @@ class Coordinator(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=root) as work:
             cases = [{"id": i, "status": "PASS"} for i in RUN["IDS"]]
             payload = {"schema": 1, "suite": "icint20g", "job": 1, "status": "PASS",
-                       "counts": {"PASS": 7, "FAIL": 0}, "cases": cases}
+                       "counts": {"PASS": 9, "FAIL": 0}, "cases": cases}
             (Path(work) / "summary.json").write_text(json.dumps(payload))
             log = f"ICINT20G REGRESSION EVIDENCE: {work}\n"
             parse = self.COORD["parse_icint20g"]

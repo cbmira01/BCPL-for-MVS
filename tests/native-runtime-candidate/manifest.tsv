@@ -1,0 +1,18 @@
+case_id	source	check
+nr-blib	cambridge-compiler/tests/cbr4/blib.bcpl	BLIB built from common source with a private BCPLIO: exports and linkage
+nr-compblib	cambridge-compiler/tests/cbr4/compblib.bcpl	COMPBLIB variant: ABORT at G!112
+nr-fb80	cambridge-compiler/tests/cbr4/native-fb80.bcpl	native READREC/WRITEREC whole FB80 records (candidate runtime)
+nr-skiprec-member	cambridge-compiler/tests/cbr4/native-skiprec.bcpl	SKIPREC, UNRDCH and PDS member input (candidate runtime)
+nr-coroutine-switch	cambridge-compiler/tests/cbr4/aptovec-coroutine.bcpl	coroutine switch with the candidate APTOVEC bound
+nr-coroutine-overflow	cambridge-compiler/tests/cbr4/aptovec-coroutine.bcpl	coroutine stack overflow is controlled
+nr-coroutine-probe	cambridge-compiler/tests/cbr4/aptovec-coroutine.bcpl	coroutine probe compiles with the options file
+nr-registrar	tools/checks/run-dr5-registrar-fix.py	read-only BCEX/BCRG registrar check
+nr-date	cambridge-compiler/tests/cbr4/native-date.bcpl	native DATE: three packed EBCDIC words
+nr-exec-parm	cambridge-compiler/tests/cbr4/exec-parm.bcpl	EXEC PARM, START and FINDPARM
+nr-exec-parm-stack	cambridge-compiler/tests/cbr4/exec-parm.bcpl	native nS stack allocation
+nr-aptovec	cambridge-compiler/tests/cbr4/aptovec-limit.bcpl	BCPLAPT active-stack bound
+nr-aptovec-coroutine	cambridge-compiler/tests/cbr4/aptovec-coroutine.bcpl	different root and worker limits with BCPLCO
+nr-abort-spie	cambridge-compiler/tests/cbr4/abort-estae.bcpl	ABORT dispatched from a real divide interruption (SPIE)
+nr-abort-estae	cambridge-compiler/tests/cbr4/abort-estae.bcpl	ABORT dispatched from a real user ABEND (ESTAE)
+nr-wrap	cambridge-compiler/tests/cbr4/native-wrap.bcpl	WRAPOUTPUT and regression 109 with a private BCPLIO
+nr-debugint	cambridge-compiler/tests/cbr4/formtree.bcpl	DEBUGINT relocation, G!1 and G!150 exports

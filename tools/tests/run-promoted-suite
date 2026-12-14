@@ -1,0 +1,539 @@
+#!/usr/bin/env python3
+"""Permanent suites promoted from the CBR.1 to CBR.8 round checks.
+
+Suites (cases in tests/<suite>/manifest.tsv; none takes --profile):
+
+  icint20-interp          42 interpreter fixtures (tools/checks/run-icint20-panel).
+  native-float            System/370 FP oracle probe, plus float programs compiled by
+                          the installed compiler image on both generation paths and
+                          compared with the host model cbr6_hfp.py.
+  native-checking         counts.bcpl under the C, K, P, CK and CP options on both
+                          paths (and an uninstrumented reference); entry words, counts,
+                          frame words and controlled stack overflow.
+  native-compiler-build   the restored compiler's 11 sections compiled on both paths,
+                          statically linked into a job-private CBRCOMP (never run), and
+                          the CBR.5 named-section object-deck and run checks.
+  native-runtime-candidate  CBR.4 runtime services a native compiler needs (member input,
+                          SKIPREC/UNRDCH, WRAPOUTPUT, FB80 records, EXEC PARM, DATE, APTOVEC,
+                          ABORT dispatch, DEBUGINT, COMPBLIB), tested as job-private patches
+                          of the production sources.
+
+Compiler-hosted jobs run the image CAMB_INTCODE(RSTCOMP) (CAMBRIDGE_ICINT20_IMAGE selects
+another member). The interpreter is assembled in the job from the repository source with
+the same preparation as CAMB_LOAD(ICINT20G). Native programs are linked with the installed
+BOOT_OBJ objects. Nothing is installed and no permanent dataset is written.
+
+--check is host-only. --prepare-only writes the JCL of the compiler-hosted jobs without
+submitting (it lists datasets). --run submits JES jobs and needs separate owner
+authorization. Output: workarea/promoted-suites/<suite>/<stamp>/ with summary.json.
+"""
+import argparse
+import contextlib
+import csv
+from datetime import datetime, timezone
+import io
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools/checks"
+RUN_ROOT = ROOT / "workarea/promoted-suites"
+IMAGE_NAME = os.environ.get("CAMBRIDGE_ICINT20_IMAGE", "RSTCOMP").upper()
+INTIN_ANCHOR = "//INTIN    DD DATA,DLM=Z8\nZ\nZ8\n"
+
+PANEL_NAMES = (
+    "packstring-probe", "runtime-minimum-local", "packing", "bytes", "relocation", "exit-zero",
+    "stop-zero", "stop-one", "stop-negative", "stop-negative-two", "stop-4096", "stop-maximum",
+    "stop-minimum", "unsupported", "bad-global", "bad-global-operand", "bad-label",
+    "unresolved-label", "unresolved-eof", "duplicate-label", "bad-byte", "numeric-overflow",
+    "missing-operand", "apt-valid", "nested-call", "packing-255", "recursion", "string37",
+    "string37-input", "missing-dd", "apt-bad", "frame-bad", "store-bad", "byte-bad",
+    "byte-edge", "mapstore-high", "cap-exact", "cap-reserve", "cap-overflow", "fail-prog",
+    "fail-close-app", "fail-close-fault")
+OPTION_LABELS = ("c", "k", "p", "ck", "cp")
+REGISTRAR = "BCEX/BCRG"
+INTEGRATION = (("nr-blib", "BLIB"), ("nr-compblib", "COMPBLIB"), ("nr-fb80", "FB80"),
+               ("nr-skiprec-member", "SKIPREC and member input"),
+               ("nr-coroutine-switch", "Coroutine switch"),
+               ("nr-coroutine-overflow", "Coroutine overflow"),
+               ("nr-coroutine-probe", "Coroutine probe"), ("nr-registrar", REGISTRAR))
+SCRIPTS = (("nr-date", "run-cbr4-date", ()), ("nr-exec-parm", "run-cbr4-exec-parm", ()),
+           ("nr-exec-parm-stack", "run-cbr4-exec-parm", ("--stack",)),
+           ("nr-aptovec", "run-cbr4-aptovec", ()),
+           ("nr-aptovec-coroutine", "run-cbr4-aptovec", ("--coroutine",)),
+           ("nr-abort-spie", "run-cbr4-abort-dispatch", ("--spie",)),
+           ("nr-abort-estae", "run-cbr4-abort-dispatch", ("--estae",)),
+           ("nr-wrap", "run-cbr4-wrap", ()), ("nr-debugint", "run-cbr4-debugint", ()))
+
+IDS = {
+    "icint20-interp": tuple(f"ii-{name}" for name in PANEL_NAMES),
+    "native-float": ("nf-fp-hardware", "nf-ops-text", "nf-ops-direct", "nf-expr-text",
+                     "nf-expr-direct"),
+    "native-checking": tuple(f"nk-{label}-{arm}" for label in OPTION_LABELS
+                             for arm in ("text", "direct")) + ("nk-plain-direct", "nk-frames-agree"),
+    "native-compiler-build": ("ncb-text-compile", "ncb-direct-compile", "ncb-link-text",
+                              "ncb-link-direct", "ncb-paths-agree", "ncb-object-text",
+                              "ncb-object-direct", "ncb-object-run"),
+    "native-runtime-candidate": tuple(i for i, _ in INTEGRATION) + tuple(i for i, _, _ in SCRIPTS),
+}
+# Fixtures a case's manifest row must name (repository-relative, comma separated).
+FIXTURE_SCRIPTS = {
+    "icint20-interp": ("tools/checks/run-icint20-panel",),
+    "native-float": ("tools/checks/run-cbr6-probe", "tools/checks/run-cbr6-native"),
+    "native-checking": ("tools/checks/run-cbr7-native",),
+    "native-compiler-build": ("tools/checks/run-cbr8-round-c", "tools/checks/run-cbr5-object"),
+    "native-runtime-candidate": ("tools/checks/run-cbr4-integration",),
+}
+
+
+class CheckError(ValueError):
+    pass
+
+
+def require(condition, message):
+    if not condition:
+        raise CheckError(message)
+
+
+def manifest(suite):
+    path = ROOT / "tests" / suite / "manifest.tsv"
+    require(path.is_file(), f"missing manifest {path.relative_to(ROOT)}")
+    with path.open(encoding="ascii", newline="") as handle:
+        rows = list(csv.DictReader(handle, delimiter="\t"))
+    require([r["case_id"] for r in rows] == list(IDS[suite]), f"{suite}: case identities changed")
+    for row in rows:
+        for name in row["source"].split(","):
+            require((ROOT / name).exists(), f"{row['case_id']}: missing {name}")
+    return rows
+
+
+def load(name):
+    return runpy.run_path(str(CHECKS / name))
+
+
+# ---------------------------------------------------------------- shared deck helpers
+def use_installed_image(text, config, expected):
+    """Replace each placeholder compiler INTIN by the installed image member."""
+    G = load("install-icint20g")
+    code = G["COMPILER"].core.full_dsn(config, config["datasets"]["CAMB_INTCODE"])
+    require(text.count(INTIN_ANCHOR) == expected,
+            f"expected {expected} compiler INTIN anchors, found {text.count(INTIN_ANCHOR)}")
+    return text.replace(INTIN_ANCHOR, f"//INTIN    DD DSN={code}({IMAGE_NAME}),DISP=SHR\n")
+
+
+def prepare_interpreter(out):
+    G = load("install-icint20g")
+    path = out / "icint20.asm"
+    G["interpreter_source"](path)
+    return G, path
+
+
+def check_jcl(deck, expected_steps=None):
+    require(all(len(l) <= (71 if l.startswith("//") else 80) for l in deck.splitlines()),
+            "overlong JCL record")
+    steps = tuple(re.findall(r"^//(\w+) +EXEC ", deck, re.M))
+    if expected_steps is not None:
+        require(steps == tuple(expected_steps), f"unexpected JCL steps {steps}")
+    return steps
+
+
+def step_codes(receipt):
+    return {s: int(rc) for s, rc in re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M)}
+
+
+JOBS = []
+
+
+def run_deck(out, ns, name, deck, *, timeout):
+    """Submit one job; return (job, report, receipt); evidence files go in out."""
+    CBR3 = ns["CBR3"]
+    ic = CBR3["ic"]
+    jcl = out / f"{name}.jcl"
+    jcl.write_text(deck, encoding="ascii")
+    offset = ic["submit_job"](jcl, ic["DEFAULT_READER_HOST"], ic["DEFAULT_READER_PORT"])
+    job = ic["wait_for_new_job"](name, offset, timeout, 1.0)
+    print(f"{name} JOB {job}", flush=True)
+    JOBS.append((name, job))
+    report = ic["wait_for_job_report"](job, timeout, 1.0)
+    (out / f"{name}.report").write_text(report)
+    summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "0", str(job)],
+                             capture_output=True, text=True)
+    receipt = summary.stdout + summary.stderr
+    (out / f"{name}.summary").write_text(receipt)
+    return job, report, receipt
+
+
+def steps_pass(rcs, names):
+    bad = {s: rcs.get(s) for s in names if rcs.get(s) != 0}
+    return (not bad), f"step RC not 0: {bad}"
+
+
+def fail_all(ids, reason):
+    return {i: ("FAIL", reason) for i in ids}
+
+
+def captured(function, *args):
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        function(*args)
+    return buffer.getvalue()
+
+
+# ------------------------------------------------------------------ icint20-interp
+def run_interp(out, prepare_only):
+    ids = IDS["icint20-interp"]
+    if prepare_only:
+        return {}
+    done = subprocess.run([sys.executable, "-B", str(CHECKS / "run-icint20-panel")], cwd=ROOT,
+                          capture_output=True, text=True)
+    text = done.stdout + done.stderr
+    (out / "panel.txt").write_text(text)
+    rows = {m.group(1): m.group(2)
+            for m in re.finditer(r"(?m)^\| (\S+) \| \S+ \| (PASS|FAIL) \|", text)}
+    return {i: (("PASS", "") if rows.get(i[3:]) == "PASS"
+                else ("FAIL", f"panel row: {rows.get(i[3:], 'missing')}")) for i in ids}
+
+
+# -------------------------------------------------------------------- native-float
+def float_deck(out, config):
+    ns = load("run-cbr6-native")
+    G, interpreter = prepare_interpreter(out)
+    cases = ns["compile_cases"]()
+    compile_text = ns["CBR5"]["compiler_steps"](interpreter, "Z\n", config, cases, job=ns["JOB"])
+    deck = (use_installed_image(compile_text, config, len(cases))
+            + ns["assembly_steps"]() + ns["native_steps"](config) + "//\n")
+    check_jcl(deck, ns["expected_steps"]())
+    return ns, deck
+
+
+def judge_float(ns, job, report, receipt, out):
+    text = captured(ns["check_receipt"], job, report, receipt)
+    (out / "float-check.txt").write_text(text)
+    rcs = step_codes(receipt)
+    results = {}
+    for number, (key, section) in enumerate((("ops", "CBR6OPS"), ("expr", "CBR6EXP")), 1):
+        for arm, label, word in (("T", "textual CODE", "text"), ("D", "direct SYSGO", "direct")):
+            case = f"nf-{key}-{word}"
+            match = re.search(rf"(?m)^(PASS|FAIL) JOB \d+ {section} {label}: (.*)$", text)
+            names = [f"{arm}{number}", f"L{arm}{number}", f"R{arm}{number}"] + (
+                [f"AS{number}"] if arm == "T" else [])
+            ok, why = steps_pass(rcs, names)
+            if match is None:
+                results[case] = ("FAIL", "no model comparison line in the check output")
+            elif match[1] != "PASS":
+                results[case] = ("FAIL", match[2].strip())
+            elif not ok:
+                results[case] = ("FAIL", why)
+            else:
+                results[case] = ("PASS", "")
+    return results
+
+
+def run_float(out, prepare_only):
+    config = load("install-icint20g")["COMPILER"].core.load_config()
+    ns, deck = float_deck(out, config)
+    (out / "float-native.jcl").write_text(deck, encoding="ascii")
+    if prepare_only:
+        return {}
+    probe = subprocess.run([sys.executable, "-B", str(CHECKS / "run-cbr6-probe")], cwd=ROOT,
+                           capture_output=True, text=True)
+    (out / "fp-probe.txt").write_text(probe.stdout + probe.stderr)
+    results = {"nf-fp-hardware": ("PASS", "") if probe.returncode == 0 else
+               ("FAIL", "run-cbr6-probe RC %d: %s" % (probe.returncode,
+                                                      (probe.stdout.strip().splitlines() or [""])[-1]))}
+    job, report, receipt = run_deck(out, ns, ns["JOB"], deck, timeout=900)
+    results.update(judge_float(ns, job, report, receipt, out))
+    return results
+
+
+# ----------------------------------------------------------------- native-checking
+def checking_native_steps(ns, config):
+    """cbr7 link and run steps with the installed BCPLMAIN (no private MAINASM step)."""
+    function = ns["native_steps"]
+    scope = function.__globals__
+    original = scope["cond_cards"]
+    scope["cond_cards"] = lambda tests: original([t for t in tests if t != "(0,NE,MAINASM)"])
+    try:
+        text = function(config)
+    finally:
+        scope["cond_cards"] = original
+    builds = len(ns["cases"]())
+    private = "//MAINOBJ  DD DSN=&&MAINOBJ,DISP=(OLD,PASS)\n"
+    require(text.count(private) == builds and text.count(" INCLUDE MAINOBJ\n") == builds,
+            "unexpected private BCPLMAIN cards in the CBR.7 link steps")
+    text = text.replace(private, "").replace(" INCLUDE MAINOBJ\n", " INCLUDE OBJ(BCPLMAIN)\n")
+    require("MAINOBJ" not in text and "MAINASM" not in text, "private BCPLMAIN remains")
+    return text
+
+
+def checking_steps(ns):
+    return tuple(s for s in ns["expected_steps"]() if s != "MAINASM")
+
+
+def checking_deck(out, config):
+    ns = load("run-cbr7-native")
+    G, interpreter = prepare_interpreter(out)
+    cases = ns["compile_cases"]()
+    compile_text = ns["CBR5"]["compiler_steps"](interpreter, "Z\n", config, cases, job=ns["JOB"])
+    deck = (use_installed_image(compile_text, config, len(cases)) + ns["assembly_steps"]()
+            + checking_native_steps(ns, config) + "//\n")
+    check_jcl(deck, checking_steps(ns))
+    return ns, deck
+
+
+def checking_case_id(label, arm):
+    return "nk-plain-direct" if label == "N" else f"nk-{label.lower()}-{'text' if arm == 'T' else 'direct'}"
+
+
+def judge_checking(ns, job, report, receipt, out):
+    rcs = step_codes(receipt)
+    problems, _ = ns["analyze"](report)
+    (out / "checking-problems.txt").write_text("\n".join(problems) + "\n")
+    results = {}
+    shared, ok_shared = ("ASM", "LKED"), None
+    shared_ok, shared_why = steps_pass(rcs, shared)
+    for tag, arm, opts, label, parm, overflow in ns["cases"]():
+        case = checking_case_id(label, arm)
+        where = f"{label}/{'textual' if arm == 'T' else 'direct'}"
+        names = [tag, f"L{tag}", f"R{tag}"] + ([f"A{tag}"] if arm == "T" else [])
+        step_ok, step_why = steps_pass(rcs, names)
+        mine = [p for p in problems if p.startswith(where + ":")]
+        if not shared_ok:
+            results[case] = ("FAIL", shared_why)
+        elif not step_ok:
+            results[case] = ("FAIL", step_why)
+        elif mine:
+            results[case] = ("FAIL", "; ".join(mine)[:300])
+        else:
+            results[case] = ("PASS", "")
+    frame = [p for p in problems if "frame words differ" in p]
+    results["nk-frames-agree"] = ("FAIL", "; ".join(frame)[:300]) if frame else ("PASS", "")
+    for case in IDS["native-checking"]:
+        results.setdefault(case, ("FAIL", "not judged"))
+    return results
+
+
+def run_checking(out, prepare_only):
+    config = load("install-icint20g")["COMPILER"].core.load_config()
+    ns, deck = checking_deck(out, config)
+    (out / "checking.jcl").write_text(deck, encoding="ascii")
+    if prepare_only:
+        return {}
+    job, report, receipt = run_deck(out, ns, ns["JOB"], deck, timeout=1800)
+    return judge_checking(ns, job, report, receipt, out)
+
+
+# ---------------------------------------------------------- native-compiler-build
+def installed_stage(config):
+    code = load("install-icint20g")["COMPILER"].core.full_dsn(config, config["datasets"]["CAMB_INTCODE"])
+
+    def stage(tag, image):
+        return (f"//STG{tag:<5} EXEC PGM=IEBGENER,COND=((0,NE,ASM),(0,NE,LKED))\n"
+                "//SYSPRINT DD SYSOUT=*\n//SYSIN    DD DUMMY\n"
+                f"//SYSUT1   DD DSN={code}({IMAGE_NAME}),DISP=SHR\n"
+                f"//SYSUT2   DD DSN=&&IN{tag},UNIT=SYSDA,\n"
+                "//             SPACE=(80,(150000,30000)),\n"
+                "//             DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=800),\n"
+                "//             DISP=(NEW,PASS)\n")
+    return stage
+
+
+def build_deck_c(out, config):
+    ns = load("run-cbr8-round-c")
+    G, interpreter = prepare_interpreter(out)
+    scope = ns["A"]
+    original = scope["stage_step"]
+    scope["stage_step"] = installed_stage(config)
+    try:
+        deck, expected = ns["campaign"](config, interpreter, "")
+    finally:
+        scope["stage_step"] = original
+    require(f"({IMAGE_NAME}),DISP=SHR" in deck, "installed image not staged")
+    ns["B"]["check_deck"](deck, expected)
+    return ns, deck, expected
+
+
+def link_verdict(ns, step, segments, rcs):
+    if step not in segments or step not in rcs:
+        return ("FAIL", f"link step {step} not run"), None
+    sections, symbols, messages, entry, total = ns["link_facts"](segments[step])
+    required = {"BCPLMAIN"} | {s for names in ns["SECTIONS"].values() for s in names}
+    unresolved = sorted(s for s, refs in symbols.items() if not refs)
+    problems = []
+    if rcs[step] > 4:
+        problems.append(f"link RC {rcs[step]}")
+    if unresolved or any("IEW0461" in m for m in messages):
+        problems.append(f"unresolved {unresolved}")
+    if required - set(sections):
+        problems.append(f"missing sections {sorted(required - set(sections))}")
+    return ("FAIL", "; ".join(problems)) if problems else ("PASS", ""), \
+        {n: v[1] for n, v in sections.items()}
+
+
+def judge_build(ns, job, report, receipt, expected, out):
+    A = ns["A"]
+    rcs = step_codes(receipt)
+    segments = A["segments"](report)
+    (out / "build-verdicts.txt").write_text(captured(A["verdicts"], receipt, expected) or "")
+    results = {}
+    text_steps = [s for s in expected if s[:2] in ("XT", "XA")]
+    direct_steps = [s for s in expected if s[:2] == "XD"]
+    for case, names in (("ncb-text-compile", text_steps), ("ncb-direct-compile", direct_steps)):
+        ok, why = steps_pass(rcs, ["ASM", "LKED", "STGR"] + names)
+        results[case] = ("PASS", "") if ok and names else ("FAIL", why)
+    lengths = {}
+    for case, step, word in (("ncb-link-text", "LNKT", "text"), ("ncb-link-direct", "LNKD", "direct")):
+        results[case], lengths[word] = link_verdict(ns, step, segments, rcs)
+    agree = lengths.get("text") is not None and lengths.get("text") == lengths.get("direct")
+    results["ncb-paths-agree"] = ("PASS", "") if agree else \
+        ("FAIL", "text and direct modules differ in section names or lengths (or a link failed)")
+    return results
+
+
+def object_deck(out, config):
+    ns = load("run-cbr5-object")
+    G, interpreter = prepare_interpreter(out)
+    compile_text = ns["app_compiler_steps"](interpreter, "Z\n", config)
+    deck = (use_installed_image(compile_text, config, 2) + ns["app_assembly"]() + ns["hex_steps"]()
+            + ns["native_steps"](config) + "//\n")
+    check_jcl(deck, ns["expected_steps"](False))
+    return ns, deck
+
+
+def judge_object(ns, job, report, receipt, out):
+    text = captured(ns["check_receipt"], job, report, receipt, out)
+    (out / "object-check.txt").write_text(text)
+    rcs = step_codes(receipt)
+    results = {}
+    for case, arm, steps in (("ncb-object-text", "T", ("TEXT", "ASAPP", "HEXASM", "HEXLINK", "HEXT", "LINKT")),
+                             ("ncb-object-direct", "D", ("DIRECT", "HEXD", "LINKD"))):
+        match = re.search(rf"(?m)^(PASS|FAIL) JOB \d+ {arm} object: (.*)$", text)
+        ok, why = steps_pass(rcs, ("ASM", "LKED") + steps)
+        results[case] = (("FAIL", (match[2].strip() if match else "no object check line"))
+                         if not match or match[1] != "PASS" else
+                         ("PASS", "") if ok else ("FAIL", why))
+    run_ok, run_why = steps_pass(rcs, ("RUNT", "RUND"))
+    line = re.search(r"(?m)^(PASS|FAIL) JOB \d+ native output: (.*)$", text)
+    results["ncb-object-run"] = ("PASS", "") if run_ok and line and line[1] == "PASS" else \
+        ("FAIL", run_why if not run_ok else (line[2].strip() if line else "no native output line"))
+    return results
+
+
+def run_build(out, prepare_only):
+    config = load("install-icint20g")["COMPILER"].core.load_config()
+    ns, deck, expected = build_deck_c(out, config)
+    (out / "build.jcl").write_text(deck, encoding="ascii")
+    ons, odeck = object_deck(out, config)
+    (out / "object.jcl").write_text(odeck, encoding="ascii")
+    if prepare_only:
+        return {}
+    job, report, receipt = run_deck(out, ns, ns["JOB"], deck, timeout=3600)
+    results = judge_build(ns, job, report, receipt, expected, out)
+    ojob, oreport, oreceipt = run_deck(out, ons, ons["JOB"], odeck, timeout=900)
+    results.update(judge_object(ons, ojob, oreport, oreceipt, out))
+    return results
+
+
+# --------------------------------------------------------- native-runtime-candidate
+def run_script(out, case, script, args):
+    done = subprocess.run([sys.executable, "-B", str(CHECKS / script), *args], cwd=ROOT,
+                          capture_output=True, text=True)
+    text = done.stdout + done.stderr
+    (out / f"{case}.txt").write_text(text)
+    tail = [l.strip() for l in text.splitlines() if l.strip().startswith(("FAIL", "SKIP"))] or \
+           [l.strip() for l in text.splitlines() if l.strip()][-1:]
+    return (("PASS", "") if done.returncode == 0 else
+            ("FAIL", f"{script} RC {done.returncode}: " + " | ".join(tail)[:300])), text
+
+
+def run_runtime(out, prepare_only):
+    if prepare_only:
+        return {}
+    results = {}
+    result, text = run_script(out, "integration", "run-cbr4-integration", ())
+    rows = {label.strip(): status for status, label in re.findall(r"(?m)^(PASS|FAIL) (.+?)\s*$", text)}
+    for case, label in INTEGRATION:
+        status = rows.get(label)
+        results[case] = ("PASS", "") if status == "PASS" else \
+            ("FAIL", f"integration result {status or 'missing'}; " + result[1])
+    for case, script, args in SCRIPTS:
+        results[case] = run_script(out, case, script, args)[0]
+    return results
+
+
+RUNNERS = {"icint20-interp": run_interp, "native-float": run_float,
+           "native-checking": run_checking, "native-compiler-build": run_build,
+           "native-runtime-candidate": run_runtime}
+
+
+def checker(suite):
+    rows = manifest(suite)
+    for script in FIXTURE_SCRIPTS[suite]:
+        require((ROOT / script).is_file(), f"missing {script}")
+    if suite == "icint20-interp":
+        text = (CHECKS / "run-icint20-panel").read_text("utf-8")
+        for name in PANEL_NAMES:
+            require(f'"{name}"' in text, f"panel no longer names {name}")
+    if suite == "native-runtime-candidate":
+        for _, script, _ in SCRIPTS:
+            require((CHECKS / script).is_file(), f"missing {script}")
+    return [r["case_id"] for r in rows]
+
+
+def finish(suite, out, results, jobs):
+    cases = []
+    for case in IDS[suite]:
+        status, reason = results.get(case, ("FAIL", "no result produced"))
+        print(f"{status} {case}: {reason or 'as expected'}", flush=True)
+        cases.append({"id": case, "status": status, **({"reason": reason} if reason else {})})
+    counts = {k: [c["status"] for c in cases].count(k) for k in ("PASS", "FAIL")}
+    status = "FAIL" if counts["FAIL"] else "PASS"
+    summary = {"schema": 1, "suite": suite, "status": status, "counts": counts,
+               "selected_cases": list(IDS[suite]), "cases": cases, "jobs": jobs,
+               "finished_utc": datetime.now(timezone.utc).isoformat()}
+    (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    print(f"{status} PROMOTED SUITE {suite}: {counts['PASS']} PASS / {counts['FAIL']} FAIL", flush=True)
+    return status == "PASS"
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("suite", choices=sorted(IDS))
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true", help="host-only manifest and script check")
+    mode.add_argument("--run", action="store_true", help="submit the suite's JES jobs")
+    mode.add_argument("--prepare-only", action="store_true",
+                      help="write the JCL of the compiler-hosted jobs; submit nothing")
+    args = parser.parse_args(argv)
+    suite = args.suite
+    try:
+        if args.check:
+            print(f"{suite} suite cases: " + " ".join(checker(suite)))
+            print(f"{suite.upper()} CHECK: PASS")
+            return 0
+        os.chdir(ROOT)
+        os.umask(0o077)
+        checker(suite)
+        folder = RUN_ROOT / suite
+        folder.mkdir(parents=True, exist_ok=True)
+        out = Path(tempfile.mkdtemp(prefix=f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}-", dir=folder))
+        print(f"PROMOTED SUITE EVIDENCE: {out}", flush=True)
+        results = RUNNERS[suite](out, args.prepare_only)
+        if args.prepare_only:
+            print(f"Prepared the JCL of {suite} in {out}")
+            return 0
+        return 0 if finish(suite, out, results, dict(JOBS)) else 1
+    except (CheckError, OSError, RuntimeError, ValueError, KeyError) as error:
+        print(f"FAIL promoted suite {suite}: {error}", flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

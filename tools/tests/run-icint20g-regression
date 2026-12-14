@@ -8,6 +8,8 @@ PGM=ICINT20G from CAMB_LOAD (nothing is assembled or linked):
   ig-option-f, ig-errors, ig-option-q: the installed compiler image
   CAMB_INTCODE(RSTCOMP, or the member named by CAMBRIDGE_ICINT20_IMAGE) compiles repository fixtures; expected results come
   from the accepted CBR.8 round D behavior (jobs 3049 and 3051).
+  ig-missing-get (CBR.8 round D, DE3) and ig-float-malformed (the five CBR.6 round B
+  malformed or out-of-range literals, steps GN1 to GN5): RC 8 with the compiler's own message.
   ig-trailing-blanks: the CBR.8 D8 trim. trimblank.bcpl is built with MR10
   (one small separate job), then run under ICINT20G (RESULT=28).
 
@@ -34,12 +36,15 @@ MANIFEST = ROOT / "tests/icint20g/manifest.tsv"
 RUN_ROOT = ROOT / "workarea/icint20g-regression"
 JOB = "ICIGREG"
 IDS = ("ig-baseline", "ig-float-literals", "ig-option-unknown", "ig-option-f",
-       "ig-errors", "ig-option-q", "ig-trailing-blanks")
+       "ig-errors", "ig-option-q", "ig-trailing-blanks", "ig-missing-get", "ig-float-malformed")
 STEPS = {"ig-baseline": "GB0", "ig-float-literals": "GF1", "ig-option-unknown": "GE4",
          "ig-option-f": "GE5", "ig-errors": "GE1", "ig-option-q": "GE7",
-         "ig-trailing-blanks": "GT8"}
+         "ig-trailing-blanks": "GT8", "ig-missing-get": "GM1", "ig-float-malformed": "GN"}
 EXPECTED_RC = {"GB0": 0, "GF1": 0, "GE4": 0, "GE5": 0, "GE1": 8, "GE7": 8, "GT8": 8,
-               }
+               "GM1": 8, **{f"GN{n}": 8 for n in range(1, 6)}}
+MALFORMED = tuple(f"tests/icint20g/malformed-literal-{n}.bcpl" for n in range(1, 6))
+# Two malformed-literal cases are the CBR.6 round B oracle (cbr6_hfp.ERROR_LITERALS):
+# each must end RC 8 with "Error in number".
 TRIM_COMPLETION = "ICINT20 COMPLETION CLASS=PROGRAM PHASE=EXECUTION RC=8 RESULT=28 REASON=NONE"
 TRIM_SYSIN = "A  B\n\nC\n"
 DIAG = re.compile(r"(?i)error|failed|abort|unknown|warning|not provided|undeclared")
@@ -61,10 +66,11 @@ def read_manifest():
     require([r["case_id"] for r in rows] == list(IDS), "icint20g case identities changed")
     for row in rows:
         require(STEPS[row["case_id"]] == row["step"], f"{row['case_id']}: step mismatch")
-        fixture = ROOT / row["fixture"]
-        require(fixture.is_file(), f"missing fixture {row['fixture']}")
-        text = fixture.read_text("ascii")
-        require(all(len(line) <= 80 for line in text.splitlines()), f"overlong record in {row['fixture']}")
+        for name in (MALFORMED if row["step"] == "GN" else (row["fixture"],)):
+            fixture = ROOT / name
+            require(fixture.is_file(), f"missing fixture {name}")
+            text = fixture.read_text("ascii")
+            require(all(len(line) <= 80 for line in text.splitlines()), f"overlong record in {name}")
     return rows
 
 
@@ -123,13 +129,20 @@ def judge(segments, rcs):
     case("ig-option-q", rc("GE7") == 8 and "Name not declared" in e7 and "OCODE size" not in e7
          and len(lines_of(e7)) == len(lines_of(e1)), f"GE7 RC {rc('GE7')}")
     case("ig-trailing-blanks", rc("GT8") == 8 and TRIM_COMPLETION in seg("GT8"), f"GT8 RC {rc('GT8')}")
+    case("ig-missing-get", rc("GM1") == 8 and "not provided for GET" in seg("GM1"),
+         f"GM1 RC {rc('GM1')}, message {'not provided for GET' in seg('GM1')}")
+    bad = [f"GN{n}" for n in range(1, 6)
+           if rc(f"GN{n}") != 8 or "error in number" not in seg(f"GN{n}").lower()
+           or "ABEND" in seg(f"GN{n}").upper()]
+    case("ig-float-malformed", not bad, f"steps not RC 8 with 'Error in number': {bad}")
     return out
 
 
 def checker():
     """Host-only: manifest, fixtures and the judging logic's identities."""
     read_manifest()
-    require(set(STEPS.values()) == set(EXPECTED_RC), "expected-RC table mismatch")
+    steps = {s for value in STEPS.values() for s in ([f"GN{n}" for n in range(1, 6)] if value == "GN" else [value])}
+    require(steps == set(EXPECTED_RC), "expected-RC table mismatch")
     return list(IDS)
 
 
@@ -141,6 +154,11 @@ def build_deck(G, interpreter, config, trim_intin):
     deck = ""
     for row in read_manifest():
         step = row["step"]
+        if step == "GN":
+            for number, name in enumerate(MALFORMED, 1):
+                deck += compile_deck(G, interpreter, config, f"GN{number}", "/",
+                                     (ROOT / name).read_text("ascii"), code, load)
+            continue
         if step == "GT8":
             deck += A["marker"](step) + (
                 f"//{step:<8} EXEC PGM=ICINT20G,REGION=384K,TIME=(,30)\n"
@@ -150,20 +168,26 @@ def build_deck(G, interpreter, config, trim_intin):
                 + CBR5["inline"]("INTIN", trim_intin) + CBR5["inline"]("SYSIN", TRIM_SYSIN)
                 + "//SYSUDUMP DD SYSOUT=*\n")
             continue
-        source = (ROOT / row["fixture"]).read_text("ascii")
-        case = (step, row["parm"], source, CBR3["dd"]("SYSGO", f"{step}C", new=True).replace("(TRK,(1,1))", "(TRK,(80,40))"))
-        text = CBR5["compiler_steps"](interpreter, "Z\n", config, [case], job=JOB)
-        text = text[text.index(f"//{step} "):]
-        anchor = "//INTIN    DD DATA,DLM=Z8\nZ\nZ8\n"
-        old_cond = ",COND=((0,NE,ASM),(0,NE,LKED))"
-        require(text.count(anchor) == 1 and text.count(old_cond) == 1
-                and text.count("EXEC PGM=*.LKED.SYSLMOD,") == 1, f"{step}: step anchors")
-        text = text.replace(anchor, f"//INTIN    DD DSN={code}({IMAGE_NAME}),DISP=SHR\n")
-        text = text.replace("EXEC PGM=*.LKED.SYSLMOD,", "EXEC PGM=ICINT20G,").replace(old_cond, "")
-        text = text.replace("//SYSPRINT DD SYSOUT=*,DCB", f"//STEPLIB  DD DSN={load},DISP=SHR\n"
-                            "//SYSPRINT DD SYSOUT=*,DCB", 1)
-        deck += A["marker"](step) + text
+        deck += compile_deck(G, interpreter, config, step, row["parm"],
+                             (ROOT / row["fixture"]).read_text("ascii"), code, load)
     return deck
+
+
+def compile_deck(G, interpreter, config, step, parm, source, code, load):
+    """One marker plus one compile step under the installed ICINT20G and image."""
+    A, CBR3, CBR5 = G["A"], G["CBR3"], G["CBR5"]
+    case = (step, parm, source, CBR3["dd"]("SYSGO", f"{step}C", new=True).replace("(TRK,(1,1))", "(TRK,(80,40))"))
+    text = CBR5["compiler_steps"](interpreter, "Z\n", config, [case], job=JOB)
+    text = text[text.index(f"//{step} "):]
+    anchor = "//INTIN    DD DATA,DLM=Z8\nZ\nZ8\n"
+    old_cond = ",COND=((0,NE,ASM),(0,NE,LKED))"
+    require(text.count(anchor) == 1 and text.count(old_cond) == 1
+            and text.count("EXEC PGM=*.LKED.SYSLMOD,") == 1, f"{step}: step anchors")
+    text = text.replace(anchor, f"//INTIN    DD DSN={code}({IMAGE_NAME}),DISP=SHR\n")
+    text = text.replace("EXEC PGM=*.LKED.SYSLMOD,", "EXEC PGM=ICINT20G,").replace(old_cond, "")
+    text = text.replace("//SYSPRINT DD SYSOUT=*,DCB", f"//STEPLIB  DD DSN={load},DISP=SHR\n"
+                        "//SYSPRINT DD SYSOUT=*,DCB", 1)
+    return A["marker"](step) + text
 
 
 def job_card(G, interpreter, config):
