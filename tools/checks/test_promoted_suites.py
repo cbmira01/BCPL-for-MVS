@@ -134,6 +134,32 @@ class Judging(unittest.TestCase):
         self.assertEqual(ids + ["nk-frames-agree"], list(RUN["IDS"]["native-checking"]))
 
 
+class ObjectJudging(unittest.TestCase):
+    def test_check_receipt_gets_its_keyword_only_argument(self):
+        ns = LOAD("run-cbr5-object")
+        seen = {}
+
+        def fake(job, report, receipt, out=None, *, private):
+            seen["private"] = private
+            print(f"PASS JOB {job} T object: ok\nPASS JOB {job} D object: ok\n"
+                  f"PASS JOB {job} native output: both programs printed A0")
+
+        ns["check_receipt"] = fake
+        receipt = "\n".join(f"  {s} X RC=0000" for s in ("ASM", "LKED", "TEXT", "ASAPP", "HEXASM", "HEXLINK",
+                                                      "HEXT", "LINKT", "DIRECT", "HEXD", "LINKD", "RUNT", "RUND"))
+        with tempfile.TemporaryDirectory(dir=ROOT / "workarea") as work:
+            results = RUN["judge_object"](ns, 7, "", receipt, Path(work))
+        self.assertIs(seen["private"], False)
+        self.assertEqual({v[0] for v in results.values()}, {"PASS"}, results)
+
+    def test_saved_job_reads_evidence(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / "workarea") as work:
+            folder = Path(work)
+            (folder / "CBR5OBJ.summary").write_text("JOB 12 CBR5OBJ\n")
+            (folder / "CBR5OBJ.report").write_text("report")
+            self.assertEqual(RUN["saved_job"](folder, "CBR5OBJ"), (12, "report", "JOB 12 CBR5OBJ\n"))
+
+
 class Coordinator(unittest.TestCase):
     COORD = runpy.run_path(str(ROOT / "tools/tests/run-project-regressions"))
 
