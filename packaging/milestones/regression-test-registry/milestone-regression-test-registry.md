@@ -77,7 +77,7 @@ Directory or fixture moves; changes to fixtures, expected outputs, oracles or re
 
 | March | Scope | Exit gate |
 | --- | --- | --- |
-| **RTR.0 — Contract and inventory** | Registry schema and file format, identity assignment rule, alias rules, family and gate-set lists, `unit` semantics, per-test suite placement (including 160/161 and `nr-coroutine-*`), inventory of every test with proposed new and legacy identities, a **closer study of the MR10 probes** (see D8) and the resulting treatment of the accepted, failing and six unverified probes | Approved contract and inventory; owner decisions D3, D5 to D9 settled |
+| **RTR.0 — Contract and inventory** | Registry schema and file format, identity assignment rule, alias rules, family and gate-set lists, `unit` semantics, per-test suite placement (including 160/161 and `nr-coroutine-*`), inventory of every test with proposed new and legacy identities, a **closer study of the MR10 probes** (see D8) and the resulting treatment of the accepted, failing and six unverified probes | Approved contract and inventory; owner decisions D5 to D9 settled |
 | **RTR.1 — Registry and validator** | Registry files; host-only validator; alias-resolution check over tracked records; parity check that the registry reproduces every current suite listing and count | Offline parity at the same revision; unit tests pass; no MVS |
 | **RTR.2 — Registry-driven coordinator** | Coordinator reads the registry; policy columns replace hard-coded cases; new selectors; legacy identities shown beside new ones; old manifests retained until parity is accepted | Host-only equivalence of `--list` and `--check`; focused unit tests |
 | **RTR.3 — Bench parity round** | One consolidated operator script runs the registry-driven coordinator over all suites against the recorded pre-change baseline | Owner-reported results equal the baseline (expected SKIP, BLOCKED and known-FAIL cases unchanged); failures preserved |
@@ -105,13 +105,13 @@ March count and order are proposals; RTR.0 may split or merge them with owner ap
 
 ## Decisions for the owner
 
-Settled on 14 December 2026: one suite per test; suites 001 to 999 and tests 0001 to 9999 with names; registry; renumber from 0001 with permanent aliases; 160/161 and `nr-coroutine-*` in the suite they exercise; keep the `unit` column; write this proposal; **D2** NCC.0 waits for RTR.2; **D4** `family` is an attribute; **D10** YAML, always. **D8** is deferred to a study task in RTR.0. **D3** is still open.
+Settled on 14 December 2026: one suite per test; suites 001 to 999 and tests 0001 to 9999 with names; registry; renumber from 0001 with permanent aliases; 160/161 and `nr-coroutine-*` in the suite they exercise; keep the `unit` column; write this proposal; **D2** NCC.0 waits for RTR.2; **D4** `family` is an attribute; **D10** YAML, always; **D3** plain order. **D8** is deferred to a study task in RTR.0.
 
 | ID | Decision | Recommendation |
 | --- | --- | --- |
 | D1 | **Name and prefix:** "Regression Test Registry", marches `RTR.n`, directory `packaging/milestones/regression-test-registry/`. | Accept, or give names. |
 | D2 | **Sequencing:** **SETTLED** — NCC.0 waits for RTR.2. | — |
-| D3 | **Assignment of numbers:** suite numbers in the order of the current coordinator listing and new suites at the next free number (no meaning encoded in ranges); test numbers in each suite follow ascending legacy order, consecutive from 0001. | Accept, with the full table in RTR.0. |
+| D3 | **Assignment of numbers:** **SETTLED** (14 December 2026, plain order) — suite numbers follow the current coordinator listing order, new suites take the next free number, and no meaning is encoded in ranges; test numbers in each suite follow ascending legacy order, consecutive from 0001. The full table is produced in RTR.0. | — |
 | D4 | **Above the suite level:** **SETTLED** — `family` attribute and named gate sets, no numbered level; revisit past about 50 suites. | — |
 | D5 | **Display of identities:** new identity first with the legacy identity beside it in reports and evidence; how long the legacy form stays displayed. | Show both until you retire the legacy display; aliases stay permanently. |
 | D6 | **Fixture directories:** remain where they are, referenced by the `fixture` field; any later move is a separate decision. | Defer moves. |
@@ -124,3 +124,4 @@ Settled on 14 December 2026: one suite per test; suites 001 to 999 and tests 000
 
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): initial proposal.
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): recorded owner decisions D2, D4, D10 (settled) and D8 (study in RTR.0); YAML registry; D3 left open.
+- 2026-12-14 — Claude Code (Claude Sonnet 5.5): recorded owner decision D3 (plain order).
