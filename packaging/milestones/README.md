@@ -9,6 +9,7 @@ Each directory contains the authoritative milestone document and its directly re
 - [Runtime Extensions](runtime-extensions/milestone-runtime-extensions.md) — **CLOSED (qualified), 16 November 2026**; all R.0–R.5 marches individually closed. [Formal expanded-milestone closure and retained findings](runtime-extensions/runtime-extensions-milestone-formal-closure-20261116.md); BCEX/BCRG v1 and known-package selection remain the accepted contract.
 - [QSAM — native BCPL sequential-record I/O](qsam/) — Q.0–Q.5 governing milestone, BCPLQSAM public API and Q.1–Q.5 closure records. Milestone QSAM is owner-closed with documented Q.5 qualifications.
 - [BCPLTIME — Date and Time Services](bcpltime/) — governing milestone and T.0/T.1 closures.
+- [BCPL Standard Library (BSL)](bcpl-standard-library/milestone-bcpl-standard-library.md) — **proposed, not started** (14 December 2026); optional application library (strings, conversion, math, arrays, sorting, collections) developed on the bootstrap toolchain and shipped with the native Cambridge compiler. No work authorized; opening needs owner approval. Scope basis: [BSL design discussion](../architecture/bsl-scope-and-module-design-20261103.md).
 - [Decimal Arithmetic](decimal-arithmetic/) — proposed, not started; **indefinitely deferred to deep background** by owner decision, 16 November 2026; no implementation accepted.
 - [BCPLIO dynamic stream](bcplio-dynamic-stream/README.md) — accepted runtime stream contract, historical plans and final acceptance.
 
