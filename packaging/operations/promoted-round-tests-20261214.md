@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-14; owner direction: survey the outside-the-panel tests and promote those that would serve as future development checks (13 December 2026); the plan was confirmed as "all six in one PR, one command" (14 December 2026).
 
-**Status** — Proposed in a pull request; the new suites have not run on the bench.
+**Status** — Merged (PRs 101 and 102); all six suites passed on the bench, 93 cases (owner-reported, below).
 
 ## What changed
 
@@ -48,6 +48,11 @@ The suites protect what has been demonstrated. They do not run the native compil
 
 Agent-checked (offline): manifests and case identities for all six suites; decks for the four compiler-hosted jobs build with the intended step lists and name only the installed image and `BOOT_OBJ`; judging logic against synthetic output; coordinator registration; unit tests `tools/checks/test_promoted_suites.py` and `test_icint20g_regression.py`; the CBR.4 `--check` modes and unit tests after the host change. No bench evidence yet. One command runs everything: `tools/checks/run-promoted-suites-bench`.
 
+## Bench evidence (owner-reported, 14 December 2026)
+
+First round at `c5d6b74e` through `tools/checks/run-promoted-suites-bench` (offline checks RC 0; `CAMB_LOAD(ICINT20G)` and `CAMB_INTCODE(RSTCOMP)` present): `icint20g` 9/9, `icint20-interp` 42/42, `native-float` 5/5, `native-checking` 12/12, `native-runtime-candidate` 17/17 PASS. `native-compiler-build` ran its jobs (CBR8RDC 8826, CBR5OBJ 8827) but the runner crashed while judging (a missing keyword argument), so it wrote no summary; PR 102 fixed that and added `--replay`. At `885e736e` the saved reports of those two jobs were judged again: 8 PASS / 0 FAIL. The `native-compiler-build` verdict therefore comes from the first round's jobs judged by the fixed runner, not from a fresh uninterrupted run. Evidence directories are under `workarea/promoted-bench-20261213-194910` and `workarea/promoted-suites/native-compiler-build/20261214T005956Z-1izjx__u` on the owner's checkout (untracked).
+
 ## Revision notes
 
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-14 — Claude Code (Claude Sonnet 5.5): recorded the bench evidence and status.
