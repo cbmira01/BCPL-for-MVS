@@ -178,10 +178,10 @@ def fail_all(ids, reason):
     return {i: ("FAIL", reason) for i in ids}
 
 
-def captured(function, *args):
+def captured(function, *args, **keywords):
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
-        function(*args)
+        function(*args, **keywords)
     return buffer.getvalue()
 
 
@@ -407,7 +407,7 @@ def object_deck(out, config):
 
 
 def judge_object(ns, job, report, receipt, out):
-    text = captured(ns["check_receipt"], job, report, receipt, out)
+    text = captured(ns["check_receipt"], job, report, receipt, out, private=False)
     (out / "object-check.txt").write_text(text)
     rcs = step_codes(receipt)
     results = {}
@@ -425,7 +425,15 @@ def judge_object(ns, job, report, receipt, out):
     return results
 
 
-def run_build(out, prepare_only):
+def saved_job(folder, name):
+    """(job number, report, receipt) of a job whose evidence an earlier run saved."""
+    receipt = (folder / f"{name}.summary").read_text()
+    match = re.search(rf"(?m)^JOB +(\d+) +{name}\s*$", receipt)
+    require(match, f"{folder}: the saved summary does not identify a {name} job")
+    return int(match[1]), (folder / f"{name}.report").read_text(), receipt
+
+
+def run_build(out, prepare_only, replay=None):
     config = load("install-icint20g")["COMPILER"].core.load_config()
     ns, deck, expected = build_deck_c(out, config)
     (out / "build.jcl").write_text(deck, encoding="ascii")
@@ -433,9 +441,15 @@ def run_build(out, prepare_only):
     (out / "object.jcl").write_text(odeck, encoding="ascii")
     if prepare_only:
         return {}
-    job, report, receipt = run_deck(out, ns, ns["JOB"], deck, timeout=3600)
+    if replay is not None:
+        job, report, receipt = saved_job(replay, ns["JOB"])
+        ojob, oreport, oreceipt = saved_job(replay, ons["JOB"])
+        JOBS.extend([(ns["JOB"], job), (ons["JOB"], ojob)])
+    else:
+        job, report, receipt = run_deck(out, ns, ns["JOB"], deck, timeout=3600)
     results = judge_build(ns, job, report, receipt, expected, out)
-    ojob, oreport, oreceipt = run_deck(out, ons, ons["JOB"], odeck, timeout=900)
+    if replay is None:
+        ojob, oreport, oreceipt = run_deck(out, ons, ons["JOB"], odeck, timeout=900)
     results.update(judge_object(ons, ojob, oreport, oreceipt, out))
     return results
 
@@ -511,8 +525,13 @@ def main(argv=None):
     mode.add_argument("--run", action="store_true", help="submit the suite's JES jobs")
     mode.add_argument("--prepare-only", action="store_true",
                       help="write the JCL of the compiler-hosted jobs; submit nothing")
+    parser.add_argument("--replay", type=Path, metavar="EVIDENCE_DIR",
+                        help="with --run, native-compiler-build only: judge the saved reports of an "
+                             "earlier run again, submit nothing")
     args = parser.parse_args(argv)
     suite = args.suite
+    if args.replay and not (args.run and suite == "native-compiler-build"):
+        parser.error("--replay applies to --run native-compiler-build")
     try:
         if args.check:
             print(f"{suite} suite cases: " + " ".join(checker(suite)))
@@ -525,7 +544,17 @@ def main(argv=None):
         folder.mkdir(parents=True, exist_ok=True)
         out = Path(tempfile.mkdtemp(prefix=f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}-", dir=folder))
         print(f"PROMOTED SUITE EVIDENCE: {out}", flush=True)
-        results = RUNNERS[suite](out, args.prepare_only)
+        try:
+            if args.replay:
+                results = run_build(out, False, args.replay.resolve())
+            else:
+                results = RUNNERS[suite](out, args.prepare_only)
+        except Exception as error:  # a crash must still leave a summary with the reason
+            if args.prepare_only:
+                raise
+            import traceback
+            traceback.print_exc()
+            results = fail_all(IDS[suite], f"suite runner crashed: {type(error).__name__}: {error}"[:300])
         if args.prepare_only:
             print(f"Prepared the JCL of {suite} in {out}")
             return 0

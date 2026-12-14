@@ -30,6 +30,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
+### 2026-12-14 — Promoted suites, first bench round (fix in review)
+
+- **Revision:** branch `claude/fix-promoted-build-judge` from `main` `c5d6b74e`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Owner-reported evidence:** bench round at `c5d6b74e`: icint20g 9/9, icint20-interp 42/42, native-float 5/5, native-checking 12/12, native-runtime-candidate 17/17 PASS. native-compiler-build ran jobs CBR8RDC 8826 and CBR5OBJ 8827, then the runner crashed in its judging step (`check_receipt()` needs `private=`), so no summary was written.
+- **Agent-checked:** the call is fixed, a runner crash now writes an all-FAIL summary with the reason, and `--run --replay <evidence dir>` judges saved reports without a new job; unit tests pass offline.
+- **Outstanding:** owner replays the saved native-compiler-build reports.
+
 ### 2026-12-14 — Promote CBR round tests into the regression panel (in review)
 
 - **Revision:** branch `claude/promote-round-tests` from `main` `51f465f`. Agent: Claude Code (Claude Sonnet 5.5).
