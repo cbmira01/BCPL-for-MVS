@@ -21,6 +21,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/cbr9-fix-cambbld-steps` | Reconstruction verifier step list for CAMBBLD; BLIBBLD COMP step moved to RSTCOMP under ICINT20G | this PR | Owner merges, reruns rebuild |
 | Claude Code | `claude/cbr9-fix-cambbld-codes` | Reconstruction verifier: CAMBBLD interpreter CODE count 22 to 20 | this PR | Owner merges, reruns rebuild |
 | Claude Code | `claude/cbr9-boothost-retire` | CBR.9 D1 step 2: retire BOOTHOST and CAMBCOMP (CAMBBLD, compile-mvs default host, manifests, checks, docs) | this PR | Owner merges, reruns rebuild then round C |
+| Claude Code | `claude/bsl-milestone-proposal` | BSL milestone proposal (docs only); milestone and architecture indexes | this PR | Owner reviews and merges |
 
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
@@ -28,6 +29,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-14 — BSL milestone proposal (in review)
+
+- **Revision:** branch `claude/bsl-milestone-proposal` from `main` `b3805b2`. Agent: Claude Code (Claude Sonnet 5.5).
+- **Work:** [proposed milestone](../milestones/bcpl-standard-library/milestone-bcpl-standard-library.md) (status: proposed, not started), written from the 3 November BSL scope note at the owner's request; indexes updated. Documentation only.
+- **Agent-checked:** links resolve to existing files; no code, JCL, registry or MVS change.
+- **Outstanding:** owner decisions D1 to D9 in the proposal; opening the milestone is the owner's call.
 
 ### 2026-12-14 — Promoted suites, first bench round (merged, PRs 101 and 102)
 
