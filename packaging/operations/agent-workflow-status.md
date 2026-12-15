@@ -12,8 +12,6 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | --- | --- | --- | --- | --- |
 | Claude Code | `claude/audit-followups` | Audit follow-ups: ta2-* and CO.1 probe retirement, BOOTHOST doc paragraphs, rights position, scan record | this PR | Owner merges |
 | Claude Code | `claude/fix-stale-offline-tests` | Stale distribution offline tests; workarea temp dirs; CI gates | this PR | Owner merges |
-| Claude Code | `claude/milestone-cbr-closure` | Milestone closure record; milestone indexes | this PR | Owner merges |
-| Claude Code | `claude/cbr9-closure` | CBR.9 formal closure record; milestone indexes | this PR | Owner merges |
 | Claude Code | `claude/cbr9-docs-sweep` | CBR.9 D8 documentation sweep; device-case rerun evidence | this PR | Owner merges, then accepts closure |
 | Claude Code | `claude/cbr9-retirement-record` | CBR.9 BOOTHOST-retirement evidence record; closure proposal update | this PR | Owner merges |
 | Claude Code | `claude/cbr9-fix-compat-host` | Bootstrap compat runner (cases 190 to 192) expects the default host's compile program | this PR | Owner merges, reruns round C |
@@ -21,8 +19,6 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/cbr9-fix-cambbld-steps` | Reconstruction verifier step list for CAMBBLD; BLIBBLD COMP step moved to RSTCOMP under ICINT20G | this PR | Owner merges, reruns rebuild |
 | Claude Code | `claude/cbr9-fix-cambbld-codes` | Reconstruction verifier: CAMBBLD interpreter CODE count 22 to 20 | this PR | Owner merges, reruns rebuild |
 | Claude Code | `claude/cbr9-boothost-retire` | CBR.9 D1 step 2: retire BOOTHOST and CAMBCOMP (CAMBBLD, compile-mvs default host, manifests, checks, docs) | this PR | Owner merges, reruns rebuild then round C |
-| Claude Code | `claude/bsl-milestone-proposal` | BSL milestone proposal (docs only); milestone and architecture indexes | this PR | Owner reviews and merges |
-| Claude Code | `claude/native-cambridge-compiler-proposal` | Native Cambridge Compiler milestone proposal (docs only); milestone index; BSL sequencing note | this PR | Owner reviews and merges |
 
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
@@ -30,6 +26,14 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ## Completed work log
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
+
+### 2026-12-14 — RTR.1 CLOSED by owner direction
+
+- **Revision** — main, this closure commit immediately after `bb72edcd4dace57b7c9f0ea8d9cc39b0f7d5e774`.
+- **Work** — [RTR.1 closure](../milestones/regression-test-registry/rtr1-closure-20261214.md) and milestone status. Cleared completed index reservations for merged PRs #96 (42721056), #97 (61e2d02c), #104 (e683167f) and #105 (696c7be8).
+- **Agent evidence** — registry parity across all 16 named selections and 14 focused tests passed at the implementation revision.
+- **Owner evidence** — Morkies WSL at the same revision. Pull, registry and focused tests each returned RC 0. No MVS activity.
+- **Next** — await owner approval for RTR.2. Track the existing DR.5 DEBUGINT verification failure separately.
 
 ### 2026-12-14 — RTR.1 registry and validator
 
@@ -659,3 +663,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-14 — ChatGPT Codex (GPT-6) recorded owner approval of Regression Test Registry and closure of RTR.0.
 
 - 2026-12-14 — ChatGPT Codex (GPT-6) recorded RTR.1 implementation and offline results.
+- 2026-12-14 — ChatGPT Codex (GPT-6) recorded RTR.1 closure and reconciled merged milestone index reservations.
