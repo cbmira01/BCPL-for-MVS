@@ -25,6 +25,12 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 ## Completed work log
 
+### 2026-12-15 — RTR.2 CLOSED without qualification
+
+- ChatGPT Codex (GPT-6) recorded [owner closure and WSL verification](../milestones/regression-test-registry/rtr2-closure-20261215.md) at implementation revision ceadfb49. All 45 focused tests, registry and coordinator checks passed on Morkies.
+- Regression Test Registry remains OPEN. Await approval for RTR.3 and separate authorization for target operations. The DR.5 DEBUGINT comparison remains a separate maintenance item.
+
+
 ### 2026-12-15 — RTR.2 selective execution and reporting
 
 - ChatGPT Codex (GPT-6) worked from 3731b2a0. The owner verified the host coordinator on Morkies at that revision. The [dispatch record](../milestones/regression-test-registry/rtr2-dispatch-20261215.md) separates the owner results from simulated execution and 1,017 host tests.
@@ -694,3 +700,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-15 — ChatGPT Codex (GPT-6) recorded the planner checks.
 - 2026-12-15 — ChatGPT Codex (GPT-6) recorded coordinator host selection.
 - 2026-12-15 — ChatGPT Codex (GPT-6) recorded selective execution and verification.
+- 2026-12-15 — ChatGPT Codex (GPT-6) recorded owner closure of RTR.2.
