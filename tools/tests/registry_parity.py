@@ -3,6 +3,7 @@ import csv
 import hashlib
 import re
 import runpy
+import subprocess
 
 from registry import ROOT, path, require
 
@@ -73,8 +74,21 @@ def gates(reg):
                 reg.select(item if isinstance(item, str) else item["selector"])
 
 
-def adapters(reg, c):
-    native = runpy.run_path(str(c["NATIVE"]))
+# Independent adapter contracts. No paths or expectations come from the coordinator.
+MR10_ROOT = ROOT / "mr10-kit-compiler/tests"
+RUNNERS = {
+    "MR10": ROOT / "tools/mr10/run-regression-panel",
+    "MR10_SUPPORTED": ROOT / "tools/mr10/run-supported-coroutines.py",
+    "MR10_PROBES": ROOT / "tools/mr10/run-dev-probes",
+    "NATIVE": ROOT / "tools/tests/run-suite",
+    "COROUTINE_CONTRACT": ROOT / "tools/coroutines/run-co6-contract-regressions.py",
+    "ICINT20G_RUNNER": ROOT / "tools/tests/run-icint20g-regression",
+    "PROMOTED_RUNNER": ROOT / "tools/tests/run-promoted-suite",
+}
+
+
+def adapters(reg):
+    native = runpy.run_path(str(RUNNERS["NATIVE"]))
     cases = native["validate"](ROOT)
     # Non-native profile labels describe fixed contexts, never new CLI flags.
     contracts = {
@@ -94,12 +108,13 @@ def adapters(reg, c):
         "native-runtime-candidate": ("PROMOTED_RUNNER", "promoted", "native",
                                      "job-private", "candidate-runtime"),
     }
-    for name in c["NATIVE_SUITES"]:
+    for name in native["SUITES"]:
         contracts[name] = ("NATIVE", "numbered-native", "native", " ".join(native["PROFILES"]), "")
-    for name in c["SUITES"]:
+    require(contracts.keys() == reg.suites.keys(), "adapter coverage")
+    for name in contracts:
         runner, family, engine, profiles, requires = contracts[name]
         s = reg.suites[name]
-        require(path(s["runner"]) == c[runner] and s["family"] == family
+        require(path(s["runner"]) == RUNNERS[runner] and s["family"] == family
                 and s["engine"] == engine and s["profiles"] == profiles.split(),
                 f"{name}: adapter, family, engine or profile")
         for identity in reg.select(name):
@@ -108,6 +123,8 @@ def adapters(reg, c):
                 require(reg.units[t["unit"]]["adapter"] == name, f"{identity}: wrong unit adapter")
             if requires:
                 require(t["requires"] == requires.split(), f"{identity}: prerequisites")
+        if name in cases:
+            check_order(reg, name, [case.ident for case in cases[name]])
         for case in cases.get(name, []):
             t = reg.tests[reg.resolve(case.ident, name)]
             folder = path(t["fixture"])
@@ -119,19 +136,30 @@ def adapters(reg, c):
             require((folder / marker).is_file(), f"{case.ident}: missing {marker}")
 
 
-def sources(reg, c):
+def check_order(reg, name, ids):
+    require(ids == [reg.tests[i]["legacy_id"] for i in reg.select(name)],
+            f"{name}: adapter membership or order")
+
+
+def sources(reg):
     def check(key, value):
         files = value.split(",")
         require(reg.tests[reg.resolve(key)]["fixture"] == (files[0] if len(files) == 1 else files),
                 f"{key}: source differs from manifest")
 
-    for r in rows(c["MR10_MANIFEST"]):
+    manifest = rows(MR10_ROOT / "00-regression-panel/manifest.tsv")
+    check_order(reg, "mr10", [r["category"] + "/" + r["# name"] for r in manifest])
+    for r in manifest:
         check(r["category"] + "/" + r["# name"], r["source"])
-    for r in rows(c["MR10_SUPPORTED_MANIFEST"]):
+    manifest = rows(MR10_ROOT / "10-coroutines/supported-manifest.tsv")
+    check_order(reg, "mr10-coroutines-supported", [r["case_id"] for r in manifest])
+    for r in manifest:
         check(r["case_id"], r["source"])
         path(r["oracle"])
     excluded = []
-    for r in rows(c["MR10_PROBES_MANIFEST"]):
+    manifest = rows(MR10_ROOT / "dev-probes-manifest.tsv")
+    check_order(reg, "mr10-probes", [r["case_id"] for r in manifest if r["verification"] == "ACCEPTED"])
+    for r in manifest:
         if r["verification"] == "ACCEPTED":
             check(r["case_id"], r["source"])
         else:
@@ -141,38 +169,63 @@ def sources(reg, c):
                          "03-compile-richards-factorial/compile",
                          "03-compile-richards-factorial/v14-intcode", "08-character-translation"]
             and not set(excluded).intersection(reg.aliases), "unverified probe numbering")
-    for r in rows(c["COROUTINE_CONTRACT_MANIFEST"]):
+    manifest = rows(ROOT / "tests/suites/coroutine-contract.tsv")
+    check_order(reg, "coroutine-contract", [r["case_id"] for r in manifest])
+    for r in manifest:
         check(r["case_id"], r["runner"])
         path(r["oracle"])
-    for name in ("icint20g", *c["PROMOTED_SUITES"]):
+    promoted = runpy.run_path(str(RUNNERS["PROMOTED_RUNNER"]))
+    for name in ("icint20g", *promoted["IDS"]):
         manifest = rows(path(f"tests/{name}/manifest.tsv"))
-        require([r["case_id"] for r in manifest] ==
-                [reg.tests[x]["legacy_id"] for x in reg.select(name)], f"{name}: order")
+        check_order(reg, name, [r["case_id"] for r in manifest])
+        if name in promoted["IDS"]:
+            check_order(reg, name, list(promoted["IDS"][name]))
         for r in manifest:
             check(r["case_id"], r.get("source") or r["fixture"])
     for i in range(1, 6):
         path(f"tests/icint20g/malformed-literal-{i}.bcpl")
     for file in ("bcpl", "syn", "trn", "cg", "blib"):
         path("richards-bcpltape/bcplib/bcpl/" + file)
-    promoted = runpy.run_path(str(c["PROMOTED_RUNNER"]))
     for _, script, _ in promoted["SCRIPTS"]:
         path("tools/checks/" + script)
+
+
+def compact_rows():
+    data = (RECORDS / "rtr2-legacy-list.tsv").read_bytes()
+    require(hashlib.sha256(data).hexdigest() ==
+            "17bd5edae07368a61cfcd1883c978bcd7937f11e8507ee325fa90ce62c88bed2",
+            "changed RTR.2 compact listing")
+    return data.decode("utf8").splitlines()
+
+
+def compare_output(output, expected, footer):
+    lines = output.splitlines()
+    require(lines[:-1] == [*expected, footer] and
+            re.fullmatch(r"TOTAL REGRESSION EXECUTION TIME: [0-9]+m [0-9]{2}s", lines[-1]),
+            "coordinator listing, footer or timing differs")
 
 
 def validate(reg, compare=False):
     baseline(reg)
     gates(reg)
-    c = runpy.run_path(str(ROOT / "tools/tests/run-project-regressions"))
-    require(tuple(reg.suites) == c["SUITES"], "coordinator suite order")
-    adapters(reg, c)
-    sources(reg, c)
+    adapters(reg)
+    sources(reg)
     if not compare:
         return
-    current = c["inventory"]()  # Existing --check preflights only.
-    require(current.keys() == reg.suites.keys(), "coordinator suite membership")
-    for name, suite in reg.suites.items():
-        selected = reg.select(name)
-        require([reg.tests[x]["legacy_id"] for x in selected] == current[name],
-                f"{name}: coordinator order or membership")
-        no = suite["suite_no"]
-        print(f"PASS {no} {name} owned={len(reg.select(no))} selected={len(selected)}")
+    expected = compact_rows()
+    selections = {line.split("\t")[0]: [] for line in expected}
+    for row in frozen("selections"):
+        selections[row["selector"]].append(row["existing_id"])
+    coordinator = ROOT / "tools/tests/run-project-regressions"
+    # Only the observed side uses the live coordinator.
+    actual = runpy.run_path(str(coordinator))["inventory"]()
+    require(actual.keys() == selections.keys(), "coordinator suite membership")
+    for name, ids in selections.items():
+        require(ids == list(actual[name]), f"{name}: coordinator order or membership")
+    for mode, footer in (("--list", "PROJECT SUITE LIST: host-only"),
+                         ("--check", "PROJECT SUITE CHECK: PASS")):
+        output = subprocess.check_output([str(coordinator), mode], cwd=ROOT, text=True)
+        compare_output(output, expected, footer)
+    for name, ids in selections.items():
+        no = reg.suites[name]["suite_no"]
+        print(f"PASS {no} {name} owned={len(reg.select(no))} selected={len(ids)}")

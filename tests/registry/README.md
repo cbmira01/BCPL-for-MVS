@@ -1,7 +1,7 @@
 # Regression Test Registry
 
 The [RTR.0 contract](../../packaging/milestones/regression-test-registry/rtr0-contract.md)
-defines ownership and historical selections. During RTR.1 the existing coordinator
+defines ownership and historical selections. The RTR.2 planner currently runs only in host tests. The coordinator
 still reads its original manifests. The YAML files have no JES authority.
 
 ## Check a checkout
@@ -12,13 +12,13 @@ registry checks. None of these commands submit jobs.
 
 ```sh
 tools/tests/check-registry
-python3 -B -m unittest discover -s tools/checks -p 'test_registry.py' -v
+python3 -B -m unittest discover -s tools/checks -p 'test_registry*.py' -v
 ```
 
 | Option | Scope |
 | --- | --- |
 | `--check` | YAML, frozen identities, gates, adapters, dependencies and manifests |
-| `--parity` | Also run the unchanged coordinator's inventory preflights and compare each ordered list |
+| `--parity` | Compare observed inventory to the frozen crosswalk and both compact command outputs to the RTR.2 baseline |
 | `--history` | Check base contracts and resolve citations in tracked records |
 | `--history --verbose` | Also show the file, line, alias and resolved identity |
 
@@ -40,6 +40,24 @@ The reader never guesses a category. For a loaded registry, `registry.select("00
 returns the six owner identities, while `registry.select("mr10-probes")`
 returns eleven references in historical order. A selection of `owned` reuses
 the owner's order. Four named selections require explicit lists.
+
+## Host planning
+
+The [planner](../../tools/tests/registry_plan.py) accepts one selector type per
+call. Named suites preserve separate historical campaigns. Numeric suites
+and families select owners in registry order. Test IDs and permanent aliases
+select in request order. Repeated references to one test are rejected.
+Keep numeric and named suite scopes separate.
+
+Each planned invocation lists the requested tests and the full set of
+outcomes its adapter must account for. These are identities, never observed
+verdicts. Selecting two members of one shared unit schedules one invocation
+within that ownership plan. Empty input describes the historical listing
+and grants no authority to run it.
+
+The [compact baseline](../../packaging/milestones/regression-test-registry/rtr2-baseline-20261215.md)
+pins the public suite order and labels. Adapter manifests and frozen tables
+supply independent expectations. The live coordinator supplies only observations.
 
 ## Execution contracts
 

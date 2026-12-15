@@ -25,6 +25,12 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 ## Completed work log
 
+### 2026-12-15 — RTR.2 planner and independent parity
+
+- ChatGPT Codex (GPT-6) worked from 11d7c7b8. Owner WSL verification passed there. The [record](../milestones/regression-test-registry/rtr2-baseline-20261215.md) separates those results from the agent's 993 host tests and eight passing offline gates.
+- The coordinator remains unchanged in this revision. Next integrate CLI selection. DEBUGINT remains outstanding.
+
+
 ### 2026-12-15 — RTR.2 opening and independent baseline
 
 - ChatGPT Codex (GPT-6) verified main a7b51d9c and found no open PRs. The owner approved the [approach](../milestones/regression-test-registry/rtr2-opening-20261214.md).
@@ -672,3 +678,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-14 — ChatGPT Codex (GPT-6) recorded RTR.1 implementation and offline results.
 - 2026-12-14 — ChatGPT Codex (GPT-6) recorded RTR.1 closure and reconciled merged milestone index reservations.
 - 2026-12-15 — ChatGPT Codex (GPT-6) recorded the RTR.2 opening and offline baseline.
+- 2026-12-15 — ChatGPT Codex (GPT-6) recorded the planner checks.
