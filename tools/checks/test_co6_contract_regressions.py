@@ -110,6 +110,12 @@ print('CO.6 PAIRED EVIDENCE: ' + str(path.relative_to(root)))
         self.assertFalse((self.root / 'executed').exists())
         self.assertFalse(MOD.WORK.exists())
 
+    def test_nested_only(self):
+        rc, _, error = self.invoke('--run', '--case', 'co6-nested')
+        self.assertEqual((rc, error), (0, ''))
+        self.assertEqual(self.result()['selected_cases'], ['co6-nested'])
+        self.assertEqual((self.root/'executed').read_text(), 'co6-nested\n')
+
     def test_two_valid_receipts_and_independent_case_evidence(self):
         rc, out, error = self.invoke('--run')
         self.assertEqual((rc,error),(0,''))

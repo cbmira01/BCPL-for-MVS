@@ -46,8 +46,22 @@ ADDITIONAL marks other rows in the same execution unit. For 009-0014 the
 plan includes seven additional rows. All eight use the promoted runtime
 adapter. A successful host check says nothing about the MVS verdicts.
 
-During this RTR.2 step, `--run` accepts only historical suite names.
-Numeric suites, tests, families and verbose output remain host-only.
+Use the same explicit selectors with `--run` only after obtaining JES
+authorization. First inspect the selection with `--list --verbose`.
+The runner combines selected units in adapter order. It preserves the
+manifest order inside each adapter. A historical name keeps its original
+campaign, including the MR10 continuation rules. Numeric owner selections
+use the default fail-stop behavior. Overlapping named campaigns remain
+independent. Owner selections run each shared unit once.
+
+Supply `--profile production` or `--profile installed-r5-t1` when any
+selected unit uses the numbered native adapter. Omit the option otherwise.
+For example, numeric suite 009 includes numbered native tests and the
+shared runtime integration job. It needs a profile. Test 009-0014 alone
+uses the promoted adapter and takes no profile. A failure in any of the
+eight integration outcomes fails the invocation, including when the
+requested test passed. A failed or blocked adapter stops later adapters.
+Use `--progress` during execution. Reserve `--verbose` for host operations.
 
 The following examples **execute tests** and require separate operator
 authorization. Native execution submits JES jobs; MR10 execution invokes
@@ -104,8 +118,12 @@ tools/checks/run-promoted-suites-bench                       # offline checks, t
 Compiler-hosted jobs run `CAMB_INTCODE(RSTCOMP)` (`CAMBRIDGE_ICINT20_IMAGE` selects another
 member) under an interpreter assembled in the job from the repository source, and link with
 the installed `BOOT_OBJ` objects. They write no permanent dataset. Evidence:
-`workarea/promoted-suites/<suite>/<stamp>/summary.json`. The suites take no case or tag
-selection; each is one coordinated run.
+`workarea/promoted-suites/<suite>/<stamp>/summary.json`. The coordinator passes complete
+units to the promoted runner. An interpreter fixture can run alone.
+The floating-point and checking jobs each require their full set of rows.
+Compiler building has separate CBR8RDC and CBR5OBJ jobs. Runtime integration
+requires its eight rows together. The remaining runtime scripts may run
+individually. Replay still judges the complete saved compiler-build run.
 
 MR10 tests retain their `category/name` identities. Native cases retain
 their established numeric IDs. Each suite keeps independent outcome
@@ -116,9 +134,18 @@ Execution creates a private directory under
 suite logs. The native runner additionally retains its original
 per-case JES evidence under `workarea/test-suites/`.
 
+The project summary retains the original adapter entries and case IDs.
+`selectors` records the input and `scope` distinguishes historical from
+ownership selection. Each selected adapter adds `registry_cases` with both
+identities, owner, unit, policy, requested flag and outcome. An invalid or
+missing receipt fails the adapter and leaves unverified outcomes UNKNOWN.
+Adapters skipped after an earlier failure retain NOT_RUN. Each adapter has
+its own `owner_counts`. Ownership runs also report counts by owner across
+adapters. Historical campaigns keep their counts separate.
+
 With `--run --progress`, each reported MR10 or native case result is
 printed to the WSL console as it arrives (`PASS`, `FAIL`, `SKIP`, or
-`BLOCKED`, with its original case ID). Full compiler/JES details still go
+`BLOCKED`, with its original case ID and registry display). Full compiler/JES details still go
 to the suite logs. Python child output is unbuffered in this mode to
 make updates timely. Without `--progress`, only suite-level status is
 shown. The flag is invalid with `--list` or `--check`; it neither
@@ -132,9 +159,10 @@ not SKIP/BLOCKED, so its unavailable categories remain `null`.
 Execution stops before launching another suite when a selected suite
 fails or is blocked. The coordinator strips inherited JES punch-resume
 settings. By default, BCPLQSAM device cases 175–176 report BLOCKED.
-Only an explicit `--run --suite bcplqsam --allow-device` authorizes
-passing the flag to the native BCPLQSAM runner. The flag is rejected for
-`--list`, `--check`, or runs not selecting BCPLQSAM. For case **175
+With separate device authorization, use `--allow-device` only on a run
+that includes 175 or 176. The coordinator passes this flag solely to the
+BCPLQSAM adapter. It rejects the flag on host operations and any selection
+without a device case. For case **175
 only**, this opt-in also enables a **guarded single `$S PUN1`** when
 `PUNCH1` is paused (`P=Y, Q=B`) and a fresh JES2 queue display shows
 only the current case's `Q4PUNCH` job. Unrelated queued class-B work,

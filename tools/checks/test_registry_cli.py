@@ -60,8 +60,8 @@ class RegistryCliTests(unittest.TestCase):
                      ("--list", "--test", "160", "--suite", "007"),
                      ("--list", "--suite", "004", "--suite", "mr10-probes"),
                      ("--check", "--allow-device", "--test", "175"),
-                     ("--run", "--suite", "004"), ("--run", "--test", "160"),
-                     ("--run", "--family", "mr10-kit")):
+                     ("--run", "--suite", "000"), ("--run", "--test", "999-0001"),
+                     ("--run", "--family", "unknown")):
             with self.subTest(args=args):
                 self.invoke(*args, expected=2)
 

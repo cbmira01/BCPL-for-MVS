@@ -128,11 +128,11 @@ def run_host(command: list[str], output: Path) -> int:
                               stderr=subprocess.STDOUT, check=False).returncode
 
 
-def run_accepted(folder: Path, probe) -> dict:
-    """Validate runner's entire four-probe receipt, not just RC=0."""
+def run_accepted(folder: Path, probe, accepted=ACCEPTED) -> dict:
+    """Validate runner's selected probe receipt, not just RC=0."""
     log_path = folder / 'four-accepted.log'
     cmd = [sys.executable, '-B', str(PROBES), '--run']
-    for ident in ACCEPTED:
+    for ident in accepted:
         cmd += ['--case', ident]
     rc = run_host(cmd, log_path)
     log = log_path.read_text(encoding='utf-8', errors='replace')
@@ -144,12 +144,12 @@ def run_accepted(folder: Path, probe) -> dict:
             'MR10 accepted receipt outside established workarea')
     payload = json.loads((path / 'summary.json').read_text(encoding='utf-8'))
     require(payload.get('suite') == 'mr10-probes' and
-            payload.get('selected_cases') == list(ACCEPTED) and
+            payload.get('selected_cases') == list(accepted) and
             payload.get('continue_known_fixed_stack_failure') is False,
             'accepted MR10 source selection or mode changed')
     cases = payload.get('cases')
-    require(isinstance(cases, list) and len(cases) == 4 and
-            [x.get('id') for x in cases] == list(ACCEPTED),
+    require(isinstance(cases, list) and len(cases) == len(accepted) and
+            [x.get('id') for x in cases] == list(accepted),
             'accepted MR10 receipt case identities changed')
     counts = {k: sum(x.get('status') == k for x in cases)
               for k in ('PASS', 'FAIL', 'OBSERVED', 'NOT_RUN')}
@@ -205,8 +205,11 @@ def run_fixed(folder: Path, probe) -> dict:
 
 
 
-def verify_coordinator_result(log: str, rc: int) -> dict:
+def verify_coordinator_result(log: str, rc: int, selected=CASES) -> dict:
     """Independent read-only revalidation for the project suite coordinator."""
+    require(selected and tuple(selected) == tuple(i for i in CASES if i in selected),
+            'unsupported MR10 selection or order')
+    accepted = [i for i in selected if i in ACCEPTED]
     matches = re.findall(r'(?m)^MR10 SUPPORTED EVIDENCE: (.+)\s*$', log)
     require(len(matches) == 1, 'supported MR10 evidence path missing/ambiguous')
     folder = Path(matches[0].strip()).resolve()
@@ -216,12 +219,12 @@ def verify_coordinator_result(log: str, rc: int) -> dict:
     result = json.loads((folder / 'summary.json').read_text(encoding='utf-8'))
     require(result.get('schema') == 1 and
             result.get('suite') == 'mr10-coroutines-supported' and
-            result.get('selected_cases') == list(CASES) and
+            result.get('selected_cases') == list(selected) and
             result.get('source_blobs') == FIXED_BLOBS,
             'supported MR10 evidence identity/source mismatch')
     cases = result.get('cases')
-    require(isinstance(cases, list) and len(cases) == 5 and
-            [x.get('id') for x in cases] == list(CASES),
+    require(isinstance(cases, list) and len(cases) == len(selected) and
+            [x.get('id') for x in cases] == list(selected),
             'supported MR10 case identities/order mismatch')
     states = [x.get('status') for x in cases]
     require(all(x in ('PASS', 'FAIL', 'NOT_RUN') for x in states),
@@ -235,14 +238,14 @@ def verify_coordinator_result(log: str, rc: int) -> dict:
                 states[first+1:] == ['NOT_RUN'] * (len(states)-first-1),
                 'supported MR10 FAIL did not fail-stop')
     else:
-        require(states == ['PASS']*5,
+        require(states == ['PASS']*len(selected),
                 'incomplete supported MR10 campaign without failure')
     status = 'FAIL' if counts['FAIL'] else 'PASS'
     require(result.get('status') == status and rc == (1 if status == 'FAIL' else 0),
             'supported MR10 runner RC disagrees with evidence')
 
-    # Four accepted cases must have their own established runner receipt.
-    if any(x == 'PASS' for x in states[:4]):
+    # Selected accepted cases must have their own established runner receipt.
+    if any(x == 'PASS' for x in states[:len(accepted)]):
         rel = result.get('accepted_evidence')
         require(isinstance(rel, str) and rel and
                 not Path(rel).is_absolute() and '..' not in Path(rel).parts,
@@ -252,14 +255,14 @@ def verify_coordinator_result(log: str, rc: int) -> dict:
                 'accepted MR10 subreceipt outside allowed workarea')
         source = json.loads((folder_accepted / 'summary.json').read_text('utf-8'))
         require(source.get('suite') == 'mr10-probes' and
-                source.get('selected_cases') == list(ACCEPTED) and
+                source.get('selected_cases') == accepted and
                 source.get('continue_known_fixed_stack_failure') is False,
                 'accepted MR10 subreceipt misidentified')
         originals = source.get('cases')
-        require(isinstance(originals, list) and len(originals) == 4 and
-                [x.get('id') for x in originals] == list(ACCEPTED),
+        require(isinstance(originals, list) and len(originals) == len(accepted) and
+                [x.get('id') for x in originals] == accepted,
                 'accepted MR10 cases reordered')
-        for item, original in zip(cases[:4], originals):
+        for item, original in zip(cases[:len(accepted)], originals):
             require(item['status'] == original.get('status'),
                     'accepted MR10 status differs from source receipt')
             if item['status'] == 'PASS':
@@ -277,8 +280,8 @@ def verify_coordinator_result(log: str, rc: int) -> dict:
                         bool(item.get('jes_job_id')) and
                         steps == expected_steps and codes == expected_codes,
                         'accepted MR10 PASS lacks source JES verification')
-    if cases[4]['status'] == 'PASS':
-        item = cases[4]
+    if NEW_ID in selected and cases[-1]['status'] == 'PASS':
+        item = cases[-1]
         require(item.get('runner_rc') == 0 and item.get('interpreted_code') == 0 and
                 bool(item.get('jes_job_id')) and
                 item.get('jes_contract_template') == OLD_ID and
@@ -305,7 +308,7 @@ def verify_coordinator_result(log: str, rc: int) -> dict:
             GOLDEN_LINES)
     return {'status': status,
             'counts': {'PASS': counts['PASS'], 'FAIL': counts['FAIL'],
-                       'SKIP': 0, 'BLOCKED': 0, 'TOTAL': 5},
+                       'SKIP': 0, 'BLOCKED': 0, 'TOTAL': len(selected)},
             'supported_evidence': str(folder.relative_to(ROOT)),
             'cases': [{'id': x['id'], 'status': x['status'],
                        **({'reason': x.get('reason', 'see source evidence')}
@@ -335,7 +338,10 @@ def validate_baseline(probe) -> None:
             'original fixed-stack JES step contract changed')
 
 
-def execute() -> int:
+def execute(selected=CASES) -> int:
+    require(selected and tuple(selected) == tuple(i for i in CASES if i in selected),
+            'invalid supported selection')
+    accepted = [i for i in selected if i in ACCEPTED]
     hashes = validate()
     probe = load_probes()
     # Historical validator runs host-only; never changes the accepted cases.
@@ -346,42 +352,44 @@ def execute() -> int:
         prefix=f'{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}-{os.getpid()}-', dir=WORK))
     receipt = {'schema': 1, 'suite': 'mr10-coroutines-supported',
                'git_head': probe.git_head(), 'source_blobs': hashes,
-               'selected_cases': list(CASES), 'status': 'IN_PROGRESS',
-               'cases': [{'id': x, 'status': 'NOT_RUN'} for x in CASES]}
+               'selected_cases': list(selected), 'status': 'IN_PROGRESS',
+               'cases': [{'id': x, 'status': 'NOT_RUN'} for x in selected]}
     path = folder / 'summary.json'
     save(path, receipt)
     print(f'MR10 SUPPORTED EVIDENCE: {folder}', flush=True)
     try:
-        four = run_accepted(folder, probe)
-        receipt['accepted_evidence'] = four['source_evidence']
-        for i, src in enumerate(four['cases']):
-            receipt['cases'][i] = {'id': src['id'], 'status': src['status'],
-                                   **({'jes_job_id': src['jes_job_id']} if
-                                      src.get('jes_job_id') else {}),
-                                   **({'reason': src.get('reason', 'see source receipt')} if
-                                      src['status'] == 'FAIL' else {})}
-            print(f"{src['status']:<7} {src['id']}: accepted MR10 JES contract", flush=True)
-        require(four['result'] in ('PASS', 'FAIL', 'UNVERIFIED'),
-                'accepted runner returned invalid status')
-        if four['rc'] != 0:
-            raise SupportedError(f"four accepted MR10 probes returned {four['result']}")
-        try:
-            fixed = run_fixed(folder, probe)
-            receipt['cases'][4] = fixed
-            print(f'PASS    {NEW_ID}: valid-frame golden/JES contract', flush=True)
-        except (OSError, ValueError) as exc:
-            receipt['cases'][4] = {'id': NEW_ID, 'status': 'FAIL', 'reason': str(exc)}
-            print(f'FAIL    {NEW_ID}: {exc}', flush=True)
+        if accepted:
+            batch = run_accepted(folder, probe, accepted)
+            receipt['accepted_evidence'] = batch['source_evidence']
+            for i, src in enumerate(batch['cases']):
+                receipt['cases'][i] = {'id': src['id'], 'status': src['status'],
+                                       **({'jes_job_id': src['jes_job_id']} if
+                                          src.get('jes_job_id') else {}),
+                                       **({'reason': src.get('reason', 'see source receipt')} if
+                                          src['status'] == 'FAIL' else {})}
+                print(f"{src['status']:<7} {src['id']}: accepted MR10 JES contract", flush=True)
+            require(batch['result'] in ('PASS', 'FAIL', 'UNVERIFIED'),
+                    'accepted runner returned invalid status')
+            if batch['rc'] != 0:
+                raise SupportedError(f"selected accepted MR10 probes returned {batch['result']}")
+        if NEW_ID in selected:
+            try:
+                fixed = run_fixed(folder, probe)
+                receipt['cases'][-1] = fixed
+                print(f'PASS    {NEW_ID}: valid-frame golden/JES contract', flush=True)
+            except (OSError, ValueError) as exc:
+                receipt['cases'][-1] = {'id': NEW_ID, 'status': 'FAIL', 'reason': str(exc)}
+                print(f'FAIL    {NEW_ID}: {exc}', flush=True)
     except (OSError, ValueError) as exc:
         receipt['reason'] = str(exc)
         if all(row['status'] == 'NOT_RUN' for row in receipt['cases']):
-            receipt['cases'][0] = {'id': CASES[0], 'status': 'FAIL',
+            receipt['cases'][0] = {'id': selected[0], 'status': 'FAIL',
                                    'reason': str(exc)}
     finally:
         states = [r['status'] for r in receipt['cases']]
         counts = {k: states.count(k) for k in ('PASS', 'FAIL', 'NOT_RUN')}
         receipt['counts'] = counts
-        receipt['status'] = 'PASS' if counts == {'PASS': 5, 'FAIL': 0, 'NOT_RUN': 0} else 'FAIL'
+        receipt['status'] = 'PASS' if counts == {'PASS': len(selected), 'FAIL': 0, 'NOT_RUN': 0} else 'FAIL'
         save(path, receipt)
         print(f'MR10 SUPPORTED RESULT: {receipt["status"]}', flush=True)
     return 0 if receipt['status'] == 'PASS' else 1
@@ -392,14 +400,17 @@ def main(argv=None) -> int:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--check', action='store_true', help='offline source-contract checks only')
     group.add_argument('--run', action='store_true', help='submit real MR10 compiler/JES jobs')
+    parser.add_argument('--case', action='append', choices=CASES, default=[])
     args = parser.parse_args(argv)
+    if args.case and (not args.run or len(set(args.case)) != len(args.case)):
+        parser.error('use distinct --case values with --run')
     try:
         if args.check:
             validate()
             validate_baseline(load_probes())
             print('MR10 SUPPORTED CHECK: PASS (5 source-verified cases; host-only)')
             return 0
-        return execute()
+        return execute(tuple(i for i in CASES if not args.case or i in args.case))
     except (SupportedError, OSError, UnicodeError, json.JSONDecodeError) as exc:
         print(f'MR10 supported preflight FAIL: {exc}', file=sys.stderr)
         return 2

@@ -188,7 +188,10 @@ def main(argv=None) -> int:
     modes.add_argument('--check', action='store_true', help='host-only validation')
     modes.add_argument('--list', action='store_true', help='show paired case identities')
     modes.add_argument('--run', action='store_true', help='execute paired MVS regression suite')
+    parser.add_argument('--case', action='append', choices=[c[0] for c in CASES], default=[])
     args = parser.parse_args(argv)
+    if args.case and (not args.run or len(set(args.case)) != len(args.case)):
+        parser.error('use distinct --case values with --run')
     try:
         cases = manifest_cases()
         if args.list:
@@ -199,7 +202,7 @@ def main(argv=None) -> int:
         if args.check:
             print(f'CO6 CONTRACT CHECK: PASS ({len(cases)} cases; host-only)')
             return 0
-        return execute(cases)
+        return execute([c for c in cases if not args.case or c[0] in args.case])
     except (OSError, RegressionError, UnicodeError, csv.Error) as exc:
         print(f'CO6 CONTRACT CHECK: FAIL ({exc})', file=sys.stderr)
         return 2

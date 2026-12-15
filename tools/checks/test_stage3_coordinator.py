@@ -51,6 +51,12 @@ class Stage3HostTests(unittest.TestCase):
         registry = patch.object(MOD, "Registry", return_value=reg)
         registry.start()
         self.addCleanup(registry.stop)
+        # The synthetic manifest subset has no project fixtures or policy columns.
+        # Full adapter metadata checks run in the registry and dispatch tests.
+        for check in ("adapters", "sources"):
+            stub = patch.object(MOD, check)
+            stub.start()
+            self.addCleanup(stub.stop)
 
     def write_executable(self, name, source):
         path = self.root / name
@@ -326,6 +332,8 @@ sys.exit(1 if counts['FAIL'] else 2 if counts['BLOCKED'] else 0)
         self.assertNotIn("native internal detail", output)
         report = self.report()
         self.assertTrue(report["progress"])
+        self.assertIn("001-0001 scalar-vector (data-movement/scalar-vector)", output)
+        self.assertIn("005-0001", output)
         self.assertEqual(report["status"], "PASS")
         run_dir = next(MOD.RUN_ROOT.iterdir())
         self.assertIn("MR10 internal detail", (run_dir / "mr10.log").read_text())

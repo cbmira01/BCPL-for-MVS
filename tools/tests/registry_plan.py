@@ -68,3 +68,24 @@ def plan(reg, *, suites=(), tests=(), families=()):
                 "unknown suite or mixed historical and owner scopes")
         ids = [i for no in reg.owned if no in suites for i in reg.select(no)]
     return (campaign(reg, selectors, ids),)
+
+
+def batches(reg, campaigns):
+    """Group units by adapter in registry order, keeping historical contexts distinct."""
+    groups = {}
+    for campaign in campaigns:
+        for call in campaign.invocations:
+            group = groups.setdefault(call.adapter, {})
+            for identity in call.outcomes:
+                require(identity not in group, f"{identity}: duplicate dispatch")
+                group[identity] = identity in call.requested
+    result = {}
+    for adapter in reg.suites:
+        if adapter not in groups:
+            continue
+        group = groups[adapter]
+        ordered = {i: group[i] for i in reg.select(adapter) if i in group}
+        require(ordered.keys() == group.keys(), f"{adapter}: incompatible selection")
+        result[adapter] = ordered
+    require(result and result.keys() == groups.keys(), "missing or unknown adapter")
+    return result

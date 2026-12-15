@@ -3,7 +3,9 @@
 The [RTR.0 contract](../../packaging/milestones/regression-test-registry/rtr0-contract.md)
 defines ownership and historical selections. The coordinator now reads the
 registry and compares every historical selection with the existing adapters.
-New selectors are available for host-only listing and checking. The YAML files have no JES authority.
+Suite, family and test selectors apply to listing, checking and execution.
+The YAML files have no JES authority. See the [operator instructions](../../tools/tests/README.md)
+for execution profiles and explicit authorization requirements.
 
 ## Check a checkout
 

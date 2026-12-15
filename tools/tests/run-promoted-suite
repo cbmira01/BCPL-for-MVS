@@ -186,11 +186,15 @@ def captured(function, *args, **keywords):
 
 
 # ------------------------------------------------------------------ icint20-interp
-def run_interp(out, prepare_only):
-    ids = IDS["icint20-interp"]
+def run_interp(out, prepare_only, selected=None):
+    ids = selected or IDS["icint20-interp"]
     if prepare_only:
         return {}
-    done = subprocess.run([sys.executable, "-B", str(CHECKS / "run-icint20-panel")], cwd=ROOT,
+    command = [sys.executable, "-B", str(CHECKS / "run-icint20-panel")]
+    if selected:
+        for ident in ids:
+            command.extend(["--case", ident[3:]])
+    done = subprocess.run(command, cwd=ROOT,
                           capture_output=True, text=True)
     text = done.stdout + done.stderr
     (out / "panel.txt").write_text(text)
@@ -433,24 +437,32 @@ def saved_job(folder, name):
     return int(match[1]), (folder / f"{name}.report").read_text(), receipt
 
 
-def run_build(out, prepare_only, replay=None):
+def run_build(out, prepare_only, replay=None, selected=None):
     config = load("install-icint20g")["COMPILER"].core.load_config()
-    ns, deck, expected = build_deck_c(out, config)
-    (out / "build.jcl").write_text(deck, encoding="ascii")
-    ons, odeck = object_deck(out, config)
-    (out / "object.jcl").write_text(odeck, encoding="ascii")
+    ids = selected or IDS["native-compiler-build"]
+    build = any(not i.startswith("ncb-object-") for i in ids)
+    objects = any(i.startswith("ncb-object-") for i in ids)
+    if build:
+        ns, deck, expected = build_deck_c(out, config)
+        (out / "build.jcl").write_text(deck, encoding="ascii")
+    if objects:
+        ons, odeck = object_deck(out, config)
+        (out / "object.jcl").write_text(odeck, encoding="ascii")
     if prepare_only:
         return {}
-    if replay is not None:
-        job, report, receipt = saved_job(replay, ns["JOB"])
-        ojob, oreport, oreceipt = saved_job(replay, ons["JOB"])
-        JOBS.extend([(ns["JOB"], job), (ons["JOB"], ojob)])
-    else:
-        job, report, receipt = run_deck(out, ns, ns["JOB"], deck, timeout=3600)
-    results = judge_build(ns, job, report, receipt, expected, out)
-    if replay is None:
-        ojob, oreport, oreceipt = run_deck(out, ons, ons["JOB"], odeck, timeout=900)
-    results.update(judge_object(ons, ojob, oreport, oreceipt, out))
+
+    def reports(module, jcl, timeout):
+        if replay is None:
+            return run_deck(out, module, module["JOB"], jcl, timeout=timeout)
+        saved = saved_job(replay, module["JOB"])
+        JOBS.append((module["JOB"], saved[0]))
+        return saved
+
+    results = {}
+    if build:
+        results.update(judge_build(ns, *reports(ns, deck, 3600), expected, out))
+    if objects:
+        results.update(judge_object(ons, *reports(ons, odeck, 900), out))
     return results
 
 
@@ -466,17 +478,20 @@ def run_script(out, case, script, args):
             ("FAIL", f"{script} RC {done.returncode}: " + " | ".join(tail)[:300])), text
 
 
-def run_runtime(out, prepare_only):
+def run_runtime(out, prepare_only, selected=None):
     if prepare_only:
         return {}
     results = {}
-    result, text = run_script(out, "integration", "run-cbr4-integration", ())
-    rows = {label.strip(): status for status, label in re.findall(r"(?m)^(PASS|FAIL) (.+?)\s*$", text)}
-    for case, label in INTEGRATION:
-        status = rows.get(label)
-        results[case] = ("PASS", "") if status == "PASS" else \
-            ("FAIL", f"integration result {status or 'missing'}; " + result[1])
+    if not selected or any(i in selected for i, _ in INTEGRATION):
+        result, text = run_script(out, "integration", "run-cbr4-integration", ())
+        rows = {label.strip(): status for status, label in re.findall(r"(?m)^(PASS|FAIL) (.+?)\s*$", text)}
+        for case, label in INTEGRATION:
+            status = rows.get(label)
+            results[case] = ("PASS", "") if status == "PASS" else \
+                ("FAIL", f"integration result {status or 'missing'}; " + result[1])
     for case, script, args in SCRIPTS:
+        if selected and case not in selected:
+            continue
         results[case] = run_script(out, case, script, args)[0]
     return results
 
@@ -500,16 +515,37 @@ def checker(suite):
     return [r["case_id"] for r in rows]
 
 
-def finish(suite, out, results, jobs):
+def selection(suite, requested):
+    """Reject partial jobs before any runner starts."""
+    ids = IDS[suite]
+    if not requested:
+        return ids
+    chosen = set(requested)
+    require(len(chosen) == len(requested) and chosen <= set(ids), "unknown or repeated case")
+    if suite == "native-compiler-build":
+        groups = [{i for i in ids if i.startswith("ncb-object-") == flag} for flag in (False, True)]
+    elif suite == "native-runtime-candidate":
+        groups = [{i for i, _ in INTEGRATION}]
+    elif suite == "icint20-interp":
+        groups = []
+    else:
+        groups = [set(ids)]
+    for group in groups:
+        require(not chosen.intersection(group) or group <= chosen, "incomplete shared job")
+    return tuple(i for i in ids if i in chosen)
+
+
+def finish(suite, out, results, jobs, selected=None):
+    ids = selected or IDS[suite]
     cases = []
-    for case in IDS[suite]:
+    for case in ids:
         status, reason = results.get(case, ("FAIL", "no result produced"))
         print(f"{status} {case}: {reason or 'as expected'}", flush=True)
         cases.append({"id": case, "status": status, **({"reason": reason} if reason else {})})
     counts = {k: [c["status"] for c in cases].count(k) for k in ("PASS", "FAIL")}
     status = "FAIL" if counts["FAIL"] else "PASS"
     summary = {"schema": 1, "suite": suite, "status": status, "counts": counts,
-               "selected_cases": list(IDS[suite]), "cases": cases, "jobs": jobs,
+               "selected_cases": list(ids), "cases": cases, "jobs": jobs,
                "finished_utc": datetime.now(timezone.utc).isoformat()}
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(f"{status} PROMOTED SUITE {suite}: {counts['PASS']} PASS / {counts['FAIL']} FAIL", flush=True)
@@ -528,7 +564,10 @@ def main(argv=None):
     parser.add_argument("--replay", type=Path, metavar="EVIDENCE_DIR",
                         help="with --run, native-compiler-build only: judge the saved reports of an "
                              "earlier run again, submit nothing")
+    parser.add_argument("--case", action="append", default=[], help="select complete jobs by case ID")
     args = parser.parse_args(argv)
+    if args.case and (not args.run or args.replay):
+        parser.error("--case requires --run without replay")
     suite = args.suite
     if args.replay and not (args.run and suite == "native-compiler-build"):
         parser.error("--replay applies to --run native-compiler-build")
@@ -537,6 +576,8 @@ def main(argv=None):
             print(f"{suite} suite cases: " + " ".join(checker(suite)))
             print(f"{suite.upper()} CHECK: PASS")
             return 0
+        ids = selection(suite, args.case)
+        JOBS.clear()
         os.chdir(ROOT)
         os.umask(0o077)
         checker(suite)
@@ -547,6 +588,8 @@ def main(argv=None):
         try:
             if args.replay:
                 results = run_build(out, False, args.replay.resolve())
+            elif ids != IDS[suite]:
+                results = RUNNERS[suite](out, False, selected=ids)
             else:
                 results = RUNNERS[suite](out, args.prepare_only)
         except Exception as error:  # a crash must still leave a summary with the reason
@@ -554,11 +597,11 @@ def main(argv=None):
                 raise
             import traceback
             traceback.print_exc()
-            results = fail_all(IDS[suite], f"suite runner crashed: {type(error).__name__}: {error}"[:300])
+            results = fail_all(ids, f"suite runner crashed: {type(error).__name__}: {error}"[:300])
         if args.prepare_only:
             print(f"Prepared the JCL of {suite} in {out}")
             return 0
-        return 0 if finish(suite, out, results, dict(JOBS)) else 1
+        return 0 if finish(suite, out, results, dict(JOBS), ids) else 1
     except (CheckError, OSError, RuntimeError, ValueError, KeyError) as error:
         print(f"FAIL promoted suite {suite}: {error}", flush=True)
         return 1

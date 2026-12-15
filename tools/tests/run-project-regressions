@@ -24,7 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     import yaml
     from registry import Registry
-    from registry_plan import plan
+    from registry_plan import batches, plan
+    from registry_adapters import adapters, sources
 finally:
     sys.path.pop(0)
 
@@ -316,7 +317,7 @@ def parse_mr10_probes(log: str, declared: list[str], rc: int) -> dict:
     require(payload.get("selected_cases") == declared and
             [row.get("id") for row in cases] == declared,
             "MR10 probes: selected IDs differ from the accepted case inventory")
-    # The preflight inventory guarantees the selected accepted IDs (five or eleven).
+    # Preflight restricts both historical and individual selections to accepted IDs.
     # Earlier fail-stopped runner receipts omitted verification on NOT_RUN
     # cases; do not let them conceal a real preceding probe failure.
     require(all(row.get("verification") == "ACCEPTED" or
@@ -358,13 +359,13 @@ def parse_mr10_supported(log: str, declared: list[str], rc: int) -> dict:
             "supported MR10 evidence module unavailable")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    require(list(module.CASES) == declared,
+    require([i for i in module.CASES if i in declared] == declared and bool(declared),
             "supported MR10 coordinator identity mismatch")
-    return module.verify_coordinator_result(log, rc)
+    return module.verify_coordinator_result(log, rc, declared)
 
 
 def parse_coroutine_contract(log: str, declared: list[str], rc: int) -> dict:
-    """Fail-closed aggregation of both independently verified paired MVS runs."""
+    """Verify each selected paired MVS receipt independently."""
     markers = re.findall(r"(?m)^CO6 REGRESSION EVIDENCE: (.+)\s*$", log)
     require(len(markers) == 1, "CO.6: expected one paired suite evidence directory")
     evidence = Path(markers[0].strip()).resolve()
@@ -546,14 +547,14 @@ def progress_case(suite: str, line: str) -> str | None:
 
 
 def suite_command(suite: str, cases: dict[str, list[str]],
-                  profile: str | None, allow_device: bool) -> list[str]:
+                  profile: str | None, allow_device: bool, *, historical=True) -> list[str]:
     if suite == "mr10":
         return [str(MR10)]
     if suite in ("mr10-probes", "mr10-coroutines"):
         command = [str(MR10_PROBES), "--run"]
         for ident in cases[suite]:
             command.extend(("--case", ident))
-        if suite == "mr10-coroutines":
+        if historical and suite == "mr10-coroutines":
             command.append("--continue-known-fixed-stack-failure")
         return command
     if suite == "mr10-coroutines-supported":
@@ -571,7 +572,7 @@ def suite_command(suite: str, cases: dict[str, list[str]],
 
 
 def run_logged(command: list[str], suite: str, log_path: Path,
-               environment: dict[str, str], progress: bool) -> int:
+               environment: dict[str, str], progress: bool, displays=None) -> int:
     with log_path.open("w", encoding="utf-8") as handle:
         if not progress:
             return subprocess.run(command, cwd=ROOT, env=environment,
@@ -588,21 +589,85 @@ def run_logged(command: list[str], suite: str, log_path: Path,
                 handle.write(line)
                 item = progress_case(suite, line)
                 if item is not None:
-                    print(item, flush=True)
+                    label = (displays or {}).get(item.split()[1])
+                    print(f"{item}  {label}" if label else item, flush=True)
             return proc.wait()
 
 
-def execute(args: argparse.Namespace, cases: dict[str, list[str]]) -> int:
+def dispatch_commands(reg, args, groups, inventory):
+    """Validate the entire plan before starting any runner."""
+    native = any(name in NATIVE_SUITES for name in groups)
+    require(bool(args.profile) == native, "specify --profile exactly for numbered native runs")
+    devices = any(reg.tests[i]["policy"] == "device-opt-in" for ids in groups.values() for i in ids)
+    require(not args.allow_device or devices, "--allow-device requires a selected device case")
+    selected = {name: [reg.tests[i]["legacy_id"] for i in group]
+                for name, group in groups.items()}
+    commands = {}
+    for name, ids in selected.items():
+        if name in NATIVE_SUITES:
+            require(args.profile in reg.suites[name]["profiles"], f"{name}: incompatible profile")
+        command = suite_command(name, selected, args.profile, args.allow_device,
+                                historical=name in args.suite)
+        if ids != inventory[name] and name not in ("mr10-coroutines", "mr10-probes"):
+            require(name not in ("icint20g", "native-float", "native-checking"),
+                    f"{name}: incomplete shared unit")
+            for ident in ids:
+                if name == "mr10":
+                    test = ident.split("/", 1)[1]
+                    require(sum(i.endswith("/" + test) for i in inventory[name]) == 1,
+                            f"{ident}: ambiguous MR10 panel name")
+                    command.extend(["--test", test])
+                else:
+                    command.extend(["--case", ident])
+        commands[name] = command
+    return selected, commands
+
+
+def registry_rows(reg, group):
+    return [{"identity": i, "owner": i[:3], "legacy_id": reg.tests[i]["legacy_id"],
+             "display": reg.display(i), "unit": reg.tests[i]["unit"],
+             "policy": reg.tests[i]["policy"], "requested": requested, "status": "NOT_RUN"}
+            for i, requested in group.items()]
+
+
+def record_outcomes(summary):
+    # Keep each historical campaign separate even if it repeats an owner's case.
+    totals = {}
+    for entry in summary["suites"]:
+        if "registry_cases" not in entry:
+            continue
+        states = {c["id"]: c["status"] for c in entry.get("cases", [])}
+        owners = {}
+        for row in entry["registry_cases"]:
+            row["status"] = states.get(row["legacy_id"],
+                                       "UNKNOWN" if entry.get("error") else "NOT_RUN")
+            counts = owners.setdefault(row["owner"], {})
+            status = row["status"]
+            counts[status] = counts.get(status, 0) + 1
+            if summary["scope"] == "ownership":
+                combined = totals.setdefault(row["owner"], {})
+                combined[status] = combined.get(status, 0) + 1
+        entry["owner_counts"] = owners
+    if totals:
+        summary["owner_counts"] = totals
+
+
+def execute(args, cases, reg, campaigns) -> int:
+    groups = batches(reg, campaigns)
+    selected_cases, commands = dispatch_commands(reg, args, groups, cases)
+    cases = {**cases, **selected_cases}
     run_started = time.monotonic()
     os.umask(0o077)
     RUN_ROOT.mkdir(parents=True, exist_ok=True)
     now = datetime.now(timezone.utc)
     evidence = Path(tempfile.mkdtemp(
         prefix=f"{now:%Y%m%dT%H%M%SZ}-{os.getpid()}-", dir=RUN_ROOT))
-    selected = [suite for suite in cases if suite in args.suite]
+    selected = list(groups)
     summary = {
         "schema": 1, "git_head": git_head(), "started_utc": now.isoformat(),
         "selected_suites": selected,
+        "scope": "historical" if campaigns[0].historical else "ownership",
+        "selectors": {"suite": args.suite, "test": args.test, "family": args.family},
         "native_profile": args.profile,
         "allow_device": args.allow_device,
         "progress": args.progress,
@@ -612,6 +677,10 @@ def execute(args: argparse.Namespace, cases: dict[str, list[str]]) -> int:
             for suite in cases
         ],
     }
+    for entry in summary["suites"]:
+        if entry["name"] in groups:
+            entry["registry_cases"] = registry_rows(reg, groups[entry["name"]])
+    record_outcomes(summary)
     filename = evidence / "summary.json"
     save(filename, summary)
     print(f"PROJECT REGRESSION EVIDENCE: {evidence}", flush=True)
@@ -624,11 +693,13 @@ def execute(args: argparse.Namespace, cases: dict[str, list[str]]) -> int:
         suite = entry["name"]
         if suite not in selected:
             continue
-        command = suite_command(suite, cases, args.profile, args.allow_device)
+        command = commands[suite]
+        displays = {row["legacy_id"]: row["display"] for row in entry["registry_cases"]}
         log_path = evidence / f"{suite}.log"
         print(f"RUN {suite} ({len(cases[suite])} cases)", flush=True)
         try:
-            rc = run_logged(command, suite, log_path, environment, args.progress)
+            rc = run_logged(command, suite, log_path, environment, args.progress, displays)
+            entry["runner_rc"] = rc
             log = log_path.read_text(encoding="utf-8", errors="replace")
             details = (parse_mr10(log, cases[suite], rc)
                        if suite == "mr10" else
@@ -643,10 +714,17 @@ def execute(args: argparse.Namespace, cases: dict[str, list[str]]) -> int:
                        parse_promoted(log, suite, cases[suite], rc)
                        if suite in PROMOTED_SUITES else
                        parse_native(log, suite, args.profile, cases[suite], rc))
+            if suite in NATIVE_SUITES:
+                for result in details["cases"]:
+                    policy = reg.tests[reg.resolve(result["id"], suite)]["policy"]
+                    require((result["status"] == "SKIP") == (policy == "skip-installed"),
+                            f"{result['id']}: unexpected skip disposition")
+                    if policy == "device-opt-in" and not args.allow_device:
+                        require(result["status"] == "BLOCKED", f"{result['id']}: device guard mismatch")
             entry.update(details)
-            entry["runner_rc"] = rc
-        except (OSError, ValueError, json.JSONDecodeError) as exc:
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
             entry.update({"status": "FAIL", "error": str(exc)})
+        record_outcomes(summary)
         entry["runner_log"] = str(log_path.relative_to(ROOT))
         save(filename, summary)
         print(f"{entry['status']} {suite}: {entry.get('counts', entry.get('error'))}", flush=True)
@@ -712,11 +790,11 @@ def main(argv: list[str] | None = None) -> int:
     operations.add_argument("--run", action="store_true", help="execute selected suites; may submit JES")
     selectors = parser.add_mutually_exclusive_group()
     selectors.add_argument("--suite", action="append", default=[],
-                           help="historical name or host-only owner number, repeatable")
+                           help="historical name or owner number, repeatable")
     selectors.add_argument("--test", action="append", default=[],
-                           help="host-only registry ID or permanent alias, repeatable")
+                           help="registry ID or permanent alias, repeatable")
     selectors.add_argument("--family", action="append", default=[],
-                           help="host-only owner family, repeatable")
+                           help="owner family, repeatable")
     parser.add_argument("--verbose", action="store_true",
                         help="show requested and additional identities for --list or --check")
     parser.add_argument("--allow-device", action="store_true",
@@ -726,37 +804,30 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--profile", choices=("production", "installed-r5-t1"),
                         help="required for native suites when running")
     args = parser.parse_args(argv)
-    if args.run and (args.test or args.family or args.verbose or
-                     any(s.isdecimal() for s in args.suite)):
-        parser.error("--run currently requires historical suite names without --verbose")
-    if args.progress and not args.run:
-        parser.error("--progress requires --run")
-    if args.allow_device and (not args.run or "bcplqsam" not in args.suite):
-        parser.error("--allow-device requires --run and --suite bcplqsam")
-    if args.run and not args.suite:
-        parser.error("--run requires one or more explicit --suite options")
-    native_requested = any(name in NATIVE_SUITES for name in args.suite)
-    if args.run and native_requested and not args.profile:
-        parser.error("native --run requires an explicit --profile")
-    if args.profile and (not args.run or not native_requested):
-        parser.error("--profile applies only to native --run")
+    if args.run and args.verbose:
+        parser.error("--verbose applies to --list or --check")
+    if not args.run and (args.profile or args.progress or args.allow_device):
+        parser.error("--profile, --progress and --allow-device require --run")
+    if args.run and not (args.suite or args.test or args.family):
+        parser.error("--run requires explicit selectors")
     try:
         reg = Registry()
         campaigns = plan(reg, suites=args.suite, tests=args.test, families=args.family)
         cases = inventory(reg)
+        adapters(reg)
+        sources(reg)
     except (ValueError, KeyError, TypeError, AttributeError, yaml.YAMLError,
             VerificationError, OSError, csv.Error) as exc:
         print(f"run-project-regressions: {exc}", file=sys.stderr)
         return 2
     try:
         if args.run:
-            args.suite = [c.selectors[0] for c in campaigns]
-            return execute(args, cases)
+            return execute(args, cases, reg, campaigns)
         describe(reg, campaigns, args)
         print("PROJECT SUITE CHECK: PASS" if args.check else
               "PROJECT SUITE LIST: host-only")
         return 0
-    except (VerificationError, OSError, csv.Error) as exc:
+    except (ValueError, KeyError, TypeError, AttributeError, OSError, csv.Error) as exc:
         print(f"run-project-regressions: {exc}", file=sys.stderr)
         return 2
 

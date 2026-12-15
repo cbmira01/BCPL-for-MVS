@@ -148,7 +148,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--generated-only", action="store_true",
                         help="skip the hand-written INTCODE fixtures")
+    parser.add_argument("--case", action="append", default=[], help="select a fixture by name")
     args = parser.parse_args()
+    if args.case and (args.generated_only or len(set(args.case)) != len(args.case)):
+        parser.error("use distinct --case values without --generated-only")
     workarea = ROOT / "workarea"
     workarea.mkdir(exist_ok=True)
     directory = Path(tempfile.mkdtemp(prefix="icint20-panel-", dir=workarea))
@@ -160,20 +163,7 @@ def main():
           "Actual | Program words | Free words at load |")
     print("| --- | ---: | --- | --- | --- | ---: | ---: |")
     outcomes = []
-    for name, modules, expected in cases:
-        try:
-            build(name, modules, directory)
-            outcomes.append(run_case(
-                name, directory / (name + ".intcode"),
-                tuple("+" + str(directory / (module + ".intcode"))
-                      for module in modules) + (ICLIB,),
-                expected, directory,
-            ))
-        except RuntimeError as error:
-            outcomes.append(False)
-            print(f"| {name} | - | FAIL | {'/'.join(map(str, expected))} | - | - | - |")
-            (directory / (name + ".error")).write_text(str(error) + "\n")
-
+    generated, cases = cases, []
     if not args.generated_only:
         fixtures = {name: SUCCESS for name in ("packing", "bytes", "relocation", "exit-zero")}
         fixtures["stop-zero"] = SUCCESS
@@ -216,14 +206,33 @@ def main():
         except RuntimeError as error:
             print(f"Supplemental fixture preparation failed: {error}")
             return 1
-        for name, program, expected, kwargs in cases:
-            try:
-                outcomes.append(run_case(name, program, (), expected, directory, **kwargs))
-            except RuntimeError as error:
-                outcomes.append(False)
-                print(f"| {name} | - | FAIL | {'/'.join(map(str, expected))} | - | - | - |")
-                (directory / (name + ".error")).write_text(str(error) + "\n")
+    if args.case:
+        unknown = set(args.case) - {row[0] for row in generated + cases}
+        if unknown:
+            parser.error(f"unknown fixtures: {sorted(unknown)}")
+        generated = [row for row in generated if row[0] in args.case]
+        cases = [row for row in cases if row[0] in args.case]
+    for name, modules, expected in generated:
+        try:
+            build(name, modules, directory)
+            outcomes.append(run_case(
+                name, directory / (name + ".intcode"),
+                tuple("+" + str(directory / (module + ".intcode"))
+                      for module in modules) + (ICLIB,),
+                expected, directory,
+            ))
+        except RuntimeError as error:
+            outcomes.append(False)
+            print(f"| {name} | - | FAIL | {'/'.join(map(str, expected))} | - | - | - |")
+            (directory / (name + ".error")).write_text(str(error) + "\n")
 
+    for name, program, expected, kwargs in cases:
+        try:
+            outcomes.append(run_case(name, program, (), expected, directory, **kwargs))
+        except RuntimeError as error:
+            outcomes.append(False)
+            print(f"| {name} | - | FAIL | {'/'.join(map(str, expected))} | - | - | - |")
+            (directory / (name + ".error")).write_text(str(error) + "\n")
     print(f"\n{sum(outcomes)} PASS / {outcomes.count(False)} FAIL")
     print(f"JCL, generated decks and failure diagnostics: {directory.relative_to(ROOT)}")
     return 0 if all(outcomes) else 1

@@ -130,7 +130,9 @@ class SupportedHostTests(unittest.TestCase):
             evidence.mkdir(parents=True)
             logfile.write_text(f'MR10 PROBE EVIDENCE: {evidence}\n')
             rows = []
-            for ident,status in zip(MOD.ACCEPTED, self.accepted_statuses):
+            selected = [command[i+1] for i, token in enumerate(command) if token == '--case']
+            states = [self.accepted_statuses[MOD.ACCEPTED.index(i)] for i in selected]
+            for ident,status in zip(selected, states):
                 steps = self.expected_steps(ident)
                 rows.append({'id':ident,'status':status,'verification':'ACCEPTED',
                              'runner_rc': 0 if status=='PASS' else 1,
@@ -138,11 +140,11 @@ class SupportedHostTests(unittest.TestCase):
                              'jes_job_id': self.job,
                              'jes_step_codes': [dict(step=s, program=p, rc=0) for s,p in steps] if status=='PASS' else [],
                              'jes_phase_codes':[0]*(1+2*sum(s.startswith('COMP') for s,p in steps)) if status=='PASS' else []})
-            counts={x: self.accepted_statuses.count(x)
+            counts={x: states.count(x)
                     for x in ('PASS','FAIL','OBSERVED','NOT_RUN')}
             state='FAIL' if counts['FAIL'] else 'PASS'
             (evidence / 'summary.json').write_text(json.dumps({
-                'suite':'mr10-probes', 'selected_cases':list(MOD.ACCEPTED),
+                'suite':'mr10-probes', 'selected_cases':selected,
                 'continue_known_fixed_stack_failure':False,
                 'cases':rows,'counts':counts,'status':state}))
             return 1 if state=='FAIL' else 0
@@ -196,6 +198,31 @@ class SupportedHostTests(unittest.TestCase):
         (MOD.MANIFEST.parent / 'compiler-probe.bcpl').unlink()
         with self.assertRaisesRegex(MOD.SupportedError, 'missing/outside-repository'):
             MOD.validate()
+
+    def test_supported_subset_receipt(self):
+        selected = [MOD.ACCEPTED[-1], MOD.NEW_ID]
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            rc = MOD.main(['--run', '--case', selected[1], '--case', selected[0]])
+        result = MOD.verify_coordinator_result(output.getvalue(), rc, selected)
+        self.assertEqual(rc, 0)
+        self.assertEqual([r['id'] for r in result['cases']], selected)
+        with self.assertRaises(MOD.SupportedError):
+            MOD.verify_coordinator_result(output.getvalue(), rc)
+
+    def test_supported_candidate_only(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), patch.object(MOD, 'run_accepted', side_effect=AssertionError):
+            rc = MOD.main(['--run', '--case', MOD.NEW_ID])
+        result = MOD.verify_coordinator_result(output.getvalue(), rc, [MOD.NEW_ID])
+        self.assertEqual(result['counts']['PASS'], 1)
+
+    def test_supported_accepted_only(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), patch.object(MOD, 'run_fixed', side_effect=AssertionError):
+            rc = MOD.main(['--run', '--case', MOD.ACCEPTED[1]])
+        result = MOD.verify_coordinator_result(output.getvalue(), rc, [MOD.ACCEPTED[1]])
+        self.assertEqual(result['counts']['PASS'], 1)
 
     def test_supported_success_all_five_pass(self):
         stdout = io.StringIO()
