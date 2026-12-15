@@ -25,6 +25,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 ## Completed work log
 
+### 2026-12-15 — RTR.2 opening and independent baseline
+
+- ChatGPT Codex (GPT-6) verified main a7b51d9c and found no open PRs. The owner approved the [approach](../milestones/regression-test-registry/rtr2-opening-20261214.md).
+- [Host baseline](../milestones/regression-test-registry/rtr2-baseline-20261215.md) captured before coordinator changes. Agent evidence only. No JES or dataset operations.
+- Next work on main covers the independent parity checks and registry planner. The DR.5 DEBUGINT discrepancy remains separate.
+
+
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
 ### 2026-12-14 — RTR.1 CLOSED by owner direction
@@ -664,3 +671,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 
 - 2026-12-14 — ChatGPT Codex (GPT-6) recorded RTR.1 implementation and offline results.
 - 2026-12-14 — ChatGPT Codex (GPT-6) recorded RTR.1 closure and reconciled merged milestone index reservations.
+- 2026-12-15 — ChatGPT Codex (GPT-6) recorded the RTR.2 opening and offline baseline.

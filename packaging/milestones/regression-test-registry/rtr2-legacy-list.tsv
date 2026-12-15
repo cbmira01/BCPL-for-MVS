@@ -1,0 +1,16 @@
+mr10	12	interpreted MR10
+mr10-coroutines-supported	5	supported MR10 coroutine regression
+mr10-coroutines	5	interpreted MR10 coroutine probes
+mr10-probes	11	interpreted MR10 probes
+bootstrap	150	native System/370
+runtime-extensions	17	native System/370
+bcpltime	4	native System/370
+bcplqsam	17	native System/370
+coroutines	13	native System/370
+coroutine-contract	2	paired MR10/native System/370
+icint20g	9	installed interpreter CAMB_LOAD(ICINT20G)
+icint20-interp	42	interpreter fixtures (ICINT20)
+native-float	5	native floating point vs host model (RSTCOMP, BOOT_OBJ)
+native-checking	12	native checking and counting options C K P CK CP
+native-compiler-build	8	restored compiler sections, static link, object decks
+native-runtime-candidate	17	CBR.4 runtime services as job-private patches
