@@ -1,0 +1,10 @@
+tests:
+- test_no: "0001"
+  test_name: 10-coroutines/fixed-stack-producer-consumer
+  legacy_id: 10-coroutines/fixed-stack-producer-consumer
+  unit: 10-coroutines/fixed-stack-producer-consumer
+  fixture: mr10-kit-compiler/tests/10-coroutines/fixed-stack-producer-consumer.bcpl
+  requires:
+  - mr10-kit
+  policy: diagnostic
+  reason: Original fixed-stack FAIL remains a failure. Preserve runner stop behavior.

@@ -1,0 +1,379 @@
+tests:
+- test_no: "0001"
+  test_name: ii-packstring-probe
+  legacy_id: ii-packstring-probe
+  unit: ii-packstring-probe
+  fixture: cambridge-compiler/tests/icint20/packstring-probe.bcpl
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0002"
+  test_name: ii-runtime-minimum-local
+  legacy_id: ii-runtime-minimum-local
+  unit: ii-runtime-minimum-local
+  fixture: cambridge-compiler/tests/icint20/runtime-minimum-local.bcpl
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0003"
+  test_name: ii-packing
+  legacy_id: ii-packing
+  unit: ii-packing
+  fixture: cambridge-compiler/tests/icint20/packing.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0004"
+  test_name: ii-bytes
+  legacy_id: ii-bytes
+  unit: ii-bytes
+  fixture: cambridge-compiler/tests/icint20/bytes.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0005"
+  test_name: ii-relocation
+  legacy_id: ii-relocation
+  unit: ii-relocation
+  fixture: cambridge-compiler/tests/icint20/relocation.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0006"
+  test_name: ii-exit-zero
+  legacy_id: ii-exit-zero
+  unit: ii-exit-zero
+  fixture: cambridge-compiler/tests/icint20/exit-zero.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0007"
+  test_name: ii-stop-zero
+  legacy_id: ii-stop-zero
+  unit: ii-stop-zero
+  fixture: cambridge-compiler/tests/icint20/stop-zero.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0008"
+  test_name: ii-stop-one
+  legacy_id: ii-stop-one
+  unit: ii-stop-one
+  fixture: cambridge-compiler/tests/icint20/stop-one.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0009"
+  test_name: ii-stop-negative
+  legacy_id: ii-stop-negative
+  unit: ii-stop-negative
+  fixture: cambridge-compiler/tests/icint20/stop-negative.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0010"
+  test_name: ii-stop-negative-two
+  legacy_id: ii-stop-negative-two
+  unit: ii-stop-negative-two
+  fixture: cambridge-compiler/tests/icint20/stop-negative-two.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0011"
+  test_name: ii-stop-4096
+  legacy_id: ii-stop-4096
+  unit: ii-stop-4096
+  fixture: cambridge-compiler/tests/icint20/stop-4096.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0012"
+  test_name: ii-stop-maximum
+  legacy_id: ii-stop-maximum
+  unit: ii-stop-maximum
+  fixture: cambridge-compiler/tests/icint20/stop-maximum.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0013"
+  test_name: ii-stop-minimum
+  legacy_id: ii-stop-minimum
+  unit: ii-stop-minimum
+  fixture: cambridge-compiler/tests/icint20/stop-minimum.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0014"
+  test_name: ii-unsupported
+  legacy_id: ii-unsupported
+  unit: ii-unsupported
+  fixture: cambridge-compiler/tests/icint20/unsupported.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0015"
+  test_name: ii-bad-global
+  legacy_id: ii-bad-global
+  unit: ii-bad-global
+  fixture: cambridge-compiler/tests/icint20/bad-global.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0016"
+  test_name: ii-bad-global-operand
+  legacy_id: ii-bad-global-operand
+  unit: ii-bad-global-operand
+  fixture: cambridge-compiler/tests/icint20/bad-global-operand.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0017"
+  test_name: ii-bad-label
+  legacy_id: ii-bad-label
+  unit: ii-bad-label
+  fixture: cambridge-compiler/tests/icint20/bad-label.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0018"
+  test_name: ii-unresolved-label
+  legacy_id: ii-unresolved-label
+  unit: ii-unresolved-label
+  fixture: cambridge-compiler/tests/icint20/unresolved-label.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0019"
+  test_name: ii-unresolved-eof
+  legacy_id: ii-unresolved-eof
+  unit: ii-unresolved-eof
+  fixture: cambridge-compiler/tests/icint20/unresolved-eof.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0020"
+  test_name: ii-duplicate-label
+  legacy_id: ii-duplicate-label
+  unit: ii-duplicate-label
+  fixture: cambridge-compiler/tests/icint20/duplicate-label.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0021"
+  test_name: ii-bad-byte
+  legacy_id: ii-bad-byte
+  unit: ii-bad-byte
+  fixture: cambridge-compiler/tests/icint20/bad-byte.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0022"
+  test_name: ii-numeric-overflow
+  legacy_id: ii-numeric-overflow
+  unit: ii-numeric-overflow
+  fixture: cambridge-compiler/tests/icint20/numeric-overflow.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0023"
+  test_name: ii-missing-operand
+  legacy_id: ii-missing-operand
+  unit: ii-missing-operand
+  fixture: cambridge-compiler/tests/icint20/missing-operand.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0024"
+  test_name: ii-apt-valid
+  legacy_id: ii-apt-valid
+  unit: ii-apt-valid
+  fixture: cambridge-compiler/tests/icint20/apt-valid.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0025"
+  test_name: ii-nested-call
+  legacy_id: ii-nested-call
+  unit: ii-nested-call
+  fixture: cambridge-compiler/tests/icint20/nested-call.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0026"
+  test_name: ii-packing-255
+  legacy_id: ii-packing-255
+  unit: ii-packing-255
+  fixture: cambridge-compiler/tests/icint20/packing-255.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0027"
+  test_name: ii-recursion
+  legacy_id: ii-recursion
+  unit: ii-recursion
+  fixture: cambridge-compiler/tests/icint20/recursion.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0028"
+  test_name: ii-string37
+  legacy_id: ii-string37
+  unit: ii-string37
+  fixture: cambridge-compiler/tests/icint20/string37.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0029"
+  test_name: ii-string37-input
+  legacy_id: ii-string37-input
+  unit: ii-string37-input
+  fixture: cambridge-compiler/tests/icint20/string37-input.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0030"
+  test_name: ii-missing-dd
+  legacy_id: ii-missing-dd
+  unit: ii-missing-dd
+  fixture: cambridge-compiler/tests/icint20/missing-dd.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0031"
+  test_name: ii-apt-bad
+  legacy_id: ii-apt-bad
+  unit: ii-apt-bad
+  fixture: cambridge-compiler/tests/icint20/apt-bad.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0032"
+  test_name: ii-frame-bad
+  legacy_id: ii-frame-bad
+  unit: ii-frame-bad
+  fixture: cambridge-compiler/tests/icint20/frame-bad.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0033"
+  test_name: ii-store-bad
+  legacy_id: ii-store-bad
+  unit: ii-store-bad
+  fixture: cambridge-compiler/tests/icint20/store-bad.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0034"
+  test_name: ii-byte-bad
+  legacy_id: ii-byte-bad
+  unit: ii-byte-bad
+  fixture: cambridge-compiler/tests/icint20/byte-bad.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0035"
+  test_name: ii-byte-edge
+  legacy_id: ii-byte-edge
+  unit: ii-byte-edge
+  fixture: cambridge-compiler/tests/icint20/byte-edge.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0036"
+  test_name: ii-mapstore-high
+  legacy_id: ii-mapstore-high
+  unit: ii-mapstore-high
+  fixture: cambridge-compiler/tests/icint20/mapstore-high.int
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0037"
+  test_name: ii-cap-exact
+  legacy_id: ii-cap-exact
+  unit: ii-cap-exact
+  fixture: tools/checks/run-icint20-panel
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0038"
+  test_name: ii-cap-reserve
+  legacy_id: ii-cap-reserve
+  unit: ii-cap-reserve
+  fixture: tools/checks/run-icint20-panel
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0039"
+  test_name: ii-cap-overflow
+  legacy_id: ii-cap-overflow
+  unit: ii-cap-overflow
+  fixture: tools/checks/run-icint20-panel
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0040"
+  test_name: ii-fail-prog
+  legacy_id: ii-fail-prog
+  unit: ii-fail-prog
+  fixture: tools/checks/run-icint20-panel
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0041"
+  test_name: ii-fail-close-app
+  legacy_id: ii-fail-close-app
+  unit: ii-fail-close-app
+  fixture: tools/checks/run-icint20-panel
+  requires:
+  - icint20
+  - iclib
+  policy: standard
+- test_no: "0042"
+  test_name: ii-fail-close-fault
+  legacy_id: ii-fail-close-fault
+  unit: ii-fail-close-fault
+  fixture: tools/checks/run-icint20-panel
+  requires:
+  - icint20
+  - iclib
+  policy: standard

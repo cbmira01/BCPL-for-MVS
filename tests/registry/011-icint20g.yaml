@@ -1,0 +1,82 @@
+tests:
+- test_no: "0001"
+  test_name: ig-baseline
+  legacy_id: ig-baseline
+  unit: ICINT20G
+  fixture: cambridge-compiler/tests/cbr5/named.bcpl
+  requires:
+  - icint20g
+  - rstcomp
+  policy: standard
+- test_no: "0002"
+  test_name: ig-float-literals
+  legacy_id: ig-float-literals
+  unit: ICINT20G
+  fixture: cambridge-compiler/tests/cbr8/float-literals.bcpl
+  requires:
+  - icint20g
+  - rstcomp
+  policy: standard
+- test_no: "0003"
+  test_name: ig-option-unknown
+  legacy_id: ig-option-unknown
+  unit: ICINT20G
+  fixture: cambridge-compiler/tests/cbr5/named.bcpl
+  requires:
+  - icint20g
+  - rstcomp
+  policy: standard
+- test_no: "0004"
+  test_name: ig-option-f
+  legacy_id: ig-option-f
+  unit: ICINT20G
+  fixture: cambridge-compiler/tests/cbr5/named.bcpl
+  requires:
+  - icint20g
+  - rstcomp
+  policy: standard
+- test_no: "0005"
+  test_name: ig-errors
+  legacy_id: ig-errors
+  unit: ICINT20G
+  fixture: cambridge-compiler/tests/cbr8/faulty.bcpl
+  requires:
+  - icint20g
+  - rstcomp
+  policy: standard
+- test_no: "0006"
+  test_name: ig-option-q
+  legacy_id: ig-option-q
+  unit: ICINT20G
+  fixture: cambridge-compiler/tests/cbr8/faulty.bcpl
+  requires:
+  - icint20g
+  - rstcomp
+  policy: standard
+- test_no: "0007"
+  test_name: ig-trailing-blanks
+  legacy_id: ig-trailing-blanks
+  unit: ICINT20G
+  fixture: cambridge-compiler/tests/cbr8/trimblank.bcpl
+  requires:
+  - icint20g
+  - rstcomp
+  policy: standard
+- test_no: "0008"
+  test_name: ig-missing-get
+  legacy_id: ig-missing-get
+  unit: ICINT20G
+  fixture: cambridge-compiler/tests/cbr8/missing-get.bcpl
+  requires:
+  - icint20g
+  - rstcomp
+  policy: standard
+- test_no: "0009"
+  test_name: ig-float-malformed
+  legacy_id: ig-float-malformed
+  unit: ICINT20G
+  fixture: tests/icint20g/malformed-literal-1.bcpl
+  requires:
+  - icint20g
+  - rstcomp
+  policy: standard

@@ -1,0 +1,19 @@
+tests:
+- test_no: "0001"
+  test_name: co6-pair
+  legacy_id: co6-pair
+  unit: co6-pair
+  fixture: tools/coroutines/run-co6-pair.py
+  requires:
+  - mr10-kit
+  - boot-obj
+  policy: standard
+- test_no: "0002"
+  test_name: co6-nested
+  legacy_id: co6-nested
+  unit: co6-nested
+  fixture: tools/coroutines/run-co6-nested.py
+  requires:
+  - mr10-kit
+  - boot-obj
+  policy: standard

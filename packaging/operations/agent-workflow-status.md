@@ -31,6 +31,14 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 Newest first. Each entry records the revision, the work, evidence the agent checked itself, evidence the owner reported from the target system, outstanding obligations and the recommended next action.
 
+### 2026-12-14 — RTR.1 registry and validator
+
+- **Revision** — main, this publication commit following `e7229df8ff33235f6525807c10fd92199eaa1fe9`. ChatGPT Codex (GPT-6).
+- **Work** — [opening](../milestones/regression-test-registry/rtr1-opening-20261214.md), YAML registry, offline validator and focused tests. Coordinator unchanged.
+- **Agent-checked** — [verification](../milestones/regression-test-registry/rtr1-verification-20261214.md) covers all 16 selections, 320 owners, 329 references and 14 focused tests. Eight DR.5 gates passed. DEBUGINT also fails on clean main.
+- **Owner evidence** — none for this march. No JES activity.
+- **Next** — owner WSL checks and review. Resolve the stale DEBUGINT check separately. RTR.1 remains open.
+
 ### 2026-12-14 — RTR.0 CLOSED by owner direction
 
 - **Revision** — main, this record's publication commit after `11754a8c6f34b0d298a829766b56a775647f97f7` (PR #106). Agent — ChatGPT Codex (GPT-6).
@@ -649,3 +657,5 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-11 — Claude Code (Claude Sonnet 5.5): CBR.8 round B result and round C plan (in-flight row and log entry).
 - 2026-12-13 — Claude Code (Claude Sonnet 5.5): milestone closure record row and log entry.
 - 2026-12-14 — ChatGPT Codex (GPT-6) recorded owner approval of Regression Test Registry and closure of RTR.0.
+
+- 2026-12-14 — ChatGPT Codex (GPT-6) recorded RTR.1 implementation and offline results.

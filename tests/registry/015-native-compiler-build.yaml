@@ -1,0 +1,73 @@
+tests:
+- test_no: "0001"
+  test_name: ncb-text-compile
+  legacy_id: ncb-text-compile
+  unit: CBR8RDC
+  fixture: richards-bcpltape/bcplib/bcpl
+  requires:
+  - compiler-sources
+  - rstcomp
+  policy: standard
+- test_no: "0002"
+  test_name: ncb-direct-compile
+  legacy_id: ncb-direct-compile
+  unit: CBR8RDC
+  fixture: richards-bcpltape/bcplib/bcpl
+  requires:
+  - compiler-sources
+  - rstcomp
+  policy: standard
+- test_no: "0003"
+  test_name: ncb-link-text
+  legacy_id: ncb-link-text
+  unit: CBR8RDC
+  fixture: tools/checks/run-cbr8-round-c
+  requires:
+  - compiler-sources
+  - rstcomp
+  policy: standard
+- test_no: "0004"
+  test_name: ncb-link-direct
+  legacy_id: ncb-link-direct
+  unit: CBR8RDC
+  fixture: tools/checks/run-cbr8-round-c
+  requires:
+  - compiler-sources
+  - rstcomp
+  policy: standard
+- test_no: "0005"
+  test_name: ncb-paths-agree
+  legacy_id: ncb-paths-agree
+  unit: CBR8RDC
+  fixture: tools/checks/run-cbr8-round-c
+  requires:
+  - compiler-sources
+  - rstcomp
+  policy: standard
+- test_no: "0006"
+  test_name: ncb-object-text
+  legacy_id: ncb-object-text
+  unit: CBR5OBJ
+  fixture: cambridge-compiler/tests/cbr5/named.bcpl
+  requires:
+  - compiler-sources
+  - rstcomp
+  policy: standard
+- test_no: "0007"
+  test_name: ncb-object-direct
+  legacy_id: ncb-object-direct
+  unit: CBR5OBJ
+  fixture: cambridge-compiler/tests/cbr5/named.bcpl
+  requires:
+  - compiler-sources
+  - rstcomp
+  policy: standard
+- test_no: "0008"
+  test_name: ncb-object-run
+  legacy_id: ncb-object-run
+  unit: CBR5OBJ
+  fixture: cambridge-compiler/tests/cbr5/named.bcpl
+  requires:
+  - compiler-sources
+  - rstcomp
+  policy: standard

@@ -1,0 +1,155 @@
+tests:
+- test_no: "0001"
+  test_name: co2-native-changeco
+  legacy_id: "177"
+  unit: "177"
+  fixture: tests/coroutines/177-co2-native-changeco
+  requires:
+  - boot-obj
+  - coroutine-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0002"
+  test_name: co2-repeated-continuations
+  legacy_id: "178"
+  unit: "178"
+  fixture: tests/coroutines/178-co2-repeated-continuations
+  requires:
+  - boot-obj
+  - coroutine-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0003"
+  test_name: co3-first-lifecycle
+  legacy_id: "179"
+  unit: "179"
+  fixture: tests/coroutines/179-co3-first-lifecycle
+  requires:
+  - boot-obj
+  - coroutine-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0004"
+  test_name: co3-parent-chain
+  legacy_id: "180"
+  unit: "180"
+  fixture: tests/coroutines/180-co3-parent-chain
+  requires:
+  - boot-obj
+  - coroutine-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0005"
+  test_name: co3-delete-reuse
+  legacy_id: "181"
+  unit: "181"
+  fixture: tests/coroutines/181-co3-delete-reuse
+  requires:
+  - boot-obj
+  - coroutine-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0006"
+  test_name: co4-bounded-stress
+  legacy_id: "182"
+  unit: "182"
+  fixture: tests/coroutines/182-co4-bounded-stress
+  requires:
+  - boot-obj
+  - coroutine-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0007"
+  test_name: co4-safe-negative
+  legacy_id: "183"
+  unit: "183"
+  fixture: tests/coroutines/183-co4-safe-negative
+  requires:
+  - boot-obj
+  - coroutine-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0008"
+  test_name: co4-stack
+  legacy_id: "184"
+  unit: "184"
+  fixture: tests/coroutines/184-co4-stack
+  requires:
+  - boot-obj
+  - coroutine-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0009"
+  test_name: co4-churn
+  legacy_id: "185"
+  unit: "185"
+  fixture: tests/coroutines/185-co4-churn
+  requires:
+  - boot-obj
+  - coroutine-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0010"
+  test_name: co4-busy
+  legacy_id: "186"
+  unit: "186"
+  fixture: tests/coroutines/186-co4-busy
+  requires:
+  - boot-obj
+  - coroutine-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0011"
+  test_name: co4-limits
+  legacy_id: "187"
+  unit: "187"
+  fixture: tests/coroutines/187-co4-limits
+  requires:
+  - boot-obj
+  - coroutine-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0012"
+  test_name: co4-deny
+  legacy_id: "188"
+  unit: "188"
+  fixture: tests/coroutines/188-co4-deny
+  requires:
+  - boot-obj
+  - coroutine-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0013"
+  test_name: co4-account
+  legacy_id: "189"
+  unit: "189"
+  fixture: tests/coroutines/189-co4-account
+  requires:
+  - boot-obj
+  - coroutine-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0014"
+  test_name: nr-coroutine-switch
+  legacy_id: nr-coroutine-switch
+  unit: run-cbr4-integration
+  fixture: cambridge-compiler/tests/cbr4/aptovec-coroutine.bcpl
+  requires:
+  - candidate-runtime
+  policy: standard
+- test_no: "0015"
+  test_name: nr-coroutine-overflow
+  legacy_id: nr-coroutine-overflow
+  unit: run-cbr4-integration
+  fixture: cambridge-compiler/tests/cbr4/aptovec-coroutine.bcpl
+  requires:
+  - candidate-runtime
+  policy: standard
+- test_no: "0016"
+  test_name: nr-coroutine-probe
+  legacy_id: nr-coroutine-probe
+  unit: run-cbr4-integration
+  fixture: cambridge-compiler/tests/cbr4/aptovec-coroutine.bcpl
+  requires:
+  - candidate-runtime
+  policy: standard

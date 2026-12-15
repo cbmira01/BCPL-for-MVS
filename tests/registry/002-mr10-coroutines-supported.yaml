@@ -1,0 +1,41 @@
+tests:
+- test_no: "0001"
+  test_name: 10-coroutines/compiler-probe
+  legacy_id: 10-coroutines/compiler-probe
+  unit: 10-coroutines/compiler-probe
+  fixture: mr10-kit-compiler/tests/10-coroutines/compiler-probe.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+- test_no: "0002"
+  test_name: 10-coroutines/frame-layout-probe
+  legacy_id: 10-coroutines/frame-layout-probe
+  unit: 10-coroutines/frame-layout-probe
+  fixture: mr10-kit-compiler/tests/10-coroutines/frame-layout-probe.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+- test_no: "0003"
+  test_name: 10-coroutines/resumeco-chain
+  legacy_id: 10-coroutines/resumeco-chain
+  unit: 10-coroutines/resumeco-chain
+  fixture: mr10-kit-compiler/tests/10-coroutines/resumeco-chain.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+- test_no: "0004"
+  test_name: 10-coroutines/create-delete-static-pool
+  legacy_id: 10-coroutines/create-delete-static-pool
+  unit: 10-coroutines/create-delete-static-pool
+  fixture: mr10-kit-compiler/tests/10-coroutines/create-delete-static-pool.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+- test_no: "0005"
+  test_name: 10-coroutines/fixed-stack-co0-candidate
+  legacy_id: 10-coroutines/fixed-stack-co0-candidate
+  unit: 10-coroutines/fixed-stack-co0-candidate
+  fixture: mr10-kit-compiler/tests/10-coroutines/fixed-stack-co0-candidate.bcpl
+  requires:
+  - mr10-kit
+  policy: standard

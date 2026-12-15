@@ -1,0 +1,111 @@
+tests:
+- test_no: "0001"
+  test_name: nk-c-text
+  legacy_id: nk-c-text
+  unit: native-checking
+  fixture: cambridge-compiler/tests/cbr7/counts.bcpl
+  requires:
+  - rstcomp
+  - boot-obj
+  policy: standard
+- test_no: "0002"
+  test_name: nk-c-direct
+  legacy_id: nk-c-direct
+  unit: native-checking
+  fixture: cambridge-compiler/tests/cbr7/counts.bcpl
+  requires:
+  - rstcomp
+  - boot-obj
+  policy: standard
+- test_no: "0003"
+  test_name: nk-k-text
+  legacy_id: nk-k-text
+  unit: native-checking
+  fixture: cambridge-compiler/tests/cbr7/counts.bcpl
+  requires:
+  - rstcomp
+  - boot-obj
+  policy: standard
+- test_no: "0004"
+  test_name: nk-k-direct
+  legacy_id: nk-k-direct
+  unit: native-checking
+  fixture: cambridge-compiler/tests/cbr7/counts.bcpl
+  requires:
+  - rstcomp
+  - boot-obj
+  policy: standard
+- test_no: "0005"
+  test_name: nk-p-text
+  legacy_id: nk-p-text
+  unit: native-checking
+  fixture: cambridge-compiler/tests/cbr7/counts.bcpl
+  requires:
+  - rstcomp
+  - boot-obj
+  policy: standard
+- test_no: "0006"
+  test_name: nk-p-direct
+  legacy_id: nk-p-direct
+  unit: native-checking
+  fixture: cambridge-compiler/tests/cbr7/counts.bcpl
+  requires:
+  - rstcomp
+  - boot-obj
+  policy: standard
+- test_no: "0007"
+  test_name: nk-ck-text
+  legacy_id: nk-ck-text
+  unit: native-checking
+  fixture: cambridge-compiler/tests/cbr7/counts.bcpl
+  requires:
+  - rstcomp
+  - boot-obj
+  policy: standard
+- test_no: "0008"
+  test_name: nk-ck-direct
+  legacy_id: nk-ck-direct
+  unit: native-checking
+  fixture: cambridge-compiler/tests/cbr7/counts.bcpl
+  requires:
+  - rstcomp
+  - boot-obj
+  policy: standard
+- test_no: "0009"
+  test_name: nk-cp-text
+  legacy_id: nk-cp-text
+  unit: native-checking
+  fixture: cambridge-compiler/tests/cbr7/counts.bcpl
+  requires:
+  - rstcomp
+  - boot-obj
+  policy: standard
+- test_no: "0010"
+  test_name: nk-cp-direct
+  legacy_id: nk-cp-direct
+  unit: native-checking
+  fixture: cambridge-compiler/tests/cbr7/counts.bcpl
+  requires:
+  - rstcomp
+  - boot-obj
+  policy: standard
+- test_no: "0011"
+  test_name: nk-plain-direct
+  legacy_id: nk-plain-direct
+  unit: native-checking
+  fixture: cambridge-compiler/tests/cbr7/counts.bcpl
+  requires:
+  - rstcomp
+  - boot-obj
+  policy: standard
+- test_no: "0012"
+  test_name: nk-frames-agree
+  legacy_id: nk-frames-agree
+  unit: native-checking
+  fixture:
+  - cambridge-compiler/tests/cbr7/frames.bcpl
+  - cambridge-compiler/tests/cbr7/counts.bcpl
+  requires:
+  - rstcomp
+  - boot-obj
+  policy: standard

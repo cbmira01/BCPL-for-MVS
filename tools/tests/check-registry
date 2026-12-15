@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Check RTR.1 on the host. No JES submission or dataset operations."""
+import argparse
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+try:
+    import yaml
+except ImportError:
+    sys.exit("check-registry: install PyYAML (Ubuntu package python3-yaml)")
+from registry import Registry
+from registry_history import citations
+from registry_parity import validate
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="validate contracts and manifests")
+    parser.add_argument("--parity", action="store_true", help="also compare coordinator inventory")
+    parser.add_argument("--history", action="store_true", help="check tracked citations")
+    parser.add_argument("--verbose", action="store_true", help="print resolved citations")
+    args = parser.parse_args()
+    all_checks = not (args.check or args.parity or args.history)
+    reg = Registry()
+    validate(reg, compare=args.parity or all_checks)
+    print(f"PASS registry suites={len(reg.suites)} owners={len(reg.tests)} "
+          f"references={sum(map(len, reg.selections.values()))}")
+    if args.history or all_checks:
+        citations(reg, args.verbose)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, KeyError, TypeError, AttributeError, OSError, yaml.YAMLError,
+            subprocess.SubprocessError, RuntimeError) as exc:
+        sys.exit(f"FAIL check-registry: {exc}")

@@ -1,0 +1,1205 @@
+tests:
+- test_no: "0001"
+  test_name: most-degenerate-bcpl-program
+  legacy_id: "00"
+  unit: "00"
+  fixture: tests/bootstrap/00-most-degenerate-bcpl-program
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0002"
+  test_name: one-procedure-call
+  legacy_id: "01"
+  unit: "01"
+  fixture: tests/bootstrap/01-one-procedure-call
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0003"
+  test_name: local-zero-test
+  legacy_id: "02"
+  unit: "02"
+  fixture: tests/bootstrap/02-local-zero-test
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0004"
+  test_name: single-character-output
+  legacy_id: "03"
+  unit: "03"
+  fixture: tests/bootstrap/03-single-character-output
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0005"
+  test_name: string-output
+  legacy_id: "04"
+  unit: "04"
+  fixture: tests/bootstrap/04-string-output
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0006"
+  test_name: variable-value-output
+  legacy_id: "05"
+  unit: "05"
+  fixture: tests/bootstrap/05-variable-value-output
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0007"
+  test_name: mutable-local-readback
+  legacy_id: "06"
+  unit: "06"
+  fixture: tests/bootstrap/06-mutable-local-readback
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0008"
+  test_name: global-state-visibility
+  legacy_id: "07"
+  unit: "07"
+  fixture: tests/bootstrap/07-global-state-visibility
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0009"
+  test_name: local-vector-store-load
+  legacy_id: "08"
+  unit: "08"
+  fixture: tests/bootstrap/08-local-vector-store-load
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0010"
+  test_name: vector-nonzero-subscript
+  legacy_id: "09"
+  unit: "09"
+  fixture: tests/bootstrap/09-vector-nonzero-subscript
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0011"
+  test_name: vector-variable-subscript
+  legacy_id: "10"
+  unit: "10"
+  fixture: tests/bootstrap/10-vector-variable-subscript
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0012"
+  test_name: vector-procedure-argument
+  legacy_id: "11"
+  unit: "11"
+  fixture: tests/bootstrap/11-vector-procedure-argument
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0013"
+  test_name: vector-callee-mutation
+  legacy_id: "12"
+  unit: "12"
+  fixture: tests/bootstrap/12-vector-callee-mutation
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0014"
+  test_name: two-argument-linkage
+  legacy_id: "13"
+  unit: "13"
+  fixture: tests/bootstrap/13-two-argument-linkage
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0015"
+  test_name: three-argument-linkage
+  legacy_id: "14"
+  unit: "14"
+  fixture: tests/bootstrap/14-three-argument-linkage
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0016"
+  test_name: four-argument-linkage
+  legacy_id: "15"
+  unit: "15"
+  fixture: tests/bootstrap/15-four-argument-linkage
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0017"
+  test_name: function-return-value
+  legacy_id: "16"
+  unit: "16"
+  fixture: tests/bootstrap/16-function-return-value
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0018"
+  test_name: nested-calls
+  legacy_id: "17"
+  unit: "17"
+  fixture: tests/bootstrap/17-nested-calls
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0019"
+  test_name: recursion
+  legacy_id: "18"
+  unit: "18"
+  fixture: tests/bootstrap/18-recursion
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0020"
+  test_name: local-scalars-across-call
+  legacy_id: "19"
+  unit: "19"
+  fixture: tests/bootstrap/19-local-scalars-across-call
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0021"
+  test_name: pointer-return
+  legacy_id: "20"
+  unit: "20"
+  fixture: tests/bootstrap/20-pointer-return
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0022"
+  test_name: pointer-store-reload
+  legacy_id: "21"
+  unit: "21"
+  fixture: tests/bootstrap/21-pointer-store-reload
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0023"
+  test_name: signed-arithmetic
+  legacy_id: "22"
+  unit: "22"
+  fixture: tests/bootstrap/22-signed-arithmetic
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0024"
+  test_name: control-flow
+  legacy_id: "23"
+  unit: "23"
+  fixture: tests/bootstrap/23-control-flow
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0025"
+  test_name: callable-global-through-g
+  legacy_id: "24"
+  unit: "24"
+  fixture: tests/bootstrap/24-callable-global-through-g
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0026"
+  test_name: separately-compiled-bcpl-library
+  legacy_id: "25"
+  unit: "25"
+  fixture: tests/bootstrap/25-separately-compiled-bcpl-library
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0027"
+  test_name: separately-assembled-native-through-g
+  legacy_id: "26"
+  unit: "26"
+  fixture: tests/bootstrap/26-separately-assembled-native-through-g
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0028"
+  test_name: getvec
+  legacy_id: "27"
+  unit: "27"
+  fixture: tests/bootstrap/27-getvec
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0029"
+  test_name: freevec
+  legacy_id: "28"
+  unit: "28"
+  fixture: tests/bootstrap/28-freevec
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0030"
+  test_name: multiple-allocations
+  legacy_id: "29"
+  unit: "29"
+  fixture: tests/bootstrap/29-multiple-allocations
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0031"
+  test_name: getvec-failure
+  legacy_id: "30"
+  unit: "30"
+  fixture: tests/bootstrap/30-getvec-failure
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0032"
+  test_name: dynamic-vector-across-calls
+  legacy_id: "31"
+  unit: "31"
+  fixture: tests/bootstrap/31-dynamic-vector-across-calls
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0033"
+  test_name: dynamic-pointer-return
+  legacy_id: "32"
+  unit: "32"
+  fixture: tests/bootstrap/32-dynamic-pointer-return
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0034"
+  test_name: caller-base-after-function-return
+  legacy_id: "33"
+  unit: "33"
+  fixture: tests/bootstrap/33-caller-base-after-function-return
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0035"
+  test_name: valof-resultis
+  legacy_id: "34"
+  unit: "34"
+  fixture: tests/bootstrap/34-valof-resultis
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0036"
+  test_name: conditional-resultis
+  legacy_id: "35"
+  unit: "35"
+  fixture: tests/bootstrap/35-conditional-resultis
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0037"
+  test_name: nested-valof-resultis
+  legacy_id: "36"
+  unit: "36"
+  fixture: tests/bootstrap/36-nested-valof-resultis
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0038"
+  test_name: multiple-exported-globals
+  legacy_id: "37"
+  unit: "37"
+  fixture: tests/bootstrap/37-multiple-exported-globals
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0039"
+  test_name: putbyte-getbyte-roundtrip
+  legacy_id: "38"
+  unit: "38"
+  fixture: tests/bootstrap/38-putbyte-getbyte-roundtrip
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0040"
+  test_name: freevec-storage-release
+  legacy_id: "39"
+  unit: "39"
+  fixture: tests/bootstrap/39-freevec-storage-release
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0041"
+  test_name: static-scalar-persistence
+  legacy_id: "40"
+  unit: "40"
+  fixture: tests/bootstrap/40-static-scalar-persistence
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0042"
+  test_name: table-constant-vector
+  legacy_id: "41"
+  unit: "41"
+  fixture: tests/bootstrap/41-table-constant-vector
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0043"
+  test_name: manifest-constant-expression
+  legacy_id: "42"
+  unit: "42"
+  fixture: tests/bootstrap/42-manifest-constant-expression
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0044"
+  test_name: label-goto
+  legacy_id: "43"
+  unit: "43"
+  fixture: tests/bootstrap/43-label-goto
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0045"
+  test_name: address-indirection
+  legacy_id: "44"
+  unit: "44"
+  fixture: tests/bootstrap/44-address-indirection
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0046"
+  test_name: shifts-bitwise
+  legacy_id: "45"
+  unit: "45"
+  fixture: tests/bootstrap/45-shifts-bitwise
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0047"
+  test_name: multiply-divide-rem
+  legacy_id: "46"
+  unit: "46"
+  fixture: tests/bootstrap/46-multiply-divide-rem
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0048"
+  test_name: multiple-assignment
+  legacy_id: "47"
+  unit: "47"
+  fixture: tests/bootstrap/47-multiple-assignment
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0049"
+  test_name: stack-check-emission
+  legacy_id: "48"
+  unit: "48"
+  fixture: tests/bootstrap/48-stack-check-emission
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0050"
+  test_name: checked-procedure-entry
+  legacy_id: "49"
+  unit: "49"
+  fixture: tests/bootstrap/49-checked-procedure-entry
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0051"
+  test_name: stack-frame-size
+  legacy_id: "50"
+  unit: "50"
+  fixture: tests/bootstrap/50-stack-frame-size
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0052"
+  test_name: checked-recursion
+  legacy_id: "51"
+  unit: "51"
+  fixture: tests/bootstrap/51-checked-recursion
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0053"
+  test_name: controlled-stack-overflow
+  legacy_id: "52"
+  unit: "52"
+  fixture: tests/bootstrap/52-controlled-stack-overflow
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0054"
+  test_name: basic-writef
+  legacy_id: "053"
+  unit: "053"
+  fixture: tests/bootstrap/053-basic-writef
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0055"
+  test_name: writef-integer
+  legacy_id: "054"
+  unit: "054"
+  fixture: tests/bootstrap/054-writef-integer
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0056"
+  test_name: writef-character-string
+  legacy_id: "055"
+  unit: "055"
+  fixture: tests/bootstrap/055-writef-character-string
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0057"
+  test_name: writef-field-width
+  legacy_id: "056"
+  unit: "056"
+  fixture: tests/bootstrap/056-writef-field-width
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0058"
+  test_name: writef-hex-width
+  legacy_id: "057"
+  unit: "057"
+  fixture: tests/bootstrap/057-writef-hex-width
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0059"
+  test_name: writef-octal-width
+  legacy_id: "058"
+  unit: "058"
+  fixture: tests/bootstrap/058-writef-octal-width
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0060"
+  test_name: normal-format-string-transport
+  legacy_id: "059"
+  unit: "059"
+  fixture: tests/bootstrap/059-normal-format-string-transport
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0061"
+  test_name: writef-alpha-width
+  legacy_id: "060"
+  unit: "060"
+  fixture: tests/bootstrap/060-writef-alpha-width
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0062"
+  test_name: writef-unknown-conversion
+  legacy_id: "061"
+  unit: "061"
+  fixture: tests/bootstrap/061-writef-unknown-conversion
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0063"
+  test_name: writef-skip-argument
+  legacy_id: "062"
+  unit: "062"
+  fixture: tests/bootstrap/062-writef-skip-argument
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0064"
+  test_name: writef-hex-alpha-width
+  legacy_id: "063"
+  unit: "063"
+  fixture: tests/bootstrap/063-writef-hex-alpha-width
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0065"
+  test_name: writef-octal-alpha-width
+  legacy_id: "064"
+  unit: "064"
+  fixture: tests/bootstrap/064-writef-octal-alpha-width
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0066"
+  test_name: historical-blib-writes
+  legacy_id: "065"
+  unit: "065"
+  fixture: tests/bootstrap/065-historical-blib-writes
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0067"
+  test_name: historical-blib-writen
+  legacy_id: "066"
+  unit: "066"
+  fixture: tests/bootstrap/066-historical-blib-writen
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0068"
+  test_name: full-historical-blib-link
+  legacy_id: "067"
+  unit: "067"
+  fixture: tests/bootstrap/067-full-historical-blib-link
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0069"
+  test_name: historical-blib-formatted-output
+  legacy_id: "068"
+  unit: "068"
+  fixture: tests/bootstrap/068-historical-blib-formatted-output
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0070"
+  test_name: independent-blib-object
+  legacy_id: "069"
+  unit: "069"
+  fixture: tests/bootstrap/069-independent-blib-object
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0071"
+  test_name: blib-unpackstring-object
+  legacy_id: "070"
+  unit: "070"
+  fixture: tests/bootstrap/070-blib-unpackstring-object
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0072"
+  test_name: blib-packstring-inplace-object
+  legacy_id: "071"
+  unit: "071"
+  fixture: tests/bootstrap/071-blib-packstring-inplace-object
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0073"
+  test_name: blib-writed-width-object
+  legacy_id: "072"
+  unit: "072"
+  fixture: tests/bootstrap/072-blib-writed-width-object
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0074"
+  test_name: blib-writehex-width-object
+  legacy_id: "073"
+  unit: "073"
+  fixture: tests/bootstrap/073-blib-writehex-width-object
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0075"
+  test_name: blib-writeo-object
+  legacy_id: "074"
+  unit: "074"
+  fixture: tests/bootstrap/074-blib-writeo-object
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0076"
+  test_name: blib-writef-mixed-object
+  legacy_id: "075"
+  unit: "075"
+  fixture: tests/bootstrap/075-blib-writef-mixed-object
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0077"
+  test_name: blib-writef-argument-diagnostic
+  legacy_id: "076"
+  unit: "076"
+  fixture: tests/bootstrap/076-blib-writef-argument-diagnostic
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0078"
+  test_name: address-of-formal-argument-vector
+  legacy_id: "077"
+  unit: "077"
+  fixture: tests/bootstrap/077-address-of-formal-argument-vector
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0079"
+  test_name: fourth-formal-argument-vector
+  legacy_id: "078"
+  unit: "078"
+  fixture: tests/bootstrap/078-fourth-formal-argument-vector
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0080"
+  test_name: long-formal-argument-vector
+  legacy_id: "079"
+  unit: "079"
+  fixture: tests/bootstrap/079-long-formal-argument-vector
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0081"
+  test_name: long-formal-vector-nested-calls
+  legacy_id: "080"
+  unit: "080"
+  fixture: tests/bootstrap/080-long-formal-vector-nested-calls
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0082"
+  test_name: writef-nested-local-argument-cursor
+  legacy_id: "081"
+  unit: "081"
+  fixture: tests/bootstrap/081-writef-nested-local-argument-cursor
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0083"
+  test_name: outstanding-vectors-at-termination
+  legacy_id: "082"
+  unit: "082"
+  fixture: tests/bootstrap/082-outstanding-vectors-at-termination
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0084"
+  test_name: instrumented-storage-reclamation
+  legacy_id: "083"
+  unit: "083"
+  fixture: tests/bootstrap/083-instrumented-storage-reclamation
+  requires:
+  - boot-obj
+  policy: skip-installed
+  reason: Expected SKIP for storage instrumentation
+- test_no: "0085"
+  test_name: finish-explicit-close-probe
+  legacy_id: "084"
+  unit: "084"
+  fixture: tests/bootstrap/084-finish-explicit-close-probe
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0086"
+  test_name: finish-close-empty-output
+  legacy_id: "085"
+  unit: "085"
+  fixture: tests/bootstrap/085-finish-close-empty-output
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0087"
+  test_name: stop-zero-completion
+  legacy_id: "086"
+  unit: "086"
+  fixture: tests/bootstrap/086-stop-zero-completion
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0088"
+  test_name: stop-nonzero-completion
+  legacy_id: "087"
+  unit: "087"
+  fixture: tests/bootstrap/087-stop-nonzero-completion
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0089"
+  test_name: stop-outstanding-vectors
+  legacy_id: "088"
+  unit: "088"
+  fixture: tests/bootstrap/088-stop-outstanding-vectors
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0090"
+  test_name: stop-buffered-nonzero
+  legacy_id: "089"
+  unit: "089"
+  fixture: tests/bootstrap/089-stop-buffered-nonzero
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0091"
+  test_name: high-global-capacity
+  legacy_id: "090"
+  unit: "090"
+  fixture: tests/bootstrap/090-high-global-capacity
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0092"
+  test_name: aptovec-nested-call
+  legacy_id: "091"
+  unit: "091"
+  fixture: tests/bootstrap/091-aptovec-nested-call
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0093"
+  test_name: large-aptovec
+  legacy_id: "092"
+  unit: "092"
+  fixture: tests/bootstrap/092-large-aptovec
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0094"
+  test_name: aptovec-stack-overflow
+  legacy_id: "093"
+  unit: "093"
+  fixture: tests/bootstrap/093-aptovec-stack-overflow
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0095"
+  test_name: selected-input-first-character
+  legacy_id: "094"
+  unit: "094"
+  fixture: tests/bootstrap/094-selected-input-first-character
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0096"
+  test_name: selected-input-record-boundary
+  legacy_id: "095"
+  unit: "095"
+  fixture: tests/bootstrap/095-selected-input-record-boundary
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0097"
+  test_name: selected-input-eof
+  legacy_id: "096"
+  unit: "096"
+  fixture: tests/bootstrap/096-selected-input-eof
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0098"
+  test_name: selected-input-unrdch
+  legacy_id: "097"
+  unit: "097"
+  fixture: tests/bootstrap/097-selected-input-unrdch
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0099"
+  test_name: endread-reopen
+  legacy_id: "098"
+  unit: "098"
+  fixture: tests/bootstrap/098-endread-reopen
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0100"
+  test_name: unrdch-after-eof
+  legacy_id: "099"
+  unit: "099"
+  fixture: tests/bootstrap/099-unrdch-after-eof
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0101"
+  test_name: blank-input-record
+  legacy_id: "100"
+  unit: "100"
+  fixture: tests/bootstrap/100-blank-input-record
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0102"
+  test_name: two-open-output-destinations
+  legacy_id: "101"
+  unit: "101"
+  fixture: tests/bootstrap/101-two-open-output-destinations
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0103"
+  test_name: alternate-output-records
+  legacy_id: "102"
+  unit: "102"
+  fixture: tests/bootstrap/102-alternate-output-records
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0104"
+  test_name: endwrite-flush-close
+  legacy_id: "103"
+  unit: "103"
+  fixture: tests/bootstrap/103-endwrite-flush-close
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0105"
+  test_name: input-selected-handle
+  legacy_id: "104"
+  unit: "104"
+  fixture: tests/bootstrap/104-input-selected-handle
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0106"
+  test_name: output-selected-handle
+  legacy_id: "105"
+  unit: "105"
+  fixture: tests/bootstrap/105-output-selected-handle
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0107"
+  test_name: switch-buffered-output
+  legacy_id: "106"
+  unit: "106"
+  fixture: tests/bootstrap/106-switch-buffered-output
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0108"
+  test_name: two-input-cursors
+  legacy_id: "107"
+  unit: "107"
+  fixture: tests/bootstrap/107-two-input-cursors
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0109"
+  test_name: findparm-stream
+  legacy_id: "108"
+  unit: "108"
+  fixture: tests/bootstrap/108-findparm-stream
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0110"
+  test_name: wrapoutput-record
+  legacy_id: "109"
+  unit: "109"
+  fixture: tests/bootstrap/109-wrapoutput-record
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0111"
+  test_name: default-output-newline
+  legacy_id: "110"
+  unit: "110"
+  fixture: tests/bootstrap/110-default-output-newline
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0112"
+  test_name: consecutive-output-newlines
+  legacy_id: "111"
+  unit: "111"
+  fixture: tests/bootstrap/111-consecutive-output-newlines
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0113"
+  test_name: exact-output-record-limit
+  legacy_id: "112"
+  unit: "112"
+  fixture: tests/bootstrap/112-exact-output-record-limit
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0114"
+  test_name: overlong-output-rejected
+  legacy_id: "113"
+  unit: "113"
+  fixture: tests/bootstrap/113-overlong-output-rejected
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0115"
+  test_name: interleaved-stream-records
+  legacy_id: "114"
+  unit: "114"
+  fixture: tests/bootstrap/114-interleaved-stream-records
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0116"
+  test_name: output-close-reopen
+  legacy_id: "115"
+  unit: "115"
+  fixture: tests/bootstrap/115-output-close-reopen
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0117"
+  test_name: unknown-stream-names
+  legacy_id: "116"
+  unit: "116"
+  fixture: tests/bootstrap/116-unknown-stream-names
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0118"
+  test_name: independent-input-eof
+  legacy_id: "117"
+  unit: "117"
+  fixture: tests/bootstrap/117-independent-input-eof
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0119"
+  test_name: close-input-preserves-other
+  legacy_id: "118"
+  unit: "118"
+  fixture: tests/bootstrap/118-close-input-preserves-other
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0120"
+  test_name: termination-flushes-both
+  legacy_id: "119"
+  unit: "119"
+  fixture: tests/bootstrap/119-termination-flushes-both
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0121"
+  test_name: stackhwm-initialized
+  legacy_id: "120"
+  unit: "120"
+  fixture: tests/bootstrap/120-stackhwm-initialized
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0122"
+  test_name: savearea-blib-consumers
+  legacy_id: "121"
+  unit: "121"
+  fixture: tests/bootstrap/121-savearea-blib-consumers
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0123"
+  test_name: freebase-vector-list-experiment
+  legacy_id: "122"
+  unit: "122"
+  fixture: tests/bootstrap/122-freebase-vector-list-experiment
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0124"
+  test_name: freebase-auto-publication
+  legacy_id: "123"
+  unit: "123"
+  fixture: tests/bootstrap/123-freebase-auto-publication
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0125"
+  test_name: dynamic-dd-selected-output
+  legacy_id: "124"
+  unit: "124"
+  fixture: tests/bootstrap/124-dynamic-dd-selected-output
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0126"
+  test_name: dynamic-dd-two-input-streams
+  legacy_id: "125"
+  unit: "125"
+  fixture: tests/bootstrap/125-dynamic-dd-two-input-streams
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0127"
+  test_name: dynamic-dd-twelve-input-streams
+  legacy_id: "126"
+  unit: "126"
+  fixture: tests/bootstrap/126-dynamic-dd-twelve-input-streams
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0128"
+  test_name: dynamic-dd-duplicate-find-contract
+  legacy_id: "127"
+  unit: "127"
+  fixture: tests/bootstrap/127-dynamic-dd-duplicate-find-contract
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0129"
+  test_name: dynamic-dd-finish-drain
+  legacy_id: "128"
+  unit: "128"
+  fixture: tests/bootstrap/128-dynamic-dd-finish-drain
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0130"
+  test_name: dynamic-dd-stop-drain
+  legacy_id: "129"
+  unit: "129"
+  fixture: tests/bootstrap/129-dynamic-dd-stop-drain
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0131"
+  test_name: dynamic-dd-sixteen-input-streams
+  legacy_id: "130"
+  unit: "130"
+  fixture: tests/bootstrap/130-dynamic-dd-sixteen-input-streams
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0132"
+  test_name: dynamic-dd-output-reopen-identity
+  legacy_id: "131"
+  unit: "131"
+  fixture: tests/bootstrap/131-dynamic-dd-output-reopen-identity
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0133"
+  test_name: dynamic-dd-input-reopen-identity
+  legacy_id: "132"
+  unit: "132"
+  fixture: tests/bootstrap/132-dynamic-dd-input-reopen-identity
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0134"
+  test_name: dynamic-dd-mixed-stream-interleaving
+  legacy_id: "133"
+  unit: "133"
+  fixture: tests/bootstrap/133-dynamic-dd-mixed-stream-interleaving
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0135"
+  test_name: dynamic-dd-invalid-name-preservation
+  legacy_id: "134"
+  unit: "134"
+  fixture: tests/bootstrap/134-dynamic-dd-invalid-name-preservation
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0136"
+  test_name: dynamic-dd-fault-descriptor32
+  legacy_id: "135"
+  unit: "135"
+  fixture: tests/bootstrap/135-dynamic-dd-fault-descriptor32
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0137"
+  test_name: dynamic-dd-fault-buffer268
+  legacy_id: "136"
+  unit: "136"
+  fixture: tests/bootstrap/136-dynamic-dd-fault-buffer268
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0138"
+  test_name: dynamic-dd-fault-handle16
+  legacy_id: "137"
+  unit: "137"
+  fixture: tests/bootstrap/137-dynamic-dd-fault-handle16
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0139"
+  test_name: dynamic-dd-open-denial-before-svc19
+  legacy_id: "138"
+  unit: "138"
+  fixture: tests/bootstrap/138-dynamic-dd-open-denial-before-svc19
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0140"
+  test_name: dynamic-dd-resource-accounting
+  legacy_id: "139"
+  unit: "139"
+  fixture: tests/bootstrap/139-dynamic-dd-resource-accounting
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0141"
+  test_name: dynamic-dd-finish-accounting
+  legacy_id: "140"
+  unit: "140"
+  fixture: tests/bootstrap/140-dynamic-dd-finish-accounting
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0142"
+  test_name: dynamic-dd-stop-accounting
+  legacy_id: "141"
+  unit: "141"
+  fixture: tests/bootstrap/141-dynamic-dd-stop-accounting
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0143"
+  test_name: dynamic-dd-fault32-counted
+  legacy_id: "142"
+  unit: "142"
+  fixture: tests/bootstrap/142-dynamic-dd-fault32-counted
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0144"
+  test_name: dynamic-dd-fault268-counted
+  legacy_id: "143"
+  unit: "143"
+  fixture: tests/bootstrap/143-dynamic-dd-fault268-counted
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0145"
+  test_name: dynamic-dd-fault16-counted
+  legacy_id: "144"
+  unit: "144"
+  fixture: tests/bootstrap/144-dynamic-dd-fault16-counted
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0146"
+  test_name: dynamic-dd-open-denial-counted
+  legacy_id: "145"
+  unit: "145"
+  fixture: tests/bootstrap/145-dynamic-dd-open-denial-counted
+  requires:
+  - boot-obj
+  policy: standard
+- test_no: "0147"
+  test_name: native-logical-newline
+  legacy_id: "190"
+  unit: "190"
+  fixture: tests/bootstrap/190-native-logical-newline
+  requires:
+  - boot-obj
+  - temporary-datasets
+  policy: standard
+- test_no: "0148"
+  test_name: cambridge-option-replay
+  legacy_id: "191"
+  unit: "191"
+  fixture: tests/bootstrap/191-cambridge-option-replay
+  requires:
+  - boot-obj
+  - temporary-datasets
+  policy: standard
+- test_no: "0149"
+  test_name: cambridge-source-lookahead
+  legacy_id: "192"
+  unit: "192"
+  fixture: tests/bootstrap/192-cambridge-source-lookahead
+  requires:
+  - boot-obj
+  - temporary-datasets
+  policy: standard
+- test_no: "0150"
+  test_name: bcplio-stream-guards
+  legacy_id: "193"
+  unit: "193"
+  fixture: tests/bootstrap/193-bcplio-stream-guards
+  requires:
+  - boot-obj
+  policy: standard

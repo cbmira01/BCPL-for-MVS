@@ -1,0 +1,168 @@
+tests:
+- test_no: "0001"
+  test_name: qsam-query-capabilities
+  legacy_id: "163"
+  unit: "163"
+  fixture: tests/system-extensions/bcplqsam/163-qsam-query-capabilities
+  requires:
+  - boot-obj
+  - bcplqsam-source
+  policy: standard
+- test_no: "0002"
+  test_name: qsam-negative-contract
+  legacy_id: "164"
+  unit: "164"
+  fixture: tests/system-extensions/bcplqsam/164-qsam-negative-contract
+  requires:
+  - boot-obj
+  - bcplqsam-source
+  policy: standard
+- test_no: "0003"
+  test_name: qsam-output-lifecycle
+  legacy_id: "165"
+  unit: "165"
+  fixture: tests/system-extensions/bcplqsam/165-qsam-output-lifecycle
+  requires:
+  - boot-obj
+  - bcplqsam-source
+  policy: standard
+- test_no: "0004"
+  test_name: qsam-sixteen-finish
+  legacy_id: "166"
+  unit: "166"
+  fixture: tests/system-extensions/bcplqsam/166-qsam-sixteen-finish
+  requires:
+  - boot-obj
+  - bcplqsam-source
+  policy: standard
+- test_no: "0005"
+  test_name: qsam-sixteen-stop
+  legacy_id: "167"
+  unit: "167"
+  fixture: tests/system-extensions/bcplqsam/167-qsam-sixteen-stop
+  requires:
+  - boot-obj
+  - bcplqsam-source
+  policy: standard
+- test_no: "0006"
+  test_name: qsam-fixed-full
+  legacy_id: "168"
+  unit: "168"
+  fixture: tests/system-extensions/bcplqsam/168-qsam-fixed-full
+  requires:
+  - boot-obj
+  - bcplqsam-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0007"
+  test_name: qsam-stop-flush
+  legacy_id: "169"
+  unit: "169"
+  fixture: tests/system-extensions/bcplqsam/169-qsam-stop-flush
+  requires:
+  - boot-obj
+  - bcplqsam-source
+  policy: standard
+- test_no: "0008"
+  test_name: qsam-demo-interoperability
+  legacy_id: "170"
+  unit: "170"
+  fixture: tests/system-extensions/bcplqsam/170-qsam-demo-interoperability
+  requires:
+  - boot-obj
+  - bcplqsam-source
+  - bcpldemo-installed
+  - temporary-datasets
+  policy: standard
+- test_no: "0009"
+  test_name: qsam-v-read
+  legacy_id: "171"
+  unit: "171"
+  fixture: tests/system-extensions/bcplqsam/171-qsam-v-read
+  requires:
+  - boot-obj
+  - bcplqsam-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0010"
+  test_name: qsam-v-write
+  legacy_id: "172"
+  unit: "172"
+  fixture: tests/system-extensions/bcplqsam/172-qsam-v-write
+  requires:
+  - boot-obj
+  - bcplqsam-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0011"
+  test_name: qsam-vb-read
+  legacy_id: "173"
+  unit: "173"
+  fixture: tests/system-extensions/bcplqsam/173-qsam-vb-read
+  requires:
+  - boot-obj
+  - bcplqsam-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0012"
+  test_name: qsam-vb-write
+  legacy_id: "174"
+  unit: "174"
+  fixture: tests/system-extensions/bcplqsam/174-qsam-vb-write
+  requires:
+  - boot-obj
+  - bcplqsam-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0013"
+  test_name: qsam-fb80-sysout-punch
+  legacy_id: "175"
+  unit: "175"
+  fixture: tests/system-extensions/bcplqsam/175-qsam-fb80-sysout-punch
+  requires:
+  - boot-obj
+  - bcplqsam-source
+  - jes-punch
+  policy: device-opt-in
+  reason: Explicit device authorization and guarded punch start
+- test_no: "0014"
+  test_name: qsam-fba133-sysout-printer
+  legacy_id: "176"
+  unit: "176"
+  fixture: tests/system-extensions/bcplqsam/176-qsam-fba133-sysout-printer
+  requires:
+  - boot-obj
+  - bcplqsam-source
+  - jes-printer
+  policy: device-opt-in
+  reason: Explicit printer authorization
+- test_no: "0015"
+  test_name: qsam-open-rollback
+  legacy_id: "198"
+  unit: "198"
+  fixture: tests/system-extensions/bcplqsam/198-qsam-open-rollback
+  requires:
+  - boot-obj
+  - bcplqsam-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0016"
+  test_name: qsam-real-getmain-refusal
+  legacy_id: "199"
+  unit: "199"
+  fixture: tests/system-extensions/bcplqsam/199-qsam-real-getmain-refusal
+  requires:
+  - boot-obj
+  - bcplqsam-source
+  - temporary-datasets
+  policy: standard
+- test_no: "0017"
+  test_name: qsam-combined-rollback-quarantine
+  legacy_id: "200"
+  unit: "200"
+  fixture: tests/system-extensions/bcplqsam/200-qsam-combined-rollback-quarantine
+  requires:
+  - boot-obj
+  - bcplqsam-source
+  - temporary-datasets
+  policy: standard

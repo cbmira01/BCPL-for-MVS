@@ -1,6 +1,6 @@
 # Milestone Regression Test Registry
 
-**Status** — OPEN, 14 December 2026 EST. [RTR.0 — Contract and inventory](rtr0-closure-20261214.md) CLOSED by owner direction. RTR.1 awaits separate approval.
+**Status** — OPEN, 14 December 2026 EST. [RTR.0 — Contract and inventory](rtr0-closure-20261214.md) CLOSED by owner direction. [RTR.1 — Registry and validator](rtr1-opening-20261214.md) OPEN by owner direction.
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-14; drafted at the owner's request after a guided audit of the regression panel and a discussion with the owner on 14 December 2026. The structure in "Owner's structure" is the owner's proposal; the owner's decisions of that date are recorded below.
 
@@ -130,3 +130,5 @@ Settled on 14 December 2026: one suite per test; suites 001 to 999 and tests 000
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): recorded owner decisions D2, D4, D10 (settled) and D8 (study in RTR.0); YAML registry; D3 left open.
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): recorded owner decision D3 (plain order).
 - 2026-12-14 — ChatGPT Codex (GPT-6) recorded owner approval of Regression Test Registry and closure of RTR.0.
+
+- 2026-12-14 — ChatGPT Codex (GPT-6) recorded the RTR.1 opening.

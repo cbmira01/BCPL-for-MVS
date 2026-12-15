@@ -1,0 +1,121 @@
+tests:
+- test_no: "0001"
+  test_name: scalar-vector
+  legacy_id: data-movement/scalar-vector
+  unit: data-movement/scalar-vector
+  fixture: mr10-kit-compiler/tests/00-regression-panel/data-movement/scalar-vector.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+  aliases:
+  - mr10/scalar-vector
+- test_no: "0002"
+  test_name: bytes
+  legacy_id: data-movement/bytes
+  unit: data-movement/bytes
+  fixture: mr10-kit-compiler/tests/00-regression-panel/data-movement/bytes.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+  aliases:
+  - mr10/bytes
+- test_no: "0003"
+  test_name: integer-arithmetic
+  legacy_id: calculation/integer-arithmetic
+  unit: calculation/integer-arithmetic
+  fixture: mr10-kit-compiler/tests/00-regression-panel/calculation/integer-arithmetic.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+  aliases:
+  - mr10/integer-arithmetic
+- test_no: "0004"
+  test_name: branches-loops
+  legacy_id: control/branches-loops
+  unit: control/branches-loops
+  fixture: mr10-kit-compiler/tests/00-regression-panel/control/branches-loops.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+  aliases:
+  - mr10/branches-loops
+- test_no: "0005"
+  test_name: nested-recursion
+  legacy_id: calls/nested-recursion
+  unit: calls/nested-recursion
+  fixture: mr10-kit-compiler/tests/00-regression-panel/calls/nested-recursion.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+  aliases:
+  - mr10/nested-recursion
+- test_no: "0006"
+  test_name: separate-module
+  legacy_id: modules/separate-module
+  unit: modules/separate-module
+  fixture: mr10-kit-compiler/tests/00-regression-panel/modules/main.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+  aliases:
+  - mr10/separate-module
+- test_no: "0007"
+  test_name: basic-library
+  legacy_id: standard-library/basic-library
+  unit: standard-library/basic-library
+  fixture: mr10-kit-compiler/tests/00-regression-panel/standard-library/basic-library.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+  aliases:
+  - mr10/basic-library
+- test_no: "0008"
+  test_name: library-scalars
+  legacy_id: standard-library/library-scalars
+  unit: standard-library/library-scalars
+  fixture: mr10-kit-compiler/tests/00-regression-panel/standard-library/random-integer-char.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+  aliases:
+  - mr10/library-scalars
+- test_no: "0009"
+  test_name: library-strings
+  legacy_id: standard-library/library-strings
+  unit: standard-library/library-strings
+  fixture: mr10-kit-compiler/tests/00-regression-panel/standard-library/string-memory-conversion.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+  aliases:
+  - mr10/library-strings
+- test_no: "0010"
+  test_name: library-line-io
+  legacy_id: standard-library/library-line-io
+  unit: standard-library/library-line-io
+  fixture: mr10-kit-compiler/tests/00-regression-panel/standard-library/line-io.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+  aliases:
+  - mr10/library-line-io
+- test_no: "0011"
+  test_name: getvec-reuse
+  legacy_id: storage/getvec-reuse
+  unit: storage/getvec-reuse
+  fixture: mr10-kit-compiler/tests/00-regression-panel/storage/getvec-reuse.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+  aliases:
+  - mr10/getvec-reuse
+- test_no: "0012"
+  test_name: basic-coroutine
+  legacy_id: coroutines/basic-coroutine
+  unit: coroutines/basic-coroutine
+  fixture: mr10-kit-compiler/tests/00-regression-panel/coroutines/basic-coroutine.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+  aliases:
+  - mr10/basic-coroutine

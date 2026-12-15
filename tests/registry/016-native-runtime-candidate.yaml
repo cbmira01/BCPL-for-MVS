@@ -1,0 +1,113 @@
+tests:
+- test_no: "0001"
+  test_name: nr-blib
+  legacy_id: nr-blib
+  unit: run-cbr4-integration
+  fixture: cambridge-compiler/tests/cbr4/blib.bcpl
+  requires:
+  - candidate-runtime
+  policy: standard
+- test_no: "0002"
+  test_name: nr-compblib
+  legacy_id: nr-compblib
+  unit: run-cbr4-integration
+  fixture: cambridge-compiler/tests/cbr4/compblib.bcpl
+  requires:
+  - candidate-runtime
+  policy: standard
+- test_no: "0003"
+  test_name: nr-fb80
+  legacy_id: nr-fb80
+  unit: run-cbr4-integration
+  fixture: cambridge-compiler/tests/cbr4/native-fb80.bcpl
+  requires:
+  - candidate-runtime
+  policy: standard
+- test_no: "0004"
+  test_name: nr-skiprec-member
+  legacy_id: nr-skiprec-member
+  unit: run-cbr4-integration
+  fixture: cambridge-compiler/tests/cbr4/native-skiprec.bcpl
+  requires:
+  - candidate-runtime
+  policy: standard
+- test_no: "0005"
+  test_name: nr-registrar
+  legacy_id: nr-registrar
+  unit: run-cbr4-integration
+  fixture: tools/checks/run-dr5-registrar-fix.py
+  requires:
+  - candidate-runtime
+  policy: standard
+- test_no: "0006"
+  test_name: nr-date
+  legacy_id: nr-date
+  unit: nr-date
+  fixture: cambridge-compiler/tests/cbr4/native-date.bcpl
+  requires:
+  - candidate-runtime
+  policy: standard
+- test_no: "0007"
+  test_name: nr-exec-parm
+  legacy_id: nr-exec-parm
+  unit: nr-exec-parm
+  fixture: cambridge-compiler/tests/cbr4/exec-parm.bcpl
+  requires:
+  - candidate-runtime
+  policy: standard
+- test_no: "0008"
+  test_name: nr-exec-parm-stack
+  legacy_id: nr-exec-parm-stack
+  unit: nr-exec-parm-stack
+  fixture: cambridge-compiler/tests/cbr4/exec-parm.bcpl
+  requires:
+  - candidate-runtime
+  policy: standard
+- test_no: "0009"
+  test_name: nr-aptovec
+  legacy_id: nr-aptovec
+  unit: nr-aptovec
+  fixture: cambridge-compiler/tests/cbr4/aptovec-limit.bcpl
+  requires:
+  - candidate-runtime
+  policy: standard
+- test_no: "0010"
+  test_name: nr-aptovec-coroutine
+  legacy_id: nr-aptovec-coroutine
+  unit: nr-aptovec-coroutine
+  fixture: cambridge-compiler/tests/cbr4/aptovec-coroutine.bcpl
+  requires:
+  - candidate-runtime
+  policy: standard
+- test_no: "0011"
+  test_name: nr-abort-spie
+  legacy_id: nr-abort-spie
+  unit: nr-abort-spie
+  fixture: cambridge-compiler/tests/cbr4/abort-estae.bcpl
+  requires:
+  - candidate-runtime
+  policy: standard
+- test_no: "0012"
+  test_name: nr-abort-estae
+  legacy_id: nr-abort-estae
+  unit: nr-abort-estae
+  fixture: cambridge-compiler/tests/cbr4/abort-estae.bcpl
+  requires:
+  - candidate-runtime
+  policy: standard
+- test_no: "0013"
+  test_name: nr-wrap
+  legacy_id: nr-wrap
+  unit: nr-wrap
+  fixture: cambridge-compiler/tests/cbr4/native-wrap.bcpl
+  requires:
+  - candidate-runtime
+  policy: standard
+- test_no: "0014"
+  test_name: nr-debugint
+  legacy_id: nr-debugint
+  unit: nr-debugint
+  fixture: cambridge-compiler/tests/cbr4/formtree.bcpl
+  requires:
+  - candidate-runtime
+  policy: standard

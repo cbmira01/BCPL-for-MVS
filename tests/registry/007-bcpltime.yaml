@@ -1,0 +1,44 @@
+tests:
+- test_no: "0001"
+  test_name: bcpltime-alone
+  legacy_id: "159"
+  unit: "159"
+  fixture: tests/system-extensions/bcpltime/159-bcpltime-alone
+  requires:
+  - boot-obj
+  - bcx
+  - bcpltime
+  policy: standard
+- test_no: "0002"
+  test_name: bcpldemo-bcpltime
+  legacy_id: "160"
+  unit: "160"
+  fixture: tests/system-extensions/bcpltime/160-bcpldemo-bcpltime
+  requires:
+  - boot-obj
+  - bcx
+  - bcpltime
+  - bcpldemo
+  policy: standard
+- test_no: "0003"
+  test_name: bcpltime-first
+  legacy_id: "161"
+  unit: "161"
+  fixture: tests/system-extensions/bcpltime/161-bcpltime-first
+  requires:
+  - boot-obj
+  - bcx
+  - bcpltime
+  - bcpldemo
+  policy: standard
+- test_no: "0004"
+  test_name: bcpltime-upgrade
+  legacy_id: "162"
+  unit: "162"
+  fixture: tests/system-extensions/bcpltime/162-bcpltime-upgrade
+  requires:
+  - boot-obj
+  - bcx
+  - bcpltime
+  - bcpldemo
+  policy: standard

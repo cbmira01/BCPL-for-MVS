@@ -1,0 +1,49 @@
+tests:
+- test_no: "0001"
+  test_name: 04-module-test
+  legacy_id: 04-module-test
+  unit: 04-module-test
+  fixture: mr10-kit-compiler/tests/04-module-test/module-test-1.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+- test_no: "0002"
+  test_name: 05-named-dd
+  legacy_id: 05-named-dd
+  unit: 05-named-dd
+  fixture: mr10-kit-compiler/tests/05-named-dd/main.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+- test_no: "0003"
+  test_name: 06-dynamic-streams
+  legacy_id: 06-dynamic-streams
+  unit: 06-dynamic-streams
+  fixture: mr10-kit-compiler/tests/06-dynamic-streams/main.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+- test_no: "0004"
+  test_name: 07-many-streams
+  legacy_id: 07-many-streams
+  unit: 07-many-streams
+  fixture: mr10-kit-compiler/tests/07-many-streams/main.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+- test_no: "0005"
+  test_name: 09-multiple-assignment
+  legacy_id: 09-multiple-assignment
+  unit: 09-multiple-assignment
+  fixture: mr10-kit-compiler/tests/09-multiple-assignment/multiple-assignment.bcpl
+  requires:
+  - mr10-kit
+  policy: standard
+- test_no: "0006"
+  test_name: 11-getvec-freevec
+  legacy_id: 11-getvec-freevec
+  unit: 11-getvec-freevec
+  fixture: mr10-kit-compiler/tests/11-getvec-freevec/getvec-freevec.bcpl
+  requires:
+  - mr10-kit
+  policy: standard

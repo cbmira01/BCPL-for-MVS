@@ -1,0 +1,46 @@
+tests:
+- test_no: "0001"
+  test_name: nf-fp-hardware
+  legacy_id: nf-fp-hardware
+  unit: native-float
+  fixture: cambridge-compiler/tests/cbr6/fpprobe.asm
+  requires:
+  - rstcomp
+  - boot-obj
+  policy: standard
+- test_no: "0002"
+  test_name: nf-ops-text
+  legacy_id: nf-ops-text
+  unit: native-float
+  fixture: cambridge-compiler/tests/cbr6/float-ops.bcpl
+  requires:
+  - rstcomp
+  - boot-obj
+  policy: standard
+- test_no: "0003"
+  test_name: nf-ops-direct
+  legacy_id: nf-ops-direct
+  unit: native-float
+  fixture: cambridge-compiler/tests/cbr6/float-ops.bcpl
+  requires:
+  - rstcomp
+  - boot-obj
+  policy: standard
+- test_no: "0004"
+  test_name: nf-expr-text
+  legacy_id: nf-expr-text
+  unit: native-float
+  fixture: cambridge-compiler/tests/cbr6/float-expr.bcpl
+  requires:
+  - rstcomp
+  - boot-obj
+  policy: standard
+- test_no: "0005"
+  test_name: nf-expr-direct
+  legacy_id: nf-expr-direct
+  unit: native-float
+  fixture: cambridge-compiler/tests/cbr6/float-expr.bcpl
+  requires:
+  - rstcomp
+  - boot-obj
+  policy: standard

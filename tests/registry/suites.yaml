@@ -1,0 +1,298 @@
+suites:
+- suite_no: "001"
+  suite_name: mr10
+  family: mr10-kit
+  tests: 001-mr10.yaml
+  runner: tools/mr10/run-regression-panel
+  engine: mr10
+  profiles:
+  - mr10-kit
+- suite_no: "002"
+  suite_name: mr10-coroutines-supported
+  family: mr10-kit
+  tests: 002-mr10-coroutines-supported.yaml
+  runner: tools/mr10/run-supported-coroutines.py
+  engine: mr10
+  profiles:
+  - mr10-kit
+- suite_no: "003"
+  suite_name: mr10-coroutines
+  family: mr10-kit
+  tests: 003-mr10-coroutines.yaml
+  runner: tools/mr10/run-dev-probes
+  engine: mr10
+  profiles:
+  - mr10-kit
+- suite_no: "004"
+  suite_name: mr10-probes
+  family: mr10-kit
+  tests: 004-mr10-probes.yaml
+  runner: tools/mr10/run-dev-probes
+  engine: mr10
+  profiles:
+  - mr10-kit
+- suite_no: "005"
+  suite_name: bootstrap
+  family: numbered-native
+  tests: 005-bootstrap.yaml
+  runner: tools/tests/run-suite
+  engine: native
+  profiles:
+  - production
+  - installed-r5-t1
+- suite_no: "006"
+  suite_name: runtime-extensions
+  family: numbered-native
+  tests: 006-runtime-extensions.yaml
+  runner: tools/tests/run-suite
+  engine: native
+  profiles:
+  - production
+  - installed-r5-t1
+- suite_no: "007"
+  suite_name: bcpltime
+  family: numbered-native
+  tests: 007-bcpltime.yaml
+  runner: tools/tests/run-suite
+  engine: native
+  profiles:
+  - production
+  - installed-r5-t1
+- suite_no: "008"
+  suite_name: bcplqsam
+  family: numbered-native
+  tests: 008-bcplqsam.yaml
+  runner: tools/tests/run-suite
+  engine: native
+  profiles:
+  - production
+  - installed-r5-t1
+- suite_no: "009"
+  suite_name: coroutines
+  family: numbered-native
+  tests: 009-coroutines.yaml
+  runner: tools/tests/run-suite
+  engine: native
+  profiles:
+  - production
+  - installed-r5-t1
+- suite_no: "010"
+  suite_name: coroutine-contract
+  family: coroutine-contract
+  tests: 010-coroutine-contract.yaml
+  runner: tools/coroutines/run-co6-contract-regressions.py
+  engine: paired
+  profiles:
+  - paired
+- suite_no: "011"
+  suite_name: icint20g
+  family: interpreter-and-compiler
+  tests: 011-icint20g.yaml
+  runner: tools/tests/run-icint20g-regression
+  engine: icint20g
+  profiles:
+  - RSTCOMP
+- suite_no: "012"
+  suite_name: icint20-interp
+  family: promoted
+  tests: 012-icint20-interp.yaml
+  runner: tools/tests/run-promoted-suite
+  engine: icint20
+  profiles:
+  - ICINT20
+- suite_no: "013"
+  suite_name: native-float
+  family: promoted
+  tests: 013-native-float.yaml
+  runner: tools/tests/run-promoted-suite
+  engine: native
+  profiles:
+  - RSTCOMP
+- suite_no: "014"
+  suite_name: native-checking
+  family: promoted
+  tests: 014-native-checking.yaml
+  runner: tools/tests/run-promoted-suite
+  engine: native
+  profiles:
+  - RSTCOMP
+- suite_no: "015"
+  suite_name: native-compiler-build
+  family: promoted
+  tests: 015-native-compiler-build.yaml
+  runner: tools/tests/run-promoted-suite
+  engine: native
+  profiles:
+  - job-private
+- suite_no: "016"
+  suite_name: native-runtime-candidate
+  family: promoted
+  tests: 016-native-runtime-candidate.yaml
+  runner: tools/tests/run-promoted-suite
+  engine: native
+  profiles:
+  - job-private
+selections:
+  mr10: owned
+  mr10-coroutines-supported: owned
+  mr10-coroutines:
+  - 002-0001
+  - 002-0002
+  - 003-0001
+  - 002-0003
+  - 002-0004
+  mr10-probes:
+  - 004-0001
+  - 004-0002
+  - 004-0003
+  - 004-0004
+  - 004-0005
+  - 002-0001
+  - 002-0002
+  - 003-0001
+  - 002-0003
+  - 002-0004
+  - 004-0006
+  bootstrap: owned
+  runtime-extensions: owned
+  bcpltime: owned
+  bcplqsam: owned
+  coroutines:
+  - 009-0001
+  - 009-0002
+  - 009-0003
+  - 009-0004
+  - 009-0005
+  - 009-0006
+  - 009-0007
+  - 009-0008
+  - 009-0009
+  - 009-0010
+  - 009-0011
+  - 009-0012
+  - 009-0013
+  coroutine-contract: owned
+  icint20g: owned
+  icint20-interp: owned
+  native-float: owned
+  native-checking: owned
+  native-compiler-build: owned
+  native-runtime-candidate:
+  - 016-0001
+  - 016-0002
+  - 016-0003
+  - 016-0004
+  - 009-0014
+  - 009-0015
+  - 009-0016
+  - 016-0005
+  - 016-0006
+  - 016-0007
+  - 016-0008
+  - 016-0009
+  - 016-0010
+  - 016-0011
+  - 016-0012
+  - 016-0013
+  - 016-0014
+units:
+  run-cbr4-integration:
+    adapter: native-runtime-candidate
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles:
+    - job-private
+    requires:
+    - candidate-runtime
+  ICINT20G:
+    adapter: icint20g
+    runner: tools/tests/run-icint20g-regression
+    engine: icint20g
+    profiles:
+    - RSTCOMP
+    requires:
+    - icint20g
+    - rstcomp
+  native-float:
+    adapter: native-float
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles:
+    - RSTCOMP
+    requires:
+    - rstcomp
+    - boot-obj
+  native-checking:
+    adapter: native-checking
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles:
+    - RSTCOMP
+    requires:
+    - rstcomp
+    - boot-obj
+  CBR8RDC:
+    adapter: native-compiler-build
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles:
+    - job-private
+    requires:
+    - compiler-sources
+    - rstcomp
+  CBR5OBJ:
+    adapter: native-compiler-build
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles:
+    - job-private
+    requires:
+    - compiler-sources
+    - rstcomp
+gates:
+  round-c:
+    native_profile: production
+    selectors:
+    - mr10
+    - selector: mr10-probes
+      anticipated_failure: 003-0001
+      suite_rc: 1
+    - mr10-coroutines-supported
+    - coroutine-contract
+    - icint20g
+    - selector: bootstrap
+      compiler: default
+    - selector: bootstrap
+      compiler: ICINT20G/RSTCOMP
+    - runtime-extensions
+    - bcpltime
+    - bcplqsam
+    - coroutines
+  promoted-bench:
+  - icint20g
+  - icint20-interp
+  - native-float
+  - native-checking
+  - native-compiler-build
+  - native-runtime-candidate
+  dr5-offline:
+  - unit-tests
+  - release-tests
+  - manifest-tests
+  - compiler-source-tests
+  - create-tape-tests
+  - install-from-tape-tests
+  - coordinator
+  - bootstrap-inputs
+  - debugint
+  dr5-production:
+    native_profile: production
+    selectors:
+    - mr10
+    - mr10-coroutines-supported
+    - bootstrap
+    - runtime-extensions
+    - bcpltime
+    - bcplqsam
+    - coroutines
+    - coroutine-contract
