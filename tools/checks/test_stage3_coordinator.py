@@ -43,6 +43,14 @@ class Stage3HostTests(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.fixtures()
+        # Match the reduced fake manifests while exercising the real planner.
+        reg = MOD.Registry()
+        for name, ids in {"mr10": ["data-movement/scalar-vector", "calls/nested-recursion"],
+                          **self.native_ids}.items():
+            reg.selections[name] = [reg.resolve(i, name) for i in ids]
+        registry = patch.object(MOD, "Registry", return_value=reg)
+        registry.start()
+        self.addCleanup(registry.stop)
 
     def write_executable(self, name, source):
         path = self.root / name

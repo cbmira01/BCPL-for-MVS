@@ -25,6 +25,12 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 ## Completed work log
 
+### 2026-12-15 — RTR.2 coordinator host selection
+
+- ChatGPT Codex (GPT-6) integrated the planner published at 9ecfba51 into the coordinator. [Agent checks](../milestones/regression-test-registry/rtr2-coordinator-20261215.md) covered 32 historical commands and all owner, test and family selections. Owner WSL verification of the combined changes is pending.
+- New selectors are host-only. Selective execution and reporting remain open. The DR.5 DEBUGINT discrepancy is unchanged.
+
+
 ### 2026-12-15 — RTR.2 planner and independent parity
 
 - ChatGPT Codex (GPT-6) worked from 11d7c7b8. Owner WSL verification passed there. The [record](../milestones/regression-test-registry/rtr2-baseline-20261215.md) separates those results from the agent's 993 host tests and eight passing offline gates.
@@ -679,3 +685,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-14 — ChatGPT Codex (GPT-6) recorded RTR.1 closure and reconciled merged milestone index reservations.
 - 2026-12-15 — ChatGPT Codex (GPT-6) recorded the RTR.2 opening and offline baseline.
 - 2026-12-15 — ChatGPT Codex (GPT-6) recorded the planner checks.
+- 2026-12-15 — ChatGPT Codex (GPT-6) recorded coordinator host selection.

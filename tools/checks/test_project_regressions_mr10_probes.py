@@ -93,7 +93,7 @@ class ProjectMR10ProbesTests(unittest.TestCase):
             patch.object(MOD.subprocess, "run",
                          return_value=SimpleNamespace(returncode=0, stdout="OK")),
         ):
-            selected = MOD.inventory()
+            selected = MOD.adapter_inventory()
         # The inventory mapping is not execution order: the CLI explicitly
         # selects in SUITES order. Require exact suite coverage and isolation.
         self.assertCountEqual(selected, MOD.SUITES)

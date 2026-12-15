@@ -1,8 +1,9 @@
 # Regression Test Registry
 
 The [RTR.0 contract](../../packaging/milestones/regression-test-registry/rtr0-contract.md)
-defines ownership and historical selections. The RTR.2 planner currently runs only in host tests. The coordinator
-still reads its original manifests. The YAML files have no JES authority.
+defines ownership and historical selections. The coordinator now reads the
+registry and compares every historical selection with the existing adapters.
+New selectors are available for host-only listing and checking. The YAML files have no JES authority.
 
 ## Check a checkout
 

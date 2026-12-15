@@ -19,6 +19,15 @@ import sys
 import tempfile
 import time
 
+# Support the executable and host tests loading it by filename.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    import yaml
+    from registry import Registry
+    from registry_plan import plan
+finally:
+    sys.path.pop(0)
+
 ROOT = Path(__file__).resolve().parents[2]
 NATIVE_SUITES = ("bootstrap", "runtime-extensions", "bcpltime", "bcplqsam", "coroutines")
 PROMOTED_SUITES = ("icint20-interp", "native-float", "native-checking", "native-compiler-build",
@@ -200,7 +209,7 @@ def promoted_cases(suite: str) -> list[str]:
     return ids
 
 
-def inventory() -> dict[str, list[str]]:
+def adapter_inventory() -> dict[str, list[str]]:
     require(MR10.is_file(), f"missing MR10 runner: {MR10}")
     require(NATIVE.is_file(), f"missing native runner: {NATIVE}")
     require((ROOT / "tools/mr10/compile-and-run").is_file(),
@@ -241,6 +250,20 @@ def inventory() -> dict[str, list[str]]:
                 f"bad native manifest rows: {suite}")
         selected[suite] = [row["case_id"] for row in rows]
     return selected
+
+
+def inventory(reg=None) -> dict[str, list[str]]:
+    """Return registry selections only after checking each legacy adapter."""
+    if reg is None:
+        reg = Registry()
+    observed = adapter_inventory()
+    require(reg.suites.keys() == observed.keys(), "registry and adapter suites differ")
+    cases = {}
+    for name in reg.suites:
+        ids = [reg.tests[i]["legacy_id"] for i in reg.select(name)]
+        require(ids == observed[name], f"{name}: registry and adapter case IDs or order differ")
+        cases[name] = ids
+    return cases
 
 
 def git_head() -> str:
@@ -576,7 +599,7 @@ def execute(args: argparse.Namespace, cases: dict[str, list[str]]) -> int:
     now = datetime.now(timezone.utc)
     evidence = Path(tempfile.mkdtemp(
         prefix=f"{now:%Y%m%dT%H%M%SZ}-{os.getpid()}-", dir=RUN_ROOT))
-    selected = [suite for suite in SUITES if suite in args.suite]
+    selected = [suite for suite in cases if suite in args.suite]
     summary = {
         "schema": 1, "git_head": git_head(), "started_utc": now.isoformat(),
         "selected_suites": selected,
@@ -586,7 +609,7 @@ def execute(args: argparse.Namespace, cases: dict[str, list[str]]) -> int:
         "suites": [
             {"name": suite, "status": "NOT_RUN" if suite in selected else "NOT_SELECTED",
              "test_count": len(cases[suite])}
-            for suite in SUITES
+            for suite in cases
         ],
     }
     filename = evidence / "summary.json"
@@ -649,14 +672,53 @@ def execute(args: argparse.Namespace, cases: dict[str, list[str]]) -> int:
     return 0 if overall == "PASS" else (2 if overall == "BLOCKED" else 1)
 
 
+def suite_label(name):
+    labels = {
+        "mr10": "interpreted MR10",
+        "mr10-coroutines": "interpreted MR10 coroutine probes",
+        "mr10-coroutines-supported": "supported MR10 coroutine regression",
+        "mr10-probes": "interpreted MR10 probes",
+        "coroutine-contract": "paired MR10/native System/370",
+        "icint20g": "installed interpreter CAMB_LOAD(ICINT20G)",
+        **PROMOTED_LABELS,
+    }
+    return labels.get(name, "native System/370")
+
+
+def describe(reg, campaigns, args):
+    for campaign in campaigns:
+        if campaign.historical:
+            name, = campaign.selectors
+            print(f"{name}\t{len(campaign.requested)}\t{suite_label(name)}")
+        else:
+            scope = "family" if args.family else "test" if args.test else "owner"
+            print(f"{scope} {','.join(campaign.selectors)}\t"
+                  f"requested={len(campaign.requested)}\t"
+                  f"planned={sum(len(call.outcomes) for call in campaign.invocations)}")
+        if args.verbose or args.test:
+            for call in campaign.invocations:
+                for identity in call.outcomes:
+                    role = "REQUESTED" if identity in call.requested else "ADDITIONAL"
+                    print(f"  {role} {reg.display(identity)} "
+                          f"adapter={call.adapter} unit={call.unit} "
+                          f"policy={reg.tests[identity]['policy']}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     operations = parser.add_mutually_exclusive_group(required=True)
     operations.add_argument("--list", action="store_true", help="list suites without JES")
     operations.add_argument("--check", action="store_true", help="validate suite inputs without JES")
     operations.add_argument("--run", action="store_true", help="execute selected suites; may submit JES")
-    parser.add_argument("--suite", action="append", choices=SUITES,
-                        help="suite to run/list; repeat to combine suites")
+    selectors = parser.add_mutually_exclusive_group()
+    selectors.add_argument("--suite", action="append", default=[],
+                           help="historical name or host-only owner number, repeatable")
+    selectors.add_argument("--test", action="append", default=[],
+                           help="host-only registry ID or permanent alias, repeatable")
+    selectors.add_argument("--family", action="append", default=[],
+                           help="host-only owner family, repeatable")
+    parser.add_argument("--verbose", action="store_true",
+                        help="show requested and additional identities for --list or --check")
     parser.add_argument("--allow-device", action="store_true",
                         help="authorize BCPLQSAM JES printer/punch cases (requires --run)")
     parser.add_argument("--progress", action="store_true",
@@ -664,35 +726,33 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--profile", choices=("production", "installed-r5-t1"),
                         help="required for native suites when running")
     args = parser.parse_args(argv)
-    requested = args.suite or []
-    if len(set(requested)) != len(requested):
-        parser.error("duplicate --suite selection")
-    native_requested = any(name in NATIVE_SUITES for name in requested)
+    if args.run and (args.test or args.family or args.verbose or
+                     any(s.isdecimal() for s in args.suite)):
+        parser.error("--run currently requires historical suite names without --verbose")
     if args.progress and not args.run:
         parser.error("--progress requires --run")
-    if args.allow_device and (not args.run or "bcplqsam" not in requested):
+    if args.allow_device and (not args.run or "bcplqsam" not in args.suite):
         parser.error("--allow-device requires --run and --suite bcplqsam")
-    if args.run and not requested:
+    if args.run and not args.suite:
         parser.error("--run requires one or more explicit --suite options")
+    native_requested = any(name in NATIVE_SUITES for name in args.suite)
     if args.run and native_requested and not args.profile:
         parser.error("native --run requires an explicit --profile")
     if args.profile and (not args.run or not native_requested):
         parser.error("--profile applies only to native --run")
     try:
-        cases = inventory()
+        reg = Registry()
+        campaigns = plan(reg, suites=args.suite, tests=args.test, families=args.family)
+        cases = inventory(reg)
+    except (ValueError, KeyError, TypeError, AttributeError, yaml.YAMLError,
+            VerificationError, OSError, csv.Error) as exc:
+        print(f"run-project-regressions: {exc}", file=sys.stderr)
+        return 2
+    try:
         if args.run:
+            args.suite = [c.selectors[0] for c in campaigns]
             return execute(args, cases)
-        selected = [name for name in SUITES if not requested or name in requested]
-        for name in selected:
-            print(f"{name}\t{len(cases[name])}\t" +
-                  ("interpreted MR10" if name == "mr10" else
-                   "interpreted MR10 coroutine probes" if name == "mr10-coroutines" else
-                   "supported MR10 coroutine regression" if name == "mr10-coroutines-supported" else
-                   "interpreted MR10 probes" if name == "mr10-probes" else
-                   "paired MR10/native System/370" if name == "coroutine-contract" else
-                   "installed interpreter CAMB_LOAD(ICINT20G)" if name == "icint20g" else
-                   PROMOTED_LABELS[name] if name in PROMOTED_SUITES else
-                   "native System/370"))
+        describe(reg, campaigns, args)
         print("PROJECT SUITE CHECK: PASS" if args.check else
               "PROJECT SUITE LIST: host-only")
         return 0

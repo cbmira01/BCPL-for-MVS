@@ -18,17 +18,36 @@ tools/tests/run-suite --list
 
 ## Stage 3 — independent coordinated regression
 
-`run-project-regressions` coordinates the independent MR10 Regression Panel, eleven accepted MR10
-Development Probes, and five native regression suites without replacing
-their existing runners.
-
-Host-only operations, requiring no MVS execution:
+`run-project-regressions` reads the [registry](../../tests/registry/README.md)
+using Python 3 and PyYAML. It checks historical membership and order against
+the existing adapters. Both host modes check the entire inventory before
+showing the selection. Neither submits JES jobs.
 
 ```sh
 tools/tests/run-project-regressions --check
 tools/tests/run-project-regressions --list
 tools/tests/run-project-regressions --list --suite bcpltime
+tools/tests/run-project-regressions --list --suite mr10-probes
+tools/tests/run-project-regressions --list --suite 004 --verbose
+tools/tests/run-project-regressions --check --test 160 --test mr10/bytes
+tools/tests/run-project-regressions --list --test 009-0014
+tools/tests/run-project-regressions --list --family numbered-native
 ```
+
+Use one type of selector per command. Repeat the option to select several
+items. Keep historical names separate from owner numbers. For example,
+`mr10-probes` retains eleven references and `004` owns six tests. Families
+select by ownership. A test accepts its full registry identity or a permanent
+alias. Duplicate selections, including two aliases for one test, are errors.
+
+Use `--verbose` to see both identities, the adapter, unit and policy.
+Test selection always shows those details. REQUESTED marks selected rows.
+ADDITIONAL marks other rows in the same execution unit. For 009-0014 the
+plan includes seven additional rows. All eight use the promoted runtime
+adapter. A successful host check says nothing about the MVS verdicts.
+
+During this RTR.2 step, `--run` accepts only historical suite names.
+Numeric suites, tests, families and verbose output remain host-only.
 
 The following examples **execute tests** and require separate operator
 authorization. Native execution submits JES jobs; MR10 execution invokes
