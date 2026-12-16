@@ -25,6 +25,11 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 ## Completed work log
 
+### 2026-12-15 — RTR.3 opened and bench driver implemented
+
+- ChatGPT Codex prepared the [bench driver and verification record](../milestones/regression-test-registry/rtr3-bench-20261215.md) on 45174ae7. All 1,025 host tests and 20 offline selection comparisons passed.
+- Next verify on Morkies with --check. JES and devices require separate approval. No target results yet.
+
 ### 2026-12-15 — RTR.2 CLOSED without qualification
 
 - ChatGPT Codex (GPT-6) recorded [owner closure and WSL verification](../milestones/regression-test-registry/rtr2-closure-20261215.md) at implementation revision ceadfb49. All 45 focused tests, registry and coordinator checks passed on Morkies.

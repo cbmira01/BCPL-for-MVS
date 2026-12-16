@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+"""RTR.3 parity campaign. Only --run and --devices contact the bench."""
+import argparse
+import csv
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from datetime import datetime, timezone
+
+ROOT = Path(__file__).resolve().parents[2]
+BASE = ROOT / "packaging/milestones/regression-test-registry/rtr0-selections.tsv"
+ARCHIVE = ROOT / "mvs-state/rtr3"
+COORD = "tools/tests/run-project-regressions"
+ROUND = ("mr10", "mr10-probes", "mr10-coroutines-supported", "coroutine-contract",
+         "icint20g", "bootstrap", "bootstrap-explicit", "runtime-extensions",
+         "bcpltime", "bcplqsam", "coroutines")
+PROMOTED = ("icint20-interp", "native-float", "native-checking",
+            "native-compiler-build", "native-runtime-candidate")
+ORDINARY = ROUND + ("mr10-coroutines",) + PROMOTED + ("004", "009-0014")
+DEVICE = "bcplqsam-devices"
+ADAPTER = {"004": "mr10-probes", "009-0014": "native-runtime-candidate",
+           "bootstrap-explicit": "bootstrap", DEVICE: "bcplqsam"}
+MEMBERS = {
+    "MR10_LOAD": "ICINT19", "MR10_SOURCE": "SYNI TRNI CGI BLIBI ICLIB ICLIBC",
+    "CAMB_LOAD": "ICINT20G", "CAMB_INTCODE": "RSTCOMP",
+    "BOOT_OBJ": "BCPLMAIN BCPLMEM BCPLBYTE BCPLAPT BCPLIO BCPLRGS BCPLREG BLIB BCPLCO COROUTIN",
+    "EXT_MAC": "BCXPRE BCXCAT BCXPOST", "EXT_OBJ": "BCPLDEMO",
+}
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def read(path):
+    return json.loads(path.read_text())
+
+
+def save(path, data):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2) + "\n")
+    tmp.replace(path)
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], text=True).strip()
+
+
+def baseline():
+    require(hashlib.sha256(BASE.read_bytes()).hexdigest() ==
+            "b659984fa97cb52c4998925ab03940333f5a4fc1990d704ff58e94888353e91e",
+            "RTR.0 selection baseline changed")
+    result = {}
+    with BASE.open() as stream:
+        for row in csv.DictReader(stream, delimiter="\t"):
+            result.setdefault(row["selector"], []).append((row["identity"], row["existing_id"]))
+    return result
+
+
+def plan(key, frozen):
+    adapter = ADAPTER.get(key, key)
+    rows = frozen[adapter]
+    selector = ["--suite", adapter]
+    if key == "004":
+        selector = ["--suite", key]
+        rows = [r for r in rows if r[0].startswith("004-")]
+    if key == "009-0014":
+        selector = ["--test", key]
+        rows = rows[:8]
+    cases = []
+    for pos, (identity, alias) in enumerate(rows, 1):
+        state = "PASS"
+        if identity == "003-0001":
+            state = "FAIL"
+        elif key == "mr10-probes" and pos > 8:
+            state = "NOT_RUN"
+        elif alias == "083":
+            state = "SKIP"
+        elif key == "bcplqsam" and alias in ("175", "176"):
+            state = "BLOCKED"
+        cases.append(dict(identity=identity, owner=identity[:3], legacy_id=alias,
+                          requested=key != "009-0014" or identity == key, status=state))
+    env = {}
+    if key == "bootstrap-explicit":
+        env["CAMBRIDGE_HOST"] = "icint20g"
+    if key in ("bootstrap-explicit", "icint20g"):
+        env["CAMBRIDGE_ICINT20_IMAGE"] = "RSTCOMP"
+    return dict(key=key, adapter=adapter, selector=selector, cases=cases, env=env,
+                profile="production" if adapter in ROUND[5:] else None,
+                rc=1 if key in ("mr10-coroutines", "mr10-probes") else 2 if key == "bcplqsam" else 0)
+
+
+def command(p):
+    cmd = [COORD, "--run", *p["selector"], "--progress"]
+    if p["profile"]:
+        cmd += ["--profile", p["profile"]]
+    if p["key"] == DEVICE:
+        cmd.append("--allow-device")
+    return cmd
+
+
+def compare(p, head, rc, data, folder):
+    key = p["key"]
+    state = ("PASS", "FAIL", "BLOCKED")[p["rc"]]
+    require(data["git_head"] == head and data["finished_utc"], "revision or completion mismatch")
+    require(data["selected_suites"] == [p["adapter"]] and data["native_profile"] == p["profile"]
+            and data["allow_device"] is (key == DEVICE), "suite/profile/device mismatch")
+    flag, value = p["selector"]
+    require(data["selectors"] == {k: [value] if flag == "--"+k else []
+                                  for k in ("suite", "test", "family")}, "selector mismatch")
+    require(data["scope"] == ("ownership" if key in ("004", "009-0014") else "historical"),
+            "scope mismatch")
+    entries = [e for e in data["suites"] if e["status"] != "NOT_SELECTED"]
+    require(len(entries) == 1, "unexpected suite count")
+    entry = entries[0]
+    require(entry["name"] == p["adapter"] and "error" not in entry, entry.get("error", "wrong adapter"))
+    require(rc == entry["runner_rc"] == p["rc"] and data["status"] == entry["status"] == state,
+            f"expected {state} RC {p['rc']}, got {data['status']} RC {rc}")
+    require(len(entry["registry_cases"]) == len(entry["cases"]) == len(p["cases"]), "case count")
+    owners = {}
+    for want, got, case in zip(p["cases"], entry["registry_cases"], entry["cases"]):
+        require(all(got[k] == v for k, v in want.items()) and case["id"] == want["legacy_id"]
+                and case["status"] == want["status"], f"expected {want}, got {got} / {case}")
+        owners.setdefault(want["owner"], Counter())[want["status"]] += 1
+        if key == "009-0014":
+            require(got["unit"] == "run-cbr4-integration", "split shared unit")
+        if want["status"] == "FAIL":
+            raw = read(folder / "adapter/summary.json")
+            failed = [r for r in raw["cases"] if r["status"] == "FAIL"]
+            require(len(failed) == 1, "wrong MR10 failure count")
+            r = failed[0]
+            require(r["id"] == case["id"] and r["runner_rc"] == 0 and r["jes_job_id"]
+                    and r["interpreted_code"] == -1 and r["reason"] == case["reason"]
+                    and "interpreted CODE expected 0, got ['-1']" in r["reason"],
+                    "wrong fixed-stack JES failure signature")
+            log = (folder / "adapter" / Path(r["log"]).name).read_text(errors="replace")
+            require(re.findall(r"(?m)^JOB\s+(\d+)\s*$", log) == [str(r["jes_job_id"])]
+                    and re.findall(r"EXECUTION CYCLES\s*=\s*\d+,\s*CODE\s*=\s*(-?\d+)", log) == ["-1"],
+                    "fixed-stack log does not confirm job and CODE=-1")
+    require(entry["owner_counts"] == owners, "owner totals mismatch")
+    if key == "icint20g":
+        require(entry["icint20g_job"] and entry["icint20g_job"] ==
+                read(folder / "adapter/summary.json")["job"], "missing ICINT20G job")
+    if key == "native-compiler-build":
+        jobs = entry["jobs"]
+        require(set(jobs) == {"CBR8RDC", "CBR5OBJ"} and all(jobs.values())
+                and len(set(jobs.values())) == 2, "expected two distinct compiler build jobs")
+        for name in jobs:
+            for suffix in ("summary", "report"):
+                require((folder / "adapter" / f"{name}.{suffix}").stat().st_size,
+                        f"missing {name} {suffix}")
+    if key == "runtime-extensions":
+        for n in range(194, 198):
+            files = list((folder / f"adapter/case-{n}/native-logs").glob(f"registrar-{n}-*/result.json"))
+            require(len(files) == 1, f"missing or ambiguous registrar receipt {n}")
+            r = read(files[0])
+            require(int(r["case"]) == n and r["status"] == "PASS" and r["git_head"] == head
+                    and r["job"] and r["assertions"] == len(r["oracles"]) > 0, f"registrar {n}")
+    if key in ("bcplqsam", "bootstrap", "bootstrap-explicit"):
+        raw = read(folder / "adapter/summary.json")
+        require([(r["id"], r["status"]) for r in raw["cases"]] ==
+                [(c["legacy_id"], c["status"]) for c in p["cases"]], "native receipt mismatch")
+        for row in raw["cases"]:
+            if row["id"] in ("175", "176", "083"):
+                reason = ("historical source-only instrumentation (installed BOOT_OBJ)"
+                          if row["id"] == "083" else "JES output-device opt-in required (--allow-device)")
+                require(row["detail"] == reason, f"wrong disposition reason {row['id']}")
+
+
+def offline(plans):
+    for cmd in (["tools/tests/check-registry"], [COORD, "--check"],
+                [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tools/checks",
+                 "-p", "test_registry*.py"],
+                [sys.executable, "-B", "-m", "unittest", "tools/checks/test_rtr3_bench.py"]):
+        subprocess.run(cmd, check=True)
+    for p in plans:
+        listing = subprocess.check_output([COORD, "--list", "--verbose", *p["selector"]], text=True)
+        observed = re.findall(r"^  (REQUESTED|ADDITIONAL) (\d{3}-\d{4}) ", listing, re.M)
+        expected = [("REQUESTED" if c["requested"] else "ADDITIONAL", c["identity"]) for c in p["cases"]]
+        require(observed == expected, f"{p['key']} listing differs from frozen selection")
+        print(p["key"], dict(Counter(c["status"] for c in p["cases"])), "RC", p["rc"], flush=True)
+
+
+def preflight(folder, devices):
+    for name, cmd in [("idle", ["tools/reconstruction/jes-idle", "--live"]),
+                      *[(k, ["tools/datasets/dspal", "ls", k]) for k in MEMBERS
+                        if not devices or not k.startswith("MR10")]]:
+        path = folder / (name + ".log")
+        with path.open("w") as out:
+            rc = subprocess.run(cmd, stdout=out, stderr=subprocess.STDOUT).returncode
+        print(name, "RC", rc, flush=True)
+        require(rc == 0, f"inspect {path}")
+        if name in MEMBERS:
+            missing = set(MEMBERS[name].split()) - set(re.findall(r"\b[A-Z0-9]+\b", path.read_text()))
+            require(not missing, f"{name} missing {sorted(missing)}")
+
+
+def archive_source(source, target):
+    path = (ROOT / source).resolve()
+    require((ROOT / "workarea").resolve() in path.parents, "adapter evidence location")
+    shutil.copytree(path, target, symlinks=True)
+
+
+def capture(folder):
+    markers = re.findall(r"^PROJECT REGRESSION EVIDENCE: (.+)$",
+                         (folder / "console.log").read_text(errors="replace"), re.M)
+    require(len(markers) == 1, "missing or ambiguous evidence marker")
+    src = Path(markers[0]).resolve()
+    require(src.parent == (ROOT / "workarea/project-regressions").resolve(), "project evidence location")
+    shutil.copytree(src, folder / "project")
+    data = read(folder / "project/summary.json")
+    for entry in data["suites"]:
+        for k, v in entry.items():
+            if k == "evidence" or k.endswith("_evidence"):
+                archive_source(v, folder / "adapter")
+                if k == "supported_evidence":
+                    accepted = read(folder / "adapter/summary.json").get("accepted_evidence")
+                    if accepted:
+                        archive_source(accepted, folder / "accepted")
+        for i, case in enumerate(entry.get("cases", [])):
+            if "paired_evidence" in case:
+                archive_source(case["paired_evidence"], folder / f"paired-{i}")
+    return data
+
+
+def launch(p, head, folder):
+    env = {k: v for k, v in os.environ.items() if not k.startswith(
+        ("CAMBRIDGE_", "BCPL_RUNTIME_", "BCPL_REGISTRAR_", "BCPL_QSAM_", "BCPL_R5_", "BCPL_T1_"))}
+    env.update(p["env"])
+    cmd = command(p)
+    save(folder / "start.json", dict(head=head, plan=p, command=cmd, started=now()))
+    print("RUN", p["key"], folder, flush=True)
+    with (folder / "console.log").open("w") as out:
+        with subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              text=True, errors="replace") as proc:
+            for line in proc.stdout:
+                out.write(line)
+                out.flush()
+                print(line, end="", flush=True)
+            rc = proc.wait()
+    save(folder / "exit.json", dict(rc=rc, finished=now()))
+    data = capture(folder)
+    compare(p, head, rc, data, folder)
+    save(folder / "matched.json", dict(rc=rc, finished=now(),
+         expected=dict(Counter(c["status"] for c in p["cases"])), elapsed=data["elapsed_seconds"]))
+    print("MATCH", p["key"], "RC", rc, flush=True)
+
+
+def review(root, plans, head):
+    for i, p in enumerate(plans):
+        attempts = sorted(root.glob(f"{i:02d}-*"))
+        if not attempts:
+            require(not any(int(d.name[:2]) > i for d in root.glob("[0-9][0-9]-*")),
+                    "gap in campaign evidence, reconcile before further submissions")
+            return i, False
+        require([d.name for d in attempts] ==
+                [f"{i:02d}-{a:04d}-{p['key']}" for a in range(1, len(attempts)+1)],
+                "attempt history mismatch")
+        last = attempts[-1]
+        if not (last / "matched.json").exists():
+            print("UNRESOLVED", last)
+            return i, True
+        record = read(last / "start.json")
+        require(record["head"] == head and record["plan"] == p and record["command"] == command(p),
+                "archived invocation differs")
+        rc = read(last / "exit.json")["rc"]
+        require(read(last / "matched.json")["rc"] == rc, "attempt RC mismatch")
+        compare(p, head, rc, read(last / "project/summary.json"), last)
+        print("MATCH", p["key"], "RC", rc, "attempts", len(attempts),
+              dict(Counter(c["status"] for c in p["cases"])))
+    return len(plans), False
+
+
+def main():
+    os.chdir(ROOT)
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--run", action="store_true", help="authorized ordinary JES campaign")
+    mode.add_argument("--devices", action="store_true", help="separately authorized full device suite")
+    mode.add_argument("--report", type=Path, help="offline review of archived campaign directory")
+    parser.add_argument("--resume", type=Path, help="with --run or --devices, same revision and phase")
+    parser.add_argument("--retry", help="exact unresolved key after spool reconciliation and approval")
+    args = parser.parse_args()
+    live = args.run or args.devices
+    if (args.resume and not live) or (args.retry and not args.resume):
+        parser.error("resume needs an explicit live phase, retry needs resume")
+    frozen = baseline()
+    head = git("rev-parse", "HEAD")
+    root = args.report or args.resume
+    if root:
+        require(root.resolve().parent == ARCHIVE.resolve(), "use an RTR.3 campaign directory")
+        meta = read(root / "campaign.json")
+        if args.report:
+            head, args.devices = meta["head"], meta["devices"]
+        require(meta == dict(head=head, devices=args.devices), "revision or phase changed")
+    keys = (DEVICE,) if args.devices else ORDINARY
+    plans = [plan(k, frozen) for k in keys]
+    if args.report:
+        print("REVIEW", head, root)
+        index, _ = review(root, plans, head)
+        require(index == len(plans), f"incomplete at {keys[index:index+1]}")
+        return
+    offline(plans if live else plans + [plan(DEVICE, frozen)])
+    if not live:
+        print("19 ordinary calls + 1 separate device call. Estimated partial JES workload:")
+        print("MR10 36, ICINT20G 1, interpreter 44, float 2, checking 1, compiler build 2.")
+        print("Additional native, paired, runtime and dataset jobs are not included.")
+        print("RTR.3 offline checks PASS. No target operations.")
+        return
+    ARCHIVE.mkdir(parents=True, exist_ok=True)
+    with (ARCHIVE / ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        require(git("branch", "--show-current") == "main" and not git("status", "--porcelain"),
+                "live bench requires a clean main checkout")
+        if not root:
+            root = Path(tempfile.mkdtemp(prefix="devices-" if args.devices else "ordinary-", dir=ARCHIVE))
+            save(root / "campaign.json", dict(head=head, devices=args.devices))
+        print("CAMPAIGN", root, flush=True)
+        index, pending = review(root, plans, head)
+        if index == len(plans):
+            print("Already complete. No submissions.")
+            return
+        require(args.retry == (keys[index] if pending else None),
+                f"reconcile evidence and JES before authorizing --retry {keys[index]}")
+        check = Path(tempfile.mkdtemp(prefix="preflight-", dir=root))
+        preflight(check, args.devices)
+        for i in range(index, len(plans)):
+            require(git("rev-parse", "HEAD") == head and not git("status", "--porcelain", "-uno"),
+                    "checkout changed")
+            attempt = len(list(root.glob(f"{i:02d}-*"))) + 1
+            folder = root / f"{i:02d}-{attempt:04d}-{keys[i]}"
+            folder.mkdir()
+            launch(plans[i], head, folder)
+        print("All comparisons matched for this phase. Owner review pending.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError, KeyboardInterrupt) as exc:
+        print("STOP RTR.3:", exc, file=sys.stderr)
+        sys.exit(1)
