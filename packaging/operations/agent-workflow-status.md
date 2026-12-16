@@ -21,7 +21,7 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 - ChatGPT Codex opened RTR.4 at e738bb94. Removed stale in-flight assignments after checking merged PRs 89–95, 99 and 100.
 - Verified all 14 converted input tables against the original rows, including the byte-identical MR10 export. The original 1,025 host tests passed after retiring 13 TSVs. No target work.
-- Next work covers onboarding, CI and owner acceptance. DEBUGINT remains separate.
+- Published migration 4f4a337f. All 48 focused tests passed. The citation scan now excludes the 305 references in the 13 retired TSVs. The frozen reference tables are unchanged. Added explicit full registry validation to DR.5. Next work covers onboarding and owner acceptance. DEBUGINT remains separate.
 
 ### 2026-12-16 — RTR.3 CLOSED without qualification
 

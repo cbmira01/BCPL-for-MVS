@@ -13,6 +13,11 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/dr5-offline-verification.yml'
+      - 'tests/registry/**'
+      - 'tools/tests/**'
+      - 'tools/checks/test_registry*.py'
+      - 'mr10-kit-compiler/tests/**.tsv'
+      - 'packaging/milestones/regression-test-registry/**.tsv'
 
 permissions:
   contents: read
@@ -27,7 +32,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Execute the five existing host-only gates
+      - name: Execute host-only gates
         shell: bash {0}
         env:
           PYTHONDONTWRITEBYTECODE: '1'
@@ -57,6 +62,7 @@ jobs:
           gate compiler-source-tests python3 -B -u -m unittest discover -s packaging/distribution/compiler-source/tests -p 'test*.py' -v
           gate create-tape-tests python3 -B -u -m unittest discover -s packaging/distribution/create-tape/tests -p 'test*.py' -v
           gate install-from-tape-tests python3 -B -u -m unittest discover -s packaging/distribution/install-from-tape/tests -p 'test*.py' -v
+          gate registry tools/tests/check-registry
           gate coordinator tools/tests/run-project-regressions --check
           gate bootstrap-inputs tools/bootstrap/prepare-bootstrap --check-inputs
           gate debugint python3 -B tools/checks/run-dr5-debugint-verification.py --check

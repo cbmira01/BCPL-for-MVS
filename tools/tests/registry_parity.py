@@ -68,8 +68,10 @@ def gates(reg):
     for name in ("round-c", "dr5-production"):
         expected[name] = {"native_profile": "production", "selectors": expected[name]}
     require(reg.gates == expected, "gate membership, order or compiler context")
-    require({"unit-tests", "release-tests", "coordinator", "bootstrap-inputs", "debugint"}
+    require({"unit-tests", "release-tests", "registry", "coordinator", "bootstrap-inputs", "debugint"}
             <= set(expected["dr5-offline"]), "missing DR.5 gate")
+    require(re.search(r"^ +gate registry tools/tests/check-registry *$", workflow, re.M),
+            "DR.5 requires full registry validation")
     for name, group in expected.items():
         if name != "dr5-offline":
             for item in group["selectors"] if isinstance(group, dict) else group:

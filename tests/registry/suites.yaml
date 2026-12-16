@@ -282,6 +282,7 @@ gates:
   - compiler-source-tests
   - create-tape-tests
   - install-from-tape-tests
+  - registry
   - coordinator
   - bootstrap-inputs
   - debugint
