@@ -38,7 +38,7 @@ Use the actual [dataset map](../../config/dspal.yaml), not an obsolete pathname 
 | Interpreter-hosted demoted Cambridge Compiler | [bootstrap-toolchain](../../bootstrap-toolchain/) — bootstrap inputs, CG370, Core Runtime, BLIB build and native tests |
 | Native-running Cambridge Compiler | [cambridge-compiler](../../cambridge-compiler/) — separate unfinished reconstruction |
 | Optional packages | [system-extensions](../../system-extensions/) and the [Global Number Registry](../../packaging/architecture/global-number-registry.md) |
-| Native test ownership | [tests](../../tests/README.md), suite manifests and individual case fixtures |
+| Native test ownership | [tests](../../tests/README.md), YAML registries and individual case fixtures |
 | Host orchestration | [tools](../../tools/) and focused checks under `tools/checks/` |
 
 The [canonical runtime source map](../../bootstrap-toolchain/asm/README.md) distinguishes BCPLMAIN, BCPLIO, BCPLMEM, BCPLBYTE, BCPLAPT, BCPLRGS and the empty BCPLREG table. The historical `bcplmain-wip` fragments are not the production implementation. BLIB is compiled separately. For coroutine work distinguish `bcplco.asm` (accepted candidate-source fixture) from `bcplco-production.asm` (production bridge), and the tracked `bootstrap-toolchain/library/coroutines.bcpl` from its prepared assembler output.
@@ -154,7 +154,7 @@ The explicit production wrapper sets the runtime PDS and OBJ selection and clear
 
 ## 5. Testing — native 00–200, MR10 baseline/supported/development and paired coroutine suites
 
-The [native suite manifests](../../tests/README.md) and MR10 manifests retain ownership of test identities. Use the project coordinator for regular campaigns and `run-suite` for focused native selection. `--check` and `--list` are host-only; `--run` submits jobs. An explicit native profile is required for native execution; paired coroutine cases have their own pinned compile/linkage choices.
+The [registry](../../tests/registry/README.md) assigns each test one owner. Use the project coordinator for regular campaigns and `run-suite` for focused native selection. `--check` and `--list` are host-only; `--run` submits jobs. An explicit native profile is required for native execution; paired coroutine cases have their own pinned compile/linkage choices.
 
 | Regular suite selector | Identity | Cases | Last accepted supported outcomes |
 | --- | --- | ---: | --- |
@@ -184,8 +184,8 @@ MR10 diagnostics remain independent:
 
 - `mr10-probes` selects eleven accepted-contract development probes from the [17-entry historical manifest](../../mr10-kit-compiler/tests/dev-probes-manifest.tsv). Six experimental probes remain outside this selection; an observation without an accepted oracle is not PASS.
 - `mr10-coroutines` selects the five original historical coroutine probes, retaining the actual fixed-stack first-activation `CODE=-1` failure. The accepted historical campaign was four PASS and one FAIL. A bounded continuation option collects later evidence only after that exact known failure; the case and suite remain FAIL. Do not reinterpret the manifest's ACCEPTED contract label as a passing execution.
-- `mr10-coroutines-supported` uses its [separate manifest](../../mr10-kit-compiler/tests/10-coroutines/supported-manifest.tsv), including the separately named valid-frame fixed-stack candidate. Four cases overlap the historical selection; do not count them twice or replace the original source/expected output.
-- `coroutine-contract` uses the [paired manifest](../../tests/suites/coroutine-contract.tsv): the interpreted and native engines must independently match the same 11-record co6-pair or 18-record co6-nested oracle. It requires both receipts, not shared descriptor layout or identical global numbers.
+- `mr10-coroutines-supported` uses its [supported registry](../../tests/registry/002-mr10-coroutines-supported.yaml), including the separately named valid-frame fixed-stack candidate. Four cases overlap the historical selection; do not count them twice or replace the original source/expected output.
+- `coroutine-contract` uses the [paired registry](../../tests/registry/010-coroutine-contract.yaml): the interpreted and native engines must independently match the same 11-record co6-pair or 18-record co6-nested oracle. It requires both receipts, not shared descriptor layout or identical global numbers.
 
 For an individual diagnostic, inspect `tools/mr10/run-dev-probes --list` and use explicit `--run --case CASE_ID` only under approved scope. `--all-provisional` retains the original six-case selection; `--all-candidates` submits the entire 17-entry selection and is not the regular regression campaign.
 

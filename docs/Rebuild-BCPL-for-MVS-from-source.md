@@ -86,9 +86,16 @@ tools/datasets/dspal ls EXT_OBJ
 
 ## 5. Run the supported regressions
 
+Run the first two host checks separately and inspect both return codes.
+Stop before submission if either fails. Keep the named selections below
+for the historical DR.5 campaign. Numeric ownership can select different
+tests. See the [operator guide](../tools/tests/README.md) for evidence and
+device handling.
+
 This is a **separate operation**. The command below submits MVS jobs. `--allow-device` also authorizes the BCPLQSAM printer and punch tests; obtain explicit permission before using it.
 
 ```sh
+tools/tests/check-registry
 tools/tests/run-project-regressions --check
 
 tools/tests/run-project-regressions \

@@ -157,7 +157,7 @@ producer/consumer oracle records. The same ten records are now in an
 independent, source-controlled `fixed-stack-co0-candidate.expected`;
 the original historical golden is unchanged.
 
-The new `supported-manifest.tsv` owns five supported interpreted cases:
+The registry `tests/registry/002-mr10-coroutines-supported.yaml` owns five supported interpreted cases:
 compiler-probe, frame-layout-probe, resumeco-chain,
 create-delete-static-pool, and fixed-stack-co0-candidate. The new
 `mr10-coroutines-supported` coordinator suite uses these five IDs,

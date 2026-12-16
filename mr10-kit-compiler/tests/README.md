@@ -182,7 +182,7 @@ The [five-case acceptance record](10-coroutines/acceptance-20261111.md) pins the
 
 ## Supported MR10 coroutine regressions — CO.6
 
-The new `10-coroutines/supported-manifest.tsv` names the four original
+The registry `tests/registry/002-mr10-coroutines-supported.yaml` names the four original
 passing coroutine cases plus the separately named valid-frame
 `fixed-stack-co0-candidate`. It does **not** add an eighteenth
 historical development probe or change the eleven accepted original

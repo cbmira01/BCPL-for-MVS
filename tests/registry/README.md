@@ -27,8 +27,8 @@ python3 -B -m unittest discover -s tools/checks -p 'test_registry*.py' -v
 
 A failure returns a nonzero status. Inventory totals describe coverage.
 Report actual outcomes separately by suite. The DR.5 gate list includes four
-distribution checks added to the five original checks. The registry command
-validates this list. It does not run the full DR.5 workflow.
+distribution checks, the original five gates and a full registry check.
+Validation compares the gate order without executing the entire workflow.
 
 ## Find a test
 
@@ -59,7 +59,7 @@ within that ownership plan. Empty input describes the historical listing
 and grants no authority to run it.
 
 The [compact baseline](../../packaging/milestones/regression-test-registry/rtr2-baseline-20261215.md)
-pins the public suite order and labels. Adapter manifests and frozen tables
+pins the public suite order and labels. Independent adapter checks and frozen tables
 supply independent expectations. The live coordinator supplies only observations.
 
 ## Execution contracts
@@ -83,8 +83,9 @@ Other profile names describe the fixed execution context. Prerequisites describe
 what the adapter needs. The host check cannot establish resident MVS readiness.
 Preserve the 083 SKIP, device opt-in for 175 and 176, the guarded punch start
 and registrar evidence for 194–197. No gate grants device authorization.
-Existing manifests and drivers supply tags, supplemental inputs, DD bindings,
-return codes, oracle contents and evidence paths.
+YAML supplies native tags, oracle paths, ICINT20G step and PARM, promoted
+check descriptions and MR10 panel inputs. Drivers retain executable judgments.
+The probe TSV retains DD bindings, modules and verification state.
 
 ## Maintenance
 
@@ -92,10 +93,47 @@ Append assignments without renumbering or recycling aliases. Use lists for
 multiple sources. Supply a reason for every nonstandard policy. A new shared
 unit must identify its adapter and match its engine, profiles and prerequisites.
 
-The migration checks intentionally require exact RTR.0 parity. Never rewrite
-the frozen tables or their checksums to accommodate a discrepancy. Investigate
-differences before changing coverage. The reusable reader has no dependency
-on the migration tables.
+### Add a suite or test
+
+1. Allocate the next unused quoted suite number and local test number.
+   Include retired numbers in the search. Keep the three and four digit widths.
+2. For a new suite append its entry in `suites.yaml` with a short `label`,
+   family, runner, engine, profiles and matching file name. Add its selection,
+   usually `owned`. Append explicit named references in their intended order.
+3. Put the source and oracle in the fixture area. Add the row with a stable
+   name, legacy ID, fixture, prerequisites, unit and policy. Include the
+   fields used by the adapter. Preserve leading zeros and old spellings.
+4. Reuse an adapter only if it can run and judge those inputs. Check
+   `registry_adapters.py`, coordinator dispatch, evidence parsing and the
+   runner's supported cases. A registration alone cannot enable a new engine.
+   Use temporary unit tests for new forms. Never assign NCC or BSL numbers
+   before the corresponding work is approved.
+5. Register shared units in the index. Exercise a partial request and a
+   failed additional outcome. Keep gate membership explicit. Update the
+   gate contract and relevant workflow together when membership changes.
+6. Run the checks above and inspect the detailed plan. Compare the runner
+   inputs before seeking JES authorization. Record revision, build inputs,
+   profile, jobs, step codes, logs and verdicts per invocation after the run.
+   Obtain separate device approval when needed.
+
+The original RTR.0 owners and named selection prefixes remain protected.
+The compact baseline protects the order and labels of the original suites.
+Never update those snapshots to make a change pass. The adapter input
+digest in `test_registry.py` covers only the original rows.
+
+### Retirement and compatibility
+
+For an approved retirement outside the frozen baseline, remove the row
+from active tests and explicit selections. Keep `test_no`, `legacy_id`,
+all `aliases` and a `reason` under the suite's `retired` list. Retain
+historical evidence. Remove unused shared units and reconcile gates.
+The suite must retain an active test. An alias still resolves for history
+and cannot select a retired test for execution. Never recycle a number.
+
+After an approved MR10 panel input change run `tools/tests/export-mr10-panel`.
+Review and commit the generated TSV with YAML. Distribution and installation
+read that file alongside the panel JCL. The validator checks its exact bytes.
+Keep development recipes separate. Six unverified probes have no active IDs.
 
 Historical scanning covers tracked Markdown, TSV, text, reStructuredText and
 log files outside the registry and its migration records. It recognizes fixture

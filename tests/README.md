@@ -1,4 +1,17 @@
-# Native regression suites — Stage 2C
+# Regression tests
+
+Start with the [registry](registry/README.md) for ownership and the
+[operator guide](../tools/tests/README.md) for commands. From the repository
+root, run `tools/tests/run-project-regressions --list` to see named suites.
+Use `--list --suite 004 --verbose` for the six owned probes. The historical
+name `mr10-probes` selects eleven. Both are valid selections.
+
+The accepted migration covers 16 suites in five families, 320 identities
+and 329 ordered references. Judge each invocation separately. The
+[RTR.3 evidence](../packaging/milestones/regression-test-registry/rtr3-closure-20261216.md)
+records both expected exceptions and actual failures.
+
+## Numbered native suites
 
 Stage 2B established ownership of the original **177** native cases (00–176).
 CO.5 adds thirteen independently named source-selected coroutine cases
@@ -6,37 +19,32 @@ CO.5 adds thirteen independently named source-selected coroutine cases
 Stage 2C physically organizes the unchanged case directories by suite.
 The original case numbers, source contracts and expected results remain unchanged.
 DR.5 appends three permanent compiler-compatibility cases (190–192) and one BCPLIO guard case (193) to Bootstrap, plus four installed-registrar cases (194–197) to Runtime Extensions and three private QSAM diagnostics (198–200).
-`tests/suites/*.tsv` retains the authoritative case inventory and reporting
+The [YAML registry](registry/suites.yaml) holds the authoritative case inventory and reporting
 metadata. Shared execution machinery remains in `bootstrap-toolchain/regression/`.
 
-| Suite | Manifest | Case IDs | Cases |
+| Suite | Registry | Case IDs | Cases |
 | --- | --- | --- | ---: |
-| Bootstrap | `suites/bootstrap.tsv` | 00–145, 190–193 | 150 |
-| Runtime Extensions | `suites/runtime-extensions.tsv` | 146–158, 194–197 | 17 |
-| BCPLTIME | `suites/bcpltime.tsv` | 159–162 | 4 |
-| BCPLQSAM | `suites/bcplqsam.tsv` | 163–176, 198–200 | 17 |
-| Coroutines | `suites/coroutines.tsv` | 177–189 | 13 |
+| Bootstrap | `registry/005-bootstrap.yaml` | 00–145, 190–193 | 150 |
+| Runtime Extensions | `registry/006-runtime-extensions.yaml` | 146–158, 194–197 | 17 |
+| BCPLTIME | `registry/007-bcpltime.yaml` | 159–162 | 4 |
+| BCPLQSAM | `registry/008-bcplqsam.yaml` | 163–176, 198–200 | 17 |
+| Coroutines | `registry/009-coroutines.yaml` | 177–189 | 13 |
 
 The independent MR10 regression panel remains at
 `mr10-kit-compiler/tests/00-regression-panel/manifest.tsv` and runs via
 `tools/mr10/run-regression-panel`. The new native suite command does not
 reinterpret or count MR10 tests.
 
-## Manifest schema
+## Native adapter fields
 
-Every UTF-8 TSV has the same header:
-
-```text
-case_id  directory  profiles  requires  tags  policy
-```
-
-(The separators are actual tab characters, not spaces.) Each `case_id` uses
+The adapter reads profiles from the suite and tags, prerequisites and
+policy from each test. The `legacy_id` field keeps
 the historic canonical two-digit (00–52) or three-digit (053–200) form.
-`directory` is the literal child directory of its owning suite:
+The last part of `fixture` names the child directory of its owning suite:
 `tests/bootstrap/`, `tests/runtime-extensions/`,
 `tests/system-extensions/bcpltime/`, or
 `tests/system-extensions/bcplqsam/`, or `tests/coroutines/`.
-`profiles`, `requires`, and `tags` are comma-separated identifiers. Case
+`profiles`, `requires`, and `tags` are YAML lists. Case
 identity and ownership are unique; tags may overlap, but must not create
 duplicate acceptance counts. `requires` documents conditions; it is not a
 claim that resident MVS objects have been independently probed.
@@ -64,7 +72,7 @@ case 083 is under
 `tests/bootstrap/083-instrumented-storage-reclamation/`.
 
 Use `tools/tests/run-suite --list` to discover suites and case identities.
-The suite manifests map every stable case ID to its directory name.
+The suite registries map every stable case ID to its directory name.
 There are no duplicate physical test implementations across suites.
 The MR10 regression panel remains independent.
 
@@ -83,7 +91,7 @@ tools/tests/run-suite bcplqsam --list --tag integration
 tools/tests/run-suite bcplqsam --run --profile production --case 163
 ```
 
-`--check` validates **all five** manifests against all 201 physical cases (00–200),
+`--check` validates **all five** native selections against all 201 physical cases (00–200),
 including marker files, canonical IDs, complete coverage, ownership and
 case-directory identity; it is entirely offline. `--list` is also offline.
 `--case ID` can be repeated; `--tag TAG` can be repeated as an AND filter.
@@ -227,6 +235,6 @@ The [final DR.5 evidence reconciliation](../packaging/milestones/documentation-r
 `icint20g` (`tests/icint20g/`) and five suites promoted from the CBR.1 to CBR.8 round checks
 (`tests/icint20-interp/`, `tests/native-float/`, `tests/native-checking/`,
 `tests/native-compiler-build/`, `tests/native-runtime-candidate/`) are not part of the numbered native suites
-above. Each has a `manifest.tsv` (`case_id`, `source`, `check`) and takes no `--profile`. See
+above. Each has a YAML registry with fixtures and check descriptions and takes no `--profile`. See
 [tools/tests/README.md](../tools/tests/README.md) and the
 [promoted round tests](../packaging/operations/promoted-round-tests-20261214.md) record.

@@ -25,4 +25,4 @@ Older probes, intermediate design notes and individual JES job receipts are in [
 - 2026-12-14 — ChatGPT Codex (GPT-6) recorded owner closure of RTR.1.
 - 2026-12-15 — ChatGPT Codex (GPT-6) recorded the RTR.2 opening and approved approach.
 - 2026-12-15 — ChatGPT Codex (GPT-6) recorded owner closure of RTR.2 without qualification.
-- 2026-12-16 — ChatGPT Codex (GPT-6) recorded the RTR.4 opening. Owner approved D7 and inventory growth.
+- 2026-12-16 — ChatGPT Codex (GPT-6) recorded the RTR.4 opening. Owner approved D7 and inventory growth. See the [acceptance matrix](regression-test-registry/rtr4-acceptance-20261216.md) for outstanding owner review.

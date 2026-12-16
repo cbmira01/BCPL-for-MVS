@@ -8,7 +8,7 @@
 
 ## Approved RTR.0 baseline
 
-The [opening](rtr0-opening-20261214.md), [contract](rtr0-contract.md), [inventory](rtr0-inventory.tsv), [selection crosswalk](rtr0-selections.tsv) and [MR10 study](rtr0-mr10-study.md) govern the migration. They supersede preliminary estimates and recommendations below. The owner settled D1–D10. D7 retains the manifests through parity with final disposition in RTR.4. D8 preserves the original fixed-stack FAIL and recognizes the anticipated campaign outcome separately.
+The [opening](rtr0-opening-20261214.md), [contract](rtr0-contract.md), [inventory](rtr0-inventory.tsv), [selection crosswalk](rtr0-selections.tsv) and [MR10 study](rtr0-mr10-study.md) govern the migration. They supersede preliminary estimates and recommendations below. The owner settled D1–D10. Under [approved D7](rtr4-opening-20261216.md), YAML owns active inventory. The MR10 panel export and development recipes remain. See the [acceptance matrix](rtr4-acceptance-20261216.md). D8 preserves the original fixed-stack FAIL and recognizes the anticipated campaign outcome separately.
 
 ## Objective
 
@@ -135,4 +135,4 @@ Settled on 14 December 2026: one suite per test; suites 001 to 999 and tests 000
 - 2026-12-14 — ChatGPT Codex (GPT-6) recorded owner closure of RTR.1.
 - 2026-12-15 — ChatGPT Codex (GPT-6) recorded the RTR.2 opening and approved approach.
 - 2026-12-15 — ChatGPT Codex (GPT-6) recorded owner closure of RTR.2 without qualification.
-- 2026-12-16 — ChatGPT Codex (GPT-6) recorded the RTR.4 opening. Owner approved D7 and inventory growth.
+- 2026-12-16 — ChatGPT Codex (GPT-6) recorded the RTR.4 opening. Owner approved D7 and inventory growth. See the [acceptance matrix](rtr4-acceptance-20261216.md) for outstanding owner review.

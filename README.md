@@ -6,6 +6,10 @@ The primary historical evidence is the Martin Richards BCPL transport-tape mater
 
 This project appears to be one of the few modern efforts to reconstruct a historical BCPL system for IBM System/370 from surviving compiler and bootstrap materials.
 
+For regression work, start with the [operator guide](tools/tests/README.md)
+or the [test registry](tests/registry/README.md). Run
+`tools/tests/run-project-regressions --list` from the root to see suites offline.
+
 ## Public release and compiler environments
 
 The first public prerelease, [Cambridge BCPL Programming System for MVS 3.8J — 0.1.0-rc4](https://github.com/cbmira01/BCPL-for-MVS/releases/tag/v0.1.0-rc4), was published on 24 November 2026. Start with the [RC4 companion installation and usage guide](packaging/distribution/publication/RC4-README.md). It supersedes the draft documentation in BT0003.

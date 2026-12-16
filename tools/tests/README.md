@@ -1,6 +1,12 @@
-# Native suite coordinator (Stage 2B/2C)
+# Running project regressions
 
-`run-suite` reads `tests/suites/*.tsv`, validates their static case ownership,
+Start with the [coordinator](#project-coordinator) for all five families.
+Use the [registry guide](../../tests/registry/README.md) to add a test.
+The examples assume the repository root, Python 3, PyYAML and Git.
+
+## Numbered native adapter
+
+`run-suite` reads the YAML registry, validates native ownership,
 and invokes existing `tools/bootstrap/run-production-regression` or
 `tools/bootstrap/run-installed-r5-t1-regression` per selected native case.
 It is a host-side selection/accounting adapter, not a replacement compiler,
@@ -16,7 +22,7 @@ tools/tests/run-suite --list
 
 **`--run` submits JES jobs and requires separate authorization.**
 
-## Stage 3 — independent coordinated regression
+## Project coordinator
 
 `run-project-regressions` reads the [registry](../../tests/registry/README.md)
 using Python 3 and PyYAML. It checks historical membership and order against
@@ -49,7 +55,7 @@ adapter. A successful host check says nothing about the MVS verdicts.
 Use the same explicit selectors with `--run` only after obtaining JES
 authorization. First inspect the selection with `--list --verbose`.
 The runner combines selected units in adapter order. It preserves the
-manifest order inside each adapter. A historical name keeps its original
+registry order inside each adapter. A historical name keeps its original
 campaign, including the MR10 continuation rules. Numeric owner selections
 use the default fail-stop behavior. Overlapping named campaigns remain
 independent. Owner selections run each shared unit once.
@@ -69,6 +75,9 @@ the existing interpreter-hosted compile-and-run workflow.
 
 ```sh
 tools/tests/run-project-regressions --run --suite mr10
+tools/tests/run-project-regressions --run --suite 004 --progress
+tools/tests/run-project-regressions --run --test 009-0014 --progress
+tools/tests/run-project-regressions --run --test mr10/bytes --progress
 tools/tests/run-project-regressions --run --suite bootstrap --profile production
 tools/tests/run-project-regressions --run --suite mr10 --suite bcpltime --profile installed-r5-t1
 # Console progress without showing verbose JES/compiler output:
@@ -77,15 +86,15 @@ tools/tests/run-project-regressions --run --suite mr10 --progress
 tools/tests/run-project-regressions --run --suite bcplqsam --profile installed-r5-t1 --allow-device
 ```
 
-An executing command must explicitly select at least one suite.
+Execution requires explicit suite, test or family selectors.
 Selected native suites require a common explicit profile:
 `production` or `installed-r5-t1`.
 
-The coordinator uses the existing MR10 panel/probe manifests, five
-numbered native suite manifests and the separate paired coroutine manifest. It does not duplicate, renumber or relocate cases.
+The coordinator reads YAML. The MR10 panel export supports distribution
+and the panel runner. The probe manifest supplies development recipes.
 The six still-unverified MR10 Development Probes are excluded.
 
-Suite `icint20g` (nine cases, `tests/icint20g/manifest.tsv`) exercises the
+Suite `icint20g` (nine cases, `tests/registry/011-icint20g.yaml`) exercises the
 installed interpreter `CAMB_LOAD(ICINT20G)` with the installed compiler image
 `CAMB_INTCODE(RSTCOMP)`: X46 float literals, the D8 trailing-blank trim,
 error/option behavior, the missing-GET diagnostic and the five malformed float
@@ -99,7 +108,7 @@ tools/tests/run-project-regressions --run --suite icint20g --progress
 Five further suites were promoted from the CBR.1 to CBR.8 round checks (index and
 disposition of every round script: [promoted round tests](../../packaging/operations/promoted-round-tests-20261214.md)).
 They share one runner, `run-promoted-suite <suite> --check|--prepare-only|--run`,
-manifests `tests/<suite>/manifest.tsv`, and no `--profile`:
+YAML registries under `tests/registry/`, and no `--profile`:
 
 | Suite | Cases | What it protects |
 | --- | ---: | --- |
@@ -269,7 +278,7 @@ suite identities. An actual JES run and acceptance remain separate evidence.
 
 The additional project suite selector `mr10-coroutines` runs the five original owner-accepted `10-coroutines/` MR10 Development Probes via the existing interpreted runner with their unchanged goldens and JES checks. It does **not** duplicate or renumber the 11-case `mr10-probes` selection, the ordinary 12-case `mr10` panel, or the 13-case native `coroutines` suite (177–189).
 
-The original `10-coroutines/fixed-stack-producer-consumer` is a genuine, known interpreted `CODE=-1` FAIL under canonical COBOOT first-activation semantics. It remains FAIL, not an expected PASS, SKIP or XFAIL, so `mr10-coroutines` currently cannot truthfully report all-PASS. The project coordinator stops at that failure; execute the native `coroutines` selection separately to collect its independent MVS receipts. Cross-compiler equivalence is not proved by running the two suites without matched source/oracles. See [CO.6 common contract](../../packaging/milestones/coroutines/co6-common-coroutine-contract-20261116.md).
+The original `10-coroutines/fixed-stack-producer-consumer` is a genuine, known interpreted `CODE=-1` FAIL under canonical COBOOT first-activation semantics. It remains FAIL, not an expected PASS, SKIP or XFAIL, so `mr10-coroutines` currently cannot truthfully report all-PASS. The named coroutine runner completes its final two cases after this specific failure. The coordinator stops before later suites. Execute the native `coroutines` selection separately to collect its independent MVS receipts. Cross-compiler equivalence is not proved by running the two suites without matched source/oracles. See [CO.6 common contract](../../packaging/milestones/coroutines/co6-common-coroutine-contract-20261116.md).
 
 Host-only contracts: `tools/tests/run-project-regressions --check` and `python3 -B -m unittest discover -s tools/checks -p 'test_co6_coroutine_suite.py' -v`. MVS runs require `--run`, and native `coroutines` additionally requires `--profile production` or `--profile installed-r5-t1`.
 
@@ -315,7 +324,7 @@ verified; **actual MVS execution remains outstanding**.
 
 The newly registered `coroutine-contract` project suite contains exactly two source-pinned paired cases: **`co6-pair`** (11 output records, single-worker re-entry) and **`co6-nested`** (18 output records, two-worker parent-chain, nested continuations and delete/reuse). It dispatches the accepted `tools/coroutines/run-co6-pair.py` and `run-co6-nested.py` unchanged through `tools/coroutines/run-co6-contract-regressions.py`.
 
-The manifest `tests/suites/coroutine-contract.tsv` pins both case identities, source runners and oracles. `tools/tests/run-project-regressions --check` validates the paired sources without JES work. `--run --suite coroutine-contract` submits MVS work (MR10 plus Cambridge/IFOX/IEWL/GO per case), validates complete separate receipts, and provides case names with `--progress`. This suite **does not need** the native-only `--profile` option, because each paired candidate already owns its proven native compilation/linkage profile. Failure stops later cases and returns nonzero. The original `mr10-coroutines` suite continues to report the qualified manual-frame FAIL and cannot be hidden by the new green-contract suite. At the time of initial integration the first MVS coordinator run was
+The registry `tests/registry/010-coroutine-contract.yaml` pins both case identities, source runners and oracles. `tools/tests/run-project-regressions --check` validates the paired sources without JES work. `--run --suite coroutine-contract` submits MVS work (MR10 plus Cambridge/IFOX/IEWL/GO per case), validates complete separate receipts, and provides case names with `--progress`. This suite **does not need** the native-only `--profile` option, because each paired candidate already owns its proven native compilation/linkage profile. Failure stops later cases and returns nonzero. The original `mr10-coroutines` suite continues to report the qualified manual-frame FAIL and cannot be hidden by the new green-contract suite. At the time of initial integration the first MVS coordinator run was
 pending; the later DR.5 supported campaigns included both paired cases.
 
 ## CO.6 supported versus historical MR10 coroutine selections
@@ -326,8 +335,8 @@ MR10 cases. The first four use the existing accepted
 `fixed-stack-co0-candidate.bcpl` under canonical ICINT19 and verifies
 its independent exact ten-record oracle, ten zero-RC JES steps and
 three zero-valued compiler/generator/RUN completion codes. The supported
-manifest is kept separately at
-`mr10-kit-compiler/tests/10-coroutines/supported-manifest.tsv`.
+registry is
+`tests/registry/002-mr10-coroutines-supported.yaml`.
 The suite retains evidence in `workarea/mr10-supported-coroutines/`
 and its accepted subreceipt in `workarea/mr10-probes/`.
 Use `--suite mr10-coroutines-supported` to select it in
@@ -345,7 +354,7 @@ execution groups.
 ## DR.5 permanent Bootstrap compatibility coverage
 
 Bootstrap now includes IDs 190–192 in addition to 00–145. The existing
-coordinator and both native profiles select all three through the manifest.
+coordinator and both native profiles select all three through the registry.
 190 independently compares FB132 records, 191 exercises actual Cambridge
 option replay (H600 compile-only), and 192 requires two independent native
 units from one source stream. All use resident CAMBCOMP and read-only BOOT_OBJ;
@@ -438,3 +447,22 @@ The corrected validator supports read-only retained evidence replay using
 `--review-combined` on the case 200 attempt directory; replay passed at e9f0f7380fcf. The original 2 PASS / 1 FAIL receipt remains unchanged.
 Across eight supported suites
 the new expected total is 219 PASS and one expected SKIP (220 selected).
+
+
+## Reading a result
+
+Open the printed SUMMARY path under `workarea/project-regressions/`.
+Match revision, selectors, profile, requested and additional outcomes,
+then follow the adapter logs to the job IDs, step codes and actual output.
+Keep the whole evidence directory on failure. Judge suites separately.
+
+- PASS requires the adapter's complete evidence. OBSERVED is provisional.
+- SKIP for 083 is historical. BLOCKED for 175 and 176 requires a separate
+  device decision. Never start the punch manually to clear a blocked case.
+- A FAIL on 003-0001 remains a FAIL. Round C anticipates CODE=-1 there.
+  The named coroutine selection continues. The named probe selection
+  leaves the last three NOT_RUN. The corrected case is 002-0005.
+- Preserve the registrar receipts for 194–197. Use BCPLTIME for 160 and 161.
+
+Use `run-project-regressions` for routine work. The [RTR.3 driver](../checks/run-rtr3-bench)
+reproduces a specific historical comparison and needs its own bench approval.

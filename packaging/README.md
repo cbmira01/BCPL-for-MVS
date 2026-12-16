@@ -2,6 +2,10 @@
 
 This directory is an **index, not a document dump**. GitHub `main` is authoritative for BCPL reconstruction source, contracts and acceptance records; MVS 3.8J, IFOX, IEWL and JES establish target-system execution evidence.
 
+The [Regression Test Registry](milestones/regression-test-registry/milestone-regression-test-registry.md)
+records migration decisions and acceptance. The [operator guide](../tools/tests/README.md)
+covers routine execution and evidence.
+
 | Directory | Purpose |
 | --- | --- |
 | [Application discussions](applications/README.md) | Research notes on possible native BCPL applications; not project deliverables |

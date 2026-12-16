@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | RTR.4 registry migration, documentation and CI | — | Verify [D7](../milestones/regression-test-registry/rtr4-opening-20261216.md) |
+| ChatGPT Codex | main | RTR.4 registry migration, documentation and CI | — | Owner review of [acceptance matrix](../milestones/regression-test-registry/rtr4-acceptance-20261216.md) |
 
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
@@ -19,9 +19,11 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 ### 2026-12-16 — RTR.4 implementation
 
+- CI revision 8c5cda4e passed the registry gate, coordinator, bootstrap inputs, 1,028 host tests and 813 packaging tests. The existing DEBUGINT gate alone failed. Documentation and acceptance matrix prepared. Await owner decision.
+
 - ChatGPT Codex opened RTR.4 at e738bb94. Removed stale in-flight assignments after checking merged PRs 89–95, 99 and 100.
 - Verified all 14 converted input tables against the original rows, including the byte-identical MR10 export. The original 1,025 host tests passed after retiring 13 TSVs. No target work.
-- Published migration 4f4a337f. All 48 focused tests passed. The citation scan now excludes the 305 references in the 13 retired TSVs. The frozen reference tables are unchanged. Added explicit full registry validation to DR.5. Next work covers onboarding and owner acceptance. DEBUGINT remains separate.
+- Published migration 4f4a337f. All 48 focused tests passed. The citation scan now excludes the 305 references in the 13 retired TSVs. The frozen reference tables are unchanged. Added explicit full registry validation to DR.5. DEBUGINT remains separate.
 
 ### 2026-12-16 — RTR.3 CLOSED without qualification
 
