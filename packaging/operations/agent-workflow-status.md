@@ -25,6 +25,11 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 ## Completed work log
 
+### 2026-12-16 — RTR.3 CLOSED without qualification
+
+- ChatGPT Codex recorded [owner acceptance and both MVS campaigns](../milestones/regression-test-registry/rtr3-closure-20261216.md) at tested revision e0e611b4. All 19 ordinary comparisons matched and authorized BCPLQSAM passed 17/17. Both phases returned RC 0.
+- Await approval for RTR.4. D7 remains open. The independent DEBUGINT check is unchanged.
+
 ### 2026-12-15 — RTR.3 opened and bench driver implemented
 
 - ChatGPT Codex prepared the [bench driver and verification record](../milestones/regression-test-registry/rtr3-bench-20261215.md) on 45174ae7. All 1,025 host tests and 20 offline selection comparisons passed.
