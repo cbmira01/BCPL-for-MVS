@@ -10,6 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| ChatGPT Codex | main | RTR.4 opening and manifest review | — | Implement [D7](../milestones/regression-test-registry/rtr4-opening-20261216.md) |
 | Claude Code | `claude/audit-followups` | Audit follow-ups: ta2-* and CO.1 probe retirement, BOOTHOST doc paragraphs, rights position, scan record | this PR | Owner merges |
 | Claude Code | `claude/fix-stale-offline-tests` | Stale distribution offline tests; workarea temp dirs; CI gates | this PR | Owner merges |
 | Claude Code | `claude/cbr9-docs-sweep` | CBR.9 D8 documentation sweep; device-case rerun evidence | this PR | Owner merges, then accepts closure |
@@ -711,3 +712,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-15 — ChatGPT Codex (GPT-6) recorded coordinator host selection.
 - 2026-12-15 — ChatGPT Codex (GPT-6) recorded selective execution and verification.
 - 2026-12-15 — ChatGPT Codex (GPT-6) recorded owner closure of RTR.2.
+- 2026-12-16 — ChatGPT Codex (GPT-6) recorded the RTR.4 opening. Owner approved D7 and inventory growth.
