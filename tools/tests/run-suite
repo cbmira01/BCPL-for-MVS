@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import csv
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
@@ -16,7 +15,12 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-SUITE_DIR = ROOT / "tests" / "suites"
+sys.path.insert(0, str(ROOT / "tools/tests"))
+try:
+    from registry import adapter_rows
+finally:
+    sys.path.pop(0)
+
 CASE_ROOTS = {
     "bootstrap": "tests/bootstrap",
     "runtime-extensions": "tests/runtime-extensions",
@@ -66,19 +70,13 @@ def terms(value: str) -> tuple[str, ...]:
 
 
 def parse_suite(root: Path, name: str) -> list[Case]:
-    path = root / "tests" / "suites" / f"{name}.tsv"
-    try:
-        with path.open(encoding="utf-8", newline="") as handle:
-            rows = [r for r in csv.reader(handle, delimiter="\t") if r and not r[0].startswith("#")]
-    except OSError as exc:
-        raise ManifestError(f"{path}: {exc}") from exc
-    if not rows or tuple(rows.pop(0)) != HEADERS:
-        raise ManifestError(f"{path}: expected TSV header {HEADERS}")
+    path = root / "tests/registry" / name
+    rows = [[item[field] for field in HEADERS] for item in adapter_rows(name)]
     result = []
     for lineno, row in enumerate(rows, 2):
         try:
             if len(row) != len(HEADERS):
-                raise ManifestError(f"expected {len(HEADERS)} TSV fields, got {len(row)}")
+                raise ManifestError(f"expected {len(HEADERS)} registry fields, got {len(row)}")
             ident, directory, profile_text, requires_text, tags_text, policy = row
             if not ident.isdecimal() or not 0 <= int(ident) <= 999:
                 raise ManifestError("case ID must be decimal between 0 and 999")
@@ -305,7 +303,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         suites = validate(ROOT)
         if args.check:
-            print("Stage 2B manifests: OK — 201 unique native cases (00–200)")
+            print("Native registry: OK — 201 unique native cases (00–200)")
             for name in SUITES:
                 print(f"  {name}: {len(suites[name])}")
             return 0
@@ -322,7 +320,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{case.ident}\t{case.directory}\t{','.join(case.tags)}\t{case.policy}")
             return 0
         return run(ROOT, rows, args)
-    except (ManifestError, OSError) as exc:
+    except (ManifestError, OSError, ValueError) as exc:
         print(f"run-suite: {exc}", file=sys.stderr)
         return 2
 

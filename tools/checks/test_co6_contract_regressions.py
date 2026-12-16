@@ -30,7 +30,6 @@ class CO6ContractSuiteTests(unittest.TestCase):
         self.root = Path(temp.name)
         for name, target in {
             'ROOT': self.root,
-            'MANIFEST': self.root / 'tests/suites/coroutine-contract.tsv',
             'WORK': self.root / 'workarea/co6-contract-regressions',
         }.items():
             patcher = patch.object(MOD, name, target)
@@ -42,9 +41,6 @@ class CO6ContractSuiteTests(unittest.TestCase):
         self.fixtures()
 
     def fixtures(self):
-        MOD.MANIFEST.parent.mkdir(parents=True)
-        MOD.MANIFEST.write_text('case_id\trunner\toracle\n' + ''.join(
-            f'{c[0]}\t{c[1]}\t{c[2]}\n' for c in MOD.CASES), encoding='ascii')
         for ident, runner, oracle, prefix, evidence, count in MOD.CASES:
             target = self.root / oracle
             target.parent.mkdir(parents=True)
@@ -163,9 +159,10 @@ print('CO.6 PAIRED EVIDENCE: ' + str(path.relative_to(root)))
         self.assertIn('outside independent paired',self.result()['cases'][0]['reason'])
 
     def test_manifest_case_identity_is_pinned(self):
-        MOD.MANIFEST.write_text(MOD.MANIFEST.read_text().replace(
-            'co6-nested\t', 'co6-nestedd\t'))
-        rc, _, error = self.invoke('--check')
+        rows = MOD.adapter_rows("coroutine-contract")
+        rows[1]["case_id"] = "co6-nestedd"
+        with patch.object(MOD, "adapter_rows", return_value=rows):
+            rc, _, error = self.invoke('--check')
         self.assertEqual(rc,2)
         self.assertIn('contract mismatch',error)
         self.assertFalse(MOD.WORK.exists())

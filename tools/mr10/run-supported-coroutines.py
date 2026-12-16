@@ -8,7 +8,6 @@ with the same exact golden/JES check functions. --check never contacts MVS.
 from __future__ import annotations
 
 import argparse
-import csv
 from datetime import datetime, timezone
 import hashlib
 import importlib.util
@@ -22,7 +21,12 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = ROOT / 'mr10-kit-compiler/tests/10-coroutines/supported-manifest.tsv'
+sys.path.insert(0, str(ROOT / "tools/tests"))
+try:
+    from registry import adapter_rows
+finally:
+    sys.path.pop(0)
+
 CANDIDATE = ROOT / 'mr10-kit-compiler/tests/10-coroutines/fixed-stack-co0-candidate.bcpl'
 GOLDEN = ROOT / 'mr10-kit-compiler/tests/10-coroutines/fixed-stack-co0-candidate.expected'
 HISTORICAL = ROOT / 'mr10-kit-compiler/tests/10-coroutines/fixed-stack-producer-consumer.bcpl'
@@ -66,11 +70,7 @@ def blob(path: Path) -> str:
 
 def validate() -> dict[str, str]:
     """Pin independent case identities and accepted historical bytes."""
-    with MANIFEST.open(encoding='ascii', newline='') as handle:
-        table = csv.DictReader(handle, delimiter='\t')
-        require(table.fieldnames == ['case_id', 'source', 'oracle'],
-                'supported manifest columns changed')
-        rows = list(table)
+    rows = adapter_rows("mr10-coroutines-supported")
     require(len(rows) == len(CASES) and
             [x['case_id'] for x in rows] == list(CASES),
             'supported case identities/order changed')

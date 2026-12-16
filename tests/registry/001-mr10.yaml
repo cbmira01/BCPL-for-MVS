@@ -9,6 +9,10 @@ tests:
   policy: standard
   aliases:
   - mr10/scalar-vector
+  extras: ""
+  compile_args: ""
+  expected: "mr10-kit-compiler/tests/00-regression-panel/data-movement/scalar-vector.expected"
+  expected_code: "0"
 - test_no: "0002"
   test_name: bytes
   legacy_id: data-movement/bytes
@@ -19,6 +23,10 @@ tests:
   policy: standard
   aliases:
   - mr10/bytes
+  extras: ""
+  compile_args: ""
+  expected: "mr10-kit-compiler/tests/00-regression-panel/data-movement/bytes.expected"
+  expected_code: "0"
 - test_no: "0003"
   test_name: integer-arithmetic
   legacy_id: calculation/integer-arithmetic
@@ -29,6 +37,10 @@ tests:
   policy: standard
   aliases:
   - mr10/integer-arithmetic
+  extras: ""
+  compile_args: ""
+  expected: "mr10-kit-compiler/tests/00-regression-panel/calculation/integer-arithmetic.expected"
+  expected_code: "0"
 - test_no: "0004"
   test_name: branches-loops
   legacy_id: control/branches-loops
@@ -39,6 +51,10 @@ tests:
   policy: standard
   aliases:
   - mr10/branches-loops
+  extras: ""
+  compile_args: ""
+  expected: "mr10-kit-compiler/tests/00-regression-panel/control/branches-loops.expected"
+  expected_code: "0"
 - test_no: "0005"
   test_name: nested-recursion
   legacy_id: calls/nested-recursion
@@ -49,6 +65,10 @@ tests:
   policy: standard
   aliases:
   - mr10/nested-recursion
+  extras: ""
+  compile_args: ""
+  expected: "mr10-kit-compiler/tests/00-regression-panel/calls/nested-recursion.expected"
+  expected_code: "0"
 - test_no: "0006"
   test_name: separate-module
   legacy_id: modules/separate-module
@@ -59,6 +79,10 @@ tests:
   policy: standard
   aliases:
   - mr10/separate-module
+  extras: "+mr10-kit-compiler/tests/00-regression-panel/modules/helper.bcpl"
+  compile_args: ""
+  expected: "mr10-kit-compiler/tests/00-regression-panel/modules/separate-module.expected"
+  expected_code: "0"
 - test_no: "0007"
   test_name: basic-library
   legacy_id: standard-library/basic-library
@@ -69,6 +93,10 @@ tests:
   policy: standard
   aliases:
   - mr10/basic-library
+  extras: ""
+  compile_args: ""
+  expected: "mr10-kit-compiler/tests/00-regression-panel/standard-library/basic-library.expected"
+  expected_code: "0"
 - test_no: "0008"
   test_name: library-scalars
   legacy_id: standard-library/library-scalars
@@ -79,6 +107,10 @@ tests:
   policy: standard
   aliases:
   - mr10/library-scalars
+  extras: "+mr10-kit-compiler/library/random.bcpl +mr10-kit-compiler/library/integer-utils.bcpl +mr10-kit-compiler/library/char-utils.bcpl"
+  compile_args: ""
+  expected: "mr10-kit-compiler/tests/00-regression-panel/standard-library/random-integer-char.expected"
+  expected_code: "0"
 - test_no: "0009"
   test_name: library-strings
   legacy_id: standard-library/library-strings
@@ -89,6 +121,10 @@ tests:
   policy: standard
   aliases:
   - mr10/library-strings
+  extras: "+mr10-kit-compiler/library/string-utils.bcpl +mr10-kit-compiler/library/memory-utils.bcpl +mr10-kit-compiler/library/numeric-conversion.bcpl"
+  compile_args: ""
+  expected: "mr10-kit-compiler/tests/00-regression-panel/standard-library/string-memory-conversion.expected"
+  expected_code: "0"
 - test_no: "0010"
   test_name: library-line-io
   legacy_id: standard-library/library-line-io
@@ -99,6 +135,10 @@ tests:
   policy: standard
   aliases:
   - mr10/library-line-io
+  extras: "+mr10-kit-compiler/library/line-io.bcpl"
+  compile_args: "--dd LINE=mr10-kit-compiler/tests/00-regression-panel/standard-library/line-input.txt"
+  expected: "mr10-kit-compiler/tests/00-regression-panel/standard-library/line-io.expected"
+  expected_code: "0"
 - test_no: "0011"
   test_name: getvec-reuse
   legacy_id: storage/getvec-reuse
@@ -109,6 +149,10 @@ tests:
   policy: standard
   aliases:
   - mr10/getvec-reuse
+  extras: "+mr10-kit-compiler/library/getvec-freevec.bcpl"
+  compile_args: ""
+  expected: "mr10-kit-compiler/tests/00-regression-panel/storage/getvec-reuse.expected"
+  expected_code: "0"
 - test_no: "0012"
   test_name: basic-coroutine
   legacy_id: coroutines/basic-coroutine
@@ -119,3 +163,7 @@ tests:
   policy: standard
   aliases:
   - mr10/basic-coroutine
+  extras: "+mr10-kit-compiler/library/getvec-freevec.bcpl +mr10-kit-compiler/library/coroutines.bcpl"
+  compile_args: ""
+  expected: "mr10-kit-compiler/tests/00-regression-panel/coroutines/basic-coroutine.expected"
+  expected_code: "0"

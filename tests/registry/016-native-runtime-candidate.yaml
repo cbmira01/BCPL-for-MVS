@@ -7,6 +7,7 @@ tests:
   requires:
   - candidate-runtime
   policy: standard
+  check: "BLIB built from common source with a private BCPLIO: exports and linkage"
 - test_no: "0002"
   test_name: nr-compblib
   legacy_id: nr-compblib
@@ -15,6 +16,7 @@ tests:
   requires:
   - candidate-runtime
   policy: standard
+  check: "COMPBLIB variant: ABORT at G!112"
 - test_no: "0003"
   test_name: nr-fb80
   legacy_id: nr-fb80
@@ -23,6 +25,7 @@ tests:
   requires:
   - candidate-runtime
   policy: standard
+  check: "native READREC/WRITEREC whole FB80 records (candidate runtime)"
 - test_no: "0004"
   test_name: nr-skiprec-member
   legacy_id: nr-skiprec-member
@@ -31,6 +34,7 @@ tests:
   requires:
   - candidate-runtime
   policy: standard
+  check: "SKIPREC, UNRDCH and PDS member input (candidate runtime)"
 - test_no: "0005"
   test_name: nr-registrar
   legacy_id: nr-registrar
@@ -39,6 +43,7 @@ tests:
   requires:
   - candidate-runtime
   policy: standard
+  check: "read-only BCEX/BCRG registrar check"
 - test_no: "0006"
   test_name: nr-date
   legacy_id: nr-date
@@ -47,6 +52,7 @@ tests:
   requires:
   - candidate-runtime
   policy: standard
+  check: "native DATE: three packed EBCDIC words"
 - test_no: "0007"
   test_name: nr-exec-parm
   legacy_id: nr-exec-parm
@@ -55,6 +61,7 @@ tests:
   requires:
   - candidate-runtime
   policy: standard
+  check: "EXEC PARM, START and FINDPARM"
 - test_no: "0008"
   test_name: nr-exec-parm-stack
   legacy_id: nr-exec-parm-stack
@@ -63,6 +70,7 @@ tests:
   requires:
   - candidate-runtime
   policy: standard
+  check: "native nS stack allocation"
 - test_no: "0009"
   test_name: nr-aptovec
   legacy_id: nr-aptovec
@@ -71,6 +79,7 @@ tests:
   requires:
   - candidate-runtime
   policy: standard
+  check: "BCPLAPT active-stack bound"
 - test_no: "0010"
   test_name: nr-aptovec-coroutine
   legacy_id: nr-aptovec-coroutine
@@ -79,6 +88,7 @@ tests:
   requires:
   - candidate-runtime
   policy: standard
+  check: "different root and worker limits with BCPLCO"
 - test_no: "0011"
   test_name: nr-abort-spie
   legacy_id: nr-abort-spie
@@ -87,6 +97,7 @@ tests:
   requires:
   - candidate-runtime
   policy: standard
+  check: "ABORT dispatched from a real divide interruption (SPIE)"
 - test_no: "0012"
   test_name: nr-abort-estae
   legacy_id: nr-abort-estae
@@ -95,6 +106,7 @@ tests:
   requires:
   - candidate-runtime
   policy: standard
+  check: "ABORT dispatched from a real user ABEND (ESTAE)"
 - test_no: "0013"
   test_name: nr-wrap
   legacy_id: nr-wrap
@@ -103,6 +115,7 @@ tests:
   requires:
   - candidate-runtime
   policy: standard
+  check: "WRAPOUTPUT and regression 109 with a private BCPLIO"
 - test_no: "0014"
   test_name: nr-debugint
   legacy_id: nr-debugint
@@ -111,3 +124,4 @@ tests:
   requires:
   - candidate-runtime
   policy: standard
+  check: "DEBUGINT relocation, G!1 and G!150 exports"

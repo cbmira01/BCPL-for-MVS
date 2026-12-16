@@ -38,7 +38,6 @@ class SupportedHostTests(unittest.TestCase):
         self.root = root
         for name, path in {
             'ROOT': root,
-            'MANIFEST': root / 'mr10-kit-compiler/tests/10-coroutines/supported-manifest.tsv',
             'CANDIDATE': root / 'mr10-kit-compiler/tests/10-coroutines/fixed-stack-co0-candidate.bcpl',
             'GOLDEN': root / 'mr10-kit-compiler/tests/10-coroutines/fixed-stack-co0-candidate.expected',
             'HISTORICAL': root / 'mr10-kit-compiler/tests/10-coroutines/fixed-stack-producer-consumer.bcpl',
@@ -51,7 +50,7 @@ class SupportedHostTests(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         folder = BASE / 'mr10-kit-compiler/tests/10-coroutines'
-        for name in ('supported-manifest.tsv', 'fixed-stack-co0-candidate.bcpl',
+        for name in ('fixed-stack-co0-candidate.bcpl',
                      'fixed-stack-producer-consumer.bcpl', 'fixed-stack-producer-consumer.expected',
                      'fixed-stack-co0-candidate.expected'):
             target = root / 'mr10-kit-compiler/tests/10-coroutines' / name
@@ -165,12 +164,11 @@ class SupportedHostTests(unittest.TestCase):
         self.assertNotEqual(MOD.blob(MOD.CANDIDATE), MOD.blob(MOD.HISTORICAL))
 
     def test_manifest_reorder_fails_preflight(self):
-        text = MOD.MANIFEST.read_text()
-        lines = text.splitlines()
-        lines[1], lines[2] = lines[2], lines[1]
-        MOD.MANIFEST.write_text('\n'.join(lines)+'\n')
-        with self.assertRaisesRegex(MOD.SupportedError, 'order changed'):
-            MOD.validate()
+        rows = MOD.adapter_rows("mr10-coroutines-supported")
+        rows[0], rows[1] = rows[1], rows[0]
+        with patch.object(MOD, "adapter_rows", return_value=rows):
+            with self.assertRaisesRegex(MOD.SupportedError, 'order changed'):
+                MOD.validate()
 
     def test_candidate_source_tampering_fails_preflight(self):
         with MOD.CANDIDATE.open('a') as handle:
@@ -195,7 +193,7 @@ class SupportedHostTests(unittest.TestCase):
             MOD.validate()
 
     def test_missing_accepted_fixture_fails(self):
-        (MOD.MANIFEST.parent / 'compiler-probe.bcpl').unlink()
+        (MOD.CANDIDATE.parent / 'compiler-probe.bcpl').unlink()
         with self.assertRaisesRegex(MOD.SupportedError, 'missing/outside-repository'):
             MOD.validate()
 

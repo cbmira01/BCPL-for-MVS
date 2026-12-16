@@ -2,7 +2,7 @@
 import csv
 import runpy
 
-from registry import ROOT, path, require
+from registry import ROOT, path, require, adapter_rows, panel_text
 
 
 def rows(file):
@@ -83,11 +83,13 @@ def sources(reg):
         require(reg.tests[reg.resolve(key)]["fixture"] == (files[0] if len(files) == 1 else files),
                 f"{key}: source differs from manifest")
 
-    manifest = rows(MR10_ROOT / "00-regression-panel/manifest.tsv")
+    panel = MR10_ROOT / "00-regression-panel/manifest.tsv"
+    require(panel.read_bytes() == panel_text(reg).encode(), "stale MR10 panel export")
+    manifest = rows(panel)
     check_order(reg, "mr10", [r["category"] + "/" + r["# name"] for r in manifest])
     for r in manifest:
         check(r["category"] + "/" + r["# name"], r["source"])
-    manifest = rows(MR10_ROOT / "10-coroutines/supported-manifest.tsv")
+    manifest = adapter_rows("mr10-coroutines-supported", reg)
     check_order(reg, "mr10-coroutines-supported", [r["case_id"] for r in manifest])
     for r in manifest:
         check(r["case_id"], r["source"])
@@ -105,7 +107,7 @@ def sources(reg):
                          "03-compile-richards-factorial/compile",
                          "03-compile-richards-factorial/v14-intcode", "08-character-translation"]
             and not set(excluded).intersection(reg.aliases), "unverified probe numbering")
-    manifest = rows(ROOT / "tests/suites/coroutine-contract.tsv")
+    manifest = adapter_rows("coroutine-contract", reg)
     check_order(reg, "coroutine-contract", [r["case_id"] for r in manifest])
     for r in manifest:
         check(r["case_id"], r["runner"])
@@ -129,7 +131,7 @@ def sources(reg):
             policy = "diagnostic" if legacy == "10-coroutines/fixed-stack-producer-consumer" else "standard"
             require(test["policy"] == policy, f"{identity}: adapter policy mismatch")
     for name in ("icint20g", *promoted["IDS"]):
-        manifest = rows(path(f"tests/{name}/manifest.tsv"))
+        manifest = adapter_rows(name, reg)
         check_order(reg, name, [r["case_id"] for r in manifest])
         if name in promoted["IDS"]:
             check_order(reg, name, list(promoted["IDS"][name]))

@@ -33,7 +33,6 @@ class Stage3HostTests(unittest.TestCase):
             "NATIVE": self.root / "tools/tests/run-suite",
             "MR10": self.root / "tools/mr10/run-regression-panel",
             "MR10_MANIFEST": self.root / "mr10-kit-compiler/tests/00-regression-panel/manifest.tsv",
-            "NATIVE_MANIFESTS": self.root / "tests/suites",
             "RUN_ROOT": self.root / "workarea/project-regressions",
         }.items():
             previous = getattr(MOD, key)
@@ -87,11 +86,6 @@ class Stage3HostTests(unittest.TestCase):
             "bcplqsam": ["163", "175", "176"],
             "coroutines": ["177", "189"],
         }
-        MOD.NATIVE_MANIFESTS.mkdir(parents=True)
-        for suite, ids in self.native_ids.items():
-            data = "case_id\tdirectory\n" + "".join(
-                f"{ident}\t{ident}-fake-case\n" for ident in ids)
-            (MOD.NATIVE_MANIFESTS / f"{suite}.tsv").write_text(data)
         self.write_executable("tools/mr10/compile-and-run",
                               "#!/bin/sh\nexit 0\n")
         self.write_executable("tools/mr10/run-regression-panel", '''#!/usr/bin/env python3

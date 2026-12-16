@@ -1,9 +1,0 @@
-case_id	source	check
-ncb-text-compile	richards-bcpltape/bcplib/bcpl	all 11 sections: compile (/LN/), IFOX00 assembly, RC 0 each (one SECTION at a time)
-ncb-direct-compile	richards-bcpltape/bcplib/bcpl	each container compiled on the direct path (/), RC 0
-ncb-link-text	tools/checks/run-cbr8-round-c	text-path link into a job-private CBRCOMP: RC <= 4, all 11 sections plus BCPLMAIN, nothing unresolved (module never run)
-ncb-link-direct	tools/checks/run-cbr8-round-c	direct-path link: same checks
-ncb-paths-agree	tools/checks/run-cbr8-round-c	text and direct modules have the same section names and lengths
-ncb-object-text	cambridge-compiler/tests/cbr5/named.bcpl	named-section object deck on the text path: ESD/TXT/RLD/END structure, START trailer, DATE, IEWL map
-ncb-object-direct	cambridge-compiler/tests/cbr5/named.bcpl	same checks on the direct SYSGO path (CG370 sequence fields)
-ncb-object-run	cambridge-compiler/tests/cbr5/named.bcpl	both linked programs run and print A0

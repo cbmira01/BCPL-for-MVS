@@ -53,7 +53,9 @@ def plan(reg, *, suites=(), tests=(), families=()):
         ids = []
         for token in tests:
             require(token in reg.tests or token in reg.aliases, f"unknown test {token}")
-            ids.append(token if token in reg.tests else reg.resolve(token))
+            identity = token if token in reg.tests else reg.resolve(token)
+            require(identity in reg.tests, f"retired test {identity}")
+            ids.append(identity)
         require(len(set(ids)) == len(ids), "duplicate test identity")
     elif families:
         known = {s["family"] for s in reg.suites.values()}

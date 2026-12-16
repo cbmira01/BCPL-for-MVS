@@ -23,7 +23,12 @@ def frozen(name):
 
 def baseline(reg):
     inventory = frozen("inventory")
-    require(list(reg.tests) == [r["identity"] for r in inventory], "owner order or numbering")
+    original = {r["identity"] for r in inventory}
+    require([i for i in reg.tests if i in original] == [r["identity"] for r in inventory],
+            "owner order or numbering")
+    for no, ids in reg.owned.items():
+        require(ids == sorted(ids), f"{no}: append tests in numeric order")
+    require(list(reg.owned) == sorted(reg.owned), "append suites in numeric order")
     for r in inventory:
         identity = r["identity"]
         t = reg.tests[identity]
@@ -41,7 +46,9 @@ def baseline(reg):
         require(len(positions[name]) == int(r["position"]) and reg.resolve(key, name) == identity,
                 f"{name}: {key} reference")
     for name, ids in positions.items():
-        require(tuple(ids) == reg.select(name), f"{name}: changed selection order or membership")
+        selected = reg.select(name)
+        require(tuple(ids) == selected[:len(ids)] and original.isdisjoint(selected[len(ids):]),
+                f"{name}: changed selection order or membership")
 
 
 def gates(reg):
@@ -91,10 +98,19 @@ def validate(reg, compare=False):
     sources(reg)
     if not compare:
         return
-    expected = compact_rows()
-    selections = {line.split("\t")[0]: [] for line in expected}
-    for row in frozen("selections"):
-        selections[row["selector"]].append(row["existing_id"])
+    # The pinned snapshot constrains existing labels, positions and counts.
+    # Compare additions against the live registry only after checking the snapshot.
+    expected = []
+    selections = {name: [reg.tests[i]["legacy_id"] for i in reg.select(name)]
+                  for name in reg.suites}
+    old = compact_rows()
+    for pos, (name, ids) in enumerate(selections.items()):
+        if pos < len(old):
+            frozen_name, count, label = old[pos].split("\t")
+            require(name == frozen_name and len(ids) >= int(count), "changed baseline suite")
+        else:
+            label = reg.suites[name]["label"]
+        expected.append(f"{name}\t{len(ids)}\t{label}")
     coordinator = ROOT / "tools/tests/run-project-regressions"
     # Only the observed side uses the live coordinator.
     actual = runpy.run_path(str(coordinator))["inventory"]()

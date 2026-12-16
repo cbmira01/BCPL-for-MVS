@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""Refresh the checked-in MR10 compatibility file without running any tests."""
+from registry import ROOT, Registry, panel_text
+from registry_parity import baseline
+
+if __name__ == "__main__":
+    reg = Registry()
+    baseline(reg)
+    target = ROOT / "mr10-kit-compiler/tests/00-regression-panel/manifest.tsv"
+    target.write_bytes(panel_text(reg).encode("utf-8"))
+    print(target.relative_to(ROOT))

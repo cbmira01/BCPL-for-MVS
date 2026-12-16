@@ -9,6 +9,7 @@ tests:
   - coroutine-source
   - temporary-datasets
   policy: standard
+  tags: ["coroutine", "co2", "integration"]
 - test_no: "0002"
   test_name: co2-repeated-continuations
   legacy_id: "178"
@@ -19,6 +20,7 @@ tests:
   - coroutine-source
   - temporary-datasets
   policy: standard
+  tags: ["coroutine", "co2", "integration"]
 - test_no: "0003"
   test_name: co3-first-lifecycle
   legacy_id: "179"
@@ -29,6 +31,7 @@ tests:
   - coroutine-source
   - temporary-datasets
   policy: standard
+  tags: ["coroutine", "co3", "integration"]
 - test_no: "0004"
   test_name: co3-parent-chain
   legacy_id: "180"
@@ -39,6 +42,7 @@ tests:
   - coroutine-source
   - temporary-datasets
   policy: standard
+  tags: ["coroutine", "co3", "integration"]
 - test_no: "0005"
   test_name: co3-delete-reuse
   legacy_id: "181"
@@ -49,6 +53,7 @@ tests:
   - coroutine-source
   - temporary-datasets
   policy: standard
+  tags: ["coroutine", "co3", "integration"]
 - test_no: "0006"
   test_name: co4-bounded-stress
   legacy_id: "182"
@@ -59,6 +64,7 @@ tests:
   - coroutine-source
   - temporary-datasets
   policy: standard
+  tags: ["coroutine", "co4", "integration"]
 - test_no: "0007"
   test_name: co4-safe-negative
   legacy_id: "183"
@@ -69,6 +75,7 @@ tests:
   - coroutine-source
   - temporary-datasets
   policy: standard
+  tags: ["coroutine", "co4", "integration"]
 - test_no: "0008"
   test_name: co4-stack
   legacy_id: "184"
@@ -79,6 +86,7 @@ tests:
   - coroutine-source
   - temporary-datasets
   policy: standard
+  tags: ["coroutine", "co4", "integration"]
 - test_no: "0009"
   test_name: co4-churn
   legacy_id: "185"
@@ -89,6 +97,7 @@ tests:
   - coroutine-source
   - temporary-datasets
   policy: standard
+  tags: ["coroutine", "co4", "integration"]
 - test_no: "0010"
   test_name: co4-busy
   legacy_id: "186"
@@ -99,6 +108,7 @@ tests:
   - coroutine-source
   - temporary-datasets
   policy: standard
+  tags: ["coroutine", "co4", "integration"]
 - test_no: "0011"
   test_name: co4-limits
   legacy_id: "187"
@@ -109,6 +119,7 @@ tests:
   - coroutine-source
   - temporary-datasets
   policy: standard
+  tags: ["coroutine", "co4", "integration"]
 - test_no: "0012"
   test_name: co4-deny
   legacy_id: "188"
@@ -119,6 +130,7 @@ tests:
   - coroutine-source
   - temporary-datasets
   policy: standard
+  tags: ["coroutine", "co4", "integration"]
 - test_no: "0013"
   test_name: co4-account
   legacy_id: "189"
@@ -129,6 +141,7 @@ tests:
   - coroutine-source
   - temporary-datasets
   policy: standard
+  tags: ["coroutine", "co4", "integration"]
 - test_no: "0014"
   test_name: nr-coroutine-switch
   legacy_id: nr-coroutine-switch
@@ -137,6 +150,7 @@ tests:
   requires:
   - candidate-runtime
   policy: standard
+  check: "coroutine switch with the candidate APTOVEC bound"
 - test_no: "0015"
   test_name: nr-coroutine-overflow
   legacy_id: nr-coroutine-overflow
@@ -145,6 +159,7 @@ tests:
   requires:
   - candidate-runtime
   policy: standard
+  check: "coroutine stack overflow is controlled"
 - test_no: "0016"
   test_name: nr-coroutine-probe
   legacy_id: nr-coroutine-probe
@@ -153,3 +168,4 @@ tests:
   requires:
   - candidate-runtime
   policy: standard
+  check: "coroutine probe compiles with the options file"

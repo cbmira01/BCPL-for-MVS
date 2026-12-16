@@ -9,6 +9,7 @@ tests:
   - bcx
   - bcpltime
   policy: standard
+  tags: ["time"]
 - test_no: "0002"
   test_name: bcpldemo-bcpltime
   legacy_id: "160"
@@ -20,6 +21,7 @@ tests:
   - bcpltime
   - bcpldemo
   policy: standard
+  tags: ["time", "integration"]
 - test_no: "0003"
   test_name: bcpltime-first
   legacy_id: "161"
@@ -31,6 +33,7 @@ tests:
   - bcpltime
   - bcpldemo
   policy: standard
+  tags: ["time", "integration"]
 - test_no: "0004"
   test_name: bcpltime-upgrade
   legacy_id: "162"
@@ -42,3 +45,4 @@ tests:
   - bcpltime
   - bcpldemo
   policy: standard
+  tags: ["time", "integration"]

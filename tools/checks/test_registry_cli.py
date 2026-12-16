@@ -19,7 +19,7 @@ class RegistryCliTests(unittest.TestCase):
     def invoke(self, *args, expected=0):
         out, err = StringIO(), StringIO()
         with redirect_stdout(out), redirect_stderr(err), patch.dict(
-                self.coordinator, Registry=lambda: self.reg, adapter_inventory=lambda: self.observed,
+                self.coordinator, Registry=lambda: self.reg, adapter_inventory=lambda reg=None: self.observed,
                 execute=self.fail, run_logged=self.fail), patch("subprocess.Popen", side_effect=AssertionError):
             try:
                 rc = self.coordinator["main"](args)

@@ -10,21 +10,18 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | RTR.4 opening and manifest review | — | Implement [D7](../milestones/regression-test-registry/rtr4-opening-20261216.md) |
-| Claude Code | `claude/audit-followups` | Audit follow-ups: ta2-* and CO.1 probe retirement, BOOTHOST doc paragraphs, rights position, scan record | this PR | Owner merges |
-| Claude Code | `claude/fix-stale-offline-tests` | Stale distribution offline tests; workarea temp dirs; CI gates | this PR | Owner merges |
-| Claude Code | `claude/cbr9-docs-sweep` | CBR.9 D8 documentation sweep; device-case rerun evidence | this PR | Owner merges, then accepts closure |
-| Claude Code | `claude/cbr9-retirement-record` | CBR.9 BOOTHOST-retirement evidence record; closure proposal update | this PR | Owner merges |
-| Claude Code | `claude/cbr9-fix-compat-host` | Bootstrap compat runner (cases 190 to 192) expects the default host's compile program | this PR | Owner merges, reruns round C |
-| Claude Code | `claude/cbr9-fix-blib-fixer` | BLIBBLD FIXASM accepts the correct minimum-integer card emitted by RSTCOMP | this PR | Owner merges, reruns rebuild |
-| Claude Code | `claude/cbr9-fix-cambbld-steps` | Reconstruction verifier step list for CAMBBLD; BLIBBLD COMP step moved to RSTCOMP under ICINT20G | this PR | Owner merges, reruns rebuild |
-| Claude Code | `claude/cbr9-fix-cambbld-codes` | Reconstruction verifier: CAMBBLD interpreter CODE count 22 to 20 | this PR | Owner merges, reruns rebuild |
-| Claude Code | `claude/cbr9-boothost-retire` | CBR.9 D1 step 2: retire BOOTHOST and CAMBCOMP (CAMBBLD, compile-mvs default host, manifests, checks, docs) | this PR | Owner merges, reruns rebuild then round C |
+| ChatGPT Codex | main | RTR.4 registry migration, documentation and CI | — | Verify [D7](../milestones/regression-test-registry/rtr4-opening-20261216.md) |
 
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-16 — RTR.4 implementation
+
+- ChatGPT Codex opened RTR.4 at e738bb94. Removed stale in-flight assignments after checking merged PRs 89–95, 99 and 100.
+- Verified all 14 converted input tables against the original rows, including the byte-identical MR10 export. The original 1,025 host tests passed after retiring 13 TSVs. No target work.
+- Next work covers onboarding, CI and owner acceptance. DEBUGINT remains separate.
 
 ### 2026-12-16 — RTR.3 CLOSED without qualification
 

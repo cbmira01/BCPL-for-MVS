@@ -58,7 +58,7 @@ class Manifests(unittest.TestCase):
 
     def test_retired_paths_are_not_named(self):
         for suite in RUN["IDS"]:
-            text = (ROOT / "tests" / suite / "manifest.tsv").read_text()
+            text = str(RUN["manifest"](suite))
             for retired in ("BOOTHOST", "CAMBCOMP", "CBR6COMP", "ICINT19"):
                 self.assertNotIn(retired, text, f"{suite} names {retired}")
 

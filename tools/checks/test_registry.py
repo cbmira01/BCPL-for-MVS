@@ -134,3 +134,61 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(refs("JOB 175 RC 8, 200 PASS"), set())
         self.assertEqual(refs("case 999 and nr-unknown"), {"999", "nr-unknown"})
         self.assertEqual(refs("tools/mr10/run-dev-probes"), set())
+
+    def test_legacy_adapter_inputs(self):
+        """Digest of the original fourteen TSV inputs, grouped by suite at e738bb94."""
+        import hashlib
+        import json
+        from registry import adapter_rows
+        from registry_parity import frozen
+        counts = {}
+        for row in frozen("selections"):
+            name = row["selector"]
+            counts[name] = counts.get(name, 0) + 1
+        original = {name: adapter_rows(name, self.reg)[:count] for name, count in counts.items()
+                    if name not in ("mr10-coroutines", "mr10-probes")}
+        self.assertEqual(hashlib.sha256(json.dumps(original, sort_keys=True).encode()).hexdigest(),
+                         "e79cbb783a675419847cb6b02152db8cb4353665792bccbadec145e7d1de0dcd")
+
+    def test_growth_and_retirement(self):
+        import yaml
+        from registry_plan import plan
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "registry"
+            shutil.copytree(DIRECTORY, directory)
+            index = read(directory / "suites.yaml")
+            suite = dict(index["suites"][0], suite_no="017", suite_name="example",
+                         tests="017-example.yaml", label="Host fixture")
+            index["suites"].append(suite)
+            index["selections"]["example"] = "owned"
+            (directory / "suites.yaml").write_text(yaml.safe_dump(index, sort_keys=False))
+            dest = directory / suite["tests"]
+            doc = {"tests": [dict(self.reg.tests["001-0001"], test_no=no, test_name=name,
+                                  legacy_id=name, aliases=["old-" + name], unit=name)
+                             for no, name in (("0001", "one"), ("0002", "two"))]}
+            dest.write_text(yaml.safe_dump(doc))
+            reg = Registry(directory)
+            baseline(reg)
+            self.assertEqual(plan(reg, suites=["017"])[0].requested, ("017-0001", "017-0002"))
+            # An unimplemented adapter must still fail closed.
+            self.assertRaisesRegex(ValueError, "adapter coverage", validate, reg)
+            doc["tests"].pop()
+            doc["retired"] = [dict(test_no="0002", legacy_id="two", aliases=["old-two"],
+                                   reason="Synthetic retirement")]
+            dest.write_text(yaml.safe_dump(doc))
+            reg = Registry(directory)
+            baseline(reg)
+            self.assertEqual(reg.resolve("old-two"), "017-0002")
+            self.assertEqual(reg.select("example"), ("017-0001",))
+            self.assertRaisesRegex(ValueError, "retired", plan, reg, tests=["two"])
+            doc["tests"][0]["aliases"].append("old-two")
+            dest.write_text(yaml.safe_dump(doc))
+            self.assertRaisesRegex(ValueError, "alias", Registry, directory)
+
+    def test_append_to_existing_selection(self):
+        reg = deepcopy(self.reg)
+        reg.add_test("005", dict(reg.tests["005-0001"], test_no="0151", legacy_id="201",
+                                 unit="201", test_name="example"), set())
+        baseline(reg)
+        reg.selections["bootstrap"].insert(0, reg.selections["bootstrap"].pop())
+        self.assertRaisesRegex(ValueError, "order", baseline, reg)

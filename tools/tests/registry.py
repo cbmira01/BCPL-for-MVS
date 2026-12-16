@@ -1,4 +1,5 @@
 """Read regression identities without importing an execution adapter."""
+from functools import lru_cache
 from pathlib import Path
 import re
 
@@ -61,9 +62,10 @@ class Registry:
         index = read(directory / "suites.yaml")
         fields(index, "suites selections units gates", "index")
         self.suites, self.owned, self.tests, self.aliases = {}, {}, {}, {}
+        self.retired = {}
         self.units, self.gates = index["units"], index["gates"]
         for suite in index["suites"]:
-            fields(suite, "suite_no suite_name family tests runner engine profiles", "suite")
+            fields(suite, "suite_no suite_name family tests runner engine profiles", "suite", "label")
             no = number(suite["suite_no"], 3)
             name = suite["suite_name"]
             require(re.fullmatch("[a-z][a-z0-9-]*", name) and name not in self.suites
@@ -73,11 +75,25 @@ class Registry:
             strings(suite["profiles"], name)
             self.suites[name], self.owned[no] = suite, []
             doc = read(directory / suite["tests"])
-            fields(doc, "tests", name)
+            fields(doc, "tests", name, "retired")
             names = set()
             for row in doc["tests"]:
                 self.add_test(no, row, names)
             require(self.owned[no], f"{name}: empty suite")
+            for row in doc.get("retired", []):
+                fields(row, "test_no legacy_id reason", name, "aliases")
+                identity = no + "-" + number(row["test_no"], 4)
+                require(identity not in self.tests and identity not in self.retired
+                        and isinstance(row["reason"], str) and row["reason"].strip(),
+                        f"{identity}: invalid retirement")
+                aliases = [row["legacy_id"], *row.get("aliases", [])]
+                strings(aliases, identity)
+                for alias in aliases:
+                    require(alias not in self.aliases and alias == alias.strip()
+                            and not re.fullmatch(r"\d{3}-\d{4}", alias),
+                            f"{identity}: duplicate or invalid alias")
+                    self.aliases[alias] = identity
+                self.retired[identity] = row
         require({p.name for p in directory.glob("*.yaml")} ==
                 {"suites.yaml", *(s["tests"] for s in self.suites.values())}, "unindexed YAML")
         self.selections = index["selections"]
@@ -91,7 +107,8 @@ class Registry:
         self.check_units()
 
     def add_test(self, no, row, names):
-        fields(row, "test_no test_name legacy_id unit fixture requires policy", no, "aliases reason")
+        fields(row, "test_no test_name legacy_id unit fixture requires policy", no,
+               "aliases reason tags oracle step parm check extras compile_args expected expected_code")
         identity = no + "-" + number(row["test_no"], 4)
         label = row["test_name"]
         require(identity not in self.tests and label not in names and
@@ -150,5 +167,56 @@ class Registry:
                     profiles=suite["profiles"], requires=row["requires"])
 
     def display(self, identity):
+        if identity in self.retired:
+            return f"{identity} retired ({self.retired[identity]['legacy_id']})"
         t = self.tests[identity]
         return f"{identity} {t['test_name']} ({t['legacy_id']})"
+
+
+@lru_cache(maxsize=1)
+def runner_registry():
+    """Read one consistent snapshot per short-lived runner process."""
+    return Registry()
+
+
+def adapter_rows(name, reg=None):
+    """Project a named selection into its runner's input fields in execution order."""
+    reg = reg or runner_registry()
+    suite = reg.suites[name]
+    result = []
+    for identity in reg.select(name):
+        test = reg.tests[identity]
+        key, fixture = test["legacy_id"], test["fixture"]
+        row = {"case_id": key}
+        if name == "mr10":
+            category, label = key.split("/", 1)
+            row = {"# name": label, "category": category, "source": fixture}
+            keys = ("extras", "compile_args", "expected", "expected_code")
+        elif name in ("mr10-coroutines-supported", "coroutine-contract"):
+            row["runner" if name == "coroutine-contract" else "source"] = fixture
+            keys = ("oracle",)
+        elif suite["family"] == "numbered-native":
+            strings(test.get("tags"), identity)
+            row.update(directory=Path(fixture).name, profiles=",".join(suite["profiles"]),
+                       requires=",".join(test["requires"]), tags=",".join(test["tags"]),
+                       policy=test["policy"])
+            keys = ()
+        elif name == "icint20g":
+            row["fixture"] = fixture
+            keys = ("step", "parm", "check")
+        else:
+            row["source"] = fixture if isinstance(fixture, str) else ",".join(fixture)
+            keys = ("check",)
+        for field in keys:
+            value = test.get(field)
+            require(isinstance(value, str) and not any(c in value for c in "\r\n\t")
+                    and (value or field in ("extras", "compile_args", "parm")),
+                    f"{identity}: invalid {field}")
+            row[field] = value
+        result.append(row)
+    return result
+
+
+def panel_text(reg):
+    rows = adapter_rows("mr10", reg)
+    return "\t".join(rows[0]) + "\n" + "".join("\t".join(r.values()) + "\n" for r in rows)

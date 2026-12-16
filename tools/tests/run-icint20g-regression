@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Permanent regression for the installed interpreter CAMB_LOAD(ICINT20G).
 
-Cases (manifest tests/icint20g/manifest.tsv), all run in ONE JES job with
+Cases (registry suite 011), all run in ONE JES job with
 PGM=ICINT20G from CAMB_LOAD (nothing is assembled or linked):
 
   ig-baseline, ig-float-literals (X46 + G!311), ig-option-unknown,
@@ -17,7 +17,6 @@ PGM=ICINT20G from CAMB_LOAD (nothing is assembled or linked):
 needs separate owner authorization. Output: workarea/icint20g-regression/.
 """
 import argparse
-import csv
 from datetime import datetime, timezone
 import json
 import os
@@ -29,10 +28,15 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/tests"))
+try:
+    from registry import adapter_rows
+finally:
+    sys.path.pop(0)
+
 # The shim-free compiler image under test. CAMBRIDGE_ICINT20_IMAGE selects it, as in
 # tools/bootstrap/compile-mvs; the default is RSTCOMP (D12).
 IMAGE_NAME = os.environ.get("CAMBRIDGE_ICINT20_IMAGE", "RSTCOMP").upper()
-MANIFEST = ROOT / "tests/icint20g/manifest.tsv"
 RUN_ROOT = ROOT / "workarea/icint20g-regression"
 JOB = "ICIGREG"
 IDS = ("ig-baseline", "ig-float-literals", "ig-option-unknown", "ig-option-f",
@@ -60,9 +64,7 @@ def require(condition, message):
 
 
 def read_manifest():
-    require(MANIFEST.is_file(), f"missing manifest {MANIFEST}")
-    with MANIFEST.open(encoding="ascii", newline="") as handle:
-        rows = list(csv.DictReader(handle, delimiter="\t"))
+    rows = adapter_rows("icint20g")
     require([r["case_id"] for r in rows] == list(IDS), "icint20g case identities changed")
     for row in rows:
         require(STEPS[row["case_id"]] == row["step"], f"{row['case_id']}: step mismatch")

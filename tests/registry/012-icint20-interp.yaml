@@ -8,6 +8,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "built with MR10, run under ICINT20 with ICLIB: four-byte PACKSTRING, in-place packing, 255 characters; SUCCESS"
 - test_no: "0002"
   test_name: ii-runtime-minimum-local
   legacy_id: ii-runtime-minimum-local
@@ -17,6 +18,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "generated runtime subtraction gives -2147483648 (PROGRAM RC8)"
 - test_no: "0003"
   test_name: ii-packing
   legacy_id: ii-packing
@@ -26,6 +28,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "SUCCESS RC0 result 0"
 - test_no: "0004"
   test_name: ii-bytes
   legacy_id: ii-bytes
@@ -35,6 +38,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "SUCCESS RC0 result 0"
 - test_no: "0005"
   test_name: ii-relocation
   legacy_id: ii-relocation
@@ -44,6 +48,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "SUCCESS RC0 result 0"
 - test_no: "0006"
   test_name: ii-exit-zero
   legacy_id: ii-exit-zero
@@ -53,6 +58,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "SUCCESS RC0 result 0"
 - test_no: "0007"
   test_name: ii-stop-zero
   legacy_id: ii-stop-zero
@@ -62,6 +68,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "completion class, phase, RC and result as in cambridge-compiler/tests/icint20/README.md and the panel table"
 - test_no: "0008"
   test_name: ii-stop-one
   legacy_id: ii-stop-one
@@ -71,6 +78,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "completion class, phase, RC and result as in cambridge-compiler/tests/icint20/README.md and the panel table"
 - test_no: "0009"
   test_name: ii-stop-negative
   legacy_id: ii-stop-negative
@@ -80,6 +88,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "PROGRAM RC8 result -1"
 - test_no: "0010"
   test_name: ii-stop-negative-two
   legacy_id: ii-stop-negative-two
@@ -89,6 +98,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "completion class, phase, RC and result as in cambridge-compiler/tests/icint20/README.md and the panel table"
 - test_no: "0011"
   test_name: ii-stop-4096
   legacy_id: ii-stop-4096
@@ -98,6 +108,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "completion class, phase, RC and result as in cambridge-compiler/tests/icint20/README.md and the panel table"
 - test_no: "0012"
   test_name: ii-stop-maximum
   legacy_id: ii-stop-maximum
@@ -107,6 +118,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "completion class, phase, RC and result as in cambridge-compiler/tests/icint20/README.md and the panel table"
 - test_no: "0013"
   test_name: ii-stop-minimum
   legacy_id: ii-stop-minimum
@@ -116,6 +128,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "PROGRAM RC8 result -2147483648"
 - test_no: "0014"
   test_name: ii-unsupported
   legacy_id: ii-unsupported
@@ -125,6 +138,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "INTERPRETER EXECUTION RC12 unsupported X0"
 - test_no: "0015"
   test_name: ii-bad-global
   legacy_id: ii-bad-global
@@ -134,6 +148,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "INTERPRETER LOAD RC12 global index 700"
 - test_no: "0016"
   test_name: ii-bad-global-operand
   legacy_id: ii-bad-global-operand
@@ -143,6 +158,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "INTERPRETER LOAD RC12 global index 700"
 - test_no: "0017"
   test_name: ii-bad-label
   legacy_id: ii-bad-label
@@ -152,6 +168,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "INTERPRETER LOAD RC12 label 501"
 - test_no: "0018"
   test_name: ii-unresolved-label
   legacy_id: ii-unresolved-label
@@ -161,6 +178,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "INTERPRETER LOAD RC12 unresolved label"
 - test_no: "0019"
   test_name: ii-unresolved-eof
   legacy_id: ii-unresolved-eof
@@ -170,6 +188,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "INTERPRETER LOAD RC12 unresolved label at EOF"
 - test_no: "0020"
   test_name: ii-duplicate-label
   legacy_id: ii-duplicate-label
@@ -179,6 +198,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "INTERPRETER LOAD RC12 duplicate label"
 - test_no: "0021"
   test_name: ii-bad-byte
   legacy_id: ii-bad-byte
@@ -188,6 +208,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "INTERPRETER LOAD RC12 byte 256"
 - test_no: "0022"
   test_name: ii-numeric-overflow
   legacy_id: ii-numeric-overflow
@@ -197,6 +218,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "INTERPRETER LOAD RC12 decimal overflow"
 - test_no: "0023"
   test_name: ii-missing-operand
   legacy_id: ii-missing-operand
@@ -206,6 +228,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "INTERPRETER LOAD RC12 missing digits"
 - test_no: "0024"
   test_name: ii-apt-valid
   legacy_id: ii-apt-valid
@@ -215,6 +238,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "completion class, phase, RC and result as in cambridge-compiler/tests/icint20/README.md and the panel table"
 - test_no: "0025"
   test_name: ii-nested-call
   legacy_id: ii-nested-call
@@ -224,6 +248,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "completion class, phase, RC and result as in cambridge-compiler/tests/icint20/README.md and the panel table"
 - test_no: "0026"
   test_name: ii-packing-255
   legacy_id: ii-packing-255
@@ -233,6 +258,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "completion class, phase, RC and result as in cambridge-compiler/tests/icint20/README.md and the panel table"
 - test_no: "0027"
   test_name: ii-recursion
   legacy_id: ii-recursion
@@ -242,6 +268,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "completion class, phase, RC and result as in cambridge-compiler/tests/icint20/README.md and the panel table"
 - test_no: "0028"
   test_name: ii-string37
   legacy_id: ii-string37
@@ -251,6 +278,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "completion class, phase, RC and result as in cambridge-compiler/tests/icint20/README.md and the panel table"
 - test_no: "0029"
   test_name: ii-string37-input
   legacy_id: ii-string37-input
@@ -260,6 +288,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "completion class, phase, RC and result as in cambridge-compiler/tests/icint20/README.md and the panel table"
 - test_no: "0030"
   test_name: ii-missing-dd
   legacy_id: ii-missing-dd
@@ -269,6 +298,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "completion class, phase, RC and result as in cambridge-compiler/tests/icint20/README.md and the panel table"
 - test_no: "0031"
   test_name: ii-apt-bad
   legacy_id: ii-apt-bad
@@ -278,6 +308,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "completion class, phase, RC and result as in cambridge-compiler/tests/icint20/README.md and the panel table"
 - test_no: "0032"
   test_name: ii-frame-bad
   legacy_id: ii-frame-bad
@@ -287,6 +318,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "completion class, phase, RC and result as in cambridge-compiler/tests/icint20/README.md and the panel table"
 - test_no: "0033"
   test_name: ii-store-bad
   legacy_id: ii-store-bad
@@ -296,6 +328,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "completion class, phase, RC and result as in cambridge-compiler/tests/icint20/README.md and the panel table"
 - test_no: "0034"
   test_name: ii-byte-bad
   legacy_id: ii-byte-bad
@@ -305,6 +338,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "completion class, phase, RC and result as in cambridge-compiler/tests/icint20/README.md and the panel table"
 - test_no: "0035"
   test_name: ii-byte-edge
   legacy_id: ii-byte-edge
@@ -314,6 +348,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "completion class, phase, RC and result as in cambridge-compiler/tests/icint20/README.md and the panel table"
 - test_no: "0036"
   test_name: ii-mapstore-high
   legacy_id: ii-mapstore-high
@@ -323,6 +358,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "completion class, phase, RC and result as in cambridge-compiler/tests/icint20/README.md and the panel table"
 - test_no: "0037"
   test_name: ii-cap-exact
   legacy_id: ii-cap-exact
@@ -332,6 +368,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "generated by the panel (loader capacity boundary or injected host failure; see the panel source)"
 - test_no: "0038"
   test_name: ii-cap-reserve
   legacy_id: ii-cap-reserve
@@ -341,6 +378,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "generated by the panel (loader capacity boundary or injected host failure; see the panel source)"
 - test_no: "0039"
   test_name: ii-cap-overflow
   legacy_id: ii-cap-overflow
@@ -350,6 +388,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "generated by the panel (loader capacity boundary or injected host failure; see the panel source)"
 - test_no: "0040"
   test_name: ii-fail-prog
   legacy_id: ii-fail-prog
@@ -359,6 +398,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "generated by the panel (loader capacity boundary or injected host failure; see the panel source)"
 - test_no: "0041"
   test_name: ii-fail-close-app
   legacy_id: ii-fail-close-app
@@ -368,6 +408,7 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "generated by the panel (loader capacity boundary or injected host failure; see the panel source)"
 - test_no: "0042"
   test_name: ii-fail-close-fault
   legacy_id: ii-fail-close-fault
@@ -377,3 +418,4 @@ tests:
   - icint20
   - iclib
   policy: standard
+  check: "generated by the panel (loader capacity boundary or injected host failure; see the panel source)"

@@ -8,6 +8,7 @@ tests:
   - rstcomp
   - boot-obj
   policy: standard
+  check: "hardware floating point records equal the independent host model (cbr6_hfp.py)"
 - test_no: "0002"
   test_name: nf-ops-text
   legacy_id: nf-ops-text
@@ -17,6 +18,7 @@ tests:
   - rstcomp
   - boot-obj
   policy: standard
+  check: "float operators: native records equal the model; textual CODE path"
 - test_no: "0003"
   test_name: nf-ops-direct
   legacy_id: nf-ops-direct
@@ -26,6 +28,7 @@ tests:
   - rstcomp
   - boot-obj
   policy: standard
+  check: "float operators: native records equal the model; direct SYSGO path"
 - test_no: "0004"
   test_name: nf-expr-text
   legacy_id: nf-expr-text
@@ -35,6 +38,7 @@ tests:
   - rstcomp
   - boot-obj
   policy: standard
+  check: "float expressions and recursion: records equal the model; textual CODE path"
 - test_no: "0005"
   test_name: nf-expr-direct
   legacy_id: nf-expr-direct
@@ -44,3 +48,4 @@ tests:
   - rstcomp
   - boot-obj
   policy: standard
+  check: "float expressions and recursion: records equal the model; direct SYSGO path"

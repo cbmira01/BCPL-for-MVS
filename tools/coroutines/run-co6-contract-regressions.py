@@ -20,7 +20,12 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = ROOT / 'tests/suites/coroutine-contract.tsv'
+sys.path.insert(0, str(ROOT / "tools/tests"))
+try:
+    from registry import adapter_rows
+finally:
+    sys.path.pop(0)
+
 WORK = ROOT / 'workarea/co6-contract-regressions'
 CASES = (
     ('co6-pair', 'tools/coroutines/run-co6-pair.py',
@@ -46,12 +51,7 @@ def require(condition: bool, message: str) -> None:
 
 
 def manifest_cases() -> list[tuple]:
-    require(MANIFEST.is_file(), 'missing CO.6 contract manifest')
-    with MANIFEST.open('r', encoding='ascii', newline='') as handle:
-        reader = csv.DictReader(handle, delimiter='\t')
-        require(reader.fieldnames == ['case_id', 'runner', 'oracle'],
-                'unexpected CO.6 regression manifest columns')
-        records = list(reader)
+    records = adapter_rows("coroutine-contract")
     require(len(records) == len(CASES), 'CO.6 regression cases changed')
     for row, (ident, runner, oracle, prefix, evidence, count) in zip(records, CASES):
         require(row == {'case_id': ident, 'runner': runner, 'oracle': oracle},

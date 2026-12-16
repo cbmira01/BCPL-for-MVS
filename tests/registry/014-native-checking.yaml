@@ -8,6 +8,7 @@ tests:
   - rstcomp
   - boot-obj
   policy: standard
+  check: "option C text path: BAL words, entry counts, result, frame words and controlled STACK OVERFLOW"
 - test_no: "0002"
   test_name: nk-c-direct
   legacy_id: nk-c-direct
@@ -17,6 +18,7 @@ tests:
   - rstcomp
   - boot-obj
   policy: standard
+  check: "option C direct path: BAL words, entry counts, result, frame words and controlled STACK OVERFLOW"
 - test_no: "0003"
   test_name: nk-k-text
   legacy_id: nk-k-text
@@ -26,6 +28,7 @@ tests:
   - rstcomp
   - boot-obj
   policy: standard
+  check: "option K text path: BAL words, entry counts, result, frame words"
 - test_no: "0004"
   test_name: nk-k-direct
   legacy_id: nk-k-direct
@@ -35,6 +38,7 @@ tests:
   - rstcomp
   - boot-obj
   policy: standard
+  check: "option K direct path: BAL words, entry counts, result, frame words"
 - test_no: "0005"
   test_name: nk-p-text
   legacy_id: nk-p-text
@@ -44,6 +48,7 @@ tests:
   - rstcomp
   - boot-obj
   policy: standard
+  check: "option P text path: BAL words, entry counts, result, frame words"
 - test_no: "0006"
   test_name: nk-p-direct
   legacy_id: nk-p-direct
@@ -53,6 +58,7 @@ tests:
   - rstcomp
   - boot-obj
   policy: standard
+  check: "option P direct path: BAL words, entry counts, result, frame words"
 - test_no: "0007"
   test_name: nk-ck-text
   legacy_id: nk-ck-text
@@ -62,6 +68,7 @@ tests:
   - rstcomp
   - boot-obj
   policy: standard
+  check: "option CK text path: BAL words, entry counts, result, frame words and controlled STACK OVERFLOW"
 - test_no: "0008"
   test_name: nk-ck-direct
   legacy_id: nk-ck-direct
@@ -71,6 +78,7 @@ tests:
   - rstcomp
   - boot-obj
   policy: standard
+  check: "option CK direct path: BAL words, entry counts, result, frame words and controlled STACK OVERFLOW"
 - test_no: "0009"
   test_name: nk-cp-text
   legacy_id: nk-cp-text
@@ -80,6 +88,7 @@ tests:
   - rstcomp
   - boot-obj
   policy: standard
+  check: "option CP text path: BAL words, entry counts, result, frame words and controlled STACK OVERFLOW"
 - test_no: "0010"
   test_name: nk-cp-direct
   legacy_id: nk-cp-direct
@@ -89,6 +98,7 @@ tests:
   - rstcomp
   - boot-obj
   policy: standard
+  check: "option CP direct path: BAL words, entry counts, result, frame words and controlled STACK OVERFLOW"
 - test_no: "0011"
   test_name: nk-plain-direct
   legacy_id: nk-plain-direct
@@ -98,6 +108,7 @@ tests:
   - rstcomp
   - boot-obj
   policy: standard
+  check: "uninstrumented reference build: result word and entry words as derived from the source"
 - test_no: "0012"
   test_name: nk-frames-agree
   legacy_id: nk-frames-agree
@@ -109,3 +120,4 @@ tests:
   - rstcomp
   - boot-obj
   policy: standard
+  check: "checked-entry frame words equal across all builds and both paths"

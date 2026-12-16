@@ -86,7 +86,7 @@ class DispatchTests(unittest.TestCase):
         with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
             root = Path(tmp)
             with patch.dict(self.mod, ROOT=root, RUN_ROOT=root/"runs", git_head=lambda: "test",
-                            Registry=lambda: self.reg, adapter_inventory=lambda: self.inventory,
+                            Registry=lambda: self.reg, adapter_inventory=lambda reg=None: self.inventory,
                             run_logged=runner), patch("subprocess.Popen", side_effect=AssertionError):
                 rc = self.mod["main"](["--run", *options])
             self.assertEqual(rc, expected)

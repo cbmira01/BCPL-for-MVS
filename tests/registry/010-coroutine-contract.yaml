@@ -8,6 +8,7 @@ tests:
   - mr10-kit
   - boot-obj
   policy: standard
+  oracle: "packaging/milestones/coroutines/candidates/co6-pair/expected.txt"
 - test_no: "0002"
   test_name: co6-nested
   legacy_id: co6-nested
@@ -17,3 +18,4 @@ tests:
   - mr10-kit
   - boot-obj
   policy: standard
+  oracle: "packaging/milestones/coroutines/candidates/co6-nested/expected.txt"

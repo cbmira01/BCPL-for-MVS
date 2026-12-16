@@ -23,7 +23,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     import yaml
-    from registry import Registry
+    from registry import Registry, adapter_rows
     from registry_plan import batches, plan
     from registry_adapters import adapters, sources
 finally:
@@ -36,7 +36,6 @@ PROMOTED_SUITES = ("icint20-interp", "native-float", "native-checking", "native-
 SUITES = ("mr10", "mr10-coroutines-supported", "mr10-coroutines", "mr10-probes", *NATIVE_SUITES,
           "coroutine-contract", "icint20g", *PROMOTED_SUITES)
 PROMOTED_RUNNER = ROOT / "tools/tests/run-promoted-suite"
-PROMOTED_MANIFESTS = ROOT / "tests"
 PROMOTED_LABELS = {
     "icint20-interp": "interpreter fixtures (ICINT20)",
     "native-float": "native floating point vs host model (RSTCOMP, BOOT_OBJ)",
@@ -48,9 +47,7 @@ NATIVE = ROOT / "tools/tests/run-suite"
 MR10 = ROOT / "tools/mr10/run-regression-panel"
 MR10_PROBES = ROOT / "tools/mr10/run-dev-probes"
 MR10_SUPPORTED = ROOT / "tools/mr10/run-supported-coroutines.py"
-MR10_SUPPORTED_MANIFEST = ROOT / "mr10-kit-compiler/tests/10-coroutines/supported-manifest.tsv"
 COROUTINE_CONTRACT = ROOT / "tools/coroutines/run-co6-contract-regressions.py"
-COROUTINE_CONTRACT_MANIFEST = ROOT / "tests/suites/coroutine-contract.tsv"
 CO6_ACCEPTED_PAIRS = ("co6-pair", "co6-nested")
 ICINT20G_RUNNER = ROOT / "tools/tests/run-icint20g-regression"
 ICINT20G_CASES = ("ig-baseline", "ig-float-literals", "ig-option-unknown", "ig-option-f",
@@ -82,7 +79,6 @@ MR10_COROUTINE_PROBES = (
     "10-coroutines/create-delete-static-pool",
 )
 MR10_MANIFEST = ROOT / "mr10-kit-compiler/tests/00-regression-panel/manifest.tsv"
-NATIVE_MANIFESTS = ROOT / "tests/suites"
 RUN_ROOT = ROOT / "workarea/project-regressions"
 TOKEN = re.compile(r"^[a-z][a-z0-9-]*$")
 PROGRESS_MR10 = re.compile(
@@ -155,15 +151,13 @@ def mr10_cases() -> list[str]:
 def supported_coroutine_cases() -> list[str]:
     """Supported valid-frame MR10 suite; original historical fixture untouched."""
     require(MR10_SUPPORTED.is_file(), "missing supported MR10 coroutine runner")
-    require(MR10_SUPPORTED_MANIFEST.is_file(), "missing supported MR10 manifest")
     result = subprocess.run(
         [sys.executable, "-B", str(MR10_SUPPORTED), "--check"],
         cwd=ROOT, text=True, capture_output=True, check=False)
     require(result.returncode == 0,
             "supported MR10 contract preflight failed: " +
             ((result.stdout or "") + getattr(result, "stderr", "")).strip())
-    with MR10_SUPPORTED_MANIFEST.open(encoding="ascii", newline="") as stream:
-        rows = list(csv.DictReader(stream, delimiter="\t"))
+    rows = adapter_rows("mr10-coroutines-supported")
     require([row.get("case_id") for row in rows] == list(MR10_SUPPORTED_PROBES),
             "supported MR10 selected case identities changed")
     return list(MR10_SUPPORTED_PROBES)
@@ -172,15 +166,13 @@ def supported_coroutine_cases() -> list[str]:
 def coroutine_contract_cases() -> list[str]:
     """Host-only verification of the two accepted CO.6 paired case identities."""
     require(COROUTINE_CONTRACT.is_file(), "missing CO.6 regression runner")
-    require(COROUTINE_CONTRACT_MANIFEST.is_file(), "missing CO.6 regression manifest")
     check = subprocess.run([sys.executable, "-B", str(COROUTINE_CONTRACT),
                             "--check"], cwd=ROOT, capture_output=True,
                            text=True, check=False)
     require(check.returncode == 0,
             "CO.6 paired host preflight failed: " +
             ((check.stdout or "") + getattr(check, "stderr", "")).strip())
-    with COROUTINE_CONTRACT_MANIFEST.open(encoding="ascii", newline="") as handle:
-        rows = list(csv.DictReader(handle, delimiter="\t"))
+    rows = adapter_rows("coroutine-contract")
     ids = [row.get("case_id") for row in rows]
     require(ids == list(CO6_ACCEPTED_PAIRS),
             "CO.6 paired regression identities changed")
@@ -204,13 +196,12 @@ def promoted_cases(suite: str) -> list[str]:
                            cwd=ROOT, capture_output=True, text=True, check=False)
     require(check.returncode == 0, f"{suite} host preflight failed: " +
             ((check.stdout or "") + getattr(check, "stderr", "")).strip())
-    with (PROMOTED_MANIFESTS / suite / "manifest.tsv").open(encoding="utf-8", newline="") as handle:
-        ids = [row["case_id"] for row in csv.DictReader(handle, delimiter="\t")]
+    ids = [row["case_id"] for row in adapter_rows(suite)]
     require(bool(ids), f"{suite}: empty manifest")
     return ids
 
 
-def adapter_inventory() -> dict[str, list[str]]:
+def adapter_inventory(reg=None) -> dict[str, list[str]]:
     require(MR10.is_file(), f"missing MR10 runner: {MR10}")
     require(NATIVE.is_file(), f"missing native runner: {NATIVE}")
     require((ROOT / "tools/mr10/compile-and-run").is_file(),
@@ -243,9 +234,7 @@ def adapter_inventory() -> dict[str, list[str]]:
                            stderr=subprocess.STDOUT, check=False)
     require(check.returncode == 0, "native manifest check failed: " + check.stdout.strip())
     for suite in NATIVE_SUITES:
-        file = NATIVE_MANIFESTS / f"{suite}.tsv"
-        with file.open(encoding="utf-8", newline="") as handle:
-            rows = list(csv.DictReader(handle, delimiter="\t"))
+        rows = adapter_rows(suite, reg)
         require(bool(rows), f"empty native suite manifest: {suite}")
         require(all(row.get("case_id") and row.get("directory") for row in rows),
                 f"bad native manifest rows: {suite}")
@@ -257,7 +246,7 @@ def inventory(reg=None) -> dict[str, list[str]]:
     """Return registry selections only after checking each legacy adapter."""
     if reg is None:
         reg = Registry()
-    observed = adapter_inventory()
+    observed = adapter_inventory(reg)
     require(reg.suites.keys() == observed.keys(), "registry and adapter suites differ")
     cases = {}
     for name in reg.suites:
@@ -767,7 +756,8 @@ def describe(reg, campaigns, args):
     for campaign in campaigns:
         if campaign.historical:
             name, = campaign.selectors
-            print(f"{name}\t{len(campaign.requested)}\t{suite_label(name)}")
+            label = reg.suites[name].get("label", suite_label(name))
+            print(f"{name}\t{len(campaign.requested)}\t{label}")
         else:
             scope = "family" if args.family else "test" if args.test else "owner"
             print(f"{scope} {','.join(campaign.selectors)}\t"

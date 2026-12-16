@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Permanent suites promoted from the CBR.1 to CBR.8 round checks.
 
-Suites (cases in tests/<suite>/manifest.tsv; none takes --profile):
+Suites (cases in tests/registry; none takes --profile):
 
   icint20-interp          42 interpreter fixtures (tools/checks/run-icint20-panel).
   native-float            System/370 FP oracle probe, plus float programs compiled by
@@ -29,7 +29,6 @@ authorization. Output: workarea/promoted-suites/<suite>/<stamp>/ with summary.js
 """
 import argparse
 import contextlib
-import csv
 from datetime import datetime, timezone
 import io
 import json
@@ -42,6 +41,12 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/tests"))
+try:
+    from registry import adapter_rows
+finally:
+    sys.path.pop(0)
+
 CHECKS = ROOT / "tools/checks"
 RUN_ROOT = ROOT / "workarea/promoted-suites"
 IMAGE_NAME = os.environ.get("CAMBRIDGE_ICINT20_IMAGE", "RSTCOMP").upper()
@@ -102,10 +107,7 @@ def require(condition, message):
 
 
 def manifest(suite):
-    path = ROOT / "tests" / suite / "manifest.tsv"
-    require(path.is_file(), f"missing manifest {path.relative_to(ROOT)}")
-    with path.open(encoding="ascii", newline="") as handle:
-        rows = list(csv.DictReader(handle, delimiter="\t"))
+    rows = adapter_rows(suite)
     require([r["case_id"] for r in rows] == list(IDS[suite]), f"{suite}: case identities changed")
     for row in rows:
         for name in row["source"].split(","):

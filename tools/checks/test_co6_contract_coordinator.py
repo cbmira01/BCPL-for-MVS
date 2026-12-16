@@ -30,7 +30,6 @@ class CO6CoordinatorTests(unittest.TestCase):
         for name, value in {
             'ROOT': self.root,
             'COROUTINE_CONTRACT': self.root / 'tools/coroutines/run-co6-contract-regressions.py',
-            'COROUTINE_CONTRACT_MANIFEST': self.root / 'tests/suites/coroutine-contract.tsv',
         }.items():
             p = patch.object(MOD, name, value)
             p.start()
@@ -122,16 +121,17 @@ class CO6CoordinatorTests(unittest.TestCase):
         self.assertIn('mr10-coroutines', MOD.SUITES)
 
     def test_co6_host_check_pins_case_manifest(self):
-        manifest = MOD.COROUTINE_CONTRACT_MANIFEST
-        manifest.parent.mkdir(parents=True)
-        manifest.write_text('case_id\trunner\toracle\nco6-pair\tx\ty\nco6-nested\ta\tb\n')
         runner = MOD.COROUTINE_CONTRACT
         runner.parent.mkdir(parents=True)
         runner.write_text('#!/bin/sh\nexit 0\n')
         with patch.object(MOD.subprocess, 'run', return_value=SimpleNamespace(
                 returncode=0,stdout='CHECK PASS',stderr='')):
             self.assertEqual(MOD.coroutine_contract_cases(),self.declared)
-        manifest.write_text(manifest.read_text().replace('co6-nested','co6-other'))
+        rows = MOD.adapter_rows("coroutine-contract")
+        rows[1]["case_id"] = "co6-other"
+        stub = patch.object(MOD, "adapter_rows", return_value=rows)
+        stub.start()
+        self.addCleanup(stub.stop)
         with patch.object(MOD.subprocess, 'run', return_value=SimpleNamespace(
                 returncode=0,stdout='CHECK PASS',stderr='')):
             with self.assertRaises(MOD.VerificationError):

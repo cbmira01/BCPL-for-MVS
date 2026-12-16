@@ -8,6 +8,9 @@ tests:
   - icint20g
   - rstcomp
   policy: standard
+  step: "GB0"
+  parm: "/LN/"
+  check: "clean compile, RC 0"
 - test_no: "0002"
   test_name: ig-float-literals
   legacy_id: ig-float-literals
@@ -17,6 +20,9 @@ tests:
   - icint20g
   - rstcomp
   policy: standard
+  step: "GF1"
+  parm: "/LN/"
+  check: "X46: float literals compile, RC 0"
 - test_no: "0003"
   test_name: ig-option-unknown
   legacy_id: ig-option-unknown
@@ -26,6 +32,9 @@ tests:
   - icint20g
   - rstcomp
   policy: standard
+  step: "GE4"
+  parm: "K/LN/"
+  check: "unknown option ignored with a message; generated code listing equals baseline"
 - test_no: "0004"
   test_name: ig-option-f
   legacy_id: ig-option-f
@@ -35,6 +44,9 @@ tests:
   - icint20g
   - rstcomp
   policy: standard
+  step: "GE5"
+  parm: "F/LN/"
+  check: "option F: no message; generated code listing equals baseline"
 - test_no: "0005"
   test_name: ig-errors
   legacy_id: ig-errors
@@ -44,6 +56,9 @@ tests:
   - icint20g
   - rstcomp
   policy: standard
+  step: "GE1"
+  parm: "/LN/"
+  check: "faulty source: RC 8, Name not declared, COMPILATION FAILED"
 - test_no: "0006"
   test_name: ig-option-q
   legacy_id: ig-option-q
@@ -53,6 +68,9 @@ tests:
   - icint20g
   - rstcomp
   policy: standard
+  step: "GE7"
+  parm: "Q/LN/"
+  check: "option Q: RC 8, errors kept, OCODE size dropped"
 - test_no: "0007"
   test_name: ig-trailing-blanks
   legacy_id: ig-trailing-blanks
@@ -62,6 +80,9 @@ tests:
   - icint20g
   - rstcomp
   policy: standard
+  step: "GT8"
+  parm: "-"
+  check: "D8: RESULT=28 (trailing blanks trimmed)"
 - test_no: "0008"
   test_name: ig-missing-get
   legacy_id: ig-missing-get
@@ -71,6 +92,9 @@ tests:
   - icint20g
   - rstcomp
   policy: standard
+  step: "GM1"
+  parm: "/LN/"
+  check: "GET of an absent member: RC 8, not provided for GET"
 - test_no: "0009"
   test_name: ig-float-malformed
   legacy_id: ig-float-malformed
@@ -80,3 +104,6 @@ tests:
   - icint20g
   - rstcomp
   policy: standard
+  step: "GN"
+  parm: "/"
+  check: "five malformed or out-of-range float literals (malformed-literal-1..5): each RC 8, Error in number, no ABEND"

@@ -27,6 +27,13 @@ class TestStage2BSuites(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.create_fixture()
+        def rows(name):
+            import csv
+            with (self.root / "tests/suites" / f"{name}.tsv").open() as handle:
+                return list(csv.DictReader(handle, delimiter="\t"))
+        stub = unittest.mock.patch.object(MOD, "adapter_rows", side_effect=rows)
+        stub.start()
+        self.addCleanup(stub.stop)
 
     def create_fixture(self):
         suites = self.root / "tests" / "suites"

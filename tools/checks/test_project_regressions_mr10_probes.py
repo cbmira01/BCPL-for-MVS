@@ -65,8 +65,7 @@ class ProjectMR10ProbesTests(unittest.TestCase):
         from unittest.mock import patch
 
         saved = {key: getattr(MOD, key) for key in (
-            "MR10", "NATIVE", "MR10_PROBES", "MR10_PROBES_MANIFEST",
-            "NATIVE_MANIFESTS")}
+            "MR10", "NATIVE", "MR10_PROBES", "MR10_PROBES_MANIFEST")}
         for key, value in saved.items():
             self.addCleanup(setattr, MOD, key, value)
 
@@ -82,13 +81,15 @@ class ProjectMR10ProbesTests(unittest.TestCase):
             handle.write("case_id\tverification\n")
             for ident in self.accepted:
                 handle.write(f"{ident}\tACCEPTED\n")
-        MOD.NATIVE_MANIFESTS = self.root / "native"
-        MOD.NATIVE_MANIFESTS.mkdir()
-        for suite in MOD.NATIVE_SUITES:
-            (MOD.NATIVE_MANIFESTS / f"{suite}.tsv").write_text(
-                f"case_id\tdirectory\n00\t{suite}-fixture\n")
+        original = MOD.adapter_rows
+
+        def rows(name, reg=None):
+            if name in MOD.NATIVE_SUITES:
+                return [{"case_id": "00", "directory": name + "-fixture"}]
+            return original(name, reg)
 
         with (
+            patch.object(MOD, "adapter_rows", side_effect=rows),
             patch.object(MOD, "mr10_cases", return_value=["syntax/example"]),
             patch.object(MOD.subprocess, "run",
                          return_value=SimpleNamespace(returncode=0, stdout="OK")),

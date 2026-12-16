@@ -7,6 +7,7 @@ tests:
   requires:
   - mr10-kit
   policy: standard
+  oracle: "mr10-kit-compiler/tests/10-coroutines/compiler-probe.expected"
 - test_no: "0002"
   test_name: 10-coroutines/frame-layout-probe
   legacy_id: 10-coroutines/frame-layout-probe
@@ -15,6 +16,7 @@ tests:
   requires:
   - mr10-kit
   policy: standard
+  oracle: "mr10-kit-compiler/tests/10-coroutines/frame-layout-probe.expected"
 - test_no: "0003"
   test_name: 10-coroutines/resumeco-chain
   legacy_id: 10-coroutines/resumeco-chain
@@ -23,6 +25,7 @@ tests:
   requires:
   - mr10-kit
   policy: standard
+  oracle: "mr10-kit-compiler/tests/10-coroutines/resumeco-chain.expected"
 - test_no: "0004"
   test_name: 10-coroutines/create-delete-static-pool
   legacy_id: 10-coroutines/create-delete-static-pool
@@ -31,6 +34,7 @@ tests:
   requires:
   - mr10-kit
   policy: standard
+  oracle: "mr10-kit-compiler/tests/10-coroutines/create-delete-static-pool.expected"
 - test_no: "0005"
   test_name: 10-coroutines/fixed-stack-co0-candidate
   legacy_id: 10-coroutines/fixed-stack-co0-candidate
@@ -39,3 +43,4 @@ tests:
   requires:
   - mr10-kit
   policy: standard
+  oracle: "mr10-kit-compiler/tests/10-coroutines/fixed-stack-co0-candidate.expected"
