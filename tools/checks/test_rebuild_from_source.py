@@ -35,6 +35,12 @@ if [ "$1" = --with-trnilrg ]; then
     mkdir -p workarea/bootstrap-cambridge
     echo '{"trnilrg_rebuilt": true}' > workarea/bootstrap-cambridge/prepare-bootstrap-manifest.json
 fi
+if [ "${0##*/}" = dspal ]; then
+    case "$*" in
+        'ls CAMB_LOAD') echo '    ICINT20G' ;;
+        'ls CAMB_INTCODE') echo '    RSTCOMP' ;;
+    esac
+fi
 if [ "${0##*/}" = compile-mvs ]; then
     mkdir -p workarea
     echo CSECT > workarea/m3-clean-smoke.s370.asm
@@ -73,6 +79,7 @@ exit 0
         for name in (
             'tools/mvs/start-tk5', 'tools/datasets/dspal',
             'tools/bootstrap/prepare-bootstrap', 'tools/clean-workarea',
+            'tools/bootstrap/build-restored-compiler',
             'tools/mr10/compile-and-run', 'tools/bootstrap/compile-mvs',
             'bin/git', 'bin/python3',
         ):

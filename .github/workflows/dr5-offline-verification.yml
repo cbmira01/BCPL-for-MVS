@@ -17,7 +17,7 @@ on:
       - 'tools/tests/**'
       - 'tools/reconstruction/rebuild-from-source'
       - 'tools/bootstrap/build-restored-compiler'
-      - 'tools/checks/test_rebuild_restored_stage.py'
+      - 'tools/checks/test_rebuild*.py'
       - 'tools/checks/test_registry*.py'
       - 'tools/checks/run-dr5-debugint-verification.py'
       - 'tools/checks/test_dr5_debugint_verification.py'

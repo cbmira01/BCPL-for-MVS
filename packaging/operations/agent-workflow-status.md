@@ -16,6 +16,10 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 ## Completed work log
 
+### 2026-12-17 — Full-driver test fixture
+
+- DR.5 run 11 at 5b2ca044 failed the unit gate. Nine full-driver tests lacked the restored builder stub and installed member listings. The other nine gates passed. Added those fixture responses and included both rebuild tests in the push filter. All 24 local rebuild tests passed. Check the new run separately. Morkies verification remains pending.
+
 ### 2026-12-17 — Clean-room Step 6 repair before NCC
 
 - Owner-reported Morkies evidence at 4a585927: CAMBBLD 9865 completed all 20 steps at RC 0. CAMBCOMP 9867 failed S806-04 loading ICINT20G. Step 6 stopped at RC 2. Neither regression panel ran.
@@ -740,3 +744,5 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded the owner-approved post-push verification rule.
 
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded the standalone reconstruction repair.
+
+- 2026-12-17 — ChatGPT Codex (GPT-6) recorded the full-driver test fixture correction.
