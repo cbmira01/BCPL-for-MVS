@@ -16,6 +16,10 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 ## Completed work log
 
+### 2026-12-17 — Standalone Step 6 repair closed
+
+[Clean-room evidence](clean-room-rebuild-20261217.md) at 8fdde790 supersedes the pending verification below. Agent verified DR.5 run 12. Owner reported a fresh RC 0 rebuild and 312 PASS with one expected SKIP across 14 supported selections. Next is owner-directed NCC.0 planning. NCC remains unopened.
+
 ### 2026-12-17 — Full-driver test fixture
 
 - DR.5 run 11 at 5b2ca044 failed the unit gate. Nine full-driver tests lacked the restored builder stub and installed member listings. The other nine gates passed. Added those fixture responses and included both rebuild tests in the push filter. All 24 local rebuild tests passed. Check the new run separately. Morkies verification remains pending.
@@ -746,3 +750,5 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded the standalone reconstruction repair.
 
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded the full-driver test fixture correction.
+
+- 2026-12-17 — ChatGPT Codex (GPT-6) recorded standalone repair closure and the pre-NCC baseline.
