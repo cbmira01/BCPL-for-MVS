@@ -1,6 +1,6 @@
 # Milestone Regression Test Registry
 
-**Status** — OPEN, 14 December 2026 EST. [RTR.0 — Contract and inventory](rtr0-closure-20261214.md) CLOSED by owner direction. [RTR.1 — Registry and validator](rtr1-closure-20261214.md) CLOSED without qualification. [RTR.2 — Registry-driven coordinator](rtr2-closure-20261215.md) **CLOSED** without qualification on 15 December 2026 EST. [RTR.3 — Bench parity round](rtr3-closure-20261216.md) **CLOSED** without qualification on 16 December 2026 EST. [RTR.4 — Documentation and acceptance](rtr4-opening-20261216.md) **OPEN** by owner direction on 16 December 2026 EST.
+**Status** — CLOSED without qualification on 16 December 2026 EST. Opened 14 December 2026 EST. [RTR.0 — Contract and inventory](rtr0-closure-20261214.md) CLOSED by owner direction. [RTR.1 — Registry and validator](rtr1-closure-20261214.md) CLOSED without qualification. [RTR.2 — Registry-driven coordinator](rtr2-closure-20261215.md) **CLOSED** without qualification on 15 December 2026 EST. [RTR.3 — Bench parity round](rtr3-closure-20261216.md) **CLOSED** without qualification on 16 December 2026 EST. [RTR.4 — Documentation and acceptance](rtr4-closure-20261216.md) **CLOSED** without qualification by owner direction on 16 December 2026 EST.
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-14; drafted at the owner's request after a guided audit of the regression panel and a discussion with the owner on 14 December 2026. The structure in "Owner's structure" is the owner's proposal; the owner's decisions of that date are recorded below.
 
@@ -135,4 +135,6 @@ Settled on 14 December 2026: one suite per test; suites 001 to 999 and tests 000
 - 2026-12-14 — ChatGPT Codex (GPT-6) recorded owner closure of RTR.1.
 - 2026-12-15 — ChatGPT Codex (GPT-6) recorded the RTR.2 opening and approved approach.
 - 2026-12-15 — ChatGPT Codex (GPT-6) recorded owner closure of RTR.2 without qualification.
-- 2026-12-16 — ChatGPT Codex (GPT-6) recorded the RTR.4 opening. Owner approved D7 and inventory growth. See the [acceptance matrix](rtr4-acceptance-20261216.md) for outstanding owner review.
+- 2026-12-16 — ChatGPT Codex (GPT-6) recorded the RTR.4 opening. Owner approved D7 and inventory growth. See the [acceptance matrix](rtr4-acceptance-20261216.md).
+
+- 2026-12-16 — ChatGPT Codex (GPT-6) recorded owner acceptance and closure of RTR.4 and RTR.

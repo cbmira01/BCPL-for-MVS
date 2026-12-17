@@ -1,7 +1,7 @@
 # Regression Test Registry — RTR.4 — Documentation and acceptance
 
-**Status** — OPEN. Proposed for owner acceptance on 16 December 2026 EST.
-**Prepared by** — ChatGPT Codex (GPT-6), 16 December 2026. The owner approved the [opening and D7](rtr4-opening-20261216.md), inventory growth and publication. Closure awaits a separate decision.
+**Status** — [ACCEPTED](rtr4-closure-20261216.md) by owner direction on 16 December 2026 EST.
+**Prepared by** — ChatGPT Codex (GPT-6), 16 December 2026. The owner approved the [opening and D7](rtr4-opening-20261216.md), inventory growth and publication.
 
 ## Acceptance matrix
 
@@ -36,3 +36,7 @@ maintenance and requires separate approval.
 Recommend accepting RTR.4 and the milestone on the registry contract.
 Record the owner's decision before changing either status. NCC.0 remains
 unopened.
+
+## Revision notes
+
+- 2026-12-16 — ChatGPT Codex (GPT-6) recorded owner acceptance and closure of RTR.4 and RTR.

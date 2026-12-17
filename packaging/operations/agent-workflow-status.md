@@ -10,12 +10,15 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | RTR.4 registry migration, documentation and CI | — | Owner review of [acceptance matrix](../milestones/regression-test-registry/rtr4-acceptance-20261216.md) |
 
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-16 — RTR.4 and Regression Test Registry CLOSED without qualification
+
+Owner accepted [closure](../milestones/regression-test-registry/rtr4-closure-20261216.md) at 859c65f8. DEBUGINT follows separately. NCC.0 remains unopened.
 
 ### 2026-12-16 — RTR.4 implementation
 
@@ -712,3 +715,5 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-15 — ChatGPT Codex (GPT-6) recorded selective execution and verification.
 - 2026-12-15 — ChatGPT Codex (GPT-6) recorded owner closure of RTR.2.
 - 2026-12-16 — ChatGPT Codex (GPT-6) recorded the RTR.4 opening. Owner approved D7 and inventory growth.
+
+- 2026-12-16 — ChatGPT Codex (GPT-6) recorded owner acceptance and closure of RTR.4 and RTR.
