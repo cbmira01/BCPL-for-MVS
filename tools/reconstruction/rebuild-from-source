@@ -142,9 +142,25 @@ step5() {
     run tools/datasets/dspal ls BOOT_INTCODE || return $?
 }
 
+require_member() {
+    local dataset=$1 member=$2 listing rc
+    listing=$(run tools/datasets/dspal ls "$dataset")
+    rc=$?
+    printf '%s\n' "$listing"
+    [ "$rc" -eq 0 ] || return "$rc"
+    if ! grep -Eq "^[[:space:]]*${member}[[:space:]]*$" <<< "$listing"; then
+        printf 'Missing required member %s(%s) after compiler installation.\n' "$dataset" "$member" >&2
+        return 2
+    fi
+}
+
 step6() {
     run tools/datasets/dspal submit BOOT_JCL CAMBBLD || return $?
     run tools/datasets/dspal ls BOOT_INTCODE || return $?
+    # CAMBBLD supplies the ten units used to reconstruct the restored compiler.
+    run tools/bootstrap/build-restored-compiler --rebuild --out workarea/cbr9-restored-rebuild || return $?
+    require_member CAMB_LOAD ICINT20G || return $?
+    require_member CAMB_INTCODE RSTCOMP || return $?
     run tools/bootstrap/compile-mvs \
         tests/bootstrap/00-most-degenerate-bcpl-program/source.bcpl \
         --output workarea/m3-clean-smoke.s370.asm || return $?

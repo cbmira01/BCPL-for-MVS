@@ -16,6 +16,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 ## Completed work log
 
+### 2026-12-17 — Clean-room Step 6 repair before NCC
+
+- Owner-reported Morkies evidence at 4a585927: CAMBBLD 9865 completed all 20 steps at RC 0. CAMBCOMP 9867 failed S806-04 loading ICINT20G. Step 6 stopped at RC 2. Neither regression panel ran.
+- The automated driver omitted the manual guide's restored compiler build. Step 6 now runs the existing rebuild and checks both ICINT20G and RSTCOMP before compilation. DR.5 watches both drivers and the focused test.
+- Agent verification: compared the remaining stages with the manual guide. Bash syntax passed. The offline harness reproduced the omission before repair and passed the sequence and five failure scenarios after repair.
+- Pending operator evidence: fresh rebuild from Step 0 and supported regression panels. NCC remains unopened.
+
 ### 2026-12-17 — GitHub Actions after each push
 
 The owner approved the standing rule in AGENTS.md section 5. The pushing agent checks the exact revision, follows triggered runs, inspects failure logs and reports outcomes. Compared the draft against 1b380f32 and confirmed that the only AGENTS.md change is the new rule. Neither documentation path matches the current DR.5 push filters.
@@ -731,3 +738,5 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-16 — ChatGPT Codex (GPT-6) recorded standalone DEBUGINT maintenance.
 
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded the owner-approved post-push verification rule.
+
+- 2026-12-17 — ChatGPT Codex (GPT-6) recorded the standalone reconstruction repair.
