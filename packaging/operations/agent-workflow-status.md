@@ -16,6 +16,10 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 ## Completed work log
 
+### 2026-12-17 — GitHub Actions after each push
+
+The owner approved the standing rule in AGENTS.md section 5. The pushing agent checks the exact revision, follows triggered runs, inspects failure logs and reports outcomes. Compared the draft against 1b380f32 and confirmed that the only AGENTS.md change is the new rule. Neither documentation path matches the current DR.5 push filters.
+
 ### 2026-12-16 — Standalone DR.5 DEBUGINT maintenance
 
 - After RTR closure 1bebd802, the owner directed a separate repair. ChatGPT Codex reproduced the failed source comparison. The CBR.7 source at e2b3a0a9 differs from cedf8dd4 in four regions outside DEBUGINT.
@@ -725,3 +729,5 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 
 - 2026-12-16 — ChatGPT Codex (GPT-6) recorded owner acceptance and closure of RTR.4 and RTR.
 - 2026-12-16 — ChatGPT Codex (GPT-6) recorded standalone DEBUGINT maintenance.
+
+- 2026-12-17 — ChatGPT Codex (GPT-6) recorded the owner-approved post-push verification rule.
