@@ -1,6 +1,6 @@
 # Milestone Native Cambridge Compiler
 
-**Status** — **Proposed, not started** (14 December 2026). Nothing here is approved, opened or allocated. Opening requires separate owner approval (`AGENTS.md` section 3). This is the follow-on **native-compiler milestone** named in the [Cambridge Compiler Bootstrap Restoration closure](../cambridge-compiler-bootstrap-restoration/milestone-formal-qualified-closure-20261213.md); the name and the marches below are proposals.
+**Status** — **OPEN, 17 December 2026 EST**, by owner direction. [NCC.0 — Execution contract and plan](ncc0-opening-20261217.md) is open for planning only. The opening record distinguishes approved direction from the original proposals below. Later marches remain proposed.
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-14; drafted at the owner's request on 14 December 2026. Owner approval: none yet.
 
@@ -22,7 +22,7 @@ Per the owner's tape rule of 13 December 2026, release tapes carry only the MR10
 
 ## Sequencing
 
-**Regression registry (proposed, 14 December 2026)** — the [proposed Regression Test Registry milestone](../regression-test-registry/milestone-regression-test-registry.md) is to complete through RTR.2 before NCC.0 opens (owner decision D2 of that proposal, 14 December 2026), so the suites this milestone adds are registered from the start. Nothing else here is changed by it.
+**Regression Test Registry** — [RTR.4 closure](../regression-test-registry/rtr4-closure-20261216.md) confirms completion. The RTR.2 prerequisite is satisfied.
 
 **Cambridge compiler first, then BSL** (owner direction, 14 December 2026). The [proposed BSL milestone](../bcpl-standard-library/milestone-bcpl-standard-library.md) follows this one. BSL design work (BSL.0) may run alongside only if the owner decides so; its D1 stays open.
 
@@ -92,7 +92,7 @@ March count and order are proposals; NCC.0 may split or merge them with owner ap
 - Candidates stay in job-private or candidate namespaces. Installation or promotion of a native compiler load module is a separate owner approval.
 - Nothing claims release certification or historical compatibility beyond the demonstrated scope.
 
-## Decisions for the owner
+## Original decisions for the owner (see opening for current status)
 
 | ID | Decision | Recommendation |
 | --- | --- | --- |
@@ -111,3 +111,4 @@ March count and order are proposals; NCC.0 may split or merge them with owner ap
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): initial proposal.
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): sequencing note for the proposed Regression Test Registry milestone.
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): sequencing note updated: NCC.0 waits for RTR.2.
+- 2026-12-17 — ChatGPT Codex (GPT-6) recorded NCC and NCC.0 opening for planning only.

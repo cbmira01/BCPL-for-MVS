@@ -10,11 +10,16 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| ChatGPT Codex | main | NCC.0 planning, native-cambridge-compiler records, milestone index and this record | none | Owner review of execution contract and decisions. No target work. |
 
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-17 — NCC and NCC.0 opened
+
+Owner authorized planning at 99de10cc. [Opening](../milestones/native-cambridge-compiler/ncc0-opening-20261217.md) records the accepted baseline and pending decisions. Agent verified registry and coordinator offline, RC 0. Next review source ownership and runtime selection. No target activity.
 
 ### 2026-12-17 — Standalone Step 6 repair closed
 
@@ -752,3 +757,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded the full-driver test fixture correction.
 
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded standalone repair closure and the pre-NCC baseline.
+- 2026-12-17 — ChatGPT Codex (GPT-6) recorded NCC and NCC.0 opening for planning only.
