@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 FIX = ROOT / "packaging/milestones/documentation-refactoring/candidates/debugint-verification"
 ASM = ROOT / "bootstrap-toolchain/asm/bcplmain.asm"
 BASE = "0fde1b7c8c7ab1e2d1f6a07e77869030f6c06a24"
+CORRECTED = "cedf8dd4fa15763acc0d5f487fcadad2891e1419"
+CBR7 = "e2b3a0a914c3191845a29f7e0318cd17c2dd3ba0"
 OLD = "         LA    10,C'-'\n         BAL   14,DBGAPND\nDBGCVT   CVD   7,DECPACK"
 NEW = "         LR    8,7\n         LA    10,C'-'\n         BAL   14,DBGAPND\n         LR    7,8\nDBGCVT   CVD   7,DECPACK"
 LABELS = ("DEBUGINT",) * 6
@@ -111,12 +113,31 @@ def install_cards(helper, config, redact=True):
     return deck
 
 
-def check(common):
+def historical_source(revision):
+    return subprocess.check_output(
+        ["git", "show", revision + ":" + str(ASM.relative_to(ROOT))], cwd=ROOT
+    ).decode("ascii")
+
+
+def verify_source(original, corrected, approved, current):
+    """Prove the DR.5 delta separately from the later CBR.7 source approval."""
+    require(corrected == replace_once(original, OLD, NEW),
+            "historical BCPLMAIN differs from approved two-card correction")
+    require(current.count(NEW) == 1 and OLD not in current,
+            "missing or ambiguous DEBUGINT register preservation")
+    require(current == approved, "BCPLMAIN differs from approved CBR.7 source")
+
+
+def check(common, *, offline=True):
     expected = common["check_candidate"](FIX / "source.bcpl", FIX / "expected.txt", LABELS)
-    old = subprocess.check_output(["git", "show", BASE + ":" + str(ASM.relative_to(ROOT))],
-                                  cwd=ROOT).decode("ascii")
-    require(ASM.read_text("ascii") == replace_once(old, OLD, NEW),
-            "BCPLMAIN differs from approved two-card correction")
+    original = historical_source(BASE)
+    current = ASM.read_text("ascii")
+    if offline:
+        verify_source(original, historical_source(CORRECTED), historical_source(CBR7), current)
+    else:
+        # Keep the original precondition for both historical MVS procedures.
+        require(current == replace_once(original, OLD, NEW),
+                "BCPLMAIN differs from approved two-card correction")
     subprocess.run(["python3", "tools/checks/check-asm-source.py", str(ASM)],
                    cwd=ROOT, check=True)
     bad = expected[:3] + [x.rsplit(" ", 1)[0] + " -123" for x in expected[3:]]
@@ -159,7 +180,7 @@ def main():
     modes.add_argument("--rebuild-and-verify", action="store_true")
     args = parser.parse_args()
     common = runpy.run_path(str(ROOT / "tools/checks/run-dr5-language-verification.py"))
-    expected = check(common)
+    expected = check(common, offline=args.check)
     if args.check:
         print("DR.5 DEBUGINT CHECK PASS (no MVS)")
         return 0

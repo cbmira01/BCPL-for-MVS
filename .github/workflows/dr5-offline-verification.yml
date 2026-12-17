@@ -16,6 +16,9 @@ on:
       - 'tests/registry/**'
       - 'tools/tests/**'
       - 'tools/checks/test_registry*.py'
+      - 'tools/checks/run-dr5-debugint-verification.py'
+      - 'tools/checks/test_dr5_debugint_verification.py'
+      - 'bootstrap-toolchain/asm/bcplmain.asm'
       - 'mr10-kit-compiler/tests/**.tsv'
       - 'packaging/milestones/regression-test-registry/**.tsv'
 

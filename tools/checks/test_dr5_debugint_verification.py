@@ -14,6 +14,40 @@ BUILDER = runpy.run_path(str(ROOT / "tools/checks/prepare-runtime-pds-regression
 APP = "         CSECT\n         EXTRN BCPLMAIN\n         DC F'600'\n         END\n"
 
 
+class DebugintSourceTests(unittest.TestCase):
+    def setUp(self):
+        self.old = DRIVER["OLD"]
+        self.fixed = DRIVER["NEW"]
+        self.approved = "CBR.7 changes\n" + self.fixed
+        self.verify = DRIVER["verify_source"]
+
+    def test_later_approved_source(self):
+        self.verify(self.old, self.fixed, self.approved, self.approved)
+
+    def test_reject_extra_historical_change(self):
+        with self.assertRaisesRegex(ValueError, "two-card"):
+            self.verify(self.old, self.fixed + "extra", self.approved, self.approved)
+
+    def test_reject_unrelated_current_change(self):
+        with self.assertRaisesRegex(ValueError, "CBR.7"):
+            self.verify(self.old, self.fixed, self.approved, self.approved + "extra")
+
+    def test_reject_missing_or_ambiguous_correction_even_if_baseline_matches(self):
+        for bad in (self.old, self.fixed * 2, self.fixed + self.old,
+                    self.fixed.replace("LR    8,7", "LR    8,6"),
+                    self.fixed.replace("LR    7,8", "LR    7,6")):
+            with self.subTest(source=bad), self.assertRaisesRegex(ValueError, "register"):
+                self.verify(self.old, self.fixed, bad, bad)
+
+    def test_offline_approval_does_not_enable_historical_target_modes(self):
+        main = DRIVER["main"]
+        for mode in ("--candidate-only", "--rebuild-and-verify"):
+            with self.subTest(mode=mode), patch.object(sys, "argv", ["driver", mode]), \
+                    patch.dict(main.__globals__, historical_source=lambda revision: self.old), \
+                    self.assertRaisesRegex(ValueError, "two-card"):
+                main()
+
+
 class DebugintPrivateDeckTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(dir=ROOT / "workarea")

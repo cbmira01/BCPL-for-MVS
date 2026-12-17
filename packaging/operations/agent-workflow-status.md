@@ -16,6 +16,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 ## Completed work log
 
+### 2026-12-16 — Standalone DR.5 DEBUGINT maintenance
+
+- After RTR closure 1bebd802, the owner directed a separate repair. ChatGPT Codex reproduced the failed source comparison. The CBR.7 source at e2b3a0a9 differs from cedf8dd4 in four regions outside DEBUGINT.
+- Offline verification now proves the exact two-card delta from 0fde1b7c to cedf8dd4, checks the register 7 save and restore and compares the whole current source with e2b3a0a9. Future approved runtime edits need a reviewed update to that last reference. Use a checkout containing all three revisions.
+- The offline driver and eight focused tests passed locally. Neither historical MVS mode changed its source precondition. No runtime changes, JES submissions or installation. DR.5 now also runs on pushes changing this driver, its tests or BCPLMAIN. Verify the published workflow independently.
+
+
 ### 2026-12-16 — RTR.4 and Regression Test Registry CLOSED without qualification
 
 Owner accepted [closure](../milestones/regression-test-registry/rtr4-closure-20261216.md) at 859c65f8. DEBUGINT follows separately. NCC.0 remains unopened.
@@ -717,3 +724,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-16 — ChatGPT Codex (GPT-6) recorded the RTR.4 opening. Owner approved D7 and inventory growth.
 
 - 2026-12-16 — ChatGPT Codex (GPT-6) recorded owner acceptance and closure of RTR.4 and RTR.
+- 2026-12-16 — ChatGPT Codex (GPT-6) recorded standalone DEBUGINT maintenance.
