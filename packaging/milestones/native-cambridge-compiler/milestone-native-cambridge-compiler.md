@@ -1,6 +1,6 @@
 # Milestone Native Cambridge Compiler
 
-**Status** — **OPEN, 17 December 2026 EST**, by owner direction. [NCC.0 — Execution contract and plan](ncc0-opening-20261217.md) is open for planning only. The opening record distinguishes approved direction from the original proposals below. Later marches remain proposed.
+**Status** — **OPEN, 17 December 2026 EST**, by owner direction. [NCC.0 — Execution contract and plan](ncc0-opening-20261217.md) is open for planning only. The [consolidated execution contract and acceptance matrix](ncc0-execution-contract-20261218.md) distinguish approved decisions from proposals awaiting review. Later marches remain proposed.
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-14; drafted at the owner's request on 14 December 2026. Owner approval: none yet.
 
@@ -98,7 +98,7 @@ March count and order are proposals; NCC.0 may split or merge them with owner ap
 - Candidates stay in job-private or candidate namespaces. Installation or promotion of a native compiler load module is a separate owner approval.
 - Nothing claims release certification or historical compatibility beyond the demonstrated scope.
 
-## Original decisions for the owner (see opening for current status)
+## Original decisions for the owner (see consolidated contract for current status)
 
 | ID | Decision | Recommendation |
 | --- | --- | --- |
@@ -123,3 +123,4 @@ March count and order are proposals; NCC.0 may split or merge them with owner ap
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded approval of general static section registration.
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded approval of table design and D4 object comparison.
 - 2026-12-18 — ChatGPT Codex (GPT-6) linked the approved historical compiler interface.
+- 2026-12-18 — ChatGPT Codex (GPT-6) recorded D6, D8 and D9 and linked the consolidated NCC.0 review.
