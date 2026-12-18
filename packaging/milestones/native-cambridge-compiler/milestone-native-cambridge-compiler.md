@@ -8,6 +8,8 @@
 
 [Shared Core Runtime decision](ncc0-core-runtime-20261217.md) settles runtime and library selection under D7. [General static section registration](ncc0-static-sections-20261217.md) is approved. The same record governs the approved nine-address compiler table, empty single-section table and D4 dated object comparison.
 
+[Historical DD names and EXEC PARM syntax](ncc0-compiler-interface-20261218.md) are approved for the native compiler.
+
 **Basis** — The CBR milestone closure and its [CBR.9 qualification ledger](../cambridge-compiler-bootstrap-restoration/cbr9-formal-qualified-closure-20261213.md) (D7, rows 1 to 4 and 10 carried), the [CBR.8 closure](../cambridge-compiler-bootstrap-restoration/cbr8-formal-qualified-closure-20261211.md), the [promoted round tests record](../../operations/promoted-round-tests-20261214.md) and the [release payload scope decision](../../distribution/release-payload-scope-decision-20261116.md).
 
 ## Objective
@@ -120,3 +122,4 @@ March count and order are proposals; NCC.0 may split or merge them with owner ap
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded shared runtime approval and linked the startup review.
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded approval of general static section registration.
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded approval of table design and D4 object comparison.
+- 2026-12-18 — ChatGPT Codex (GPT-6) linked the approved historical compiler interface.

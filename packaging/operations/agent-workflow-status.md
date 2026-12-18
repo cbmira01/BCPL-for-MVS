@@ -10,12 +10,16 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.0 planning, native-cambridge-compiler records, milestone index and this record | none | Review EXEC PARM, DDs and remaining D4 criteria. No target work. |
+| ChatGPT Codex | main | NCC.0 planning, native-cambridge-compiler records, milestone index and this record | none | Review D4 equivalence, P/CP expectations and remaining acceptance decisions. No target work. |
 
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-18 — NCC.0 historical compiler interface
+
+No workflow triggered at 8e3ec688. Owner approved [historical DD names and EXEC PARM syntax](../milestones/native-cambridge-compiler/ncc0-compiler-interface-20261218.md). Agent checked source references and CBR.4 and CBR.8 offline cases. No target activity.
 
 ### 2026-12-17 — NCC.0 static section registration
 
@@ -773,3 +777,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded organization approval and offline verification.
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded the shared runtime decision.
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded section registration approval.
+- 2026-12-18 — ChatGPT Codex (GPT-6) recorded the interface decision and next review.
