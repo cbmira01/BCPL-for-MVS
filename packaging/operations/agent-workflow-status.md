@@ -10,12 +10,16 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.0 planning, native-cambridge-compiler records, milestone index and this record | none | Trace static section exports and review registration. No target work. |
+| ChatGPT Codex | main | NCC.0 planning, native-cambridge-compiler records, milestone index and this record | none | Review EXEC PARM, DDs and remaining D4 criteria. No target work. |
 
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-17 — NCC.0 static section registration
+
+No workflow triggered at 8fc86a60. Owner approved the nine-address compiler table, empty single-section table and byte-exact dated stage comparisons in [general section registration](../milestones/native-cambridge-compiler/ncc0-static-sections-20261217.md). Agent checked ten source witnesses and 55 CBR.4 and CBR.8 offline tests. No target activity.
 
 ### 2026-12-17 — NCC.0 shared Core Runtime
 
@@ -768,3 +772,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded NCC and NCC.0 opening for planning only.
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded organization approval and offline verification.
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded the shared runtime decision.
+- 2026-12-17 — ChatGPT Codex (GPT-6) recorded section registration approval.

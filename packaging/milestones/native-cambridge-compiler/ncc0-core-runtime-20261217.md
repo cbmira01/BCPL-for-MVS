@@ -1,6 +1,6 @@
 # NCC.0 — Shared Core Runtime and library selection
 
-**Status** — Shared Core Runtime approved, 17 December 2026. Static section registration remains a proposal.
+**Status** — Shared Core Runtime approved, 17 December 2026. See the [subsequent section registration decision](ncc0-static-sections-20261217.md).
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-17; owner direction/approval recorded below
 
 ## Owner decision
@@ -26,8 +26,12 @@ No import of the other nine compiler trailers was identified in this path. The [
 ## Proposed verification before execution
 
 1. Decode each section's export pairs on both construction paths. Compare each owner and relocated address with the relevant definitions. Check G!1, G!3, G!112, G!150, G!310 and G!390 explicitly. Account for duplicates, bounds and intentional replacements. Check whether any generated code already combines exports.
-2. If a bridge is required, review a link-selected table of section addresses with the owner. Let shared startup import listed trailers before library binding. Keep the ordinary single-section path and avoid relying on physical IEWL adjacency. Leave BCPLREG's optional extension contract intact. No mechanism is adopted yet.
+2. If a bridge is required, review a link-selected table of section addresses with the owner. Let shared startup import listed trailers before library binding. Keep the ordinary single-section path and avoid relying on physical IEWL adjacency. Leave BCPLREG's optional extension contract intact. The subsequent decision approves the table approach.
 3. After separate approval, prove one entry calling another section through a global in a small job-private application. Test missing and conflicting exports. Verify identical Core Runtime objects across distinct BLIB and COMPBLIB links. Test PARMS, FINDPARM, member GET, record services, stack boundaries and cleanup with that same selection. Keep probe and actual compiler evidence separate.
 4. Before accepting static execution require a bound CODEGEN and FORMTREE, no overlay request and a trace of the real compiler's initialization. NCC.1 and target operations require separate authority.
 
 Agent verification covered 36 CBR.4 and 19 CBR.8 offline unit tests. These exercise existing tools and fixtures. No native compiler execution, migration or resident change occurred.
+
+## Revision notes
+
+- 2026-12-17 — ChatGPT Codex (GPT-6) linked the subsequent approval.
