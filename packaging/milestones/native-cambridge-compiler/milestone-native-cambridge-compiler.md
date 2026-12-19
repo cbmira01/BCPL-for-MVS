@@ -1,6 +1,6 @@
 # Milestone Native Cambridge Compiler
 
-**Status** — **OPEN, 17 December 2026 EST**, by owner direction. [NCC.0 — Execution contract and plan](ncc0-opening-20261217.md) is open for planning only. The [consolidated execution contract and acceptance matrix](ncc0-execution-contract-20261218.md) distinguish approved decisions from proposals awaiting review. Later marches remain proposed.
+**Status** — OPEN since 17 December 2026 EST. [NCC.0 closed](ncc0-closure-20261219.md) on 19 December with the [execution contract and acceptance matrix](ncc0-execution-contract-20261218.md) approved. NCC.1 — First native run awaits owner opening. The approved contract governs the original proposal below.
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-14; drafted at the owner's request on 14 December 2026. Owner approval: none yet.
 
@@ -36,7 +36,7 @@ Per the owner's tape rule of 13 December 2026, release tapes carry only the MR10
 
 **Carried rows (CBR.9 ledger D7):**
 
-| Ledger row | Item | Proposed disposition here |
+| Ledger row | Item | Disposition here |
 | --- | --- | --- |
 | 1 | Native `F` / ABORT behavior; native module never run | Run `CBRCOMP`; specify and test native `F`/ABORT against the interpreted contract |
 | 2 | G!3 / G!112 ownership not shown by the map | Establish ownership and record it in the Global Number Registry |
@@ -54,7 +54,7 @@ Per the owner's tape rule of 13 December 2026, release tapes carry only the MR10
 
 **Baseline kept green:** the permanent `native-compiler-build` suite (8 cases) and the other promoted suites (`icint20g`, `icint20-interp`, `native-float`, `native-checking`, `native-runtime-candidate`) must stay green at every gate; any change to them is a recorded decision, not a drift.
 
-## Self-compilation criteria (proposal)
+## Self-compilation criteria (see approved D4)
 
 1. **Stage 1:** `CBRCOMP` (built by the bootstrap compiler) compiles the compiler's own sources into native objects.
 2. Link stage 1 into `CBRCOMP1`, run it on the same sources to produce stage 2 objects and `CBRCOMP2`.
@@ -70,14 +70,14 @@ The exact comparison levels and the permitted variance are decision D4.
 | CBR milestone (restored compiler, `CBRCOMP` link, `ICINT20G`, `RSTCOMP`) | Closed (qualified) |
 | Promoted suites incl. `native-compiler-build` | Green (14 December 2026) |
 | Native runtime pieces: `BCPLMAIN` (CBR.7 fix installed), float helpers, checking and counting | Accepted in CBR |
-| Global Number Registry decisions for G!3, G!112, G!150 | Open |
+| Effective ownership of G!3, G!112, G!150 and G!310 | D9 approved. Target verification outstanding |
 | Bench access for MVS runs | Owner runs the bench; commands are drafts the owner runs |
 
 ## Exclusions
 
 Release, tape or publication production; BSL or other libraries; historical-compatibility certification beyond what is demonstrated; new language features or optimization; changes to accepted CBR evidence; Decimal Arithmetic.
 
-## Proposed marches
+## Approved march order
 
 | March | Scope | Exit gate |
 | --- | --- | --- |
@@ -88,7 +88,7 @@ Release, tape or publication production; BSL or other libraries; historical-comp
 | **NCC.4 — Self-compilation fixed point** | Stage 1 and stage 2 per the criteria above | Fixed point demonstrated on the bench with job evidence |
 | **NCC.5 — Integration and acceptance** | Rebuild stage without the bootstrap compiler for routine builds, documentation, clean rebuild, full regression, input to the later release and tape milestone | Owner acceptance; qualifications recorded; no release claimed |
 
-March count and order are proposals; NCC.0 may split or merge them with owner approval.
+The owner approved this order on 19 December 2026. Each opening requires separate approval.
 
 ## Acceptance and verification plan
 
@@ -124,3 +124,4 @@ March count and order are proposals; NCC.0 may split or merge them with owner ap
 - 2026-12-17 — ChatGPT Codex (GPT-6) recorded approval of table design and D4 object comparison.
 - 2026-12-18 — ChatGPT Codex (GPT-6) linked the approved historical compiler interface.
 - 2026-12-18 — ChatGPT Codex (GPT-6) recorded D6, D8 and D9 and linked the consolidated NCC.0 review.
+- 2026-12-19 — ChatGPT Codex (GPT-6) recorded NCC.0 acceptance and closure.
