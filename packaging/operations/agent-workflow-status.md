@@ -10,11 +10,18 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. JOB 525 all steps RC0. Corrected MAXGN interpretation in BCPLSECT and host checker. Await fresh build-only campaign. PARMS/DATE, APTOVEC, diagnostics and stream/record reconciliation pending. No target activity by agent. |
+| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build panel 526–534 passed at 101d8994. Await owner startup execution results. PARMS/DATE, APTOVEC, diagnostics and stream/record reconciliation pending. No target activity by agent. |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-19 — NCC.1 private startup execution preparation
+
+Owner returned jobs 526–534 PASS at 101d8994 (no push workflow).
+[Execution procedure](../milestones/native-cambridge-compiler/ncc1-startup-execution-20261219.md)
+and runner in this commit. Agent ran 18 focused host tests successfully.
+Await operator execution of the 13 probes. NCC.1 remains open.
 
 ### 2026-12-19 — NCC.1 export bounds
 

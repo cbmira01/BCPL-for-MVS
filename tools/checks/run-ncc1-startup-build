@@ -309,7 +309,7 @@ def resume_job(name, deck, plan, folder):
         capture(name, plan, folder, job)
 
 
-def collect(name, deck, plan, config, folder):
+def collect(name, deck, plan, config, folder, *, judge=None, limit=8):
     """Submit one build-only job and capture a fresh JES printer window."""
     folder.mkdir()
     (folder / "review.jcl").write_text(deck, "ascii")
@@ -329,7 +329,7 @@ def collect(name, deck, plan, config, folder):
     job = submitted_job(sent.stdout)
     (folder / "job.txt").write_text(job + "\n")
     print(f"{name} JOB {job}", flush=True)
-    capture(name, plan, folder, job)
+    capture(name, plan, folder, job, judge=judge, limit=limit)
 
 
 def unique_start(window, job, name):
@@ -342,7 +342,7 @@ def unique_start(window, job, name):
     return len(starts) == 1 and next(iter(starts.values())) == name
 
 
-def capture(name, plan, folder, job):
+def capture(name, plan, folder, job, *, judge=None, limit=8):
     cursor = folder / "printer.cursor"
     deadline = time.monotonic() + 900
     while True:
@@ -363,7 +363,7 @@ def capture(name, plan, folder, job):
                       "--printer", str(ROOT / "mvs-state/prt/prt00e.txt"),
                       "--cursor-file", str(cursor)])
     (folder / "jes.report").write_text(report.stdout)
-    summary = execute(["tools/mvs/job-summary", "--verbose", "--max-rc", "8",
+    summary = execute(["tools/mvs/job-summary", "--verbose", "--max-rc", str(limit),
                        "--cursor-file", str(cursor), job])
     receipt = summary.stdout + summary.stderr
     (folder / "jes.summary").write_text(receipt)
@@ -372,7 +372,8 @@ def capture(name, plan, folder, job):
             f"{name}: printer cursor does not identify a unique start for JOB {job}")
     REQUIRE(re.search(rf"(?m)^JOB +{job} +{name}\s*$", receipt),
             f"{name}: recovered job identity differs")
-    validate(name, plan, report.stdout, receipt, folder)
+    REQUIRE(summary.returncode == 0, f"{name}: job-summary RC {summary.returncode}")
+    (judge or validate)(name, plan, report.stdout, receipt, folder)
 
 
 def main():
