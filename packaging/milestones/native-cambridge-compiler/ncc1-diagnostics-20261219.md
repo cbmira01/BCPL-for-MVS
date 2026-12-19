@@ -1,6 +1,6 @@
 # NCC.1 — DATE and controlled ABORT
 
-**Status** — Offline preparation complete. Owner approved the eight private jobs. Results pending.
+**Status** — Owner-reported private panel PASS, jobs 575–582. NCC.1 remains open.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-19. Owner directed NCC.1 continuation.
 
 The [execution contract](ncc0-execution-contract-20261218.md) requires
@@ -58,3 +58,32 @@ witnesses, GET recovery and both compilation paths open.
 The agent prepared eight decks and ran 24 NCC.1 unit tests including
 synthetic receipts, corrupted output, missing map entries and wrong RCs.
 Existing PARM and I/O deck preparation passed without target submission.
+
+## Owner-reported MVS results
+
+The owner ran `tools/checks/run-ncc1-diagnostics --run` at
+`c808711990813d46b1f43407c29b9160f755e5fd` on Morkies.
+Reports remain in `workarea/ncc1-diagnostics-4v0idib4`.
+JES printed 20 DEC 26, 00.48.55 through 00.49.33. The agent checked
+the supplied console transcript against the panel expectations.
+The saved spool was not independently replayed.
+
+| JOB | Probe | Observed text or result | Packed words | RTEST RC |
+| --- | --- | --- | --- | ---: |
+| 575 | NC1DAT0 | 20 DEC 26 matched JES | 0B4040F2 F040C4C5 C340F2F6 | 0 |
+| 576 | NC1DAT1 | 1 MAR 00 | 0B404040 F140D4C1 D940F0F0 | 0 |
+| 577 | NC1DAT2 | 29 FEB 00 | 0B4040F2 F940C6C5 C240F0F0 | 0 |
+| 578 | NC1DAT3 | 31 DEC 00 | 0B4040F3 F140C4C5 C340F0F0 | 0 |
+| 579 | NC1DAT4 | DATE UNAVAILABLE | None | 0 |
+| 580 | NC1ABRTC | Distinct handlers, compiler error for user code 37 | — | 16 |
+| 581 | NC1ABRTF | Distinct handlers, then standard selected, STEP ABEND USER CODE 37 | — | 100 |
+| 582 | NC1ABRTB | BLIB FORMAT 42, STEP ABEND USER CODE 37 | — | 100 |
+
+All eight jobs passed with 93 zero and three expected nonzero results
+across 96 steps. All assembler summaries showed zero flagged statements
+and severity zero. Panel RC 0. The probes used SYSPRINT. Actual compiler
+F parsing, missing SYSPRINT and CBRCOMP execution remain unverified.
+
+## Revision notes
+
+- 2026-12-19 — ChatGPT Codex (GPT-6) recorded the approved campaign results.
