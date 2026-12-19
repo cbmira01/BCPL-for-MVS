@@ -159,8 +159,9 @@ def object_section(cards, section, *, compiler=False, table_targets=None, bad_of
                         f"{section}: missing trailer bytes")
                 gn, addr = number(image[offset:offset+4]), number(image[offset+4:offset+8])
                 if addr == 0 and offset+4 not in local_reloc:
+                    # CGGLOBAL emits MAXGN before reading the export list.
                     REQUIRE(gn <= 2796 and gn % 4 == 0
-                            and all(0 < g <= gn and g % 4 == 0 and 40 <= a < offset
+                            and all(0 < g <= 2796 and g % 4 == 0 and 40 <= a < offset
                                     and a % 2 == 0 for g, a in exports),
                             f"{section}: invalid trailer")
                     REQUIRE(len({g for g, _ in exports}) == len(exports),

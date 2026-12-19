@@ -70,6 +70,27 @@ class StartupBuildTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     check(cards, "NCCFIRST", compiler=True)
 
+    def test_job525_export_above_reference_maximum(self):
+        # Reconstruct the observed trailer, with synthetic code bytes.
+        cards = fixture(end=80, size=80)
+        cards[0] = card("ESD", sd("NCCOTHER", 80))
+        check = RUN["object_section"]
+        for slot in (150, 699, 700):
+            tail = bytearray(32)
+            tail[16:20] = (4*100).to_bytes(4, "big")
+            tail[24:28] = (4*slot).to_bytes(4, "big")
+            tail[28:32] = (52).to_bytes(4, "big")
+            cards[2] = card("TXT", tail, address=48)
+            cards[3] = card("RLD", bytes([0, 1, 0, 1, 12, 0, 0, 76]))
+            if slot == 700:
+                with self.assertRaises(ValueError):
+                    check(cards, "NCCOTHER", compiler=True)
+            else:
+                self.assertEqual(check(cards, "NCCOTHER", compiler=True), (80, 80, [slot]))
+        asm = (ROOT / "core-runtime/asm/bcplsect.asm").read_text()
+        self.assertEqual(asm.count("CL    1,=F'2796'"), 2)
+        self.assertNotIn("SCMAX", asm)
+
     def test_synthetic_malformed_only_accepted_as_fixture(self):
         cards = fixture(offset=-4)
         cards[0] = card("ESD", sd("BADSEC", 64))

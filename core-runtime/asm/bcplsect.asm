@@ -117,7 +117,6 @@ SCFIND   AH    4,=H'-8'
          LR    0,1
          N     0,=F'3'
          BNZ   SCBAD
-         ST    1,SCMAX
          ST    4,SCSENT
 *
 * Second pass rejects invalid/duplicate exports before START.
@@ -130,7 +129,9 @@ SCINST   AH    4,=H'-8'
          L     1,0(4)
          LTR   1,1
          BZ    SCBAD
-         CL    1,SCMAX
+* MAXGN tracks references. Exports may exceed it (JOB 525).
+* Check each export against the actual G!699 vector limit.
+         CL    1,=F'2796'
          BH    SCBAD
          LR    0,1
          N     0,=F'3'
@@ -163,7 +164,6 @@ SCDONE   LM    1,14,SCSAVE
 SCSAVE   DS    14F
 SCPRIM   DS    F
 SCPEND   DS    F
-SCMAX    DS    F
 SCSENT   DS    F
 SCRES    DC    H'6',H'11',H'12',H'13',H'14',H'15',H'16',H'17'
          DC    H'30',H'31',H'32',H'33',H'39',H'40',H'41',H'42'

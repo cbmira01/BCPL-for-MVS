@@ -10,11 +10,18 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Owner JOB 524: candidate assemblies RC0/severity0, CEMPTY ICINT20G RC12 VARIABLE_TEXT, job JCL error. Corrected direct compile JCL, dump dependency gates and identical-banner recovery. Owner to run fresh build-only campaign; preserve failed report. PARMS/DATE, APTOVEC, diagnostics and stream/record reconciliation pending. No target activity by agent. |
+| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. JOB 525 all steps RC0. Corrected MAXGN interpretation in BCPLSECT and host checker. Await fresh build-only campaign. PARMS/DATE, APTOVEC, diagnostics and stream/record reconciliation pending. No target activity by agent. |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-19 — NCC.1 export bounds
+
+Owner JOB 525 at b0b17ad3 (no push workflow) established the G!150
+export above MAXGN 100. [Evidence and repair](../milestones/native-cambridge-compiler/ncc1-startup-build-20261219.md)
+in this commit. Agent verified 15 focused tests and nine deck checks.
+New assembly and link evidence pending.
 
 ### 2026-12-19 — NCC.1 JOB 524 build failure
 

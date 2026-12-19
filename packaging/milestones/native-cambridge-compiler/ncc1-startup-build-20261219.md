@@ -141,8 +141,27 @@ host tests and nine build-only deck checks PASS. The three candidate
 assemblies succeeded on the owner's bench, but compilation, private
 native linkage and execution remain unverified.
 
+## JOB 525 — independent export bounds
+
+At b0b17ad3 the owner reported all 40 NCC1POS steps RC 0 including
+six private links, assembler severity 0. Host validation stopped at
+NCCOTHER. The owner decoded OTHER.fb80 and found end 80, G!150 at
+offset 72 targeting byte 52, and the G!100 sentinel at offset 64.
+CG370 READGN updates MAXGN for references. CGGLOBAL emits that value
+before reading export numbers with READN. Both the candidate importer
+and the host checker incorrectly used MAXGN as an export ceiling.
+
+Validate the reference maximum and each export independently against
+G!699 (byte offset 2796). Keep alignment, ownership, relocation and
+address checks. The historical compiler is unchanged. Fifteen focused
+host tests passed including the reconstructed JOB 525 trailer and
+G!699/700 boundaries. Nine build-only decks passed preparation.
+Preserve JOB 525. A fresh build is needed to assemble and link the
+changed BCPLSECT. No candidate execution or panel acceptance yet.
+
 ## Revision notes
 
 - 2026-12-19 — ChatGPT (GPT-6.2): recorded owner-reported submission
   acknowledgement, corrected the runner, and documented gated recovery.
 - 2026-12-19 — ChatGPT (GPT-6.2): recorded returned JOB 524 results and corrected direct compile JCL, dump dependencies and repeated-banner handling.
+- 2026-12-19 — ChatGPT (GPT-6.2) recorded JOB 525 and corrected independent export bounds.
