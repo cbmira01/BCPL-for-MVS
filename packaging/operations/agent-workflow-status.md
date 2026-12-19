@@ -10,11 +10,18 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build panel 526–534 passed at 101d8994. Startup execution 535–547 passed at b18cd7b9. EXEC PARM, root stack and APTOVEC candidate prepared. Owner approved NCC1P01–NCC1P17. Await operator results. DATE, diagnostics and stream/record reconciliation pending. No target activity by agent. |
+| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build panel 526–534 passed at 101d8994. Startup execution 535–547 passed at b18cd7b9. PARM, root stack and APTOVEC jobs 548–564 passed at c0bf9bec. Next reconcile stream and record I/O, including GET and binary FB80 readback. DATE and diagnostics remain open. No target activity by agent. |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-19 — NCC.1 PARM and stack panel passed
+
+Owner reported [jobs 548–564](../milestones/native-cambridge-compiler/ncc1-parm-20261219.md)
+at c0bf9bec (no push workflow). Campaign RC 0. Agent matched 187 step
+results and 17 verdicts to the plans using the supplied transcript.
+The approved campaign is complete. NCC.1 remains open.
 
 ### 2026-12-19 — NCC.1 private campaign authorized
 
@@ -841,3 +848,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-19 — ChatGPT (GPT-6.2): recorded NCC.1 opening and owner authorization for first implementation batch; no target work.
 - 2026-12-19 — ChatGPT Codex (GPT-6) recorded the parameter and stack candidate.
 - 2026-12-19 — ChatGPT Codex (GPT-6) recorded private campaign approval.
+- 2026-12-19 — ChatGPT Codex (GPT-6) recorded completion of the private PARM and stack campaign.
