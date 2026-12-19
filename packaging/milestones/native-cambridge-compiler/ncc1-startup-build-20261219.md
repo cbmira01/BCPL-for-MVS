@@ -108,7 +108,41 @@ Agent checks: all nine build-only decks and twelve focused NCC.1
 host tests PASS, including the acknowledgement and recovery cases.
 No agent-side MVS execution; first-stage target verdict still pending.
 
+## JOB 524 — failed first build and corrected JCL
+
+Owner-reported target evidence from JOB 524 (candidate a7c20c9,
+original runner c52efb43; recovery ffb8edab):
+
+- ASMAIN, ASSEC, ASLEV: IFOX RC 0; no flagged statements, severity 0.
+- CEMPTY (ICINT20G): RC 12, INTCODE error at C=26884,
+  completion CLASS=INTERPRETER PHASE=EXECUTION REASON=VARIABLE_TEXT.
+- HEXASM, HEXLINK, HEXA, HEXB, HEXC: RC 0. Remaining compiler steps
+  bypassed and job ended with JCL error. No candidate link or run accepted.
+- Four identical START and four identical END banners were observed;
+  this is one job occurrence, not four submissions. The previous
+  recovery uniqueness check incorrectly rejected these duplicate lines.
+
+The historical compiler selects CODE if that DD is supplied, regardless
+of the direct-deck option. The ICINT20 character path rejects variable
+text streams (CBRVERR); the NCC.1 direct compile supplied CODE DUMMY
+unlike the accepted CBR.5 and installed ICINT20G direct compile decks.
+Remove that DD and specify the established PS/FB80 SYSGO geometry.
+This is a source-grounded correction, not yet verified as the cause
+by a successful target compile. No compiler or runtime code change.
+Use global COND=(0,NE) on every dumper step: a bypassed producer has
+no RC and its temporary dataset cannot be opened. Preserve both raw
+report and summary even if printer identity fails. Deduplicate only
+identical full START banners; differing job occurrences still block.
+
+Run a fresh build-only campaign at the corrected revision; do not
+resume JOB 524 because the JCL changed and its failure is evidence.
+Retain workarea/ncc1-startup-build-vlczjtt3 intact. Fourteen focused
+host tests and nine build-only deck checks PASS. The three candidate
+assemblies succeeded on the owner's bench, but compilation, private
+native linkage and execution remain unverified.
+
 ## Revision notes
 
 - 2026-12-19 — ChatGPT (GPT-6.2): recorded owner-reported submission
   acknowledgement, corrected the runner, and documented gated recovery.
+- 2026-12-19 — ChatGPT (GPT-6.2): recorded returned JOB 524 results and corrected direct compile JCL, dump dependencies and repeated-banner handling.

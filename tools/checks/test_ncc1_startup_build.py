@@ -78,6 +78,32 @@ class StartupBuildTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             RUN["object_section"](cards, "BADSEC", bad_offset=600)
 
+    def test_global_gating_and_direct_compiler_dd_contract(self):
+        for name, (deck, plan) in self.plans.items():
+            # Every step must bypass after any previous nonzero RC, even
+            # if its immediate producer was itself bypassed.
+            steps = list(RUN["STEP"].finditer(deck))
+            for index, match in enumerate(steps):
+                block = deck[match.start():steps[index+1].start()
+                             if index + 1 < len(steps) else len(deck)]
+                self.assertIn("COND=(0,NE)", block, (name, match[1]))
+                if match[1] in plan["compiler_steps"]:
+                    self.assertNotRegex(block, r"(?m)^//CODE +DD")
+                    self.assertIn("PARM='/'", block)
+                    self.assertRegex(block, r"(?m)^//SYSGO +DD DSN=&&")
+                    self.assertIn("DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=800)", block)
+
+    def test_tk5_four_identical_banners_are_one_occurrence(self):
+        banner = ("****A  START  JOB  524  NCC1POS   NCC1 PRIVATE          ROOM"
+                  "        5.39.39 PM 19 DEC 26  PRINTER1  SYS TK5R  JOB  524  START  A****")
+        copied = "\n".join([banner]*4)
+        unique = RUN["unique_start"]
+        self.assertTrue(unique(copied, "524", "NCC1POS"))
+        self.assertFalse(unique(copied + "\n" + banner.replace("5.39.39", "6.01.02"),
+                                "524", "NCC1POS"))
+        self.assertFalse(unique(copied, "525", "NCC1POS"))
+        self.assertFalse(unique(copied, "524", "OTHER"))
+
     def test_submit_jcl_acknowledgement_contract(self):
         self.assertEqual(RUN["submitted_job"]("JOB 524\n"), "524")
         for text in ("524", "", "JOB 524\nJOB 525", "JOB 524 extra"):

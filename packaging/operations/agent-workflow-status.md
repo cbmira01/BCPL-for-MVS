@@ -10,11 +10,15 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build/link-only runner c52efb43 acknowledged JOB 524 but rejected stdout format; recovery runner prepared. Owner to resume that existing job, then review evidence before candidate execution replay. PARMS/DATE, APTOVEC, diagnostics and stream/record reconciliation pending. No target activity by agent. |
+| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Owner JOB 524: candidate assemblies RC0/severity0, CEMPTY ICINT20G RC12 VARIABLE_TEXT, job JCL error. Corrected direct compile JCL, dump dependency gates and identical-banner recovery. Owner to run fresh build-only campaign; preserve failed report. PARMS/DATE, APTOVEC, diagnostics and stream/record reconciliation pending. No target activity by agent. |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-19 — NCC.1 JOB 524 build failure
+
+At ffb8edab (no workflow triggered), owner recovered actual JOB 524 evidence: all three candidate assemblies RC0/severity0; CEMPTY RC12 VARIABLE_TEXT; later steps bypassed/JCL error. No candidate links or runs accepted. [Correction and evidence](../milestones/native-cambridge-compiler/ncc1-startup-build-20261219.md) in the commit containing this entry removes CODE DUMMY, uses PS FB80 SYSGO, globally gates dumps, handles identical START banner copies. Agent checks: 14 focused unit tests and 9 build-only decks PASS. Fresh build required because JCL changed; preserve original failure.
 
 ### 2026-12-19 — NCC.1 startup submission recovery
 

@@ -62,6 +62,14 @@ def build_plans(config):
         # Read the binary records via the accepted raw-only CBR.5 QSAM dumper.
         # All source generation occurs before the dumps and link-edit.
         hex_steps = OBJ["render_hex_steps"](dumps)
+        # The CBR.5 helper is normally independently gated. This panel
+        # requires every prerequisite to be successful: a bypassed producer
+        # has no RC for a step-specific COND and its &&dataset is absent.
+        hex_steps, replaced = re.subn(r"(?m)^// +COND=.*$", "//             COND=(0,NE)", hex_steps)
+        REQUIRE(replaced == len(dumps) + 1, "unexpected CBR.5 dumper conditions")
+        anchor = "//             PARM='OBJECT,NODECK,NOLIST,NOXREF',REGION=256K\n"
+        REQUIRE(hex_steps.count(anchor) == 1, "unexpected CBR.5 assembler step")
+        hex_steps = hex_steps.replace(anchor, anchor.rstrip() + ",\n//             COND=(0,NE)\n")
         output = head + "".join(text for _, text in builds) + hex_steps
         for i, (step, _, _, text) in enumerate(links):
             output += (f"//MK{i:<6} EXEC PGM=IEBGENER,COND=(0,NE)\n"
@@ -323,6 +331,16 @@ def collect(name, deck, plan, config, folder):
     capture(name, plan, folder, job)
 
 
+def unique_start(window, job, name):
+    # TK5 prints the exact same START banner four times. Deduplicate
+    # identical full lines, not merely IDs: a later occurrence of the same
+    # ID/name with a different header must still be rejected.
+    pattern = re.compile(rf"\*+A +START +JOB +0*{int(job)} +(\S+)\s+")
+    starts = {line.strip(): match[1] for line in window.splitlines()
+              if (match := pattern.search(line))}
+    return len(starts) == 1 and next(iter(starts.values())) == name
+
+
 def capture(name, plan, folder, job):
     cursor = folder / "printer.cursor"
     deadline = time.monotonic() + 900
@@ -343,15 +361,14 @@ def capture(name, plan, folder, job):
     window = execute(["python3", "tools/mvs/printer-window.py", "read",
                       "--printer", str(ROOT / "mvs-state/prt/prt00e.txt"),
                       "--cursor-file", str(cursor)])
-    starts = re.findall(rf"(?m)^.*?\*+A +START +JOB +0*{int(job)} +(\S+)\s+", window.stdout)
     (folder / "jes.report").write_text(report.stdout)
-    REQUIRE(window.returncode == 0 and starts == [name],
-            f"{name}: printer cursor does not identify a unique start for JOB {job}")
     summary = execute(["tools/mvs/job-summary", "--verbose", "--max-rc", "8",
                        "--cursor-file", str(cursor), job])
     receipt = summary.stdout + summary.stderr
     (folder / "jes.summary").write_text(receipt)
     print(receipt.rstrip(), flush=True)
+    REQUIRE(window.returncode == 0 and unique_start(window.stdout, job, name),
+            f"{name}: printer cursor does not identify a unique start for JOB {job}")
     REQUIRE(re.search(rf"(?m)^JOB +{job} +{name}\s*$", receipt),
             f"{name}: recovered job identity differs")
     validate(name, plan, report.stdout, receipt, folder)

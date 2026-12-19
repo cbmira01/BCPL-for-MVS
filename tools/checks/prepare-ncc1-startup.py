@@ -29,7 +29,7 @@ def dsn(config, role):
 
 def private_output(name, blksize=800):
     return (f"//SYSGO    DD DSN=&&{name},UNIT=SYSDA,SPACE=(TRK,(10,5)),\n"
-            f"//             DCB=(RECFM=FB,LRECL=80,BLKSIZE={blksize}),\n"
+            f"//             DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE={blksize}),\n"
             "//             DISP=(NEW,PASS)\n")
 
 
@@ -46,7 +46,10 @@ def compile_bcpl(config, step, name, source, *, compblib=False):
                if compblib else "")
             + "".join(f"//{header:<8} DD DSN={dsn(config, 'BOOT_SOURCE')}({header}),DISP=SHR\n"
                       for header in ("SYNHDR", "TRNHDR", "CGHDR"))
-            + private_output(name) + "//CODE     DD DUMMY\n")
+            # Direct / compilation has SYSGO only, as in the accepted
+            # CBR.5 and installed ICINT20G campaigns. A CODE DD, even
+            # DUMMY, makes FINDOUTPUT("CODE") select a text stream.
+            + private_output(name))
 
 
 def assembly(step, name, source):
