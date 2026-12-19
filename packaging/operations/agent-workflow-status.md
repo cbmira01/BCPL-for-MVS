@@ -10,11 +10,17 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build panel 526–534 passed at 101d8994. Startup execution 535–547 passed at b18cd7b9. EXEC PARM, root stack and APTOVEC candidate prepared. Next obtain owner approval for 17 private jobs. DATE, diagnostics and stream/record reconciliation pending. No target activity by agent. |
+| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build panel 526–534 passed at 101d8994. Startup execution 535–547 passed at b18cd7b9. EXEC PARM, root stack and APTOVEC candidate prepared. Owner approved NCC1P01–NCC1P17. Await operator results. DATE, diagnostics and stream/record reconciliation pending. No target activity by agent. |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-19 — NCC.1 private campaign authorized
+
+Owner reported 17 decks passed preflight (RC 0) at f8d52863 and approved
+one private EXEC PARM and stack campaign. Agent repeated offline validation.
+No target results yet. Preserve reports and inspect JES before any retry.
 
 ### 2026-12-19 — NCC.1 parameter and stack candidate
 
@@ -834,3 +840,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 
 - 2026-12-19 — ChatGPT (GPT-6.2): recorded NCC.1 opening and owner authorization for first implementation batch; no target work.
 - 2026-12-19 — ChatGPT Codex (GPT-6) recorded the parameter and stack candidate.
+- 2026-12-19 — ChatGPT Codex (GPT-6) recorded private campaign approval.
