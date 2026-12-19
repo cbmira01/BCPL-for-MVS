@@ -10,11 +10,15 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build/link-only runner prepared; owner bench execution and evidence review pending before candidate execution replay. PARMS/DATE, APTOVEC, diagnostics and stream/record reconciliation pending. No target activity by agent. |
+| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build/link-only runner c52efb43 acknowledged JOB 524 but rejected stdout format; recovery runner prepared. Owner to resume that existing job, then review evidence before candidate execution replay. PARMS/DATE, APTOVEC, diagnostics and stream/record reconciliation pending. No target activity by agent. |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-19 — NCC.1 startup submission recovery
+
+At c52efb43 (no workflow triggered), owner reported NCC1POS acknowledged as JOB 524; runner rejected its own acknowledgement format. JES reported idle afterward. [Recovery correction](../milestones/native-cambridge-compiler/ncc1-startup-build-20261219.md) in the commit containing this entry reuses the saved job and cursor; no duplicate submission. Agent checks: 9 build-only decks and 12 focused unit tests PASS. No target build/link verdict yet; remaining eight jobs gated on recovered evidence.
 
 ### 2026-12-19 — NCC.1 startup verification authorized
 

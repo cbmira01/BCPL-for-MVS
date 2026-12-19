@@ -85,3 +85,30 @@ remain later gates.
   fixture validation, and prerequisite-failure gating.
 - No target submission or MVS observation by the agent. The owner runs
   this stage and reports the result.
+
+## First operator report and recovery — 19 December 2026
+
+At c52efb43 the operator ran the authorized build stage. Host deck
+checks passed; the operator's saved submission log identifies
+`JOB 524` (NCC1POS), and two fresh JES idle inquiries were CLEAR
+after the runner stopped. The submission was acknowledged. The
+runner incorrectly required bare digits in stdout, although
+`submit-jcl` prints `JOB <number>`. No result from JOB 524 has yet
+been accepted, and the other eight jobs have not been submitted.
+
+The runner now parses the actual acknowledgement contract. Use
+`--resume workarea/ncc1-startup-build-vlczjtt3` to recover existing
+jobs from their original cursor and saved acknowledgement, checking
+the original source revision, JCL and plan. The runner never submits
+an existing job directory again; a missing or ambiguous receipt
+blocks progress. Only absent jobs following fully validated
+prerequisites are submitted. Keep the original workarea evidence.
+
+Agent checks: all nine build-only decks and twelve focused NCC.1
+host tests PASS, including the acknowledgement and recovery cases.
+No agent-side MVS execution; first-stage target verdict still pending.
+
+## Revision notes
+
+- 2026-12-19 — ChatGPT (GPT-6.2): recorded owner-reported submission
+  acknowledgement, corrected the runner, and documented gated recovery.

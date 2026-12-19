@@ -1,6 +1,9 @@
 """Host-only tests for NCC.1 build-only panel and binary extent validation."""
 from pathlib import Path
 import runpy
+import json
+import tempfile
+from unittest.mock import patch
 import re
 import unittest
 
@@ -74,6 +77,42 @@ class StartupBuildTests(unittest.TestCase):
                          (64, 64, None))
         with self.assertRaises(ValueError):
             RUN["object_section"](cards, "BADSEC", bad_offset=600)
+
+    def test_submit_jcl_acknowledgement_contract(self):
+        self.assertEqual(RUN["submitted_job"]("JOB 524\n"), "524")
+        for text in ("524", "", "JOB 524\nJOB 525", "JOB 524 extra"):
+            with self.assertRaises(ValueError):
+                RUN["submitted_job"](text)
+
+    def test_recovery_reuses_acknowledged_job_and_cursor(self):
+        deck, plan = self.plans["NCC1POS"]
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "review.jcl").write_text(deck)
+            (folder / "plan.json").write_text(json.dumps(plan))
+            (folder / "submission.log").write_text("JOB 524\nsubmitting example.jcl as NCC1POS\n")
+            (folder / "printer.cursor").write_text("test cursor")
+            # The recovery path calls capture only, never collect/submit.
+            globals_ = RUN["resume_job"].__globals__
+            with patch.dict(globals_, capture=lambda name, p, f, job:
+                            self.assertEqual((name, f, job), ("NCC1POS", folder, "524")),
+                            collect=lambda *a: self.fail("attempted resubmission")):
+                RUN["resume_job"]("NCC1POS", deck, plan, folder)
+            self.assertEqual((folder / "job.txt").read_text().strip(), "524")
+            (folder / "submission.log").write_text("JOB 524\nJOB 525\n")
+            with self.assertRaisesRegex(ValueError, "ambiguous"):
+                RUN["recorded_job"](folder)
+
+    def test_recovery_rejects_missing_cursor_or_changed_plan(self):
+        deck, plan = self.plans["NCC1POS"]
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "submission.log").write_text("JOB 524\n")
+            with self.assertRaisesRegex(ValueError, "missing original printer cursor"):
+                RUN["recorded_job"](folder)
+            (folder / "review.jcl").write_text(deck + "different")
+            with self.assertRaisesRegex(ValueError, "saved redacted JCL differs"):
+                RUN["verify_saved_plan"](folder, deck, plan)
 
     def test_receipt_rejects_bad_build_before_artifacts(self):
         plan = self.plans["NCC1POS"][1]

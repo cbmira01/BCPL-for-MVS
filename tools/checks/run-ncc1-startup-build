@@ -257,6 +257,49 @@ def execute(cmd, *, timeout=None):
                           timeout=timeout, check=False)
 
 
+def submitted_job(stdout):
+    match = re.fullmatch(r"JOB ([0-9]+)", stdout.strip())
+    REQUIRE(match, "invalid submit-jcl acknowledgement")
+    return match[1]
+
+
+def recorded_job(folder):
+    """Recover the single acknowledgement from this campaign, never resubmit."""
+    lines = (folder / "submission.log").read_text().splitlines()
+    jobs = [m[1] for line in lines if (m := re.fullmatch(r"JOB ([0-9]+)", line.strip()))]
+    REQUIRE(len(jobs) == 1, "missing/ambiguous saved JES acknowledgement; inspect before retry")
+    job = jobs[0]
+    REQUIRE((folder / "printer.cursor").is_file(), "missing original printer cursor")
+    identity = folder / "job.txt"
+    if identity.exists():
+        REQUIRE(identity.read_text().strip() == job, "saved job identity differs from acknowledgement")
+    else:
+        identity.write_text(job + "\n")
+    return job
+
+
+def verify_saved_plan(folder, deck, plan):
+    REQUIRE((folder / "review.jcl").read_text("ascii") == deck,
+            f"{folder.name}: saved redacted JCL differs")
+    REQUIRE(json.loads((folder / "plan.json").read_text()) == json.loads(json.dumps(plan)),
+            f"{folder.name}: saved plan differs")
+
+
+def resume_job(name, deck, plan, folder):
+    verify_saved_plan(folder, deck, plan)
+    job = recorded_job(folder)
+    print(f"{name} recovery JOB {job} (no submission)", flush=True)
+    report, summary = folder / "jes.report", folder / "jes.summary"
+    if report.is_file() and summary.is_file():
+        receipt = summary.read_text()
+        REQUIRE(re.search(rf"(?m)^JOB +{job} +{name}\s*$", receipt),
+                f"{name}: saved report identity differs")
+        print(receipt.rstrip(), flush=True)
+        validate(name, plan, report.read_text(), receipt, folder)
+    else:
+        capture(name, plan, folder, job)
+
+
 def collect(name, deck, plan, config, folder):
     """Submit one build-only job and capture a fresh JES printer window."""
     folder.mkdir()
@@ -272,11 +315,16 @@ def collect(name, deck, plan, config, folder):
         sent = execute(["tools/mvs/submit-jcl", "--timeout", "180", "--cursor-file",
                         str(cursor), jcl.name], timeout=200)
     (folder / "submission.log").write_text(sent.stdout + sent.stderr)
-    REQUIRE(sent.returncode == 0 and re.fullmatch(r"\d+", sent.stdout.strip()),
+    REQUIRE(sent.returncode == 0,
             f"{name}: submission unconfirmed; inspect JES before any retry")
-    job = sent.stdout.strip()
+    job = submitted_job(sent.stdout)
     (folder / "job.txt").write_text(job + "\n")
     print(f"{name} JOB {job}", flush=True)
+    capture(name, plan, folder, job)
+
+
+def capture(name, plan, folder, job):
+    cursor = folder / "printer.cursor"
     deadline = time.monotonic() + 900
     while True:
         report = execute(["tools/mvs/dump-report-for-job", job, "--cursor-file", str(cursor)])
@@ -290,12 +338,22 @@ def collect(name, deck, plan, config, folder):
             (folder / "printer-partial.txt").write_text(partial.stdout + partial.stderr)
             raise RuntimeError(f"{name}: incomplete report; inspect JES before retry")
         time.sleep(1)
+    # A cursor permits a fresh printer interval, but JES can reuse numbers.
+    # Fail closed if there is no unique start for this ID in that interval.
+    window = execute(["python3", "tools/mvs/printer-window.py", "read",
+                      "--printer", str(ROOT / "mvs-state/prt/prt00e.txt"),
+                      "--cursor-file", str(cursor)])
+    starts = re.findall(rf"(?m)^.*?\*+A +START +JOB +0*{int(job)} +(\S+)\s+", window.stdout)
     (folder / "jes.report").write_text(report.stdout)
+    REQUIRE(window.returncode == 0 and starts == [name],
+            f"{name}: printer cursor does not identify a unique start for JOB {job}")
     summary = execute(["tools/mvs/job-summary", "--verbose", "--max-rc", "8",
                        "--cursor-file", str(cursor), job])
     receipt = summary.stdout + summary.stderr
     (folder / "jes.summary").write_text(receipt)
     print(receipt.rstrip(), flush=True)
+    REQUIRE(re.search(rf"(?m)^JOB +{job} +{name}\s*$", receipt),
+            f"{name}: recovered job identity differs")
     validate(name, plan, report.stdout, receipt, folder)
 
 
@@ -305,6 +363,8 @@ def main():
     mode.add_argument("--check", action="store_true", help="offline JCL generation only")
     mode.add_argument("--build", action="store_true", help="submit stage-one job-private builds")
     mode.add_argument("--replay", type=Path, help="recheck saved complete reports offline")
+    mode.add_argument("--resume", type=Path,
+                      help="recover existing acknowledged jobs; submit only absent jobs")
     args = ap.parse_args()
     os.chdir(ROOT)
     config = NCC["CORE"]["load_config"]()
@@ -321,12 +381,41 @@ def main():
             REQUIRE(clean.returncode == 0 and not clean.stdout.strip(), "tracked checkout is dirty")
             head = execute(["git", "rev-parse", "HEAD"])
             REQUIRE(head.returncode == 0, "cannot identify source revision")
-            (ROOT / "workarea").mkdir(exist_ok=True)
-            root = Path(tempfile.mkdtemp(prefix="ncc1-startup-build-", dir=ROOT / "workarea"))
-            (root / "revision.txt").write_text(head.stdout)
+            if args.resume:
+                root = args.resume.resolve()
+                source = (root / "revision.txt").read_text().strip()
+                REQUIRE(re.fullmatch(r"[0-9a-f]{40}", source), "invalid saved source revision")
+                # Only runner/test/record repairs may intervene between jobs.
+                # A candidate or dependency change requires a new campaign.
+                delta = execute(["git", "diff", "--name-only", source, head.stdout.strip()])
+                allowed = {"tools/checks/run-ncc1-startup-build",
+                           "tools/checks/test_ncc1_startup_build.py",
+                           "packaging/milestones/native-cambridge-compiler/ncc1-startup-build-20261219.md",
+                           "packaging/operations/agent-workflow-status.md"}
+                REQUIRE(delta.returncode == 0 and set(delta.stdout.splitlines()) <= allowed,
+                        "source revision changed beyond startup runner/record repair")
+                # A partially completed campaign must be a nonempty prefix;
+                # never treat a missing earlier directory as permission to retry.
+                existing = [name for name in plans if (root / name).exists()]
+                REQUIRE(existing and existing == list(plans)[:len(existing)],
+                        "saved campaign has missing/out-of-order job directories")
+                # Verify existing plans before doing any more target work.
+                for jobname, (jobdeck, jobplan) in plans.items():
+                    if (root / jobname).exists():
+                        verify_saved_plan(root / jobname, jobdeck, jobplan)
+                with (root / "resume-revisions.log").open("a") as log:
+                    log.write(head.stdout)
+            else:
+                (ROOT / "workarea").mkdir(exist_ok=True)
+                root = Path(tempfile.mkdtemp(prefix="ncc1-startup-build-", dir=ROOT / "workarea"))
+                (root / "revision.txt").write_text(head.stdout)
             print(f"Reports: {root}", flush=True)
             idle = execute(["tools/reconstruction/jes-idle", "--live"])
-            (root / "idle-before.log").write_text(idle.stdout + idle.stderr)
+            if args.resume:
+                with (root / "idle-resume.log").open("a") as log:
+                    log.write(idle.stdout + idle.stderr)
+            else:
+                (root / "idle-before.log").write_text(idle.stdout + idle.stderr)
             REQUIRE(idle.returncode == 0, f"JES idle preflight failed: {idle.stdout}")
         for name, (deck, plan) in plans.items():
             folder = root / name
@@ -335,6 +424,8 @@ def main():
                 REQUIRE(saved == json.loads(json.dumps(plan)), f"{name}: saved plan differs")
                 validate(name, plan, (folder / "jes.report").read_text(),
                          (folder / "jes.summary").read_text(), folder)
+            elif args.resume and folder.exists():
+                resume_job(name, deck, plan, folder)
             else:
                 collect(name, deck, plan, config, folder)
             print(f"PASS {name}: build/link evidence (candidate NOT RUN)", flush=True)
