@@ -70,8 +70,8 @@ def prepare(config):
     return tasks
 
 
-def judge(name, plan, report, receipt, folder):
-    rc, wanted = plan["oracle"]
+def checked_run(name, plan, report, receipt):
+    rc = plan["oracle"][0]
     expected = [(s, rc if s == "RTEST" else 0) for s in plan["steps"]]
     require("JOB RESULT: SUCCESS" in receipt and
             [(s, int(v)) for s, v in B["RC"].findall(receipt)] == expected,
@@ -87,7 +87,12 @@ def judge(name, plan, report, receipt, folder):
             int(addr[1], 16) == int(sections[plan["entry"]][0], 16)
             and all(symbols.values()) and not any("IEW0461" in m for m in messages),
             f"{name}: unexpected link map")
-    records = [line.strip() for line in segments["RUN"].splitlines()]
+    return [line.strip() for line in segments["RUN"].splitlines()]
+
+
+def judge(name, plan, report, receipt, folder):
+    rc, wanted = plan["oracle"]
+    records = checked_run(name, plan, report, receipt)
     got = [line for line in records if line.startswith("NCC1 ") or line == "STACK OVERFLOW"]
     require(got == wanted, f"{name}: expected {wanted}, got {got}")
     print(f"PASS {name} RC={rc} {got}", flush=True)

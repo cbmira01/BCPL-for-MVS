@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Prepare private DATE and controlled ABORT probes. Only --run submits."""
+from pathlib import Path
+import runpy
+
+HERE = Path(__file__).resolve().parent
+P = runpy.run_path(str(HERE / "run-ncc1-parm"))
+N, B, require = P["N"], P["B"], P["require"]
+D = runpy.run_path(str(HERE / "run-cbr4-date"))
+STEPS = "ASAPT ASIO ASMAIN ASSEC ASLEV ASTABLE CAPP CBLIB MKLINK LTEST MKRUN RTEST".split()
+
+
+def compiler_probe():
+    # Use the maintained master handler verbatim, without its compiler entry.
+    master = N["read"](N["FIX"].parents[1] / "source/bcpl", 80)
+    start = "LET ABORT(CODE) BE\n"
+    end = "\nLET UPPERCASE(CH)"
+    require(master.count(start) == master.count(end) == 1, "master boundaries changed")
+    body = master[master.index(start):master.index(end)]
+    require(body.endswith("    STOP(16)\n$)\n"), "unexpected compiler handler")
+    return N["read"](N["FIX"] / "diagnostic.bcpl", 80) + body
+
+
+def cases():
+    date = 'SECTION "NCCDATE"\n' + N["read"](D["FIXTURES"] / "native-date.bcpl", 80)
+    for index, (_, word, expected) in enumerate(D["CASES"]):
+        yield f"NC1DAT{index}", date, "NCCDATE", "", word, 0, expected
+    probe = compiler_probe()
+    yield "NC1ABRTC", probe, "NCCDIAG", "C", None, 16, None
+    yield "NC1ABRTF", probe, "NCCDIAG", "F", None, 100, None
+    ordinary = 'SECTION "NCCBLIB"\n' + N["read"](D["FIXTURES"] / "blib.bcpl", 80)
+    yield "NC1ABRTB", ordinary, "NCCBLIB", "", None, 100, None
+
+
+def prepare(config):
+    N["check"](config)
+    shared = N["common"]() + N["assembly"]("ASTABLE", "TABLE", N["table"](()))
+    tasks = {}
+    for job, source, entry, parm, word, rc, expected in cases():
+        runtime = shared
+        if word:
+            # Only change the copy embedded in this test job.
+            runtime = D["replace_once"](runtime, "         TIME  DEC\n",
+                                        f"         L     1,=X'{word}'\n")
+        deck = N["start"](config, job) + runtime
+        deck += N["compile_bcpl"](config, "CAPP", "APP", source)
+        deck += N["compile_bcpl"](config, "CBLIB", "LIB", N["read"](N["LIB"], 80),
+                                   compblib=entry == "NCCDIAG")
+        objects = ["APP", "TABLE", "LIB", "APT", "IO", "MAIN", "SEC", "LEV"]
+        deck += P["marker"]("LINK") + N["link"](config, "TEST", entry, objects, run=False)
+        deck += P["marker"]("RUN") + "//RTEST    EXEC PGM=*.LTEST.SYSLMOD,REGION=1024K,TIME=(,1),\n"
+        if parm:
+            deck += f"//             PARM='{parm}',\n"
+        deck += ("//             COND=(0,NE)\n"
+                 "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
+                 "//SYSUDUMP DD SYSOUT=*\n//\n")
+        require(B["STEP"].findall(deck) == STEPS and deck.count("PASSWORD=REDACTED") == 1
+                and deck.isascii() and "CBRCOMP" not in deck
+                and all(len(line) <= (71 if line.startswith("//") else 80)
+                        and (not line.startswith("//") or "DSN=" not in line or
+                             "&&" in line or "DISP=SHR" in line) for line in deck.splitlines()),
+                f"{job}: invalid deck")
+        tasks[job] = deck, dict(entry=entry, steps=STEPS, oracle=[rc, expected], word=word)
+    require(len(tasks) == 8, "unexpected panel size")
+    return tasks
+
+
+def judge(name, plan, report, receipt, folder):
+    records = P["checked_run"](name, plan, report, receipt)
+    rc, date = plan["oracle"]
+    if plan["entry"] == "NCCDATE":
+        if plan["word"] is None:
+            date = D["live_date"](receipt)
+        wanted = D["date_records"](date)
+    elif plan["entry"] == "NCCBLIB":
+        wanted = ["CBR4 BLIB FORMAT 42", "STEP ABEND USER CODE 37"]
+    else:
+        wanted = ["NCC1 HANDLERS DISTINCT"]
+        if rc == 16:
+            wanted += ["BCPL compiler abort, user completion code 37 - COMPILER ERROR"]
+        else:
+            wanted += ["NCC1 STANDARD SELECTED", "STEP ABEND USER CODE 37"]
+    prefixes = ("NCC1 ", "CBR4 ", "BCPL compiler abort", "STEP ABEND ", "STACK OVERFLOW")
+    actual = [line for line in records if line.startswith(prefixes)]
+    require(actual == wanted, f"{name}: expected {wanted}, got {actual}")
+    print(f"PASS {name} RC={rc} {actual}", flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        P["panel"](prepare, judge, "DATE and controlled ABORT", "ncc1-diagnostics-", __doc__)
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.1 diagnostics: {error}")

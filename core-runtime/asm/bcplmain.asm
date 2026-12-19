@@ -284,6 +284,9 @@ WFHAS76  EQU   *
          ST    1,120(12)
          L     8,=A(R1OWNB)
          OI    30(8),X'04'
+         L     1,=A(RTDATE)
+         ST    1,116(12)
+         OI    29(8),X'04'
          LA    1,PRMSTR
          SRL   1,2
          ST    1,180(12)
@@ -530,6 +533,89 @@ RETIMPL  L     6,8(5)
          L     4,0(5)
          BCR   15,6
 *
+* DATE AT G!29. TIME DEC RETURNS 0CYYDDDF IN R1.
+* RETURN A WORD POINTER TO THE JOB-LOCAL EBCDIC COUNTED STRING.
+RTDATE   STM   0,15,DTEREG
+         TIME  DEC
+         MVC   DTEBUF(12),DTETPL
+         LR    3,1
+         SRL   3,20
+         N     3,=F'15'
+         LR    4,1
+         SRL   4,16
+         N     4,=F'15'
+         LA    5,240(3)
+         STC   5,DTEBUF+10
+         LA    5,240(4)
+         STC   5,DTEBUF+11
+         MH    3,=H'10'
+         AR    3,4
+* YEAR 00 IS A LEAP YEAR ONLY IN THE 2000 CENTURY OF THIS FORMAT.
+         LTR   3,3
+         BNZ   DTELEAP
+         LR    3,1
+         SRL   3,24
+         N     3,=F'15'
+         X     3,=F'1'
+DTELEAP  N     3,=F'3'
+         LR    4,1
+         SRL   4,12
+         N     4,=F'15'
+         MH    4,=H'100'
+         LR    5,1
+         SRL   5,8
+         N     5,=F'15'
+         MH    5,=H'10'
+         AR    4,5
+         SRL   1,4
+         N     1,=F'15'
+         AR    4,1
+         BNP   DTEBAD
+         LA    5,DTEMON
+         LA    6,1
+DTENEXT  SR    7,7
+         IC    7,0(5)
+         CH    6,=H'2'
+         BNE   DTECMP
+         LTR   3,3
+         BNZ   DTECMP
+         LA    7,1(7)
+DTECMP   CR    4,7
+         BNH   DTEFOUND
+         SR    4,7
+         LA    5,4(5)
+         LA    6,1(6)
+         CH    6,=H'12'
+         BNH   DTENEXT
+DTEBAD   SR    7,7
+         B     DTERET
+DTEFOUND MVC   DTEBUF+6(3),1(5)
+         LA    5,240
+DTETENS  CH    4,=H'10'
+         BL    DTEDIG
+         SH    4,=H'10'
+         LA    5,1(5)
+         B     DTETENS
+DTEDIG   CH    5,=H'240'
+         BE    DTEUNIT
+         STC   5,DTEBUF+3
+DTEUNIT  LA    4,240(4)
+         STC   4,DTEBUF+4
+         LA    7,DTEBUF
+         SRL   7,2
+DTERET   ST    7,DTEREG+28
+         LM    0,15,DTEREG
+         L     4,0(5)
+         BCR   15,6
+         DS    0F
+DTEREG   DS    16F
+DTEBUF   DS    3F
+DTETPL   DC    X'0B',CL11' '
+DTEMON   DC    X'1F',C'JAN',X'1C',C'FEB',X'1F',C'MAR',X'1E',C'APR'
+         DC    X'1F',C'MAY',X'1E',C'JUN',X'1F',C'JUL',X'1F',C'AUG'
+         DC    X'1E',C'SEP',X'1F',C'OCT',X'1E',C'NOV',X'1F',C'DEC'
+*
+         DS    0F
 ***********************************************************************
 * CALL-COUNT SERVICE -- STUB
 *
