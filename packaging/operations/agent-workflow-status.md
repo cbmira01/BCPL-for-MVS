@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-
+| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Owner approved opening and first implementation batch at da0dd722; startup registration and LEVEL/LONGJUMP audit/probe. No target activity. |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -787,3 +787,5 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-18 — ChatGPT Codex (GPT-6) recorded the interface decision and next review.
 - 2026-12-18 — ChatGPT Codex (GPT-6) recorded the contract review.
 - 2026-12-19 — ChatGPT Codex (GPT-6) cleared the NCC.0 coordination row and recorded closure.
+
+- 2026-12-19 — ChatGPT (GPT-6.2): recorded NCC.1 opening and owner authorization for first implementation batch; no target work.

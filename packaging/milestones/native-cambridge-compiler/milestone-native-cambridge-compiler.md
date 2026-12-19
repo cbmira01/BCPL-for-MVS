@@ -1,6 +1,6 @@
 # Milestone Native Cambridge Compiler
 
-**Status** — OPEN since 17 December 2026 EST. [NCC.0 closed](ncc0-closure-20261219.md) on 19 December with the [execution contract and acceptance matrix](ncc0-execution-contract-20261218.md) approved. NCC.1 — First native run awaits owner opening. The approved contract governs the original proposal below.
+**Status** — OPEN since 17 December 2026 EST. [NCC.0 closed](ncc0-closure-20261219.md) on 19 December with the [execution contract and acceptance matrix](ncc0-execution-contract-20261218.md) approved. [NCC.1 — First native run](ncc1-opening-20261219.md) is OPEN by owner direction on 19 December 2026 EST. The approved contract governs the original proposal below.
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-14; drafted at the owner's request on 14 December 2026. Owner approval: none yet.
 
@@ -125,3 +125,5 @@ The owner approved this order on 19 December 2026. Each opening requires separat
 - 2026-12-18 — ChatGPT Codex (GPT-6) linked the approved historical compiler interface.
 - 2026-12-18 — ChatGPT Codex (GPT-6) recorded D6, D8 and D9 and linked the consolidated NCC.0 review.
 - 2026-12-19 — ChatGPT Codex (GPT-6) recorded NCC.0 acceptance and closure.
+
+- 2026-12-19 — ChatGPT (GPT-6.2) prepared the NCC.1 opening and prerequisite review; no target activity.
