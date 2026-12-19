@@ -1,6 +1,6 @@
 # NCC.1 — Startup execution
 
-**Status** — Build evidence received. Native probe results pending.
+**Status** — Startup panel PASS on MVS. NCC.1 remains OPEN.
 **Prepared by** — ChatGPT (GPT-6.3 Astra), 2026-12-19. Owner approved the
 job-private startup campaign and directed continuation.
 
@@ -47,5 +47,31 @@ Use --replay with the execution report directory and the same build
 argument for offline review of a complete panel. Do not resubmit on
 an ambiguous submission. Agent verification covered 18 focused host
 tests including synthetic binary roundtrip, all 13 deck shapes and
-positive and rejection verdicts. IFOX assembly of the transport and
-native execution require the owner bench.
+positive and rejection verdicts. Target evidence follows.
+
+## Operator evidence from native execution
+
+On 19 December 2026 the owner ran b18cd7b9d0c8960fa49140f0e5c599a1cc927a3b
+using the build directory above. The returned console log records panel
+RC 0 and 13 PASS verdicts in workarea/ncc1-exec-wd0ocb2p. Every ASLOAD,
+LKLOAD, RESTORE, VERIFY, marker and candidate link step returned zero.
+All replay maps passed the runner's post-run comparison.
+
+| JOB | Probe | Observed |
+| --- | --- | --- |
+| 535 | Empty table | RC 0, empty-table marker |
+| 536–537 | FORMTREE G!150 and DEBUGINT G!310 in both physical orders | RC 0, cross-section marker and 73 each |
+| 538 | Nested LEVEL and LONGJUMP | RC 0, target frame and local preserved |
+| 539–540 | BLIB and COMPBLIB | RC 0, both binding markers |
+| 541–547 | Duplicate section, competing export, negative offset, misalignment, missing sentinel, G!0 and G!310 collisions respectively | Each RBAD RC 16, no recognized START marker |
+
+These fixtures establish startup behavior for the tested profiles.
+Compiler F/ABORT, the full compiler table and CBRCOMP execution remain
+open. Next reconcile EXEC PARM delivery through G!45, START and G!39
+with root-stack sizing and active APTOVEC limits under the
+[execution contract](ncc0-execution-contract-20261218.md).
+Preserve both evidence directories. No repeat campaign required.
+
+## Revision notes
+
+- 2026-12-19 — ChatGPT (GPT-6.3 Astra) recorded operator jobs 535–547.
