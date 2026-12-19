@@ -7,6 +7,8 @@ does not change the existing bootstrap build, BOOT_OBJ or dataset manifest.
 - `asm/bcplmain.asm` derives from production
   `bootstrap-toolchain/asm/bcplmain.asm` at 19291526. It retains the
   CBR.7 stack/count implementation and selects a separate static importer.
+  It decodes EXEC PARM and supplies START, G!45 and the BCPLIO input list.
+- `asm/bcplapt.asm` checks the active limit before writing a call frame.
 - `asm/bcplsect.asm` imports the primary section, a link-selected table of
   additional sections, then one selected BLIB; the optional BCPLREG
   mechanism remains separate.
@@ -20,7 +22,8 @@ does not change the existing bootstrap build, BOOT_OBJ or dataset manifest.
   LIBHDR; it is not a second maintained BLIB body.
 
 For now the isolated probes explicitly link accepted BOOT_OBJ BCPLIO,
-BCPLMEM, BCPLBYTE, BCPLAPT, BCPLRGS and BCPLREG. They do NOT link its
-BCPLMAIN or BLIB. BCPLIO and BCPLAPT reconciliation, PARMS, DATE, record
+BCPLMEM, BCPLBYTE, BCPLRGS and BCPLREG. They do NOT link its
+BCPLMAIN, BCPLAPT or BLIB. PARMS and active stack checks await target
+verification. BCPLIO reconciliation, DATE, record
 I/O, other historical services, coroutine behavior and effective compiler
 bindings remain gates before CBRCOMP. This is not an installable release.

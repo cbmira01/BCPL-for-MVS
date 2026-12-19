@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Check or submit the private NCC.1 EXEC PARM and root stack panel."""
+import argparse
+import os
+from pathlib import Path
+import re
+import runpy
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+B = runpy.run_path(str(ROOT / "tools/checks/run-ncc1-startup-build"))
+N = B["NCC"]
+require = B["REQUIRE"]
+
+
+def cases():
+    # Reuse CBR.4 inputs and independent expectations, never its ASM adapters.
+    apt = runpy.run_path(str(ROOT / "tools/checks/run-cbr4-aptovec"))
+    parm = apt["PARM"]
+    requests = [(p, text, rc, 64, 1024) for _, p, text, rc in parm["CASES"]]
+    requests += [row[1:] for row in parm["STACK_CASES"] if row[1] is not None]
+    requests.append(("$128S$P3000/LN/", "P3000/LN/", 0, 128, 1024))
+    for p, text, rc, kib, region in requests:
+        lines = [] if rc else ["NCC1 START", f"NCC1 PARM <{text}>", f"NCC1 STACK KIB {kib}"]
+        yield "parm", p, region, rc, lines
+    for _, stack, mode, count, accepts in apt["CASES"]:
+        p = mode if stack is None else f"${stack}S${mode}"
+        lines = [f"NCC1 APTOVEC CALL {count}"]
+        if accepts:
+            lines += [f"NCC1 APTOVEC ENTER {count}", "NCC1 APTOVEC RESULT 42"]
+        else:
+            # STKOVFL uses FINIMPL. RC zero alone cannot distinguish rejection.
+            lines.append("STACK OVERFLOW")
+        yield "apt", p, 1024, 0, lines
+
+
+def marker(label):
+    return B["MAP"]["A"]["marker"](label).replace("PGM=IEBGENER", "PGM=IEBGENER,COND=(0,NE)")
+
+
+def prepare(config):
+    N["check"](config)
+    common = N["common"]() + N["assembly"]("ASTABLE", "TABLE", N["table"](()))
+    lib = N["compile_bcpl"](config, "CBLIB", "LIB", N["read"](N["LIB"], 80))
+    tasks = {}
+    for i, (probe, parm, region, rc, lines) in enumerate(cases(), 1):
+        job = f"NCC1P{i:02d}"
+        entry = "NCC" + probe.upper()
+        source = N["read"](N["FIX"] / (probe + ".bcpl"), 80)
+        deck = N["start"](config, job) + common
+        deck += N["compile_bcpl"](config, "CAPP", "APP", source) + lib
+        objs = ["APP", "TABLE", "LIB", "APT", "MAIN", "SEC", "LEV"]
+        deck += marker("LINK") + N["link"](config, "TEST", entry, objs, run=False)
+        deck += marker("RUN") + f"//RTEST    EXEC PGM=*.LTEST.SYSLMOD,REGION={region}K,TIME=(,1),\n"
+        if parm is not None:
+            require("'" not in parm and parm.isprintable(), "invalid fixture PARM")
+            deck += f"//             PARM='{parm}',\n"
+        deck += ("//             COND=(0,NE)\n"
+                 "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
+                 "//BCPIN    DD DATA,DLM=ZZ\nAB\nZZ\n//SYSUDUMP DD SYSOUT=*\n//\n")
+        steps = B["STEP"].findall(deck)
+        require(steps == "ASAPT ASMAIN ASSEC ASLEV ASTABLE CAPP CBLIB MKLINK LTEST MKRUN RTEST".split()
+                and deck.count("PASSWORD=REDACTED") == 1 and deck.isascii()
+                and all(len(row) <= 71
+                        and ("DSN=" not in row or "&&" in row or "DISP=SHR" in row)
+                        for row in deck.splitlines() if row.startswith("//"))
+                and all(len(row) <= 80 for row in deck.splitlines()), f"{job}: invalid deck")
+        tasks[job] = deck, dict(entry=entry, steps=steps, oracle=[rc, lines])
+    require(len(tasks) == 17, "unexpected panel size")
+    return tasks
+
+
+def judge(name, plan, report, receipt, folder):
+    rc, wanted = plan["oracle"]
+    expected = [(s, rc if s == "RTEST" else 0) for s in plan["steps"]]
+    require("JOB RESULT: SUCCESS" in receipt and
+            [(s, int(v)) for s, v in B["RC"].findall(receipt)] == expected,
+            f"{name}: unexpected step results")
+    require(B["CODE"].findall(report) == ["0", "0"] and
+            B["MARK"].findall(report) == ["LINK", "RUN"], f"{name}: compiler or marker failure")
+    segments = B["MAP"]["A"]["segments"](report)
+    sections, symbols, messages = B["MAP"]["parse_map"](segments["LINK"])
+    addr = re.search(r"(?m)^ *ENTRY +ADDRESS +([0-9A-F]+)\b", segments["LINK"])
+    required = {plan["entry"], "BCPLMAIN", "BCPLAPT", "BCPLSTB", "BCPLSECT",
+                "BCPLLEV", "BLIB", *B["RUNTIME_SECTIONS"]}
+    require(required <= sections.keys() and addr and
+            int(addr[1], 16) == int(sections[plan["entry"]][0], 16)
+            and all(symbols.values()) and not any("IEW0461" in m for m in messages),
+            f"{name}: unexpected link map")
+    records = [line.strip() for line in segments["RUN"].splitlines()]
+    got = [line for line in records if line.startswith("NCC1 ") or line == "STACK OVERFLOW"]
+    require(got == wanted, f"{name}: expected {wanted}, got {got}")
+    print(f"PASS {name} RC={rc} {got}", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--run", action="store_true", help="submit after offline evidence checks")
+    parser.add_argument("--replay", type=Path, help="judge saved execution reports offline")
+    args = parser.parse_args()
+    require(not (args.run and args.replay), "choose run or replay")
+    os.chdir(ROOT)
+    os.umask(0o077)
+    config = N["CORE"]["load_config"]()
+    tasks = prepare(config)
+    print("PASS 17 private PARM and stack decks", flush=True)
+    if args.replay:
+        for job, (_, plan) in tasks.items():
+            folder = args.replay / job
+            B["verify_saved_plan"](folder, tasks[job][0], plan)
+            receipt = (folder / "jes.summary").read_text()
+            require(re.search(rf"(?m)^JOB +{B['recorded_job'](folder)} +{job}\s*$", receipt),
+                    "wrong execution identity")
+            judge(job, plan, (folder / "jes.report").read_text(), receipt, folder)
+    elif args.run:
+        clean = B["execute"](["git", "status", "--porcelain", "--untracked-files=no"])
+        require(clean.returncode == 0 and not clean.stdout.strip(), "dirty tracked checkout")
+        out = Path(tempfile.mkdtemp(dir=ROOT / "workarea", prefix="ncc1-parm-"))
+        print(f"Reports: {out}", flush=True)
+        (out / "revision.txt").write_text(B["execute"](["git", "rev-parse", "HEAD"]).stdout)
+        idle = B["execute"](["tools/reconstruction/jes-idle", "--live"])
+        (out / "idle.log").write_text(idle.stdout + idle.stderr)
+        require(idle.returncode == 0, "JES idle preflight failed")
+        for job, (deck, plan) in tasks.items():
+            B["collect"](job, deck, plan, config, out / job, judge=judge, limit=plan["oracle"][0])
+    else:
+        return
+    print("PASS NCC.1 PARM execution panel")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.1 PARM: {error}")

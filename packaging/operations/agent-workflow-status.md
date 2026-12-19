@@ -10,11 +10,18 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build panel 526–534 passed at 101d8994. Startup execution 535–547 passed at b18cd7b9. Next reconcile EXEC PARM and root stack. PARMS/DATE, APTOVEC, diagnostics and stream/record reconciliation pending. No target activity by agent. |
+| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build panel 526–534 passed at 101d8994. Startup execution 535–547 passed at b18cd7b9. EXEC PARM, root stack and APTOVEC candidate prepared. Next obtain owner approval for 17 private jobs. DATE, diagnostics and stream/record reconciliation pending. No target activity by agent. |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-19 — NCC.1 parameter and stack candidate
+
+Following startup evidence recorded at e95a89e1, prepared the
+[private panel](../milestones/native-cambridge-compiler/ncc1-parm-20261219.md).
+Agent checked 22 host tests, nine build decks and 17 parameter/stack decks.
+No JES submission or installed changes. Target results pending.
 
 ### 2026-12-19 — NCC.1 native startup panel passed
 
@@ -826,3 +833,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-19 — ChatGPT Codex (GPT-6) cleared the NCC.0 coordination row and recorded closure.
 
 - 2026-12-19 — ChatGPT (GPT-6.2): recorded NCC.1 opening and owner authorization for first implementation batch; no target work.
+- 2026-12-19 — ChatGPT Codex (GPT-6) recorded the parameter and stack candidate.

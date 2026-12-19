@@ -12,7 +12,7 @@ FIX = ROOT / "native-cambridge-compiler/tests/ncc1"
 ASM = ROOT / "core-runtime/asm"
 LIB = ROOT / "core-runtime/source/blib"
 CORE = runpy.run_path(str(ROOT / "tools/datasets/dspal-core.py"))
-RUNTIME = ("BCPLIO", "BCPLMEM", "BCPLBYTE", "BCPLAPT", "BCPLRGS", "BCPLREG")
+RUNTIME = ("BCPLIO", "BCPLMEM", "BCPLBYTE", "BCPLRGS", "BCPLREG")
 
 
 def read(path, width=71):
@@ -120,13 +120,14 @@ def start(config, name):
 
 
 def common():
-    return (assembly("ASMAIN", "MAIN", read(ASM / "bcplmain.asm"))
+    return (assembly("ASAPT", "APT", read(ASM / "bcplapt.asm"))
+            + assembly("ASMAIN", "MAIN", read(ASM / "bcplmain.asm"))
             + assembly("ASSEC", "SEC", read(ASM / "bcplsect.asm"))
             + assembly("ASLEV", "LEV", read(ASM / "bcpllevel.asm")))
 
 
 def decks(config):
-    shared = ["MAIN", "SEC", "LEV"]
+    shared = ["APT", "MAIN", "SEC", "LEV"]
     # One positive campaign: identical temporary runtime objects and ordinary
     # library reused across all links, including reversed link order.
     text = start(config, "NCC1POS") + common()
@@ -208,7 +209,7 @@ def check(config):
         steps = re.findall(r"^//(\w+) +EXEC ", text, re.M)
         if len(steps) != len(set(steps)):
             raise ValueError(f"duplicate step in {name}")
-        if re.search(r"INCLUDE OBJ\((?:BCPLMAIN|BLIB)\)", text):
+        if re.search(r"INCLUDE OBJ\((?:BCPLMAIN|BCPLAPT|BLIB)\)", text):
             raise ValueError("installed incompatible object selected")
         if text.count("PASSWORD=REDACTED") != 1:
             raise ValueError("expected redacted job card")

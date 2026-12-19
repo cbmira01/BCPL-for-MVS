@@ -54,13 +54,12 @@ BCPLMAIN CSECT
          ST    9,PARMLIST
          ST    3,MODBASE
 *
-* Acquire one MVS allocation for G!0..G!699, 16384 usable stack
-* words and a provisional 256-byte stack clearance. Preserve the
-* tested safe limit while retaining physical headroom above it.
-* GETMAIN EC reports failure through R15.
-* through R15.  Store base and length for subsequent FREEMAIN R.
-*
-         L     9,DYNLEN
+* Decode EXEC PARM, then size G, usable stack and clearance.
+         BAL   14,PRMDEC
+         L     9,STKBYTES
+         LA    9,GVBYTES(9)
+         LA    9,256(9)
+         ST    9,DYNLEN
 * Acquire root global vector and checked stack in one owned
 * MVS block. RELMEM eventually releases the whole allocation.
          GETMAIN EC,LV=(9),A=DYNBASE,SP=0
@@ -69,19 +68,20 @@ BCPLMAIN CSECT
          L     12,DYNBASE
          LA    1,GVBYTES(12)
          ST    1,DYNWORK
-         A     1,=F'65536'
+         A     1,STKBYTES
          ST    1,STKLIM
          A     1,=F'256'
          ST    1,DYNEND
 *
 * G56 STACKHWM in historical BLIB scans alternating word markers.
-* Paint the safe 16384-word stack before the first BCPL frame.
+* Paint the usable stack before the first BCPL frame.
 * The final 256-byte clearance stays outside the working stack.
 *
          L     2,DYNWORK
          L     3,=X'5C40E2E3'
          L     4,=X'C3D2405C'
-         L     0,=F'8192'
+         L     0,STKBYTES
+         SRL   0,3
 STKPAINT ST    3,0(2)
          ST    4,4(2)
          LA    2,8(2)
@@ -272,6 +272,10 @@ WFHAS76  EQU   *
          ST    1,120(12)
          L     8,=A(R1OWNB)
          OI    30(8),X'04'
+         LA    1,PRMSTR
+         SRL   1,2
+         ST    1,180(12)
+         OI    45(8),X'04'
 * Historic LEVEL/LONGJUMP use native byte-addressed frames/labels.
          L     1,=A(BCPLLEVL)
          ST    1,124(12)
@@ -284,7 +288,7 @@ WFHAS76  EQU   *
 * record.  This borrows the proven QSAM shape used by ICINT V19.
 *
          LR    9,10
-         L     1,PARMLIST
+         LA    1,PRMIOP
          L     15,=A(IOINIT)
          BALR  14,15
          LR    10,9
@@ -314,11 +318,11 @@ WFHAS76  EQU   *
          L     2,=F'8192'
          L     3,=F'12288'
 *
-* START receives no arguments.  Clear argument registers and linkage.
+* START receives PARMS in R7. Clear the other argument registers.
 * R10 has served as our assembler base and must cease being one now.
 *
          SR    6,6
-         SR    7,7
+         L     7,180(12)
          SR    8,8
          SR    9,9
          SR    10,10
@@ -363,6 +367,89 @@ GNOCORE  L     13,4(13)
          LM    14,12,12(13)
          LA    15,24
          BR    14
+*
+* Decode the optional stack directive before allocating storage.
+* R10 IS THE STARTUP BASE. R14 RETURNS; R1-R5 ARE SCRATCH.
+PRMDEC   L     1,=F'65536'
+         ST    1,STKBYTES
+         SR    3,3
+         L     2,PARMLIST
+         LTR   2,2
+         BZ    PRMMAKE
+         L     2,0(2)
+         N     2,=X'00FFFFFF'
+         BZ    PRMMAKE
+         LH    3,0(2)
+         LTR   3,3
+         BM    PRMBAD
+         BZ    PRMMAKE
+         CH    3,=H'100'
+         BH    PRMBAD
+         LA    2,2(2)
+         CLI   0(2),C'$'
+         BNE   PRMMAKE
+* KEEP THE EMPTY FIELD. THE ONLY NONEMPTY FIELD IS DECIMAL NS.
+         BCT   3,PRMFIELD
+         B     PRMBAD
+PRMFIELD LA    2,1(2)
+         CLI   0(2),C'$'
+         BE    PRMSKIP
+         SR    4,4
+PRMDIGIT CLI   0(2),C'0'
+         BL    PRMSTOK
+         CLI   0(2),C'9'
+         BH    PRMSTOK
+         SR    1,1
+         IC    1,0(2)
+         SH    1,=H'240'
+         MH    4,=H'10'
+         AR    4,1
+* BOUND EACH DIGIT BEFORE ANOTHER MULTIPLY.
+         CH    4,=H'1024'
+         BH    PRMBAD
+         LA    2,1(2)
+         BCT   3,PRMDIGIT
+         B     PRMBAD
+PRMSTOK  CLI   0(2),C'S'
+         BNE   PRMBAD
+         CH    4,=H'64'
+         BL    PRMBAD
+         BCT   3,PRMCLOS
+         B     PRMBAD
+PRMCLOS  LA    2,1(2)
+         CLI   0(2),C'$'
+         BNE   PRMBAD
+         SLL   4,10
+         ST    4,STKBYTES
+PRMSKIP  BCTR  3,0
+         LA    2,1(2)
+PRMMAKE  STC   3,PRMSTR
+         STH   3,PRMIOL
+         LTR   3,3
+         BZ    PRMLIST
+         LA    4,PRMSTR+1
+         LA    5,PRMIOB
+PRMCOPY  IC    1,0(2)
+         STC   1,0(4)
+         STC   1,0(5)
+         LA    2,1(2)
+         LA    4,1(4)
+         LA    5,1(5)
+         BCT   3,PRMCOPY
+PRMLIST  LA    1,PRMIOL
+         O     1,=X'80000000'
+         ST    1,PRMIOP
+         BR    14
+PRMBAD   L     13,4(13)
+         LM    14,12,12(13)
+         LA    15,88
+         BR    14
+         DS    0F
+STKBYTES DC    F'0'
+PRMSTR   DC    104X'00'
+PRMIOP   DC    A(0)
+PRMIOL   DC    H'0'
+PRMIOB   DC    100X'00'
 *
 * Put literals used by startup inside the startup base-register region.
 *
@@ -1040,14 +1127,14 @@ MODEND   DC    F'0'
 *
 * R13 save area precedes the data controls.
 *
-* Contiguous GETMAIN layout: 700 global fullwords, 16384 stack
+* Contiguous GETMAIN layout: 700 global fullwords, variable stack
 * fullwords, and 256 bytes of provisional clearance.  Dynamic backing
 * addresses are saved in static controls.
 * The GETMAIN block is released as a unit during FINISH/error exit.
 *
 GLOBCNT  EQU   699
 GVBYTES  EQU   (GLOBCNT+1)*4
-DYNLEN   DC    F'68592'
+DYNLEN   DC    F'0'
 DYNBASE  DC    F'0'
 DYNWORK  DC    F'0'
 DYNEND   DC    F'0'
@@ -1071,7 +1158,7 @@ DECZON   DS    CL15
 
 *
 * MVS EXEC PARM pseudo-stream: independently selectable via FINDPARM.
-* No DCB/GET: PARM bytes are held by MVS for this task step.
+* PRMIOB holds the payload separately from the packed BCPL string.
          DS    0F
 * Input/PARM state, DCBs and EODAD are BCPLIO-owned.
 

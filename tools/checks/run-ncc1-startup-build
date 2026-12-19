@@ -22,13 +22,13 @@ RC = re.compile(r"^\s*(\w+) +\S+ +RC=(\d{4})$", re.M)
 CODE = re.compile(r"^\s*EXECUTION CYCLES\s*=\s*\d+,\s*CODE\s*=\s*(-?\d+)\s*$", re.M)
 MARK = re.compile(r"^@@STEP (\w+)@@\s*$", re.M)
 SECTIONS = {
-    "MAIN": "BCPLMAIN", "SEC": "BCPLSECT", "LEV": "BCPLLEV",
+    "APT": "BCPLAPT", "MAIN": "BCPLMAIN", "SEC": "BCPLSECT", "LEV": "BCPLLEV",
     "EMPTY": "NCCEMPTY", "FIRST": "NCCFIRST", "OTHER": "NCCOTHER",
     "LEVEL": "NCCLEVEL", "BAPP": "NCCLIB", "CAPP": "NCCLIB",
     "LIB": "BLIB", "CLIB": "BLIB", "TEMPTY": "BCPLSTB",
     "TMULTI": "BCPLSTB", "TABLE": "BCPLSTB", "BADOBJ": "BADSEC",
 }
-RUNTIME_SECTIONS = ("BCPLIO", "BCPLMEM", "BCPLBYTE", "BCPLAPT",
+RUNTIME_SECTIONS = ("BCPLIO", "BCPLMEM", "BCPLBYTE",
                     "RGINIT", "RGFINI", "BCPLREG")
 EXPORTS = {"EMPTY": {1}, "FIRST": {1}, "OTHER": {150}, "LEVEL": {1},
            "BAPP": {1}, "CAPP": {1, 3}}

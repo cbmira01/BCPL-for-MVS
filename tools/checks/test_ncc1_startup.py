@@ -34,10 +34,13 @@ class StartupTests(unittest.TestCase):
     def test_preserved_checked_entry_and_counter(self):
         baseline = (ROOT / "bootstrap-toolchain/asm/bcplmain.asm").read_text()
         candidate = (NCC.ASM / "bcplmain.asm").read_text()
-        # Compare all system-vector implementation instructions and data, not
-        # source-line offsets or the changed diagnostic comment.
-        self.assertEqual(candidate.split("CNTIMPL  ", 1)[1].replace("DEBUGINT at G!310", "DEBUGINT at G!150"),
-                         baseline.split("CNTIMPL  ", 1)[1].replace("TRAILER  DC    F'0'\n", ""))
+        # Keep the system-vector implementation and static data comparison.
+        # Only the allocation length now starts at zero and is set at entry.
+        def body(text):
+            return [row for row in text.split("CNTIMPL  ", 1)[1].splitlines()
+                    if not row.startswith("*")]
+        self.assertEqual(body(candidate), body(baseline.replace("TRAILER  DC    F'0'\n", "")
+                                              .replace("DYNLEN   DC    F'68592'", "DYNLEN   DC    F'0'")))
         self.assertRegex(candidate, r"ST +1,1240\(12\)")
         self.assertNotRegex(candidate, r"OI +150\(8\),X'04'")
         self.assertIn("L     4,4(12)\n         BCR   15,4", candidate)
