@@ -28,4 +28,4 @@ does not change the existing bootstrap build, BOOT_OBJ or dataset manifest.
 NCC.1 private links still use BOOT_OBJ BCPLMEM, BCPLBYTE, BCPLRGS and
 BCPLREG. Startup and PARM evidence predates this BCPLIO change. See the
 [stream panel](../packaging/milestones/native-cambridge-compiler/ncc1-io-20261219.md)
-for pending evidence. No installation or compiler execution is implied.
+for jobs 565–574 and the limits of that evidence. No installation or compiler execution is implied.
