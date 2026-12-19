@@ -1,0 +1,349 @@
+#!/usr/bin/env python3
+"""NCC.1 private startup panel, build/link evidence ONLY; no candidate executes."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+NCC = runpy.run_path(str(ROOT / "tools/checks/prepare-ncc1-startup.py"))
+OBJ = runpy.run_path(str(ROOT / "tools/checks/run-cbr5-object"))
+MAP = runpy.run_path(str(ROOT / "tools/checks/run-cbr8-round-b"))
+STATIC = runpy.run_path(str(ROOT / "tools/checks/run-cbr5-static"))
+STEP = re.compile(r"^//(\w+) +EXEC ", re.M)
+RC = re.compile(r"^\s*(\w+) +\S+ +RC=(\d{4})$", re.M)
+CODE = re.compile(r"^\s*EXECUTION CYCLES\s*=\s*\d+,\s*CODE\s*=\s*(-?\d+)\s*$", re.M)
+MARK = re.compile(r"^@@STEP (\w+)@@\s*$", re.M)
+SECTIONS = {
+    "MAIN": "BCPLMAIN", "SEC": "BCPLSECT", "LEV": "BCPLLEV",
+    "EMPTY": "NCCEMPTY", "FIRST": "NCCFIRST", "OTHER": "NCCOTHER",
+    "LEVEL": "NCCLEVEL", "BAPP": "NCCLIB", "CAPP": "NCCLIB",
+    "LIB": "BLIB", "CLIB": "BLIB", "TEMPTY": "BCPLSTB",
+    "TMULTI": "BCPLSTB", "TABLE": "BCPLSTB", "BADOBJ": "BADSEC",
+}
+RUNTIME_SECTIONS = ("BCPLIO", "BCPLMEM", "BCPLBYTE", "BCPLAPT",
+                    "RGINIT", "RGFINI", "BCPLREG")
+EXPORTS = {"EMPTY": {1}, "FIRST": {1}, "OTHER": {150}, "LEVEL": {1},
+           "BAPP": {1}, "CAPP": {1, 3}}
+BAD_OFFSETS = {"NCC1OWN": 600, "NCC1OFF": -4, "NCC1ALN": 601,
+               "NCC1SEN": 600, "NCC1ZERO": 0, "NCC1CORE": 1240}
+ARMS = "ABCDEFGHIJKLMNOPQRSUVWXYZ"  # CBR5 dump arm T has a special dependency.
+REQUIRE = OBJ["require"]
+
+
+def build_plans(config):
+    decks, expected = NCC["check"](config)
+    plans = {}
+    for name, deck in decks.items():
+        matches = list(STEP.finditer(deck))
+        head = deck[:matches[0].start()]
+        blocks = [(m[1], deck[m.start():matches[i + 1].start()
+                              if i + 1 < len(matches) else len(deck)].removesuffix("//\n"))
+                  for i, m in enumerate(matches)]
+        builds, links, dumps = [], [], []
+        for step, text in blocks:
+            if step in expected[name]["runs"]:
+                continue
+            if "EXEC PGM=IEWL" in text:
+                objs = re.findall(r"DD DSN=&&([A-Z]+),DISP=\(OLD,PASS\)", text)
+                entry = re.search(r"^ ENTRY (\w+)$", text, re.M)[1]
+                links.append((step, entry, objs, text))
+            else:
+                obj = re.search(r"^//SYSGO +DD DSN=&&(\w+),", text, re.M)[1]
+                builds.append((step, text))
+                dumps.append((ARMS[len(dumps)], step, obj))
+        # Read the binary records via the accepted raw-only CBR.5 QSAM dumper.
+        # All source generation occurs before the dumps and link-edit.
+        hex_steps = OBJ["render_hex_steps"](dumps)
+        output = head + "".join(text for _, text in builds) + hex_steps
+        for i, (step, _, _, text) in enumerate(links):
+            output += (f"//MK{i:<6} EXEC PGM=IEBGENER,COND=(0,NE)\n"
+                       "//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
+                       f"//SYSUT1   DD DATA,DLM=Z8\n@@STEP {step}@@\nZ8\n"
+                       "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n"
+                       + text)
+        output += "//\n"
+        # Only the independently reviewed compiler/interpreter, assembler,
+        # linkage editor, marker utility and raw dumper are executable here.
+        programs = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", output, re.M)
+        REQUIRE(set(programs) <= {"IFOX00", "ICINT20G", "IEWL", "IEBGENER",
+                                  "*.HEXLINK.SYSLMOD"}, f"{name}: unexpected PGM {programs}")
+        steps = STEP.findall(output)
+        REQUIRE(len(steps) == len(set(steps)), f"{name}: duplicate step")
+        REQUIRE(not any(len(line) > (71 if line.startswith("//") else 80)
+                        for line in output.splitlines()), f"{name}: long record")
+        REQUIRE(output.count("PASSWORD=REDACTED") == 1, "unredacted deck")
+        plan = {"steps": steps, "dumps": dumps,
+                "compiler_steps": [s for s, text in builds if "PGM=ICINT20G" in text],
+                "links": [(step, entry, objs) for step, entry, objs, _ in links],
+                "exception": expected[name].get("link", {}),
+                "sha256": hashlib.sha256(output.encode("ascii")).hexdigest()}
+        plans[name] = output, plan
+    return plans
+
+
+def object_section(cards, section, *, compiler=False, table_targets=None, bad_offset=None):
+    """Read one SD, TEXT and relocations without text-translating object cards."""
+    number = OBJ["number"]
+    tags = [card[1:4].decode("cp037") for card in cards]
+    REQUIRE(all(len(card) == 80 and card[0] == 2 for card in cards)
+            and set(tags) <= {"ESD", "TXT", "RLD", "END"}
+            and tags[0] == "ESD" and tags[-1] == "END" and tags.count("END") == 1,
+            f"{section}: bad object framing")
+    esd, data, reloc = {}, {}, []
+    for card, tag in zip(cards, tags):
+        if tag == "END":
+            continue
+        count = number(card[10:12])
+        REQUIRE(0 < count <= 56, f"{section}: invalid {tag} count")
+        body = card[16:16+count]
+        if tag == "ESD":
+            for key, item in OBJ["esd_entries"](card, body):
+                REQUIRE(key not in esd, f"{section}: duplicate ESD ID")
+                esd[key] = item
+        elif tag == "TXT":
+            sid = number(card[14:16])
+            for address, value in enumerate(body, number(card[5:8])):
+                REQUIRE((sid, address) not in data, f"{section}: overlapping TXT")
+                data[sid, address] = value
+        else:
+            reloc.extend(OBJ["relocation_entries"](body))
+    named = [(key, size) for key, (name, kind, origin, size) in esd.items()
+             if name == section and kind == 0 and origin == 0]
+    REQUIRE(len(named) == 1, f"{section}: expected named SD in {esd}")
+    sid, size = named[0]
+    if size == 0 and cards[-1][28] == 0:
+        size = number(cards[-1][29:32])
+    REQUIRE(size > 0 and all(address < size for key, address in data if key == sid),
+            f"{section}: invalid physical length {size}")
+    REQUIRE(all(r in esd and p in esd for r, p, _, _ in reloc),
+            f"{section}: unknown RLD ESD ID")
+    if table_targets is not None:
+        actual = [(address, esd[ref][0]) for ref, pos, flag, address in reloc
+                  if pos == sid and (flag & 0xCE) == 0x0C]
+        REQUIRE(sorted(actual) == [(4*i, target) for i, target in enumerate(table_targets)],
+                f"{section}: table relocation targets differ: {actual}")
+        REQUIRE(all(data.get((sid, i)) == 0 for i in range(4*len(table_targets))),
+                f"{section}: nonzero table addend")
+    if compiler or section == "BADSEC":
+        REQUIRE(size >= 48 and all((sid, i) in data for i in range(12)),
+                f"{section}: short prefix")
+        image = bytes(data.get((sid, i), 0) for i in range(size))
+        end = number(image[10:12])
+        REQUIRE(48 <= end <= size and end <= 16380 and end % 8 == 0,
+                f"{section}: prefix end {end} outside physical SD {size}")
+        if compiler:
+            OBJ["check_prefix"](image, direct=True)
+            REQUIRE(all((sid, i) in data for i in range(end-8, end)),
+                    f"{section}: missing last trailer pair")
+            local_reloc = {address for ref, pos, flag, address in reloc
+                           if ref == pos == sid and (flag & 0xCE) == 0x0C}
+            exports = []
+            for offset in range(end - 8, 39, -8):
+                REQUIRE(all((sid, i) in data for i in range(offset, offset+8)),
+                        f"{section}: missing trailer bytes")
+                gn, addr = number(image[offset:offset+4]), number(image[offset+4:offset+8])
+                if addr == 0 and offset+4 not in local_reloc:
+                    REQUIRE(gn <= 2796 and gn % 4 == 0
+                            and all(0 < g <= gn and g % 4 == 0 and 40 <= a < offset
+                                    and a % 2 == 0 for g, a in exports),
+                            f"{section}: invalid trailer")
+                    REQUIRE(len({g for g, _ in exports}) == len(exports),
+                            f"{section}: duplicate export")
+                    return size, end, [g//4 for g, _ in exports]
+                REQUIRE(offset+4 in local_reloc,
+                        f"{section}: missing local export relocation")
+                exports.append((gn, addr))
+            raise ValueError(f"{section}: no bounded trailer sentinel")
+        # Synthetic BADSEC deliberately violates export rules; require entire
+        # declared prefix/trailer present, including the malformed test bytes.
+        REQUIRE(all((sid, i) in data for i in range(end)),
+                f"{section}: incomplete synthetic extent")
+        REQUIRE(bad_offset is not None and
+                int.from_bytes(image[end-8:end-4], "big", signed=True) == bad_offset
+                and number(image[end-4:end]) == 40
+                and any(ref == pos == sid and address == end-4
+                        and (flag & 0xCE) == 0x0C for ref, pos, flag, address in reloc),
+                f"{section}: malformed fixture bytes/relocation differ")
+        return size, end, None
+    return size, None, None
+
+
+def validate(name, plan, report, summary, folder):
+    REQUIRE("JOB RESULT: SUCCESS" in summary, f"{name}: unsuccessful job")
+    REQUIRE(re.search(rf"(?m)^JOB +\d+ +{name}\s*$", summary),
+            f"{name}: wrong job receipt")
+    rc = {s: int(r) for s, r in RC.findall(summary)}
+    REQUIRE(set(rc) == set(plan["steps"]), f"{name}: missing/extra executed steps {rc}")
+    for step in plan["steps"]:
+        want = plan["exception"].get(step, {}).get("rc", [0])
+        REQUIRE(rc[step] in want, f"{name}: {step} RC={rc[step]}, expected {want}")
+    REQUIRE(CODE.findall(report) == ["0"] * len(plan["compiler_steps"]),
+            f"{name}: missing or nonzero interpreted completion")
+    lengths = {}
+    inventory = {}
+    for arm, step, obj in plan["dumps"]:
+        cards = OBJ["cards_from_report"](report, arm)
+        blob = b"".join(cards)
+        (folder / f"{obj}.fb80").write_bytes(blob)
+        section = SECTIONS[obj]
+        targets = None
+        if obj == "TEMPTY":
+            targets = []
+        elif obj == "TMULTI":
+            targets = ["NCCOTHER"]
+        elif obj == "TABLE":
+            targets = (["NCCOTHER", "NCCOTHER"] if name == "NCC1DUP" else
+                       ["NCCMISS"] if name == "NCC1MISS" else ["NCCOTHER", "BADSEC"])
+        size, end, exports = object_section(cards, section,
+                                            compiler=step in plan["compiler_steps"],
+                                            table_targets=targets,
+                                            bad_offset=BAD_OFFSETS.get(name))
+        if obj in EXPORTS:
+            REQUIRE(set(exports) == EXPORTS[obj], f"{name}: {obj}: unexpected exports {exports}")
+        if obj in ("LIB", "CLIB"):
+            REQUIRE((3 in exports) == (obj == "LIB") and
+                    (112 in exports) == (obj == "CLIB"),
+                    f"{name}: {obj}: incorrect ABORT export ownership")
+        lengths[obj] = size
+        inventory[obj] = {"section": section, "length": size, "prefix_end": end,
+                          "exports": exports, "sha256": hashlib.sha256(blob).hexdigest()}
+    marks = list(MARK.finditer(report))
+    REQUIRE([m[1] for m in marks] == [s for s, _, _ in plan["links"]],
+            f"{name}: absent/duplicate link map markers")
+    for index, (step, entry, objs) in enumerate(plan["links"]):
+        segment = report[marks[index].end():marks[index+1].start()
+                         if index+1 < len(marks) else len(report)]
+        (folder / f"{step}.map").write_text(segment)
+        sections, symbols, messages = MAP["parse_map"](segment)
+        if step in plan["exception"]:
+            symbol = plan["exception"][step]["unresolved"]
+            REQUIRE(STATIC["unresolved"](segment, symbol), f"{name}: missing {symbol} diagnosis")
+            continue
+        REQUIRE(not any(not resolved for resolved in symbols.values())
+                and not any("IEW0461" in message for message in messages),
+                f"{name}: unresolved link references")
+        for obj in objs:
+            section = SECTIONS[obj]
+            REQUIRE(section in sections and sections[section][1] == lengths[obj],
+                    f"{name}: {step}: {section} missing or length differs from SD")
+        REQUIRE(all(section in sections for section in RUNTIME_SECTIONS),
+                f"{name}: {step}: missing installed runtime CSECT")
+        address = re.search(r"(?m)^ *ENTRY +ADDRESS +([0-9A-F]+)\b", segment)
+        REQUIRE(address and int(address[1], 16) == int(sections[entry][0], 16),
+                f"{name}: {step}: incorrect entry")
+        if step in ("LFIRST", "LREVERSE"):
+            first, second = ("NCCFIRST", "NCCOTHER") if step == "LFIRST" else ("NCCOTHER", "NCCFIRST")
+            REQUIRE(int(sections[first][0], 16) < int(sections[second][0], 16),
+                    f"{name}: {step}: actual link order differs")
+        for obj in objs:
+            if inventory[obj]["prefix_end"] is not None:
+                section = SECTIONS[obj]
+                origin = int(sections[section][0], 16)
+                REQUIRE(origin % 4 == 0 and origin + lengths[obj] <= 0x1000000,
+                        f"{name}: {step}: invalid linked extent for {section}")
+    (folder / "inventory.json").write_text(json.dumps(inventory, indent=2) + "\n")
+
+
+def execute(cmd, *, timeout=None):
+    return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
+                          timeout=timeout, check=False)
+
+
+def collect(name, deck, plan, config, folder):
+    """Submit one build-only job and capture a fresh JES printer window."""
+    folder.mkdir()
+    (folder / "review.jcl").write_text(deck, "ascii")
+    (folder / "plan.json").write_text(json.dumps(plan, indent=2) + "\n")
+    cursor = folder / "printer.cursor"
+    # The actual authenticated card is kept only in a private temporary file.
+    real = deck.replace("PASSWORD=REDACTED", "PASSWORD=" + NCC["CORE"]["batch_password"](config), 1)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="ascii", suffix=".jcl",
+                                     dir=folder) as jcl:
+        jcl.write(real)
+        jcl.flush()
+        sent = execute(["tools/mvs/submit-jcl", "--timeout", "180", "--cursor-file",
+                        str(cursor), jcl.name], timeout=200)
+    (folder / "submission.log").write_text(sent.stdout + sent.stderr)
+    REQUIRE(sent.returncode == 0 and re.fullmatch(r"\d+", sent.stdout.strip()),
+            f"{name}: submission unconfirmed; inspect JES before any retry")
+    job = sent.stdout.strip()
+    (folder / "job.txt").write_text(job + "\n")
+    print(f"{name} JOB {job}", flush=True)
+    deadline = time.monotonic() + 900
+    while True:
+        report = execute(["tools/mvs/dump-report-for-job", job, "--cursor-file", str(cursor)])
+        if report.returncode == 0:
+            break
+        if time.monotonic() >= deadline or "cursor" in report.stderr.lower():
+            (folder / "report-error.log").write_text(report.stdout + report.stderr)
+            partial = execute(["python3", "tools/mvs/printer-window.py", "read",
+                               "--printer", str(ROOT / "mvs-state/prt/prt00e.txt"),
+                               "--cursor-file", str(cursor)])
+            (folder / "printer-partial.txt").write_text(partial.stdout + partial.stderr)
+            raise RuntimeError(f"{name}: incomplete report; inspect JES before retry")
+        time.sleep(1)
+    (folder / "jes.report").write_text(report.stdout)
+    summary = execute(["tools/mvs/job-summary", "--verbose", "--max-rc", "8",
+                       "--cursor-file", str(cursor), job])
+    receipt = summary.stdout + summary.stderr
+    (folder / "jes.summary").write_text(receipt)
+    print(receipt.rstrip(), flush=True)
+    validate(name, plan, report.stdout, receipt, folder)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true", help="offline JCL generation only")
+    mode.add_argument("--build", action="store_true", help="submit stage-one job-private builds")
+    mode.add_argument("--replay", type=Path, help="recheck saved complete reports offline")
+    args = ap.parse_args()
+    os.chdir(ROOT)
+    config = NCC["CORE"]["load_config"]()
+    try:
+        plans = build_plans(config)
+        print(f"NCC.1 BUILD-ONLY JCL CHECK PASS: {len(plans)} jobs", flush=True)
+        if args.check:
+            return 0
+        if args.replay:
+            root = args.replay.resolve()
+        else:
+            os.umask(0o077)
+            clean = execute(["git", "status", "--porcelain", "--untracked-files=no"])
+            REQUIRE(clean.returncode == 0 and not clean.stdout.strip(), "tracked checkout is dirty")
+            head = execute(["git", "rev-parse", "HEAD"])
+            REQUIRE(head.returncode == 0, "cannot identify source revision")
+            (ROOT / "workarea").mkdir(exist_ok=True)
+            root = Path(tempfile.mkdtemp(prefix="ncc1-startup-build-", dir=ROOT / "workarea"))
+            (root / "revision.txt").write_text(head.stdout)
+            print(f"Reports: {root}", flush=True)
+            idle = execute(["tools/reconstruction/jes-idle", "--live"])
+            (root / "idle-before.log").write_text(idle.stdout + idle.stderr)
+            REQUIRE(idle.returncode == 0, f"JES idle preflight failed: {idle.stdout}")
+        for name, (deck, plan) in plans.items():
+            folder = root / name
+            if args.replay:
+                saved = json.loads((folder / "plan.json").read_text())
+                REQUIRE(saved == json.loads(json.dumps(plan)), f"{name}: saved plan differs")
+                validate(name, plan, (folder / "jes.report").read_text(),
+                         (folder / "jes.summary").read_text(), folder)
+            else:
+                collect(name, deck, plan, config, folder)
+            print(f"PASS {name}: build/link evidence (candidate NOT RUN)", flush=True)
+        print(f"NCC.1 BUILD-ONLY PANEL PASS: {root}; candidate execution NOT RUN", flush=True)
+        return 0
+    except (OSError, RuntimeError, ValueError, IndexError, subprocess.SubprocessError) as error:
+        print(f"FAIL NCC.1 BUILD-ONLY PANEL: {error}", flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

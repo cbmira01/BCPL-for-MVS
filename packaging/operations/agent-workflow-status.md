@@ -10,11 +10,15 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Opening committed at 19291526. First startup candidate and host-only panel prepared; await owner authorization for staged job-private MVS verification. PARMS/DATE, APTOVEC, diagnostics and stream/record reconciliation pending. No target activity. |
+| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build/link-only runner prepared; owner bench execution and evidence review pending before candidate execution replay. PARMS/DATE, APTOVEC, diagnostics and stream/record reconciliation pending. No target activity by agent. |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-19 — NCC.1 startup verification authorized
+
+Candidate at a7c20c9 (no push workflow triggered). Owner approved the job-private panel. [Build/link evidence stage](../milestones/native-cambridge-compiler/ncc1-startup-build-20261219.md) prepared in the commit containing this entry. Nine build-only decks and nine host unit checks PASS. Await owner bench results; no candidate programs execute in this stage. No permanent writes, device operations or CBRCOMP execution.
 
 ### 2026-12-19 — NCC.1 startup candidate
 

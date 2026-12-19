@@ -77,11 +77,15 @@ These tests do not establish runnable target code.
 
 ## Remaining gates
 
-First obtain owner approval for the job-private startup panel and the
-staged target evidence described above. Reconcile PARMS/FINDPARM, dynamic
+Owner approved the job-private startup panel on 19 December 2026; see the
+[build/link evidence stage](ncc1-startup-build-20261219.md). Actual target evidence remains pending. Reconcile PARMS/FINDPARM, dynamic
 root sizing, APTOVEC bounds, DATE, FINDLOG/WRITETOLOG and the CBR.4
 stream/record/member behavior in maintained source. Confirm actual BLIB
 and COMPBLIB G!3/G!112 ownership, optional registrar interaction, CBR.7
 behavior and cleanup. Then integrate and qualify the candidate, before
 seeking separate permission to construct and run CBRCOMP. No installation
 or march closure is requested by this record.
+
+## Revision notes
+
+- 2026-12-19 — ChatGPT (GPT-6.2): recorded owner approval for the staged job-private panel and linked the build-only runner record. No target results yet.

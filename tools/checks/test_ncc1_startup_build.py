@@ -1,0 +1,88 @@
+"""Host-only tests for NCC.1 build-only panel and binary extent validation."""
+from pathlib import Path
+import runpy
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+RUN = runpy.run_path(str(ROOT / "tools/checks/run-ncc1-startup-build"))
+
+
+def card(tag, body=b"", address=0, esdid=1):
+    row = bytearray(b"\x40" * 80)
+    row[:4] = b"\x02" + tag.encode("cp037")
+    row[5:8] = address.to_bytes(3, "big")
+    row[10:12] = len(body).to_bytes(2, "big")
+    row[14:16] = esdid.to_bytes(2, "big")
+    row[16:16+len(body)] = body
+    return bytes(row)
+
+
+def sd(name, size):
+    return name.ljust(8).encode("cp037") + b"\0\0\0\0\x40" + size.to_bytes(3, "big")
+
+
+def fixture(end=64, size=64, offset=4, target=40, relocation=True):
+    image = bytearray(64)
+    image[:10] = bytes.fromhex("90ECD00C5840F00C07F4")
+    image[10:12] = end.to_bytes(2, "big")
+    image[48:52] = (400).to_bytes(4, "big")
+    image[56:60] = offset.to_bytes(4, "big", signed=True)
+    image[60:64] = target.to_bytes(4, "big")
+    # Local four-byte relocation of the final export address.
+    cards = [card("ESD", sd("NCCFIRST", size)),
+             card("TXT", image[:48]), card("TXT", image[48:], address=48)]
+    if relocation:
+        cards.append(card("RLD", b"\0\1\0\1\x0c\0\0\x3c"))
+    cards.append(card("END"))
+    return cards
+
+
+class StartupBuildTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.plans = RUN["build_plans"](RUN["NCC"]["CORE"]["load_config"]())
+
+    def test_build_only_all_nine(self):
+        self.assertEqual(len(self.plans), 9)
+        for name, (deck, plan) in self.plans.items():
+            self.assertNotRegex(deck, r"(?m)^//R\w+ +EXEC ")
+            self.assertNotIn("EXEC PGM=*.L", deck)
+            self.assertEqual(len(plan["steps"]), len(set(plan["steps"])))
+            self.assertEqual(len(plan["dumps"]), len(re.findall(r"^//HEX[A-Z] +EXEC ", deck, re.M)))
+            self.assertTrue(all(deck.index(f"//HEX{arm}") < deck.index(f"@@STEP {plan['links'][0][0]}@@")
+                                for arm, _, _ in plan["dumps"]))
+            self.assertTrue(all(line.endswith("DISP=SHR") for line in deck.splitlines()
+                                if line.startswith("//") and "DSN=" in line and "&&" not in line))
+            self.assertIn("PASSWORD=REDACTED", deck)
+        self.assertEqual(len(self.plans["NCC1POS"][1]["links"]), 6)
+        self.assertEqual(self.plans["NCC1MISS"][1]["exception"]["LBAD"]["unresolved"], "NCCMISS")
+
+    def test_real_binary_prefix_and_trailer_contract(self):
+        check = RUN["object_section"]
+        self.assertEqual(check(fixture(), "NCCFIRST", compiler=True), (64, 64, [1]))
+        for cards in (fixture(end=72), fixture(end=60), fixture(size=56),
+                      fixture(offset=-4), fixture(target=48), fixture(relocation=False)):
+            with self.subTest(cards=cards[-2].hex()[:24]):
+                with self.assertRaises(ValueError):
+                    check(cards, "NCCFIRST", compiler=True)
+
+    def test_synthetic_malformed_only_accepted_as_fixture(self):
+        cards = fixture(offset=-4)
+        cards[0] = card("ESD", sd("BADSEC", 64))
+        self.assertEqual(RUN["object_section"](cards, "BADSEC", bad_offset=-4),
+                         (64, 64, None))
+        with self.assertRaises(ValueError):
+            RUN["object_section"](cards, "BADSEC", bad_offset=600)
+
+    def test_receipt_rejects_bad_build_before_artifacts(self):
+        plan = self.plans["NCC1POS"][1]
+        # A completed but bad build cannot be treated as accepted or run.
+        receipt = "JOB 9999 NCC1POS\nJOB RESULT: SUCCESS\n" + "\n".join(
+            f"{s} PGM RC={8 if s == 'CEMPTY' else 0:04}" for s in plan["steps"])
+        with self.assertRaisesRegex(ValueError, "CEMPTY RC=8"):
+            RUN["validate"]("NCC1POS", plan, "", receipt, Path("/nonexistent"))
+
+
+if __name__ == "__main__":
+    unittest.main()
