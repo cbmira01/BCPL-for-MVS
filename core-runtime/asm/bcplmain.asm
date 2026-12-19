@@ -34,7 +34,7 @@ BCPLMAIN CSECT
          EXTRN IOINIT,IOFIN,IOWRCH,IOBIND,IODIAG,IOREPL,IOPMGET
          EXTRN IOFOUT,IOSOUT,IOOUT,IOWRAP,IOENDW
          EXTRN IOSELIN,IOINP,IOPARMST,IORDCH,IOUNRD,IOFINDIN
-         EXTRN IOENDRD
+         EXTRN IOENDRD,IOSKIP,IOREADR,IOWRITR
 *
 * Preserve the compiled-module base before R3 is repurposed as R.K12.
 *
@@ -199,6 +199,18 @@ GINIT    ST    3,0(2)
          ST    1,60(12)
          L     8,=A(R1OWNB)
          OI    15(8),X'04'
+         L     1,=A(IOSKIP)
+         ST    1,104(12)
+         L     8,=A(R1OWNB)
+         OI    26(8),X'04'
+         L     1,=A(IOREADR)
+         ST    1,92(12)
+         L     8,=A(R1OWNB)
+         OI    23(8),X'04'
+         L     1,=A(IOWRITR)
+         ST    1,96(12)
+         L     8,=A(R1OWNB)
+         OI    24(8),X'04'
          L     1,=A(IOFINDIN)
          ST    1,168(12)
          L     8,=A(R1OWNB)

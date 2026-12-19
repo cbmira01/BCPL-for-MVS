@@ -18,7 +18,7 @@ class ParmTests(unittest.TestCase):
             self.assertNotIn("INCLUDE OBJ(BCPLAPT)", deck)
             self.assertNotIn("CBRCOMP", deck)
             self.assertIn(" ENTRY " + plan["entry"] + "\n", deck)
-            self.assertEqual(deck.count("COND=(0,NE)"), 11)
+            self.assertEqual(deck.count("COND=(0,NE)"), 12)
 
     def test_lengths_and_allocation(self):
         source = N["read"](N["ASM"] / "bcplmain.asm")

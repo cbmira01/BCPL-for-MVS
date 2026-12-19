@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Prepare the private NCC.1 stream and FB80 panel. Only --run submits."""
+from pathlib import Path
+import re
+import runpy
+
+HERE = Path(__file__).resolve().parent
+P = runpy.run_path(str(HERE / "run-ncc1-parm"))
+B, N, require = P["B"], P["N"], P["require"]
+F = runpy.run_path(str(HERE / "run-cbr4-fb80"))
+C, W, S = F["CBR3"], F["WRAP"], F["SKIP"]
+PRINT = "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
+DUMP = "//SYSUDUMP DD SYSOUT=*\n"
+RAW = {"SYSPRINT": ["ST", "P"*132, "Q"*132, "Q", "Z"],
+       "BCPALT": ["A"*132, "BCD"], "REPORT": ["D"*132, "E", "F"*132],
+       "CODE": ["K"*80, "L"]}
+
+
+def text_check():
+    outputs = "".join(row + "\n" for i, name in enumerate(RAW)
+                      for row in W["output_cards"](name, f"OUT{i}", 80 if name == "CODE" else 132))
+    source = "\n".join(W["verifier"](RAW, {"CODE": 80})) + "\n"
+    check = N["assembly"]("VASM", "VOBJ", source)
+    check += ("//VLINK    EXEC PGM=IEWL,PARM='NCAL,LIST',COND=(0,NE)\n"
+              "//SYSLIN   DD DSN=&&VOBJ,DISP=(OLD,DELETE)\n"
+              "//         DD *\n ENTRY CB4WCHK\n NAME CB4WCHK(R)\n/*\n"
+              "//SYSLMOD  DD DSN=&&VLD(CB4WCHK),UNIT=SYSDA,\n"
+              "//             SPACE=(1024,(50,20,1)),DISP=(NEW,PASS)\n"
+              "//SYSUT1   DD UNIT=SYSDA,SPACE=(1024,(50,20))\n"
+              "//SYSPRINT DD SYSOUT=*\n"
+              "//VCHK     EXEC PGM=*.VLINK.SYSLMOD,COND=(0,NE)\n")
+    return outputs, check + "".join(f"//{name:<8} DD DSN=&&OUT{i},DISP=(OLD,DELETE)\n"
+                                    for i, name in enumerate(RAW)) + DUMP
+
+
+def binary(mode):
+    dd = C["dd"]
+    before = C["stage"](C["FIXTURES"] / "fb80data.asm", ("DATAASM", "DATALINK", "MAKE"),
+                        dd("CARDS", "CARDS", new=True) + dd("EXPECT", "EXPECT", new=True)
+                        + dd("BADIN", "BADIN", new=True, lrecl=81), tag="DATA")
+    inputs = (dd("CARDS", "CARDS", last=True) + dd("EXPECT", "EXPECT", last=mode != "B")
+              + dd("BADIN", "BADIN", last=True, lrecl=81)
+              + dd("BADOUT", "BADOUT", new=True, lrecl=81) + dd("SYSGO", "SYSGO", new=True))
+    after = ""
+    if mode == "B":
+        after = C["stage"](C["FIXTURES"] / "fb80verify.asm", ("CHKASM", "CHKLINK", "VERIFY"),
+                           dd("SYSGO", "SYSGO", last=True) + dd("EXPECT", "EXPECT", last=True),
+                           tag="CHK")
+        after = F["replace_once"](after, "//CHKASM        EXEC PGM=IFOX00,\n",
+                                  "//CHKASM        EXEC PGM=IFOX00,COND=(0,NE),\n")
+    return before, PRINT + inputs, after
+
+
+def prepare(config):
+    N["check"](config)
+    tasks = {}
+    for mode in ("GET", "SKIP", "TEXT", *F["EXPECTED"]):
+        job = "NC1I" + mode
+        parm = before = after = ""
+        rc = 0
+        if mode in ("GET", "SKIP"):
+            get = mode == "GET"
+            members = (("SYNHDR", ("EF",)),) if get else (("FIRST", S["RECORDS"]),)
+            before = F["MEMBER"]["fixture_cards"](members)
+            if get:
+                source = N["read"](N["FIX"] / "streams.bcpl", 80)
+                dds = PRINT + "//SYSIN    DD DATA,DLM=Z1\nAB\nZ1\n//LIBHDR   DD DATA,DLM=Z2\nCD\nZ2\n"
+            else:
+                parm = "XYZ"
+                source = N["read"](F["FIXTURES"] / "native-skiprec.bcpl", 80)
+                dds = PRINT + "".join(f"//{dd:<8} DD DATA,DLM=Z{i}\n" +
+                                      "\n".join(S["RECORDS"]) + f"\nZ{i}\n"
+                                      for i, dd in enumerate(("BCPIN", "BCPINB", "DYNIN"), 1))
+            name = "HEADERS" if get else "MEMLIB"
+            dds += (f"//{name:<8} DD DSN=&&MEMLIB,DISP=(OLD,PASS),\n"
+                    "//            DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)\n")
+        elif mode == "TEXT":
+            source = N["read"](F["FIXTURES"] / "native-wrap.bcpl", 80)
+            source = F["replace_once"](source, "   WRCH('Z')", """   SELECTOUTPUT(FINDOUTPUT("CODE"))
+   REPEATBYTE('K',80)
+   WRCH(10)
+   WRCH('L')
+   ENDWRITE()
+   SELECTOUTPUT(P)
+   WRCH('Z')""")
+            dds, after = text_check()
+        else:
+            source = N["read"](F["FIXTURES"] / "native-fb80.bcpl", 80)
+            parm = mode
+            before, dds, after = binary(mode)
+            rc = 0 if mode in ("B", "E") else 12
+        if mode != "GET":
+            source = 'SECTION "NCCIO"\n' + source
+        deck = N["start"](config, job) + before + N["common"]()
+        deck += N["assembly"]("ASTABLE", "TABLE", N["table"](()))
+        arms = ["A", "B"] if mode == "GET" else ["A"]
+        for arm in arms:
+            comp = arm == "B"
+            app = source + ("AND ABORT(CODE) BE STOP(CODE)\n" if comp else "")
+            deck += N["compile_bcpl"](config, "CAPP"+arm, "APP"+arm, app)
+            deck += N["compile_bcpl"](config, "CLIB"+arm, "LIB"+arm,
+                                      N["read"](N["LIB"], 80), compblib=comp)
+        for arm in arms:
+            objects = ["APP"+arm, "TABLE", "LIB"+arm, "APT", "IO", "MAIN", "SEC", "LEV"]
+            deck += P["marker"]("LINK"+arm) + N["link"](config, arm, "NCCIO", objects, run=False)
+            deck += P["marker"]("RUN"+arm)
+            deck += f"//R{arm}       EXEC PGM=*.L{arm}.SYSLMOD,REGION=1024K,TIME=(,1),\n"
+            if parm:
+                deck += f"//             PARM='{parm}',\n"
+            deck += "//             COND=(0,NE)\n" + dds + DUMP
+        deck += after + "//\n"
+        steps = B["STEP"].findall(deck)
+        require(len(set(steps)) == len(steps) and deck.count("PASSWORD=REDACTED") == 1
+                and deck.isascii() and "INCLUDE OBJ(BCPLIO)" not in deck
+                and all(len(row) <= (71 if row.startswith("//") else 80)
+                        and (not row.startswith("//") or "DSN=" not in row or
+                             "&&" in row or "DISP=SHR" in row) for row in deck.splitlines()),
+                f"{job}: invalid deck")
+        tasks[job] = deck, dict(steps=steps, arms=arms, mode=mode, oracle=[rc])
+    return tasks
+
+
+def judge(name, plan, report, receipt, folder):
+    mode = plan["mode"]
+    expected = [(step, plan["oracle"][0] if step == "RA" else 0) for step in plan["steps"]]
+    require("JOB RESULT: SUCCESS" in receipt and
+            [(s, int(v)) for s, v in B["RC"].findall(receipt)] == expected,
+            f"{name}: unexpected step results")
+    marks = [kind + arm for arm in plan["arms"] for kind in ("LINK", "RUN")]
+    require(B["CODE"].findall(report) == ["0"] * len(marks) and B["MARK"].findall(report) == marks,
+            f"{name}: compiler or marker failure")
+    segments = B["MAP"]["A"]["segments"](report)
+    for arm in plan["arms"]:
+        mapping = segments["LINK" + arm]
+        sections, symbols, messages = B["MAP"]["parse_map"](mapping)
+        addr = re.search(r"(?m)^ *ENTRY +ADDRESS +([0-9A-F]+)\b", mapping)
+        required = {"NCCIO", "BCPLMAIN", "BCPLAPT", "BCPLSTB", "BCPLSECT",
+                    "BCPLLEV", "BLIB", *B["RUNTIME_SECTIONS"]}
+        require(required <= sections.keys() and addr and int(addr[1], 16) == int(sections["NCCIO"][0], 16)
+                and all(symbols.values()) and not any("IEW0461" in m for m in messages),
+                f"{name}: invalid link {arm}")
+        lines = [line.strip() for line in segments["RUN" + arm].splitlines()]
+        if mode in ("GET", "SKIP"):
+            wanted = ["NCC1 STREAMS PASS"] if mode == "GET" else S["EXPECTED"]
+            require([l for l in lines if l.startswith(("NCC1 ", "CBR4 "))] == wanted,
+                    f"{name}: unexpected stream output {arm}")
+    if mode in F["EXPECTED"]:
+        # WTO diagnostics can precede the marked SYSOUT in the JES report.
+        # Ignore quoted assembler source in the listing.
+        actual = list(F["diagnostic_lines"](report.replace("BCPL WRITEREC ", "CBR4 WRITEREC ")
+                                              .replace("BCPL READREC ", "CBR4 READREC ")))
+        for message, count in F["EXPECTED"][mode].items():
+            require(actual.count(message) == count, f"{name}: expected {count} x {message}")
+    print(f"PASS {name} {len(expected)} steps", flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        P["panel"](prepare, judge, "stream and FB80", "ncc1-io-", __doc__)
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.1 I/O: {error}")

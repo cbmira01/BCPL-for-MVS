@@ -22,7 +22,7 @@ RC = re.compile(r"^\s*(\w+) +\S+ +RC=(\d{4})$", re.M)
 CODE = re.compile(r"^\s*EXECUTION CYCLES\s*=\s*\d+,\s*CODE\s*=\s*(-?\d+)\s*$", re.M)
 MARK = re.compile(r"^@@STEP (\w+)@@\s*$", re.M)
 SECTIONS = {
-    "APT": "BCPLAPT", "MAIN": "BCPLMAIN", "SEC": "BCPLSECT", "LEV": "BCPLLEV",
+    "IO": "BCPLIO", "APT": "BCPLAPT", "MAIN": "BCPLMAIN", "SEC": "BCPLSECT", "LEV": "BCPLLEV",
     "EMPTY": "NCCEMPTY", "FIRST": "NCCFIRST", "OTHER": "NCCOTHER",
     "LEVEL": "NCCLEVEL", "BAPP": "NCCLIB", "CAPP": "NCCLIB",
     "LIB": "BLIB", "CLIB": "BLIB", "TEMPTY": "BCPLSTB",

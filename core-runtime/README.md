@@ -21,9 +21,11 @@ does not change the existing bootstrap build, BOOT_OBJ or dataset manifest.
   The compiler variant adds the historical ABORT:112 declaration after
   LIBHDR; it is not a second maintained BLIB body.
 
-For now the isolated probes explicitly link accepted BOOT_OBJ BCPLIO,
-BCPLMEM, BCPLBYTE, BCPLRGS and BCPLREG. They do NOT link its
-BCPLMAIN, BCPLAPT or BLIB. PARMS and active stack checks await target
-verification. BCPLIO reconciliation, DATE, record
-I/O, other historical services, coroutine behavior and effective compiler
-bindings remain gates before CBRCOMP. This is not an installable release.
+- `asm/bcplio.asm` reconciles production BCPLIO with the CBR.4 member,
+  replay, SKIPREC, WRAPOUTPUT and whole FB80 services. The native
+  READREC and WRITEREC scope is sequential FB80 with root-stack vectors.
+
+NCC.1 private links still use BOOT_OBJ BCPLMEM, BCPLBYTE, BCPLRGS and
+BCPLREG. Startup and PARM evidence predates this BCPLIO change. See the
+[stream panel](../packaging/milestones/native-cambridge-compiler/ncc1-io-20261219.md)
+for pending evidence. No installation or compiler execution is implied.

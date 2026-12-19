@@ -49,7 +49,7 @@ def prepare(config):
         source = N["read"](N["FIX"] / (probe + ".bcpl"), 80)
         deck = N["start"](config, job) + common
         deck += N["compile_bcpl"](config, "CAPP", "APP", source) + lib
-        objs = ["APP", "TABLE", "LIB", "APT", "MAIN", "SEC", "LEV"]
+        objs = ["APP", "TABLE", "LIB", "APT", "IO", "MAIN", "SEC", "LEV"]
         deck += marker("LINK") + N["link"](config, "TEST", entry, objs, run=False)
         deck += marker("RUN") + f"//RTEST    EXEC PGM=*.LTEST.SYSLMOD,REGION={region}K,TIME=(,1),\n"
         if parm is not None:
@@ -59,7 +59,7 @@ def prepare(config):
                  "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
                  "//BCPIN    DD DATA,DLM=ZZ\nAB\nZZ\n//SYSUDUMP DD SYSOUT=*\n//\n")
         steps = B["STEP"].findall(deck)
-        require(steps == "ASAPT ASMAIN ASSEC ASLEV ASTABLE CAPP CBLIB MKLINK LTEST MKRUN RTEST".split()
+        require(steps == "ASAPT ASIO ASMAIN ASSEC ASLEV ASTABLE CAPP CBLIB MKLINK LTEST MKRUN RTEST".split()
                 and deck.count("PASSWORD=REDACTED") == 1 and deck.isascii()
                 and all(len(row) <= 71
                         and ("DSN=" not in row or "&&" in row or "DISP=SHR" in row)
@@ -93,8 +93,8 @@ def judge(name, plan, report, receipt, folder):
     print(f"PASS {name} RC={rc} {got}", flush=True)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def panel(prepare, judge, label, prefix, description):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--run", action="store_true", help="submit after offline evidence checks")
     parser.add_argument("--replay", type=Path, help="judge saved execution reports offline")
     args = parser.parse_args()
@@ -103,7 +103,7 @@ def main():
     os.umask(0o077)
     config = N["CORE"]["load_config"]()
     tasks = prepare(config)
-    print("PASS 17 private PARM and stack decks", flush=True)
+    print(f"PASS {len(tasks)} private {label} decks", flush=True)
     if args.replay:
         for job, (_, plan) in tasks.items():
             folder = args.replay / job
@@ -115,7 +115,7 @@ def main():
     elif args.run:
         clean = B["execute"](["git", "status", "--porcelain", "--untracked-files=no"])
         require(clean.returncode == 0 and not clean.stdout.strip(), "dirty tracked checkout")
-        out = Path(tempfile.mkdtemp(dir=ROOT / "workarea", prefix="ncc1-parm-"))
+        out = Path(tempfile.mkdtemp(dir=ROOT / "workarea", prefix=prefix))
         print(f"Reports: {out}", flush=True)
         (out / "revision.txt").write_text(B["execute"](["git", "rev-parse", "HEAD"]).stdout)
         idle = B["execute"](["tools/reconstruction/jes-idle", "--live"])
@@ -125,7 +125,11 @@ def main():
             B["collect"](job, deck, plan, config, out / job, judge=judge, limit=plan["oracle"][0])
     else:
         return
-    print("PASS NCC.1 PARM execution panel")
+    print(f"PASS NCC.1 {label} execution panel")
+
+
+def main():
+    panel(prepare, judge, "PARM and stack", "ncc1-parm-", __doc__)
 
 
 if __name__ == "__main__":
