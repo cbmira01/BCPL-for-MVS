@@ -10,11 +10,15 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Owner approved opening and first implementation batch at da0dd722; startup registration and LEVEL/LONGJUMP audit/probe. No target activity. |
+| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Opening committed at 19291526. First startup candidate and host-only panel prepared; await owner authorization for staged job-private MVS verification. PARMS/DATE, APTOVEC, diagnostics and stream/record reconciliation pending. No target activity. |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-19 — NCC.1 startup candidate
+
+Owner approved the first batch. Opening committed at 19291526 (no push workflow triggered). [Startup candidate and evidence](../milestones/native-cambridge-compiler/ncc1-startup-20261219.md): nine review-only private decks, five host unit checks, registry and coordinator PASS. The exact candidate revision is the commit containing this entry; no target evidence or production changes. Next: separately approved staged startup panel, then remaining runtime reconciliation.
 
 ### 2026-12-19 — NCC.0 closed
 

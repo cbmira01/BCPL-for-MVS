@@ -1,6 +1,6 @@
 # Milestone Native Cambridge Compiler
 
-**Status** — OPEN since 17 December 2026 EST. [NCC.0 closed](ncc0-closure-20261219.md) on 19 December with the [execution contract and acceptance matrix](ncc0-execution-contract-20261218.md) approved. [NCC.1 — First native run](ncc1-opening-20261219.md) is OPEN by owner direction on 19 December 2026 EST. The approved contract governs the original proposal below.
+**Status** — OPEN since 17 December 2026 EST. [NCC.0 closed](ncc0-closure-20261219.md) on 19 December with the [execution contract and acceptance matrix](ncc0-execution-contract-20261218.md) approved. [NCC.1 — First native run](ncc1-opening-20261219.md) is OPEN by owner direction on 19 December 2026 EST. The [first startup candidate](ncc1-startup-20261219.md) has passed host checks only; target evidence is pending. The approved contract governs the original proposal below.
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-14; drafted at the owner's request on 14 December 2026. Owner approval: none yet.
 
