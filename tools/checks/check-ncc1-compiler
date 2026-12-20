@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Offline NCC.1 compiler input inventory and optional raw FB80 export audit."""
+import argparse
+from pathlib import Path
+import re
+import runpy
+
+B = runpy.run_path(str(Path(__file__).with_name("run-ncc1-startup-build")))
+N, require = B["NCC"], B["REQUIRE"]
+ROOT = N["ROOT"] / "native-cambridge-compiler"
+WITNESS = {"BCPL": {1, 3}, "SYN": {150}, "LEX": {120}, "TRNA": {245},
+           "TRNB": {220}, "CGA": {390}, "CGB": {500}, "CGC": {529},
+           "CGD": {645}, "CGE": {581}, "BLIB": {76, 112}}
+TABLE = list(WITNESS)[1:-1]
+
+
+def inputs():
+    N["check"](N["CORE"]["load_config"]())
+    parts = {}
+    for key, name in B["MAP"]["CONTAINERS"]:
+        path = N["LIB"] if name == "blib" else ROOT / "source" / name
+        text = N["read"](path, 80)
+        require(not re.search(r'(?m)^\s*NEEDS\s+"', text), f"{name}: unexpected NEEDS")
+        for section, source in B["MAP"]["split_sections"](text, B["MAP"]["SECTIONS"][key]):
+            require(section not in parts, f"duplicate {section}")
+            expected = ["LIBHDR"]
+            if name in ("syn", "trn", "cg"):
+                expected.append(f"HEADERS({name.upper()}HDR)")
+                N["read"](ROOT / "headers" / (name + "hdr"), 80)
+            require(re.findall(r'(?m)^GET +"([^"]+)"', source) == expected,
+                    f"{section}: GET inventory")
+            parts[section] = source
+    N["read"](N["LIB"].parents[1] / "headers/libhdr", 80)
+    table = N["read"](ROOT / "jcl/bcplstb.asm")
+    require(list(parts) == list(WITNESS) and
+            re.findall(r"(?m)^ +EXTRN +(.+)$", table) == [",".join(TABLE)] and
+            ",".join(re.findall(r"(?m)^ +DC +A\(([^)]+)\)", table)).split(",") == TABLE,
+            "compiler section order or static table differs")
+    return parts
+
+
+def owners(exports):
+    require(set(exports) == set(WITNESS), "compiler section inventory")
+    reserved = N["read"](N["ASM"] / "bcplsect.asm").split("SCRES    DC", 1)[1].split("SCREND", 1)[0]
+    seen = {int(g): "Core Runtime" for g in re.findall(r"H'(\d+)'", reserved)}
+    for section, required in WITNESS.items():
+        require(required <= set(exports[section]), f"{section}: missing witness")
+        for slot in exports[section]:
+            require(slot not in seen, f"G!{slot} conflict: {seen.get(slot)} and {section}")
+            seen[slot] = section
+    return seen
+
+
+def inspect(folder, direct):
+    names = [*WITNESS, "BCPLSTB"]
+    require({p.stem for p in folder.glob("*.obj")} == set(names), f"{folder}: object inventory")
+    exports = {}
+    for name in names:
+        raw = (folder / (name + ".obj")).read_bytes()
+        require(raw and len(raw) % 80 == 0, f"{name}: expected binary FB80")
+        cards = [raw[i:i+80] for i in range(0, len(raw), 80)]
+        if name == "BCPLSTB":
+            size, _, _ = B["object_section"](cards, name, table_targets=TABLE)
+            # The SD may include doubleword padding. LD offsets define the table.
+            labels = []
+            for card in cards:
+                if card[1:4] == "ESD".encode("cp037"):
+                    for i in range(16, 16 + int.from_bytes(card[10:12], "big"), 16):
+                        if card[i+8] == 1:
+                            labels.append((card[i:i+8].decode("cp037").rstrip(),
+                                           int.from_bytes(card[i+9:i+12], "big")))
+            require(size in (36, 40) and sorted(labels) == [("BSECBEG", 0), ("BSECEND", 36)],
+                    "BCPLSTB must span nine fullwords")
+            continue
+        _, _, slots = B["object_section"](cards, name, compiler=True, direct=direct)
+        entries = [item for card in cards if card[1:4] == "ESD".encode("cp037")
+                   for _, item in B["OBJ"]["esd_entries"](card, card[16:16+int.from_bytes(card[10:12], "big")])]
+        require(sorted((item[0], item[1]) for item in entries) == sorted([(name, 0), ("BCPLMAIN", 2)]),
+                f"{name}: unexpected section or external dependency {entries}")
+        exports[name] = slots
+    return owners(exports)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--objects", type=Path, help="directory with ifox/ and direct/ raw section decks")
+    args = parser.parse_args()
+    print("PASS compiler inputs and table:", *inputs())
+    if args.objects:
+        a = inspect(args.objects / "ifox", False)
+        b = inspect(args.objects / "direct", True)
+        require(a == b, "compiler export ownership differs between paths")
+        for slot, name in sorted(a.items()):
+            print(f"G!{slot} {name}")
+        print("PASS static export owners only. Live addresses and execution unverified.")
+    else:
+        print("No generated objects checked.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.1 compiler: {error}")

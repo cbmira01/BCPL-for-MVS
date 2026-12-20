@@ -15,8 +15,11 @@ does not change the existing bootstrap build, BOOT_OBJ or dataset manifest.
 - `asm/bcpllevel.asm` implements the historical native byte-P LEVEL and
   activation-chain LONGJUMP contract at G!31/32. It is not interpreter X31/32.
 - `asm/bcplstb-empty.asm` is the ordinary empty section table; link one table.
-- `source/blib` and `headers/libhdr` derive byte-for-byte from
+- `source/blib` and `headers/libhdr` derive from
   `richards-bcpltape/bcplib/bcpl/blib` and `richards-bcpltape/sys3/bcpl/libhdr`.
+  LIBHDR is unchanged. BLIB adapts PRINTWIDTH to the fixed FB132 primary
+  stream and keeps the absent-stream minimum of 72. Stream handles cannot
+  be dereferenced as historical DCB addresses.
   Historical copyright and redistribution qualifications remain unchanged.
   The compiler variant adds the historical ABORT:112 declaration after
   LIBHDR; it is not a second maintained BLIB body.

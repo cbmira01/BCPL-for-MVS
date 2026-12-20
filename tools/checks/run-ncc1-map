@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Check native list heads and real BLIB/COMPBLIB maps. Only --run submits."""
+from pathlib import Path
+import re
+import runpy
+
+D = runpy.run_path(str(Path(__file__).with_name("run-ncc1-diagnostics")))
+N, P, require = D["N"], D["P"], D["require"]
+
+
+def prepare(config):
+    ordinary = N["read"](N["FIX"] / "map.bcpl", 80)
+    probe = D["compiler_probe"]()
+    stub = "      MAPSTORE := NOMAP\n"
+    routine = "AND NOMAP() BE RETURN\n"
+    require(probe.count(stub) == probe.count(routine) == 1, "diagnostic fixture changed")
+    probe = probe.replace(stub, "").replace(routine, "")
+    return D["build"](config, [
+        ("NC1MAPB", ordinary, "NCCMAP", "", None, 0, None),
+        ("NC1MAPF", probe, "NCCDIAG", "F", None, 100, None),
+    ])
+
+
+def verify(name, lines):
+    before = (["NCC1 LIST HEADS PASS"] if name == "NC1MAPB" else
+              ["NCC1 HANDLERS DISTINCT", "NCC1 STANDARD SELECTED", "STEP ABEND USER CODE 37"])
+    after = ["NCC1 MAP RETURNED"] if name == "NC1MAPB" else []
+    markers = [line for line in lines if line.startswith(("NCC1 ", "STEP ABEND "))]
+    require(markers == before + after, f"{name}: wrong diagnostic markers {markers}")
+    text = "\n".join(lines)
+    require(not re.search(r"OVERFLOW|UNSET|GLOBAL ZERO CORRUPTED|IMPROPER LINK", text),
+            f"{name}: abnormal map")
+    bounds = re.findall(r"LIMIT OF STACK\s+(\d+)\s+HIGH WATER MARK\s+(\d+)\s+BASE OF STACK\s+(\d+)", text)
+    require(len(bounds) == 1, f"{name}: missing or repeated stack report")
+    limit, high, base = map(int, bounds[0])
+    require(limit - base == 16448 and base < high < limit - 64, f"{name}: stack bounds")
+    maps = [i for i, line in enumerate(lines) if line.startswith("MAP AND COUNTS FROM ")]
+    require(len(maps) == 1 and lines.index(before[-1]) < maps[0]
+            and (not after or maps[0] < lines.index(after[0])), f"{name}: map order")
+    require("699 GLOBALS ALLOCATED" in text, f"{name}: global extent")
+    # FB132 yields (132+3)/22 = six global entries per full row.
+    rows = [re.findall(r"\bG\s*(\d+):", line) for line in lines]
+    slots = [int(n) for row in rows for n in row]
+    require(max(map(len, rows), default=0) == 6 and {1, 3, 78, 310} <= set(slots)
+            and (112 in slots) == (name == "NC1MAPF"), f"{name}: width or ownership")
+    return high - base
+
+
+def judge(name, plan, report, receipt, folder):
+    for label in ("Statements flagged", "Highest severity"):
+        require(re.findall(rf"(?m)^ *{label}: +(\d+) *$", receipt) == ["0"],
+                f"{name}: missing or nonzero {label}")
+    high = verify(name, P["checked_run"](name, plan, report, receipt))
+    print(f"PASS {name} RC={plan['oracle'][0]} probe HWM={high} words", flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        P["panel"](prepare, judge, "BLIB and COMPBLIB map", "ncc1-map-", __doc__)
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.1 maps: {error}")

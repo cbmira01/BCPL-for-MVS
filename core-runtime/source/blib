@@ -197,31 +197,9 @@ AND  ERRORMESSAGE(FAULT, FORMAT, ROUTINE, DDNAME)  BE
 
 
 
-AND  PRINTWIDTH()  =  VALOF
-
-  $(PW  MANIFEST   $(  DCBRECFM=9;  DCBLRECL=20
-                       MINWIDTH=72;  MAXWIDTH=132
-                       FBIT=#X80000000;  VBIT=#X40000000
-                       ABIT=#X04000000;  MBIT=#X02000000
-                       U=FBIT+VBIT;  CTL=ABIT+MBIT;  RHALF=#XFFFF
-                   $)
-
-        LET  DCB = (FINDOUTPUT("SYSPRINT")>>2)
-        LET  RECFORM, LRECL  =  0, 0
-
-        IF  DCB=0   RESULTIS MINWIDTH
-
-        LRECL := (DCB!DCBLRECL) & RHALF
-        RECFORM := (DCB!DCBRECFM)
-
-        IF  (RECFORM & FBIT)=0  DO  LRECL := LRECL-4
-        UNLESS  (RECFORM & CTL)=0  DO  LRECL := LRECL-1
-
-        RESULTIS   (LRECL<MINWIDTH)  ->   MINWIDTH,
-                   (LRECL<MAXWIDTH)  ->   LRECL,  MAXWIDTH
-
-  $)PW
-
+// Native BCPLIO returns an opaque handle. Primary output is FB132.
+// Keep the historical minimum when SYSPRINT is unavailable.
+AND  PRINTWIDTH() = (FINDOUTPUT("SYSPRINT")=0) -> 72, 132
 
 
 AND  STACKHWM() = VALOF

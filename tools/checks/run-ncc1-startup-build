@@ -97,7 +97,7 @@ def build_plans(config):
     return plans
 
 
-def object_section(cards, section, *, compiler=False, table_targets=None, bad_offset=None):
+def object_section(cards, section, *, compiler=False, table_targets=None, bad_offset=None, direct=True):
     """Read one SD, TEXT and relocations without text-translating object cards."""
     number = OBJ["number"]
     tags = [card[1:4].decode("cp037") for card in cards]
@@ -148,7 +148,7 @@ def object_section(cards, section, *, compiler=False, table_targets=None, bad_of
         REQUIRE(48 <= end <= size and end <= 16380 and end % 8 == 0,
                 f"{section}: prefix end {end} outside physical SD {size}")
         if compiler:
-            OBJ["check_prefix"](image, direct=True)
+            OBJ["check_prefix"](image, direct=direct)
             REQUIRE(all((sid, i) in data for i in range(end-8, end)),
                     f"{section}: missing last trailer pair")
             local_reloc = {address for ref, pos, flag, address in reloc

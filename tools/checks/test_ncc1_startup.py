@@ -27,7 +27,15 @@ class StartupTests(unittest.TestCase):
         for name in ["synhdr", "trnhdr", "cghdr"]:
             self.assertEqual((ROOT / "native-cambridge-compiler/headers" / name).read_bytes(),
                              (historical / name).read_bytes())
-        self.assertEqual(NCC.LIB.read_bytes(), (historical / "blib").read_bytes())
+        old = (historical / "blib").read_bytes()
+        new = NCC.LIB.read_bytes()
+        expected = old[:old.index(b"AND  PRINTWIDTH()")] + (
+            b"// Native BCPLIO returns an opaque handle. Primary output is FB132.\n"
+            b"// Keep the historical minimum when SYSPRINT is unavailable.\n"
+            b'AND  PRINTWIDTH() = (FINDOUTPUT("SYSPRINT")=0) -> 72, 132\n\n\n'
+        ) + old[old.index(b"AND  STACKHWM()"):]
+        self.assertEqual(new, expected)
+        self.assertIn("IOMAX    DC    F'132'", (NCC.ASM / "bcplio.asm").read_text())
         self.assertEqual((ROOT / "core-runtime/headers/libhdr").read_bytes(),
                          (ROOT / "richards-bcpltape/sys3/bcpl/libhdr").read_bytes())
 
