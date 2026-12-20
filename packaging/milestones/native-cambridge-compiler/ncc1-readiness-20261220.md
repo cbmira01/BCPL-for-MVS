@@ -1,6 +1,6 @@
 # NCC.1 — First native execution readiness
 
-**Status** — OPEN. The owner requested continuation after the review. No new target authorization.
+**Status** — OPEN. The owner requested continuation after the review. Owner approved the two map probes. Construction preparation follows.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-20
 
 The [execution contract](ncc0-execution-contract-20261218.md) governs.
@@ -45,6 +45,24 @@ link checks, six entries on a full global row, the expected G!112
 distinction, numeric stack report and a primary map. Inspect the retained
 reports for unexpected diagnostics. Neither measures compiler stack use.
 
+## Owner-reported MAPSTORE results — 20 December 2026
+
+At `b810389303f08ed58a96b22816fbbead58540b2b` the owner verified the input
+inventory, both deck preparations and 37 offline tests on Morkies, then
+approved and ran the two probes. Evidence remains on Morkies under
+`workarea/ncc1-map-vg27_nu1`.
+
+| JOB | Probe | RTEST RC | Probe high water above STACKBASE | Verdict |
+| --- | --- | ---: | ---: | --- |
+| 595 | NC1MAPB | 0 | 17 words | PASS |
+| 596 | NC1MAPF | 100 | 71 words | PASS |
+
+Both other sets of eleven steps returned zero. Both assembler summaries
+reported zero statements flagged and severity zero. Panel RC 0. This
+brings NCC.1 to 70 passing jobs. The real MAPSTORE ran in both selections.
+The second probe assigned the standard handler itself. Compiler F parsing,
+complete static-section diagnostics and compiler stack usage remain open.
+
 ## Construction checks and remaining work
 
 `tools/checks/check-ncc1-compiler` checks maintained container order, GET
@@ -62,7 +80,7 @@ Agent offline checks passed: 37 NCC.1 unit tests including synthetic
 objects and map records, two private deck preparations and compiler input
 inventory. No generated compiler objects were available for this review.
 
-1. Verify these diagnostics and integrate the final runtime selections.
+1. Map probes passed. Integrate the final runtime selections.
    Preserve the clean-room baseline and BOOT_OBJ. No general rerun planned.
 2. After approval, freeze ICINT20G/RSTCOMP, maintained headers, dates,
    options, libraries and link order. Build checked compiler sections on
@@ -82,3 +100,7 @@ inventory. No generated compiler objects were available for this review.
    then /, independent application links and runs, raw semantic comparison,
    GET resumption and failure, stream restoration, cleanup, options, missing
    DDs and real F selection. Separate syntax RC 8 from controlled 16 and 100.
+
+## Revision notes
+
+- 2026-12-20 — ChatGPT Codex (GPT-6) recorded owner evidence for jobs 595–596.
