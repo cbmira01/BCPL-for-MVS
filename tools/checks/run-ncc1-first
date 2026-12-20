@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Private native /LN/ compilation of NCCEMPTY. Only --run submits."""
+import hashlib
+from pathlib import Path
+import re
+import runpy
+
+R = runpy.run_path(str(Path(__file__).with_name("run-ncc1-construction")))
+A, B, C, N, P, require = (R[k] for k in ("A", "B", "C", "N", "P", "require"))
+JOB = "NC1FIRST"
+MARKS = ["LINK", "NATIVE", "OUTPUT", "APP"]
+
+
+def audit(deck):
+    steps = B["STEP"].findall(deck)
+    programs = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", deck, re.M)
+    require(47 == len(steps) == len(set(steps)) == len(programs) and
+            set(programs) == {"IFOX00", "ICINT20G", "IEWL", "IEBGENER",
+                              "*.LCOMP.SYSLMOD", "*.HEXLINK.SYSLMOD", "*.LEMPTY.SYSLMOD"}
+            and programs.count("ICINT20G") == 12 and programs.count("IEWL") == 3
+            and [p for p in programs if p.startswith("*")] ==
+            ["*.LCOMP.SYSLMOD", "*.HEXLINK.SYSLMOD", "*.HEXLINK.SYSLMOD", "*.LEMPTY.SYSLMOD"],
+            "unexpected step or program")
+    require(deck.count(N["common"]()) == 1 and "NC1SNAP" not in deck
+            and deck.count(" ENTRY BCPL\n NAME CBRCOMP(R)") == 1
+            and deck.count("PARM='/CLN/'") == 11 and deck.count("(RSTCOMP)") == 12
+            and deck.count("GLOBAL $( ABORT:112 $)") == 1
+            and re.findall(r"^ INCLUDE OBJ\((\w+)\)", deck, re.M) == list(N["RUNTIME"]) * 2,
+            "runtime or compiler build changed")
+    native = deck.split("//RCOMP ", 1)[-1].split("//MKOUTPUT", 1)[0]
+    require("PGM=*.LCOMP.SYSLMOD" in native and "PARM='/LN/'" in native
+            and "//SYSGO" not in native and "//CODE     DD DSN=&&TESTC," in native
+            and N["read"](N["FIX"] / "empty.bcpl", 80) in native
+            and "//LIBHDR   DD DSN=&&HDR," in native, "native DD or option drift")
+    require(deck.count("PASSWORD=REDACTED") == 1 and deck.isascii()
+            and all(len(row) <= (71 if row.startswith("//") else 80) for row in deck.splitlines())
+            and all("&&" in row or "DISP=SHR" in row for row in deck.splitlines()
+                    if row.startswith("//") and "DSN=" in row), "invalid card or permanent output")
+    return steps
+
+
+def prepare(config):
+    deck = N["start"](config, JOB) + N["common"]()
+    deck += N["assembly"]("ASTABLE", "TABLE", N["read"](C["ROOT"] / "jcl/bcplstb.asm"))
+    deck += R["headers"]()
+    objects = []
+    for section, source in C["inputs"]().items():
+        key = B["MAP"]["SECTION_KEYS"][section]
+        deck += R["compile_step"](config, "X" + key, section, source, False)
+        objects.append("A" + key + "O")
+    deck += N["compile_bcpl"](config, "CBLIB", "LIB", N["read"](N["LIB"], 80))
+    deck += N["assembly"]("ASEMPTY", "TEMPTY", N["table"](()))
+    deck += P["marker"]("LINK")
+    link = N["link"](config, "COMP", "BCPL", objects + R["SHARED"], run=False)
+    deck += (link.replace("NAME BCPL(R)", "NAME CBRCOMP(R)")
+             .replace("(BCPL),UNIT", "(CBRCOMP),UNIT").replace("(100,20", "(300,80"))
+    deck += P["marker"]("NATIVE")
+    deck += ("//RCOMP    EXEC PGM=*.LCOMP.SYSLMOD,REGION=1024K,TIME=(,10),\n"
+             "//             PARM='/LN/',COND=(0,NE)\n"
+             "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
+             "//SYSUDUMP DD SYSOUT=*\n"
+             + A["inline"]("SYSIN", N["read"](N["FIX"] / "empty.bcpl", 80))
+             + "//LIBHDR   DD DSN=&&HDR,DISP=(OLD,PASS)\n"
+             + A["temp"]("CODE").replace("&&CODE", "&&TESTC"))
+    deck += P["marker"]("OUTPUT")
+    dumps = B["dump_steps"]([("A", "RCOMP", "TESTC"), ("B", "ATEST", "ATESTO")])
+    first, second = dumps.split("//HEXB ", 1)
+    deck += first
+    deck += A["assemble_step"]("ATEST", "TEST", after="RCOMP").replace(
+        "COND=(0,NE,RCOMP)", "COND=(0,NE)").split("//SYSGO")[0]
+    deck += B["MAP"]["object_dd"]("ATESTO") + "//SYSIN    DD DSN=&&TESTC,DISP=(OLD,PASS)\n"
+    deck += "//HEXB " + second
+    deck += P["marker"]("APP")
+    deck += N["link"](config, "EMPTY", "NCCEMPTY", ["ATESTO", "TEMPTY", "LIB"] + R["SHARED"][1:])
+    deck += "//\n"
+    return {JOB: (deck, dict(steps=audit(deck), oracle=[0, None],
+                            sha256=hashlib.sha256(deck.encode("ascii")).hexdigest()))}
+
+
+def check_output(native, app):
+    require(re.search(r"BCPL 5th Mar 81 +Stacksize = +\d+ +Parm = /LN/", native)
+            and re.findall(r"(?m)^ *COMPILATION (\w+) *$", native) == ["SUCCESSFUL"]
+            and "FAILED TO OVERLAY" not in native, "native compiler diagnostics differ")
+    margins = re.findall(r"(\d+) unused words of workspace\(workspace size = (\d+)\)", native)
+    require(len(margins) == 1 and 0 < int(margins[0][0]) <= int(margins[0][1]),
+            "missing or invalid workspace report")
+    require(len(re.findall(r"(?m)^ *NCC1 EMPTY TABLE PASS *$", app)) == 1,
+            "application output differs")
+    return margins[0]
+
+
+def judge(name, plan, report, receipt, folder):
+    require("JOB RESULT: SUCCESS" in receipt and
+            B["RC"].findall(receipt) == [(step, "0000") for step in plan["steps"]],
+            "missing, unexpected or nonzero step")
+    for label in ("Statements flagged", "Highest severity"):
+        require(re.findall(rf"(?m)^ *{label}: +(\d+) *$", receipt) == ["0"], f"check {label}")
+    require(B["CODE"].findall(report) == ["0"] * 12 and B["MARK"].findall(report) == MARKS,
+            "interpreter results or markers differ")
+    parts = A["segments"](report)
+    for key in MARKS:
+        (folder / (key + ".txt")).write_text(parts[key])
+    R["link_map"](parts["LINK"], {})
+    code, obj = [B["OBJ"]["cards_from_report"](parts["OUTPUT"], arm) for arm in "AB"]
+    (folder / "NCCEMPTY.code").write_bytes(b"".join(code))
+    (folder / "NCCEMPTY.obj").write_bytes(b"".join(obj))
+    size, _, exports = B["object_section"](obj, "NCCEMPTY", compiler=True, direct=False)
+    require(exports == [1], "unexpected application exports")
+    sections, _, _ = B["MAP"]["parse_map"](parts["APP"])
+    require("NCCEMPTY" in sections and sections["NCCEMPTY"][1] == size and
+            "$UNRESOLVED" not in parts["APP"], "application map differs")
+    unused, total = check_output(parts["NATIVE"], parts["APP"])
+    print(f"PASS {name} /LN/ CODE={len(code)} OBJ={len(obj)} workspace reported unused={unused}/{total}")
+    print("NCC1 EMPTY TABLE PASS")
+
+
+if __name__ == "__main__":
+    try:
+        P["panel"](prepare, judge, "native /LN/", "ncc1-first-", __doc__)
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.1 first compilation: {error}")

@@ -1,6 +1,6 @@
 # NCC.1 — Live bindings before COMPILE
 
-**Status** — Prepared. Await separate owner approval for NC1BOUND.
+**Status** — PASS on MVS through registration. COMPILE remains unexecuted.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-20
 
 The owner requested the next campaign after [JOB 597](ncc1-construction-20261220.md).
@@ -48,3 +48,38 @@ Inspect the original job before considering any retry.
 Agent offline evidence: 43 NCC.1 tests passed including synthetic
 snapshot, relocation, stack, missing-row and branch replacement checks.
 No assembler or target execution evidence yet for this probe.
+
+## Owner-reported NC1BOUND JOB 598 — 20 December 2026
+
+At `19f4cbbbc1dafce86a0b9bf263edcba069addc9e` the owner reported a
+passing preflight and 43 offline tests, approved this job and supplied
+the Morkies console results. Evidence directory on Morkies is
+`workarea/ncc1-bindings-o3i063dt`. The agent did not replay the spool.
+
+All 51 steps including LBOUND and RBOUND returned zero. No assembler
+flags, severity zero, panel RC 0. JES 19.15.33–19.16.17, CPU 41.48 s,
+SRB 0.39 s. The runner verified all 214 live exports. Observed addresses
+are hexadecimal and specific to this load.
+
+| Section | Observed globals |
+| --- | --- |
+| BCPL | G!1 000A5D3C, G!3 000A5A4C |
+| SYN | G!150 000A7BFC |
+| LEX | G!120 000AA0FC |
+| TRNA | G!245 000ABBD8 |
+| TRNB | G!220 000AD59C |
+| CGA | G!390 000AFA74 |
+| CGB | G!500 000B1A8C |
+| CGC | G!529 000B39CC |
+| CGD | G!645 000B5524 |
+| CGE | G!581 000B6FC4 |
+| BLIB | G!76 000B8EE0, G!112 000B90D8 |
+| BCPLMAIN | DEBUGINT G!310 000BE648 |
+
+Root 16,384 words, clearance 64 words, guard intact. The transfer to
+COMPILE was removed. [First native compilation](ncc1-first-20261220.md)
+requires separate owner approval.
+
+## Revision notes
+
+- 2026-12-20 — ChatGPT Codex (GPT-6) recorded JOB 598 at owner direction.
