@@ -1,6 +1,6 @@
 # NCC.1 — Batch logging and missing SYSPRINT
 
-**Status** — Implementation approved. Private MVS verification pending.
+**Status** — Private panel passed. NCC.1 remains open.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-19. Owner approved the batch fallback and push.
 
 The [DD contract](ncc0-compiler-interface-20261218.md) preserves the
@@ -45,4 +45,31 @@ install objects. Compiler bindings, F parsing, timing, stack and
 coroutine measurements, PARM boundary and compilation remain open.
 
 The agent checked five decks and ran 27 offline NCC.1 tests, including
-synthetic receipts. No target results yet.
+synthetic receipts.
+
+## Owner-reported MVS results
+
+The owner approved and ran the five logging jobs at
+`d79ef77a39b79b5688ad34d2c726af48aa8e612d`. Reports on Morkies remain under
+`workarea/ncc1-logging-asda0wx6`. JES printed 20 DEC 26,
+02.03.12 through 02.03.37. The agent checked the supplied transcript
+against the expected steps and messages without replaying the spool.
+
+| JOB | Probe | Observed evidence | RTEST RC |
+| --- | --- | --- | ---: |
+| 583 | NC1LOGP | NCC1 WTO CONTROL and NCC1 PRIMARY PRESERVED | 0 |
+| 584 | NC1LOGM | BCPL COMPILER NEEDS SYSPRINT | 8 |
+| 585 | NC1LOGC | BCPL compiler requires SYSPRINT | 16 |
+| 586 | NC1LOGF | FATAL ERROR IN BCPL, NO SYSPRINT | 100 |
+| 587 | NC1LOGA | NCC1 ALT CLOSED and NCC1 ALT FINISH, no WTO | 0 |
+
+All five runner verdicts passed. The transcript accounts for 57 zero
+and three expected nonzero results across 60 steps. All assembler
+summaries reported zero flagged statements and severity zero. Panel
+RC 0. This verifies the short messages exercised with a present or
+absent DD. Longer segmented messages and allocated but unusable DDs
+remain outside this evidence. CBRCOMP has not executed.
+
+## Revision notes
+
+- 2026-12-19 — ChatGPT Codex (GPT-6) recorded the owner-approved MVS results.
