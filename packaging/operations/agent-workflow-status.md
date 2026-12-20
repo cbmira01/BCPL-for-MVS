@@ -10,11 +10,20 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build panel 526–534 passed at 101d8994. Startup execution 535–547 passed at b18cd7b9. PARM, root stack and APTOVEC jobs 548–564 passed at c0bf9bec. I/O jobs 565–574 passed at a1707d59. DATE and controlled ABORT jobs 575–582 passed at c8087119. Logging jobs 583–587 passed at d79ef77a. JOB 588 rejected before execution. Owner approved the repaired six-job retry. Await results. No target activity by agent. |
+| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build panel 526–534 passed at 101d8994. Startup execution 535–547 passed at b18cd7b9. PARM, root stack and APTOVEC jobs 548–564 passed at c0bf9bec. I/O jobs 565–574 passed at a1707d59. DATE and controlled ABORT jobs 575–582 passed at c8087119. Logging jobs 583–587 passed at d79ef77a. JOB 588 rejected before execution. Runtime limits jobs 589–594 passed at 06e3467f. Next review first native CBRCOMP execution readiness. No target activity by agent. |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-19 — NCC.1 runtime limits retry passed
+
+Owner ran [jobs 589–594](../milestones/native-cambridge-compiler/ncc1-limits-20261219.md)
+at 06e3467f. All 74 steps returned RC 0 with the expected probe output.
+NCC.1 has 68 passing jobs across 526–587 and 589–594. JOB 588 never
+executed. Review the contract, ten compiler sections, effective bindings
+and compiler stack measurement plan next. CBRCOMP has not run.
+No target campaign or march transition is authorized by this record.
 
 ### 2026-12-19 — NCC.1 PARM continuation repair
 
@@ -910,3 +919,5 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-19 — ChatGPT Codex (GPT-6) recorded runtime limits panel approval.
 
 - 2026-12-19 — ChatGPT Codex (GPT-6) recorded JOB 588 and retry approval.
+
+- 2026-12-19 — ChatGPT Codex (GPT-6) recorded jobs 589–594 and the readiness review handoff.
