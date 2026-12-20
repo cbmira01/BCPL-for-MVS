@@ -1,6 +1,6 @@
 # NCC.1 — Private CBRCOMP construction and link verification
 
-**Status** — Prepared after [MAPSTORE jobs 595–596](ncc1-readiness-20261220.md). Awaiting separate owner authorization for JES.
+**Status** — PASS for private construction and static checks. The owner approved one NC1BUILD submission after [MAPSTORE jobs 595–596](ncc1-readiness-20261220.md).
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-20
 
 The owner directed construction preparation following the map campaign.
@@ -61,3 +61,38 @@ Agent offline verification at preparation: 40 NCC.1 tests passed,
 including a synthetic full report and negative controls. NC1BUILD
 preflight and the nine existing startup build checks passed. No JES
 submission or compiler construction result is claimed.
+
+## Owner evidence — NC1BUILD JOB 597
+
+The owner ran the 40 offline tests and preflight on Morkies, then submitted
+at `6c2d9b7db92a02db717bb2d2e624e34a771c3d4f`. Reports are under
+`workarea/ncc1-construction-ozzkjj49/NC1BUILD`. JES reported 20 DEC 26
+15.04.40–15.05.59, CPU 76.27 s, SRB 0.54 s. All 72 steps returned
+RC 0, including LFOX and LDIR. Zero statements flagged, severity zero.
+The construction runner passed with RC 0. This makes 71 passing NCC.1
+jobs. No agent inspection of private spool or object files is claimed.
+
+| Section | Exports | Checked entries | Largest frame label as printed | Words |
+| --- | ---: | ---: | --- | ---: |
+| BCPL | 5 | 12 | COMP | 79 |
+| SYN | 22 | 31 | FORMTRE | 485 |
+| LEX | 9 | 13 | D | 14 |
+| TRNA | 14 | 21 | COMPILE | 630 |
+| TRNB | 32 | 32 | OUTSTRI | 271 |
+| CGA | 17 | 22 | CG370 | 982 |
+| CGB | 27 | 30 | CGSTART | 117 |
+| CGC | 14 | 16 | CGSLCTS | 30 |
+| CGD | 27 | 30 | DECKOUT | 42 |
+| CGE | 26 | 28 | COMPILE | 33 |
+| BLIB (COMPBLIB) | 21 | 24 | WRITED | 38 |
+| Total per path | 214 | 259 | | |
+
+The runner verified 23 raw decks including the shared table and matching
+static owners, export offsets and detected checked frame inventories.
+No byte-equivalence, live binding, cumulative stack or execution claim.
+Both temporary load modules were deleted. Next inspect effective bindings
+after registration with the transfer to COMPILE removed.
+
+## Revision notes
+
+- 2026-12-20 — ChatGPT Codex (GPT-6) recorded owner-reported JOB 597.
