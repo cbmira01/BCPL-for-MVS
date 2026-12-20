@@ -54,6 +54,8 @@ BCPLMAIN CSECT
          USING MSVSAVE,13
          ST    9,PARMLIST
          ST    3,MODBASE
+         L     1,=A(TMSTART)
+         STCK  0(1)
 *
 * Decode EXEC PARM, then size G, usable stack and clearance.
          BAL   14,PRMDEC
@@ -292,6 +294,9 @@ WFHAS76  EQU   *
          ST    1,120(12)
          L     8,=A(R1OWNB)
          OI    30(8),X'04'
+         L     1,=A(RTTIME)
+         ST    1,112(12)
+         OI    28(8),X'04'
          L     1,=A(RTDATE)
          ST    1,116(12)
          OI    29(8),X'04'
@@ -540,6 +545,36 @@ RETIMPL  L     6,8(5)
          L     5,4(5)
          L     4,0(5)
          BCR   15,6
+*
+* G!28. DOCMEMO elapsed real time, 38400 ticks per second.
+* Subtract the startup TOD with unsigned borrow. A backward
+* clock step returns zero. One TOD second is 4096000000 units.
+RTTIME   STM   0,3,TMSAVE
+         STCK  TMNOW
+         LM    0,1,TMNOW
+         SL    1,TMSTART+4
+         BC    3,TMHIGH
+         SL    0,=F'1'
+TMHIGH   SL    0,TMSTART
+* Each 3200000 units contributes 30 ticks. The remainder times
+* 30 fits in a signed word. Bound the signed divide quotient.
+         SR    7,7
+         CL    0,=F'1600000'
+         BNL   TMRET
+         D     0,=F'3200000'
+         LR    7,1
+         MH    7,=H'30'
+         LR    1,0
+         MH    1,=H'30'
+         SR    0,0
+         D     0,=F'3200000'
+         ALR   7,1
+TMRET    LM    0,3,TMSAVE
+         L     4,0(5)
+         BCR   15,6
+TMSTART  DS    D
+TMNOW    DS    D
+TMSAVE   DS    4F
 *
 * DATE AT G!29. TIME DEC RETURNS 0CYYDDDF IN R1.
 * RETURN A WORD POINTER TO THE JOB-LOCAL EBCDIC COUNTED STRING.

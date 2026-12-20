@@ -10,11 +10,18 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build panel 526–534 passed at 101d8994. Startup execution 535–547 passed at b18cd7b9. PARM, root stack and APTOVEC jobs 548–564 passed at c0bf9bec. I/O jobs 565–574 passed at a1707d59. DATE and controlled ABORT jobs 575–582 passed at c8087119. Logging jobs 583–587 passed at d79ef77a. Next review TIME, the 100-byte PARM boundary, coroutine limits and stack measurements. No target activity by agent. |
+| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build panel 526–534 passed at 101d8994. Startup execution 535–547 passed at b18cd7b9. PARM, root stack and APTOVEC jobs 548–564 passed at c0bf9bec. I/O jobs 565–574 passed at a1707d59. DATE and controlled ABORT jobs 575–582 passed at c8087119. Logging jobs 583–587 passed at d79ef77a. Owner approved the six private runtime limits jobs. Await results. No target activity by agent. |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-19 — NCC.1 runtime limits panel approved
+
+[Six private jobs](../milestones/native-cambridge-compiler/ncc1-limits-20261219.md)
+cover TIME, PARM, stack high-water readings and coroutine switching and
+overflow. Offline preparation and 31 tests passed. No target evidence
+yet for this panel. CBRCOMP execution remains separate.
 
 ### 2026-12-19 — NCC.1 private batch logging passed
 
@@ -892,3 +899,5 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-19 — ChatGPT Codex (GPT-6) recorded missing SYSPRINT work and the pending panel.
 
 - 2026-12-19 — ChatGPT Codex (GPT-6) recorded the completed logging campaign.
+
+- 2026-12-19 — ChatGPT Codex (GPT-6) recorded runtime limits panel approval.

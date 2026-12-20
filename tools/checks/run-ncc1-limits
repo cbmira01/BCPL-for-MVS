@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Prepare private PARM, TIME, stack and coroutine probes. Only --run submits."""
+from pathlib import Path
+import re
+import runpy
+
+HERE = Path(__file__).resolve().parent
+D = runpy.run_path(str(HERE / "run-ncc1-diagnostics"))
+P, N, B, require = D["P"], D["N"], D["B"], D["require"]
+once = D["D"]["replace_once"]
+PARM = "0123456789" * 9 + "ENDOFVALUE"
+FIXED = {"NC1SEC": (0, 4096000000, 38400),
+         "NC1ROLL": (0xFFFFFFFE, 0x100000000 + 106665, 1)}
+CO = {289: "C3INIT", 290: "C3CREATE", 291: "C3DELETE", 292: "C3CALL",
+      293: "C3WAIT", 294: "C3RESUME", 298: "CO2INIT", 299: "CHANGECO", 300: "CO3DROP"}
+
+
+def bridge():
+    # SCIMPORT accepts only local exports. R4 addresses each 12-byte
+    # entry. Tail-call the installed routine with its actual address in R4.
+    rows = ["NCCCOB   CSECT", "         DC    10X'00'", "         DC    AL2(COEND-NCCCOB)",
+            "         DC    28X'00'"]
+    for slot, symbol in CO.items():
+        rows += [f"         EXTRN {symbol}", f"B{slot}     L     4,8(4)",
+                 "         BR    4", "         DC    X'0700'", f"         DC    A({symbol})"]
+    rows += ["         DC    F'0'", "         DC    F'1200',F'0'"]
+    rows += [f"         DC    F'{slot*4}',A(B{slot})" for slot in CO]
+    return "\n".join(rows + ["COEND    EQU   *", "         END   NCCCOB"]) + "\n"
+
+
+def prepare(config):
+    read = lambda name: N["read"](N["FIX"] / (name + ".bcpl"), 80)
+    measure = read("measure")
+    co = N["read"](D["D"]["FIXTURES"] / "aptovec-coroutine.bcpl", 80)
+    co = once(co, "; CHECKLIMIT:301", "")
+    co = once(co, "   IF CHECKLIMIT() NE (STACKBASE + WORDS) * 4 DO STOP(21)\n", "")
+    co = 'SECTION "NCCCO"\n' + co
+    cases = [("NC1P100", read("parm"), "NCCPARM", "BOUNDARY", None, 0, None),
+             ("NC1LIVE", measure, "NCCMEAS", "L", None, 0, None)]
+    cases += [(job, measure, "NCCMEAS", "T", None, 0, ticks)
+              for job, (_, _, ticks) in FIXED.items()]
+    cases += [("NC1CO" + mode, co, "NCCCO", "$128S$" + mode, None, 0, None)
+              for mode in "OX"]
+    tasks = D["build"](config, cases)
+    for job, (deck, plan) in list(tasks.items()):
+        if job == "NC1P100":
+            first = "//             PARM='"
+            cut = 71 - len(first)
+            cards = first + PARM[:cut] + "\n//             " + PARM[cut:] + "',\n"
+            deck = once(deck, first + "BOUNDARY',\n", cards)
+            deck = once(deck, "//SYSUDUMP DD SYSOUT=*\n//\n",
+                        "//BCPIN    DD DATA,DLM=ZZ\nAB\nZZ\n//SYSUDUMP DD SYSOUT=*\n//\n")
+        elif job in FIXED:
+            start, end, _ = FIXED[job]
+            deck = once(deck, "         STCK  0(1)\n", f"         MVC   0(8,1),=X'{start:016X}'\n")
+            deck = once(deck, "         STCK  TMNOW\n", f"         MVC   TMNOW(8),=X'{end:016X}'\n")
+        elif job.startswith("NC1CO"):
+            deck = once(deck, N["assembly"]("ASTABLE", "TABLE", N["table"](())),
+                        N["assembly"]("ASTABLE", "TABLE", N["table"](("NCCCOB",))) +
+                        N["assembly"]("ASBR", "BRIDGE", bridge()))
+            deck = deck.replace("PARM='/',COND=", "PARM='/C/',COND=", 1)
+            deck = once(deck, "//         DD DSN=&&TABLE,DISP=(OLD,PASS)\n",
+                        "//         DD DSN=&&TABLE,DISP=(OLD,PASS)\n"
+                        "//         DD DSN=&&BRIDGE,DISP=(OLD,PASS)\n")
+            deck = once(deck, " INCLUDE OBJ(BCPLMEM)\n",
+                        " INCLUDE OBJ(COROUTIN)\n INCLUDE OBJ(BCPLCO)\n INCLUDE OBJ(BCPLMEM)\n")
+            plan["steps"] = D["STEPS"][:6] + ["ASBR"] + D["STEPS"][6:]
+        require(B["STEP"].findall(deck) == plan["steps"] and deck.isascii()
+                and all(len(row) <= (71 if row.startswith("//") else 80)
+                        for row in deck.splitlines()), f"{job}: invalid deck")
+        tasks[job] = deck, plan
+    return tasks
+
+
+def judge(name, plan, report, receipt, folder):
+    lines = P["checked_run"](name, plan, report, receipt)
+    got = [s for s in lines if s.startswith(("NCC1 ", "CBR4 ", "STACK OVERFLOW"))]
+    if name == "NC1P100":
+        expected = ["NCC1 START", f"NCC1 PARM <{PARM}>", "NCC1 STACK KIB 64"]
+    elif name in FIXED:
+        expected = [f"NCC1 FIXED {FIXED[name][2]}"]
+    elif name == "NC1LIVE":
+        require(len(got) == 2, "missing live measurements")
+        t = re.fullmatch(r"NCC1 TICKS (\d+) (\d+)", got[0])
+        h = re.fullmatch(r"NCC1 HWM (\d+) (\d+)", got[1])
+        require(t and h and int(t[1]) < int(t[2]) and 0 < int(h[1]) <= int(h[2])-2000
+                and int(h[2]) < 16384, "bad clock or stack readings")
+        expected = got
+    else:
+        mapping = B["MAP"]["A"]["segments"](report)["LINK"]
+        sections = B["MAP"]["parse_map"](mapping)[0]
+        require({"CO3LIB", "BCPLCO", "NCCCOB"} <= sections.keys(), "missing coroutine objects")
+        expected = ["CBR4 COROUTINE ROOT LIMIT 32768", "CBR4 COROUTINE WORKER LIMIT 1024"]
+        expected += (["STACK OVERFLOW"] if name == "NC1COX" else
+                     ["CBR4 COROUTINE CALLBACK 32", "CBR4 COROUTINE ROOT RESTORED",
+                      "CBR4 COROUTINE CALLBACK 20000", "CBR4 COROUTINE ROOT APTOVEC OK"])
+    require(got == expected, f"{name}: expected {expected}, got {got}")
+    print(f"PASS {name} {got}", flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        P["panel"](prepare, judge, "runtime limits", "ncc1-limits-", __doc__)
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.1 limits: {error}")
