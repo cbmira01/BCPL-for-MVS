@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Eight private native compiler interface cases in one job. Only --run submits."""
+import hashlib
+from pathlib import Path
+import re
+import runpy
+
+F = runpy.run_path(str(Path(__file__).with_name("run-ncc1-first")))
+A, B, N, P, require = (F[k] for k in ("A", "B", "N", "P", "require"))
+JOB = "NC1IFACE"
+BASIC = N["read"](N["FIX"] / "empty.bcpl", 80)
+GET = """SECTION "RESUME"
+GET "LIBHDR"
+GET "HEADERS(NC1HDR)"
+LET START() BE
+$( WRITEN(PROBEVALUE)
+   FINISH
+$)
+"""
+BAD = 'GET "LIBHDR"\nLET START() BE $( WRITES("X" $)\n'
+OK = "COMPILATION SUCCESSFUL"
+CASES = {
+    "GET": ("/LN/", GET, 0, [OK, "unused words of workspace"]),
+    "WARN": ("K/LN/", BASIC, 0, ["Unknown compilation option K ignored", OK]),
+    "INPUT": ("/LN/", None, 8, ["NO SYSIN"]),
+    "DECK": ("/", BASIC, 8, ["NO SYSGO"]),
+    "OPT": ("/Z/", BASIC, 8, ["Unknown code-generator option Z"]),
+    "MISS": ("/LN/", GET.replace("NC1HDR", "NOSUCH"), 8,
+             ["not provided for GET", "COMPILATION ABORTED"]),
+    "SYNTAX": ("R1/LN/", BAD, 8, ["Syntax error near line", "COMPILATION ABORTED"]),
+    "FSYN": ("FR1/LN/", BAD, 8, ["Syntax error near line", "COMPILATION ABORTED"]),
+}
+
+
+def prepare(config):
+    deck = F["build"](config, JOB, application=False)
+    deck += ("//ADDHDR   EXEC PGM=IEBGENER,COND=(0,NE)\n"
+             "//SYSPRINT DD SYSOUT=*\n//SYSIN    DD DUMMY\n"
+             + A["inline"]("SYSUT1", "MANIFEST $( PROBEVALUE = 73 $)\n")
+             + "//SYSUT2   DD DSN=&&HDRLIB(NC1HDR),DISP=(OLD,PASS)\n")
+    # Gate the build and both positive cases on zero. After INPUT an
+    # expected RC 8 must not bypass the next independent diagnostic.
+    cond = "(0,NE)"
+    for key, (parm, source, rc, _) in CASES.items():
+        deck += P["marker"](key).replace("(0,NE)", cond)
+        deck += (f"//R{key:<7} EXEC PGM=*.LCOMP.SYSLMOD,REGION=1024K,TIME=(,10),\n"
+                 f"//             PARM='{parm}',COND={cond}\n"
+                 "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
+                 "//SYSUDUMP DD SYSOUT=*\n")
+        if source:
+            deck += A["inline"]("SYSIN", source) + "//LIBHDR   DD DSN=&&HDR,DISP=(OLD,PASS)\n"
+            if "HEADERS(" in source:
+                deck += ("//HEADERS  DD DSN=&&HDRLIB,DISP=(OLD,PASS),\n"
+                         "//             DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)\n")
+        if rc:
+            cond = "((0,NE,LCOMP),\n//             (0,NE,RGET),(0,NE,RWARN),(8,LT))"
+    deck += "//\n"
+    return {JOB: (deck, dict(steps=audit(deck), oracle=[8, None],
+                            sha256=hashlib.sha256(deck.encode("ascii")).hexdigest()))}
+
+
+def audit(deck):
+    steps = B["STEP"].findall(deck)
+    programs = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", deck, re.M)
+    require(len(steps) == len(programs) == len(set(steps)) == 51
+            and programs.count("ICINT20G") == 11 and programs.count("IEWL") == 1
+            and set(programs) == {"ICINT20G", "IFOX00", "IEWL", "IEBGENER", "*.LCOMP.SYSLMOD"}
+            and steps[-16:] == [prefix + k for k in CASES for prefix in ("MK", "R")]
+            and programs[-16:] == ["IEBGENER", "*.LCOMP.SYSLMOD"] * 8,
+            "interface step inventory")
+    require(deck.count("PASSWORD=REDACTED") == 1 and deck.isascii()
+            and all(len(row) <= (71 if row.startswith("//") else 80) for row in deck.splitlines())
+            and all("&&" in row or "DISP=SHR" in row for row in deck.splitlines()
+                    if row.startswith("//") and "DSN=" in row), "invalid card or output")
+    for key, (parm, source, _, _) in CASES.items():
+        run = deck.split("//R" + key + " ", 1)[1].split("//MK", 1)[0]
+        require(f"PARM='{parm}'" in run and "//SYSGO" not in run and "//CODE " not in run
+                and (A["inline"]("SYSIN", source) in run if source else "//SYSIN" not in run)
+                and ("//HEADERS " in run) == (key in ("GET", "MISS")), f"{key} input drift")
+    return steps
+
+
+def check_case(key, output):
+    parm, _, rc, expected = CASES[key]
+    require(re.search(r"(?m)BCPL 5th Mar 81 +Stacksize = +\d+ +Parm = " +
+                      re.escape(parm) + r" *$", output)
+            and all(output.count(msg) == 1 for msg in expected)
+            and (OK in output) == (rc == 0)
+            and not any(msg in output for msg in ("FAILED TO OVERLAY", "STACK OVERFLOW",
+                                                    "STEP ABEND", "BCPL compiler abort")),
+            f"{key}: unexpected native diagnostics")
+
+
+def judge(name, plan, report, receipt, folder):
+    codes = {"R" + key: case[2] for key, case in CASES.items()}
+    require("JOB RESULT: SUCCESS" in receipt and B["RC"].findall(receipt) ==
+            [(step, f"{codes.get(step, 0):04}") for step in plan["steps"]],
+            "unexpected or missing step results")
+    for label in ("Statements flagged", "Highest severity"):
+        require(re.findall(rf"(?m)^ *{label}: +(\d+) *$", receipt) == ["0"], label)
+    require(B["CODE"].findall(report) == ["0"] * 11 and
+            B["MARK"].findall(report) == ["LINK", *CASES], "compiler build or markers")
+    parts = A["segments"](report)
+    for key, output in parts.items():
+        (folder / (key + ".txt")).write_text(output)
+    F["R"]["link_map"](parts["LINK"], {})
+    for key, (parm, _, rc, messages) in CASES.items():
+        check_case(key, parts[key])
+        print(f"PASS {name} {key} {parm} RC={rc} {messages}")
+
+
+if __name__ == "__main__":
+    try:
+        P["panel"](prepare, judge, "native interface", "ncc1-interface-", __doc__)
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.1 interface: {error}")

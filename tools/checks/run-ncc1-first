@@ -51,10 +51,7 @@ def audit(deck, *, direct=False):
     return steps
 
 
-def prepare(config, *, direct=False):
-    job = DIRECT if direct else JOB
-    parm = "/" if direct else "/LN/"
-    obj = "DIROBJ" if direct else "ATESTO"
+def build(config, job, *, application=True):
     deck = N["start"](config, job) + N["common"]()
     deck += N["assembly"]("ASTABLE", "TABLE", N["read"](C["ROOT"] / "jcl/bcplstb.asm"))
     deck += R["headers"]()
@@ -63,12 +60,21 @@ def prepare(config, *, direct=False):
         key = B["MAP"]["SECTION_KEYS"][section]
         deck += R["compile_step"](config, "X" + key, section, source, False)
         objects.append("A" + key + "O")
-    deck += N["compile_bcpl"](config, "CBLIB", "LIB", N["read"](N["LIB"], 80))
-    deck += N["assembly"]("ASEMPTY", "TEMPTY", N["table"](()))
+    if application:
+        deck += N["compile_bcpl"](config, "CBLIB", "LIB", N["read"](N["LIB"], 80))
+        deck += N["assembly"]("ASEMPTY", "TEMPTY", N["table"](()))
     deck += P["marker"]("LINK")
     link = N["link"](config, "COMP", "BCPL", objects + R["SHARED"], run=False)
     deck += (link.replace("NAME BCPL(R)", "NAME CBRCOMP(R)")
              .replace("(BCPL),UNIT", "(CBRCOMP),UNIT").replace("(100,20", "(300,80"))
+    return deck
+
+
+def prepare(config, *, direct=False):
+    job = DIRECT if direct else JOB
+    parm = "/" if direct else "/LN/"
+    obj = "DIROBJ" if direct else "ATESTO"
+    deck = build(config, job)
     deck += P["marker"]("NATIVE")
     deck += ("//RCOMP    EXEC PGM=*.LCOMP.SYSLMOD,REGION=1024K,TIME=(,10),\n"
              f"//             PARM='{parm}',COND=(0,NE)\n"

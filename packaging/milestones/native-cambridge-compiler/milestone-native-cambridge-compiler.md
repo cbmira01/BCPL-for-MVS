@@ -1,6 +1,6 @@
 # Milestone Native Cambridge Compiler
 
-**Status** — OPEN since 17 December 2026 EST. [NCC.0 closed](ncc0-closure-20261219.md) on 19 December with the [execution contract and acceptance matrix](ncc0-execution-contract-20261218.md) approved. [NCC.1 — First native run](ncc1-opening-20261219.md) is OPEN by owner direction on 19 December 2026 EST. The [readiness review](ncc1-readiness-20261220.md) follows 68 owner-reported passing jobs. [JOB 599](ncc1-first-20261220.md) passed native /LN/ compilation and application execution. Direct SYSGO verification is pending. The approved contract governs the original proposal below.
+**Status** — OPEN since 17 December 2026 EST. [NCC.0 closed](ncc0-closure-20261219.md) on 19 December with the [execution contract and acceptance matrix](ncc0-execution-contract-20261218.md) approved. [NCC.1 — First native run](ncc1-opening-20261219.md) is OPEN by owner direction on 19 December 2026 EST. The [readiness review](ncc1-readiness-20261220.md) follows 68 owner-reported passing jobs. [JOB 599](ncc1-first-20261220.md) passed native /LN/ compilation and application execution. JOB 600 passed direct SYSGO execution. The owner accepted functional equivalence for NCCEMPTY. [Native interface cases](ncc1-interface-20261220.md) are prepared. The approved contract governs the original proposal below.
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-14; drafted at the owner's request on 14 December 2026. Owner approval: none yet.
 
@@ -131,3 +131,5 @@ The owner approved this order on 19 December 2026. Each opening requires separat
 - 2026-12-20 — ChatGPT Codex (GPT-6) linked NCC.1 readiness and diagnostic follow-up.
 
 - 2026-12-20 — ChatGPT Codex (GPT-6) linked first native execution evidence.
+
+- 2026-12-20 — ChatGPT Codex (GPT-6) recorded direct execution and interface preparation.
