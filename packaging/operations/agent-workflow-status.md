@@ -10,11 +10,17 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build panel 526–534 passed at 101d8994. Startup execution 535–547 passed at b18cd7b9. PARM, root stack and APTOVEC jobs 548–564 passed at c0bf9bec. I/O jobs 565–574 passed at a1707d59. DATE and controlled ABORT jobs 575–582 passed at c8087119. Logging jobs 583–587 passed at d79ef77a. JOB 588 rejected before execution. Runtime limits jobs 589–594 passed at 06e3467f. Next review first native CBRCOMP execution readiness. No target activity by agent. |
+| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build panel 526–534 passed at 101d8994. Startup execution 535–547 passed at b18cd7b9. PARM, root stack and APTOVEC jobs 548–564 passed at c0bf9bec. I/O jobs 565–574 passed at a1707d59. DATE and controlled ABORT jobs 575–582 passed at c8087119. Logging jobs 583–587 passed at d79ef77a. JOB 588 rejected before execution. Runtime limits jobs 589–594 passed at 06e3467f. NCC.1 readiness review complete. Investigating BLIB diagnostics and private compiler construction checks. No target activity by agent. |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-20 — Pending repository maintenance
+
+Recorded the [directory review](README.md#pending-repository-maintenance)
+after NCC and before BSL. No files moved. At bae542bc the agent ran
+34 NCC.1 offline tests successfully. No new bench evidence.
 
 ### 2026-12-19 — NCC.1 runtime limits retry passed
 
@@ -921,3 +927,5 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-19 — ChatGPT Codex (GPT-6) recorded JOB 588 and retry approval.
 
 - 2026-12-19 — ChatGPT Codex (GPT-6) recorded jobs 589–594 and the readiness review handoff.
+
+- 2026-12-20 — ChatGPT Codex (GPT-6) recorded pending maintenance and NCC.1 follow-up.

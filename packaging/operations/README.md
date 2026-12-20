@@ -22,3 +22,27 @@
 - [QSAM active JCL helper dependency proposal](maintenance/qsam-active-jcl-helper-dependency-proposal-20261109.md) — fixes the 16-DCB probe's archived Q.0 helper path; proposes later extraction of reusable IFOX/IEWL JCL helpers
 
 The canonical [clean-room reconstruction guide](../../docs/Rebuild-BCPL-for-MVS-from-source.md) remains in `docs/`, not here. A Git commit does not authorize JES submissions, dataset writes or production-object promotion.
+
+
+## Pending repository maintenance
+
+### Review `cambridge-compiler/` after NCC closure and before BSL begins
+
+**Status** — Pending, requested by the owner on 20 December 2026.
+**Prepared by** — ChatGPT Codex (GPT-6), 2026-12-20
+
+Review the home of ICINT20, ICLIB, historical construction JCL and CBR
+fixtures alongside the RSTCOMP build and its Bootstrap toolchain dependencies.
+Compare retaining and reorganizing the directory, renaming it (one option
+is `interpreted-cambridge-compiler/`), and relocating individual components.
+Consider whether to consolidate RSTCOMP construction here. Bring the proposed
+layout to the owner before moving anything. Preserve historical inputs.
+
+For the approved layout, update READMEs, repository map, JCL, build and
+test paths, manifests and clean-room instructions. Verify clean-room
+reconstruction and regression compatibility with separately authorized
+target evidence. This task creates no new march or automatic transition.
+
+## Revision notes
+
+- 2026-12-20 — ChatGPT Codex (GPT-6) recorded the deferred directory review.
