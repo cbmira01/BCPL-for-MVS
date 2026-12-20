@@ -1,0 +1,14 @@
+#!/usr/bin/env python3
+"""Compile NCCEMPTY directly to binary SYSGO under private CBRCOMP. Only --run submits."""
+from functools import partial
+from pathlib import Path
+import runpy
+
+F = runpy.run_path(str(Path(__file__).with_name("run-ncc1-first")))
+prepare = partial(F["prepare"], direct=True)
+
+if __name__ == "__main__":
+    try:
+        F["P"]["panel"](prepare, F["judge"], "native SYSGO", "ncc1-direct-", __doc__)
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.1 direct compilation: {error}")

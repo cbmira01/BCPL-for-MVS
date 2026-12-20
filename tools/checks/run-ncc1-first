@@ -8,18 +8,19 @@ import runpy
 R = runpy.run_path(str(Path(__file__).with_name("run-ncc1-construction")))
 A, B, C, N, P, require = (R[k] for k in ("A", "B", "C", "N", "P", "require"))
 JOB = "NC1FIRST"
+DIRECT = "NC1DIR"
 MARKS = ["LINK", "NATIVE", "OUTPUT", "APP"]
 
 
-def audit(deck):
+def audit(deck, *, direct=False):
     steps = B["STEP"].findall(deck)
     programs = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", deck, re.M)
-    require(47 == len(steps) == len(set(steps)) == len(programs) and
+    executions = ["*.LCOMP.SYSLMOD"] + ["*.HEXLINK.SYSLMOD"] * (1 if direct else 2)
+    require((45 if direct else 47) == len(steps) == len(set(steps)) == len(programs) and
             set(programs) == {"IFOX00", "ICINT20G", "IEWL", "IEBGENER",
                               "*.LCOMP.SYSLMOD", "*.HEXLINK.SYSLMOD", "*.LEMPTY.SYSLMOD"}
             and programs.count("ICINT20G") == 12 and programs.count("IEWL") == 3
-            and [p for p in programs if p.startswith("*")] ==
-            ["*.LCOMP.SYSLMOD", "*.HEXLINK.SYSLMOD", "*.HEXLINK.SYSLMOD", "*.LEMPTY.SYSLMOD"],
+            and [p for p in programs if p.startswith("*")] == executions + ["*.LEMPTY.SYSLMOD"],
             "unexpected step or program")
     require(deck.count(N["common"]()) == 1 and "NC1SNAP" not in deck
             and deck.count(" ENTRY BCPL\n NAME CBRCOMP(R)") == 1
@@ -27,9 +28,20 @@ def audit(deck):
             and deck.count("GLOBAL $( ABORT:112 $)") == 1
             and re.findall(r"^ INCLUDE OBJ\((\w+)\)", deck, re.M) == list(N["RUNTIME"]) * 2,
             "runtime or compiler build changed")
-    native = deck.split("//RCOMP ", 1)[-1].split("//MKOUTPUT", 1)[0]
-    require("PGM=*.LCOMP.SYSLMOD" in native and "PARM='/LN/'" in native
-            and "//SYSGO" not in native and "//CODE     DD DSN=&&TESTC," in native
+    require(deck.count("//RCOMP ") == 1, "missing native step")
+    native = deck.split("//RCOMP ", 1)[1].split("//MKOUTPUT", 1)[0]
+    if direct:
+        require("PARM='/'" in native and "//CODE " not in native
+                and native.endswith(B["MAP"]["object_dd"]("DIROBJ"))
+                and deck.count("&&DIROBJ") == 3
+                and "//CARDS    DD DSN=&&DIROBJ,DISP=(OLD,PASS)," in deck
+                and "//LEMPTY" in deck and "//SYSLIN   DD DSN=&&DIROBJ,DISP=(OLD,PASS)" in deck.split("//LEMPTY")[1]
+                and steps[-8:] == ["RCOMP", "MKOUTPUT", "HEXASM", "HEXLINK", "HEXA",
+                                   "MKAPP", "LEMPTY", "REMPTY"], "direct SYSGO path changed")
+    else:
+        require("PARM='/LN/'" in native and "//SYSGO" not in native
+                and "//CODE     DD DSN=&&TESTC," in native, "CODE path changed")
+    require("PGM=*.LCOMP.SYSLMOD" in native
             and N["read"](N["FIX"] / "empty.bcpl", 80) in native
             and "//LIBHDR   DD DSN=&&HDR," in native, "native DD or option drift")
     require(deck.count("PASSWORD=REDACTED") == 1 and deck.isascii()
@@ -39,8 +51,11 @@ def audit(deck):
     return steps
 
 
-def prepare(config):
-    deck = N["start"](config, JOB) + N["common"]()
+def prepare(config, *, direct=False):
+    job = DIRECT if direct else JOB
+    parm = "/" if direct else "/LN/"
+    obj = "DIROBJ" if direct else "ATESTO"
+    deck = N["start"](config, job) + N["common"]()
     deck += N["assembly"]("ASTABLE", "TABLE", N["read"](C["ROOT"] / "jcl/bcplstb.asm"))
     deck += R["headers"]()
     objects = []
@@ -56,29 +71,32 @@ def prepare(config):
              .replace("(BCPL),UNIT", "(CBRCOMP),UNIT").replace("(100,20", "(300,80"))
     deck += P["marker"]("NATIVE")
     deck += ("//RCOMP    EXEC PGM=*.LCOMP.SYSLMOD,REGION=1024K,TIME=(,10),\n"
-             "//             PARM='/LN/',COND=(0,NE)\n"
+             f"//             PARM='{parm}',COND=(0,NE)\n"
              "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
              "//SYSUDUMP DD SYSOUT=*\n"
              + A["inline"]("SYSIN", N["read"](N["FIX"] / "empty.bcpl", 80))
              + "//LIBHDR   DD DSN=&&HDR,DISP=(OLD,PASS)\n"
-             + A["temp"]("CODE").replace("&&CODE", "&&TESTC"))
+             + (B["MAP"]["object_dd"](obj) if direct else A["temp"]("CODE").replace("&&CODE", "&&TESTC")))
     deck += P["marker"]("OUTPUT")
-    dumps = B["dump_steps"]([("A", "RCOMP", "TESTC"), ("B", "ATEST", "ATESTO")])
-    first, second = dumps.split("//HEXB ", 1)
-    deck += first
-    deck += A["assemble_step"]("ATEST", "TEST", after="RCOMP").replace(
-        "COND=(0,NE,RCOMP)", "COND=(0,NE)").split("//SYSGO")[0]
-    deck += B["MAP"]["object_dd"]("ATESTO") + "//SYSIN    DD DSN=&&TESTC,DISP=(OLD,PASS)\n"
-    deck += "//HEXB " + second
+    if direct:
+        deck += B["dump_steps"]([("A", "RCOMP", obj)])
+    else:
+        dumps = B["dump_steps"]([("A", "RCOMP", "TESTC"), ("B", "ATEST", "ATESTO")])
+        first, second = dumps.split("//HEXB ", 1)
+        deck += first
+        deck += A["assemble_step"]("ATEST", "TEST", after="RCOMP").replace(
+            "COND=(0,NE,RCOMP)", "COND=(0,NE)").split("//SYSGO")[0]
+        deck += B["MAP"]["object_dd"]("ATESTO") + "//SYSIN    DD DSN=&&TESTC,DISP=(OLD,PASS)\n"
+        deck += "//HEXB " + second
     deck += P["marker"]("APP")
-    deck += N["link"](config, "EMPTY", "NCCEMPTY", ["ATESTO", "TEMPTY", "LIB"] + R["SHARED"][1:])
+    deck += N["link"](config, "EMPTY", "NCCEMPTY", [obj, "TEMPTY", "LIB"] + R["SHARED"][1:])
     deck += "//\n"
-    return {JOB: (deck, dict(steps=audit(deck), oracle=[0, None],
+    return {job: (deck, dict(steps=audit(deck, direct=direct), oracle=[0, None],
                             sha256=hashlib.sha256(deck.encode("ascii")).hexdigest()))}
 
 
-def check_output(native, app):
-    require(re.search(r"BCPL 5th Mar 81 +Stacksize = +\d+ +Parm = /LN/", native)
+def check_output(native, app, parm="/LN/"):
+    require(re.search(r"BCPL 5th Mar 81 +Stacksize = +\d+ +Parm = " + re.escape(parm) + r" *$", native, re.M)
             and re.findall(r"(?m)^ *COMPILATION (\w+) *$", native) == ["SUCCESSFUL"]
             and "FAILED TO OVERLAY" not in native, "native compiler diagnostics differ")
     margins = re.findall(r"(\d+) unused words of workspace\(workspace size = (\d+)\)", native)
@@ -101,16 +119,22 @@ def judge(name, plan, report, receipt, folder):
     for key in MARKS:
         (folder / (key + ".txt")).write_text(parts[key])
     R["link_map"](parts["LINK"], {})
-    code, obj = [B["OBJ"]["cards_from_report"](parts["OUTPUT"], arm) for arm in "AB"]
-    (folder / "NCCEMPTY.code").write_bytes(b"".join(code))
+    require(name in (JOB, DIRECT), "unknown native job")
+    direct = name == DIRECT
+    parm = "/" if direct else "/LN/"
+    if not direct:
+        code = B["OBJ"]["cards_from_report"](parts["OUTPUT"], "A")
+        (folder / "NCCEMPTY.code").write_bytes(b"".join(code))
+    obj = B["OBJ"]["cards_from_report"](parts["OUTPUT"], "A" if direct else "B")
     (folder / "NCCEMPTY.obj").write_bytes(b"".join(obj))
-    size, _, exports = B["object_section"](obj, "NCCEMPTY", compiler=True, direct=False)
+    size, _, exports = B["object_section"](obj, "NCCEMPTY", compiler=True, direct=direct)
     require(exports == [1], "unexpected application exports")
     sections, _, _ = B["MAP"]["parse_map"](parts["APP"])
     require("NCCEMPTY" in sections and sections["NCCEMPTY"][1] == size and
             "$UNRESOLVED" not in parts["APP"], "application map differs")
-    unused, total = check_output(parts["NATIVE"], parts["APP"])
-    print(f"PASS {name} /LN/ CODE={len(code)} OBJ={len(obj)} workspace reported unused={unused}/{total}")
+    unused, total = check_output(parts["NATIVE"], parts["APP"], parm)
+    records = f"SYSGO={len(obj)}" if direct else f"CODE={len(code)} OBJ={len(obj)}"
+    print(f"PASS {name} {parm} {records} workspace reported unused={unused}/{total}")
     print("NCC1 EMPTY TABLE PASS")
 
 
