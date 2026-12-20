@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Prepare private batch logging probes. Only --run submits."""
+from pathlib import Path
+import re
+import runpy
+
+D = runpy.run_path(str(Path(__file__).with_name("run-ncc1-diagnostics")))
+N, P, require = D["N"], D["P"], D["require"]
+PRINT = "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
+CASES = {
+    "P": (0, "NCC1 WTO CONTROL", ["NCC1 PRIMARY PRESERVED"]),
+    "M": (8, "BCPL COMPILER NEEDS SYSPRINT", []),
+    "C": (16, "BCPL compiler requires SYSPRINT", []),
+    "F": (100, "FATAL ERROR IN BCPL, NO SYSPRINT", []),
+    "A": (0, None, ["NCC1 ALT CLOSED", "NCC1 ALT FINISH"]),
+}
+
+
+def prepare(config):
+    app = N["read"](N["FIX"] / "logging.bcpl", 80)
+    master = N["read"](N["FIX"].parents[1] / "source/bcpl", 80)
+    start = master.index('SYSOPT := FINDOUTPUT("SYSPRINT")')
+    require(master[start:master.index("SELECTOUTPUT(SYSOPT)", start)] in app,
+            "master missing-DD check changed")
+    probe = D["compiler_probe"]()
+    app += "\n" + probe[probe.index("LET ABORT(CODE) BE"):]
+    tasks = D["build"](config, (("NC1LOG" + mode, app, "NCCDIAG", mode, None, rc, message)
+                                for mode, (rc, message, _) in CASES.items()))
+    for job, (deck, plan) in list(tasks.items()):
+        mode = job[-1]
+        head, step = deck.split("//RTEST    EXEC ")
+        require(step.count(PRINT) == 1, "unexpected execution output DD")
+        output = PRINT if mode == "P" else ""
+        if mode == "A":
+            output = PRINT.replace("SYSPRINT", "REPORT  ") + PRINT.replace("SYSPRINT", "BCPALT  ")
+        step = step.replace(PRINT, output)
+        require(("//SYSPRINT " in step) == (mode == "P"), "wrong SYSPRINT selection")
+        tasks[job] = head + "//RTEST    EXEC " + step, plan
+    return tasks
+
+
+def judge(name, plan, report, receipt, folder):
+    records = P["checked_run"](name, plan, report, receipt)
+    rc, message, expected = CASES[name[-1]]
+    require(plan["oracle"] == [rc, message], "unexpected logging plan")
+    # WTO lines may precede marked SYSOUT. Exclude echoed input and listings.
+    messages = []
+    for line in report.splitlines():
+        if '"' in line or "'" in line:
+            continue
+        match = re.fullmatch(r"(?:.*?\bJOB\s*\d+\s+)?(.+)", line.strip())
+        if match and match[1] in {item[1] for item in CASES.values()}:
+            messages.append(match[1])
+    require(messages == ([message] if message else []), f"{name}: WTO evidence {messages}")
+    actual = [line for line in records if line.startswith(("NCC1 PRIMARY", "NCC1 ALT", "STACK OVERFLOW"))]
+    require(actual == expected, f"{name}: expected {expected}, got {actual}")
+    print(f"PASS {name} RC={rc} WTO={messages} output={actual}", flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        P["panel"](prepare, judge, "batch logging", "ncc1-logging-", __doc__)
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.1 logging: {error}")

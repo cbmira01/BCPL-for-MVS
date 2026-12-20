@@ -32,11 +32,11 @@ def cases():
     yield "NC1ABRTB", ordinary, "NCCBLIB", "", None, 100, None
 
 
-def prepare(config):
+def build(config, requests):
     N["check"](config)
     shared = N["common"]() + N["assembly"]("ASTABLE", "TABLE", N["table"](()))
     tasks = {}
-    for job, source, entry, parm, word, rc, expected in cases():
+    for job, source, entry, parm, word, rc, expected in requests:
         runtime = shared
         if word:
             # Only change the copy embedded in this test job.
@@ -61,6 +61,11 @@ def prepare(config):
                              "&&" in line or "DISP=SHR" in line) for line in deck.splitlines()),
                 f"{job}: invalid deck")
         tasks[job] = deck, dict(entry=entry, steps=STEPS, oracle=[rc, expected], word=word)
+    return tasks
+
+
+def prepare(config):
+    tasks = build(config, cases())
     require(len(tasks) == 8, "unexpected panel size")
     return tasks
 

@@ -34,6 +34,7 @@ BCPLMAIN CSECT
          EXTRN IOINIT,IOFIN,IOWRCH,IOBIND,IODIAG,IOREPL,IOPMGET
          EXTRN IOFOUT,IOSOUT,IOOUT,IOWRAP,IOENDW
          EXTRN IOSELIN,IOINP,IOPARMST,IORDCH,IOUNRD,IOFINDIN
+         EXTRN IOFLOG,IOWLOG
          EXTRN IOENDRD,IOSKIP,IOREADR,IOWRITR
 *
 * Preserve the compiled-module base before R3 is repurposed as R.K12.
@@ -183,6 +184,13 @@ GINIT    ST    3,0(2)
          ST    1,68(12)
          L     8,=A(R1OWNB)
          OI    17(8),X'04'
+* Batch logging. No selectable log stream is configured.
+         L     1,=A(IOFLOG)
+         ST    1,144(12)
+         OI    36(8),X'04'
+         L     1,=A(IOWLOG)
+         ST    1,148(12)
+         OI    37(8),X'04'
          L     1,=A(IOPARMST)
          ST    1,156(12)
          L     8,=A(R1OWNB)

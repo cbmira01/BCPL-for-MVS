@@ -15,7 +15,7 @@
 * See the accepted BCPLIO dynamic-stream contracts.
 ***********************************************************************
 
-* G11-17,23,24,26,33,39,41,42,46,47 enter this CSECT.
+* G11-17,23,24,26,33,36,37,39,41,42,46,47 enter this CSECT.
 * Private native entry points: IOINIT, IOFIN, IOBIND, IOSTAT,
 * IODIAG, IOREPL and IOPMGET. No BCPLMAIN private-data refs.
 *
@@ -33,6 +33,7 @@
 * Logical-record I/O is the separate BCPLQSAM System Extension.
 ***********************************************************************
 BCPLIO   CSECT
+         ENTRY IOFLOG,IOWLOG
          ENTRY IOINIT,IOFIN,IOWRCH,IOSTAT,IOSEL
          ENTRY IOFOUT,IOSOUT,IOOUT,IOWRAP,IOENDW
          ENTRY IOBIND,IODIAG,IOREPL,IOPMGET
@@ -64,8 +65,20 @@ IOINIT   BALR  10,0
          XC    IOOVHAND(4),IOOVHAND
          MVI   IOBUF,C' '
          MVC   IOBUF+1(131),IOBUF
+* Preserve the PARM stream even when no primary DD exists.
+         LA    1,IONAME1
+         LR    9,10
+         L     15,=A(DDVERIFY)
+         BALR  14,15
+         LR    10,9
+         LTR   15,15
+         BNZ   IONOPRT
          OPEN  (IODCB,(OUTPUT))
+         TM    IODCB+48,X'10'
+         BNO   IONOPRT
          MVI   IOACTIVE,X'01'
+         B     IOIDONE
+IONOPRT  XC    IOCURH(4),IOCURH
 IOIDONE  LM    0,9,IOISAVE
          LM    11,15,IOISAVE+44
          BR    14
@@ -85,7 +98,7 @@ IOFIN    BALR  10,0
          LA    11,1(11)
          USING IOFIN+4098,11
          CLI   IOACTIVE,X'01'
-         BNE   IOFDONE
+         BNE   IOFALT2
          L     1,IOPOS
          LTR   1,1
          BZ    IOFCLOSE
@@ -93,7 +106,7 @@ IOFIN    BALR  10,0
 IOFCLOSE CLOSE (IODCB)
          MVI   IOACTIVE,X'00'
          XC    IOPOS(4),IOPOS
-         CLI   IO2ACTV,X'01'
+IOFALT2  CLI   IO2ACTV,X'01'
          BNE   IOFDONE
          L     1,IO2POS
          LTR   1,1
@@ -142,6 +155,8 @@ IOWRCH   LR    4,10
          BE    IOWDYN
          CLI   IOSELCT,X'02'
          BE    IOW2
+         CLI   IOACTIVE,X'01'
+         BNE   IOWRET
          C     7,IOLF
          BE    IOWPUT
          L     14,IOPOS
@@ -587,6 +602,9 @@ IOEWCLOS CLOSE (IO2DCB)
          MVI   IO2ACTV,X'00'
          XC    IO2POS(4),IO2POS
 IOEWDONE MVI   IOSELCT,X'01'
+         XC    IOCURH(4),IOCURH
+         CLI   IOACTIVE,X'01'
+         BNE   IOEWRET
          LA    1,IOCTL1
          SRL   1,2
          ST    1,IOCURH
@@ -1883,7 +1901,7 @@ DIFDESC  DC    F'0'
 DIFRES   DC    F'0'
 DIFSAV   DS    16F
 *
-* M1 DD ALLOCATION INQUIRY (PRIVATE, NOT WIRED TO FIND).
+* Private allocation inquiry for primary and dynamic DDs.
 * R1 -> normalized EBCDIC CL8 DD name; R15 0 allocated,
 * 8 otherwise. Nonreentrant: separate unopened scratch DCB.
 * This inquiry does not OPEN the DD, or allocate a stream.
@@ -2427,5 +2445,50 @@ RCBUF    DS    F
 RCSELRET DS    F
 RCSAVE   DS    16F
          LTORG
+         DROP  10
+*
+* G!36 FINDLOG. No separate batch log DD or terminal stream.
+IOFLOG   SR    7,7
+         L     4,0(5)
+         BCR   15,6
+*
+* G!37 WRITETOLOG. Single-line WTO via SVC 35, no stream I/O.
+* R7 is a BCPL word address. Bound each text segment to 126
+* bytes and use the actual byte count plus the four-byte header.
+IOWLOG   LR    4,10
+         BALR  10,0
+         USING *,10
+         STM   0,15,LGREG
+         LTR   7,7
+         BZ    LGDONE
+         SLL   7,2
+         SR    8,8
+         IC    8,0(7)
+         LA    7,1(7)
+LGNEXT   LTR   8,8
+         BZ    LGDONE
+         LA    9,126
+         CR    8,9
+         BH    LGCOPY
+         LR    9,8
+LGCOPY   LR    2,9
+         BCTR  2,0
+         EX    2,LGMOVE
+         LA    2,4(9)
+         STH   2,LGWTO
+         AR    7,9
+         SR    8,9
+         LA    1,LGWTO
+         SVC   35
+         B     LGNEXT
+LGMOVE   MVC   LGTEXT(1),0(7)
+LGDONE   LM    0,15,LGREG
+         LR    10,4
+         L     4,0(5)
+         BCR   15,6
+         DS    0F
+LGREG    DS    16F
+LGWTO    DC    H'0',H'0'
+LGTEXT   DS    CL126
          DROP  10
          END   BCPLIO
