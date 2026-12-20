@@ -157,9 +157,9 @@ def frames(cards, section, direct):
     return dict(exports=exports, frames=found)
 
 
-def link_map(segment, sizes):
+def link_map(segment, sizes, *, extra=()):
     sections, symbols, messages = B["MAP"]["parse_map"](segment)
-    wanted = set(C["WITNESS"]) | RUNTIME | {"BCPLSTB"}
+    wanted = set(C["WITNESS"]) | RUNTIME | {"BCPLSTB"} | set(extra)
     require(set(sections) == wanted, f"map section differences: {set(sections) ^ wanted}")
     require(symbols and all(symbols.values()) and "$UNRESOLVED" not in segment
             and "$LOAD$" not in segment and not any("IEW0461" in m for m in messages),

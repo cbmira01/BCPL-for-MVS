@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Verify private startup through RGINIT. COMPILE transfer removed. Only --run submits."""
+import hashlib
+import json
+from pathlib import Path
+import re
+import runpy
+
+R = runpy.run_path(str(Path(__file__).with_name("run-ncc1-construction")))
+B, N, C, P, require = (R[k] for k in ("B", "N", "C", "P", "require"))
+JOB = "NC1BOUND"
+TRANSFER = """         SR    10,10
+*
+* Job 943 makes this initialization a required runtime invariant.
+*
+         SR    0,0
+         L     4,4(12)
+         BCR   15,4
+"""
+HOOK = """         EXTRN NC1SNAP
+         SR    0,0
+         L     4,4(12)
+         L     1,MODBASE
+         L     8,=A(DEBUGINT)
+         L     9,STKLIM
+         L     15,=A(NC1SNAP)
+         BALR  14,15
+         LR    7,15
+         L     15,=A(STOPENT)
+         BR    15
+"""
+
+
+def private_core():
+    original = N["common"]()
+    require(original.count(TRANSFER) == 1 and original.index("=A(RGINIT)") < original.index(TRANSFER),
+            "startup transfer changed")
+    return original.replace(TRANSFER, HOOK)
+
+
+def audit(deck):
+    steps = B["STEP"].findall(deck)
+    programs = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", deck, re.M)
+    require(len(set(steps)) == len(steps) == len(programs) == 51 and
+            set(programs) == {"ICINT20G", "IFOX00", "IEBGENER", "IEWL",
+                              "*.HEXLINK.SYSLMOD", "*.LBOUND.SYSLMOD"}
+            and programs.count("*.LBOUND.SYSLMOD") == 1 and steps[-1] == "RBOUND",
+            "unexpected execution steps")
+    require(deck.count(HOOK) == 1 and "         BCR   15,4\n" not in deck
+            and deck.count(" NAME NC1TEST(R)") == 1 and " ENTRY BCPL\n" in deck
+            and "CBRCOMP" not in deck and deck.count("PARM='/CLN/'") == 11
+            and deck.count("(RSTCOMP)") == 11 and deck.count("GLOBAL $( ABORT:112 $)") == 1
+            and re.findall(r"^ INCLUDE OBJ\((\w+)\)", deck, re.M) == list(N["RUNTIME"]),
+            "startup guard or private link selection changed")
+    require(deck.count("PASSWORD=REDACTED") == 1 and deck.isascii()
+            and all(len(row) <= (71 if row.startswith("//") else 80) for row in deck.splitlines())
+            and all("&&" in row or "DISP=SHR" in row for row in deck.splitlines()
+                    if row.startswith("//") and "DSN=" in row), "invalid card or output")
+    return steps
+
+
+def prepare(config):
+    parts = C["inputs"]()
+    deck = N["start"](config, JOB) + private_core()
+    deck += N["assembly"]("ASSNAP", "SNAP", N["read"](N["FIX"] / "bind.asm"))
+    deck += N["assembly"]("ASTABLE", "TABLE", N["read"](C["ROOT"] / "jcl/bcplstb.asm"))
+    deck += R["headers"]()
+    dumps = [("ASTABLE", "TABLE", "BCPLSTB")]
+    objects = []
+    for section, source in parts.items():
+        key = B["MAP"]["SECTION_KEYS"][section]
+        deck += R["compile_step"](config, "X" + key, section, source, False)
+        obj = "A" + key + "O"
+        objects.append(obj)
+        dumps.append(("A" + key, obj, section))
+    arms = dict(zip(B["ARMS"], dumps))
+    deck += B["dump_steps"]([(arm, *d[:2]) for arm, d in arms.items()])
+    deck += P["marker"]("LINK")
+    link = N["link"](config, "BOUND", "BCPL", objects + R["SHARED"] + ["SNAP"], run=False)
+    deck += (link.replace("NAME BCPL(R)", "NAME NC1TEST(R)")
+             .replace("(BCPL),UNIT", "(NC1TEST),UNIT").replace("(100,20", "(300,80"))
+    deck += P["marker"]("RUN")
+    deck += ("//RBOUND   EXEC PGM=*.LBOUND.SYSLMOD,REGION=1024K,TIME=(,5),\n"
+             "//             PARM='/LN/',COND=(0,NE)\n"
+             "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
+             "//BINDOUT  DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
+             "//SYSUDUMP DD SYSOUT=*\n//\n")
+    return {JOB: (deck, dict(steps=audit(deck), arms=arms, oracle=[0, None],
+                            sha256=hashlib.sha256(deck.encode("ascii")).hexdigest()))}
+
+
+def snapshot(text):
+    lines = re.findall(r"(?m)^ *NC1BIND +([0-9A-F]{88}) *$", text)
+    rows = [[int(line[i:i+8], 16) for i in range(0, 88, 8)] for line in lines]
+    require([row[0] for row in rows] == [0xffffffff, *range(0, 700, 10)],
+            "missing, reordered or repeated snapshot rows")
+    return rows[0][1:], [g for row in rows[1:] for g in row[1:]]
+
+
+def verify(info, g, bases, details, primary_end, main_size):
+    primary, debug, vector, start, root, parm, limit, guard, top, main = info
+    delta = primary - bases["BCPL"]
+    require(0 < primary < 0x1000000 and primary % 4 == 0 and
+            main == delta + bases["BCPLMAIN"] and main <= debug < main + main_size,
+            "invalid relocated compiler or Core Runtime origin")
+    require(g[0] == 699 and g[52]*4 == primary and g[53]*4 == primary + primary_end,
+            "incorrect G extent or primary extent")
+    require(root == vector + 2800 == g[54]*4 and limit == root + 65536
+            and g[55]*4 == limit + 256 and guard == 0x5c40e2e3 and top*4 == limit-8,
+            "invalid root, limit, guard or marker extent")
+    require(parm == g[45] and parm > 0 and start == g[1], "startup arguments differ")
+    require(g[310] == debug and g[150] != debug and g[3] != g[112],
+            "DEBUGINT or handler conflict")
+    require(g[9:11] == [0xc7d3f024, 0xc7d3f028] and 0 < g[390] < 0x1000000,
+            "unexpected overlay service or missing CODEGEN")
+    for section, data in details.items():
+        for slot, offset in data["exports"].items():
+            expected = delta + bases[section] + offset
+            require(0 < expected < 0x1000000 and g[slot] == expected,
+                    f"{section} G!{slot}: expected {expected:08X}, got {g[slot]:08X}")
+
+
+def judge(name, plan, report, receipt, folder):
+    require("JOB RESULT: SUCCESS" in receipt and
+            B["RC"].findall(receipt) == [(step, "0000") for step in plan["steps"]],
+            "missing, unexpected or nonzero step")
+    require(B["CODE"].findall(report) == ["0"] * 11 and
+            B["MARK"].findall(report) == ["LINK", "RUN"], "compilation or markers differ")
+    for label in ("Statements flagged", "Highest severity"):
+        require(re.findall(rf"(?m)^ *{label}: +(\d+) *$", receipt) == ["0"], f"check {label}")
+    segments = R["A"]["segments"](report)
+    (folder / "LBOUND.map").write_text(segments["LINK"])
+    raw = folder / "ifox"
+    raw.mkdir(exist_ok=True)
+    objects = {}
+    for arm, (_, _, section) in plan["arms"].items():
+        cards = B["OBJ"]["cards_from_report"](report, arm)
+        (raw / (section + ".obj")).write_bytes(b"".join(cards))
+        objects[section] = cards
+    C["inspect"](raw, False)
+    sizes, details, ends = {}, {}, {}
+    for section, cards in objects.items():
+        sizes[section], ends[section], _ = B["object_section"](
+            cards, section, compiler=section != "BCPLSTB", direct=False)
+        if section != "BCPLSTB":
+            details[section] = R["frames"](cards, section, False)
+    bases = R["link_map"](segments["LINK"], sizes, extra={"NC1SNAP"})
+    sections = B["MAP"]["parse_map"](segments["LINK"])[0]
+    info, g = snapshot(segments["RUN"])
+    (folder / "bindings.json").write_text(json.dumps(
+        dict(info=info, globals=g, origins=bases, sections=details), indent=2) + "\n")
+    require(sum(len(d["exports"]) for d in details.values()) == 214 and
+            sum(len(d["frames"]) for d in details.values()) == 259,
+            "export or checked entry count changed since JOB 597")
+    verify(info, g, bases, details, ends["BCPL"], sections["BCPLMAIN"][1])
+    for section, slots in C["WITNESS"].items():
+        print(section, " ".join(f"G!{slot}={g[slot]:08X}" for slot in sorted(slots)))
+    print(f"DEBUGINT G!310={g[310]:08X} root=16384 clearance=64 guard intact")
+    print(f"PASS {name} 214 live exports after registration. COMPILE transfer removed.")
+
+
+if __name__ == "__main__":
+    try:
+        P["panel"](prepare, judge, "pre-COMPILE binding", "ncc1-bindings-", __doc__)
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.1 bindings: {error}")
