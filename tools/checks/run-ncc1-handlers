@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Exercise native COMPILE's F option after code generation. Only --run submits."""
+import hashlib
+from pathlib import Path
+import re
+import runpy
+
+I = runpy.run_path(str(Path(__file__).with_name("run-ncc1-interface")))
+F, A, B, P, require = (I[k] for k in ("F", "A", "B", "P", "require"))
+JOB = "NC1HAND"
+CASES = {"COMP": ("/LN/", 16, "BCPL compiler abort, user completion code 37 - COMPILER ERROR"),
+         "STD": ("F/LN/", 100, "STEP ABEND USER CODE 37")}
+
+
+def instrument(source):
+    # Preserve the parser and both handlers. Observe G!3 before and after parsing.
+    for anchor, extra in [
+        ("LET OLDWRAP = TRUE", "LET INITIALHANDLER = ABORT"),
+        ("OLDWRAP := WRAPOUTPUT(TRUE)", """IF OVERLAYING | CODEGEN <= 0 DO STOP(12)
+IF INITIALHANDLER <= 0 | SAVEABORT <= 0 DO STOP(12)
+IF INITIALHANDLER = SAVEABORT DO STOP(12)
+WRITEF("NCC1 ENTRY %N %N %N*N",INITIALHANDLER,SAVEABORT,CODEGEN)"""),
+        ('   WRCH := STANDARDWRCH        //    RESTORE STANDARD WRCH',
+         """   IF OVERLAYING | STANDARDABORT NE SAVEABORT DO STOP(12)
+   WRITEF("NCC1 FINAL %N %N*N",ABORT,STANDARDABORT)
+   WRITEF("NCC1 HWM %N*N",STACKHWM()-STACKBASE)
+   ABORT(37,0,0,0)
+   STOP(13)""")]:
+        require(source.count(anchor + "\n") == 1, "compiler probe anchor changed")
+        source = source.replace(anchor + "\n", anchor + "\n" + extra + "\n")
+    return source
+
+
+def prepare(config):
+    deck = F["build"](config, JOB, application=False, master_probe=instrument)
+    for key, (parm, _, _) in CASES.items():
+        cond = "(0,NE)" if key == "COMP" else "(16,NE,RCOMP)"
+        deck += P["marker"](key).replace("(0,NE)", cond)
+        deck += (f"//R{key:<7} EXEC PGM=*.LCOMP.SYSLMOD,REGION=1024K,TIME=(,10),\n"
+                 f"//             PARM='{parm}',COND={cond}\n"
+                 "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
+                 "//SYSUDUMP DD SYSOUT=*\n" + A["inline"]("SYSIN", I["BASIC"])
+                 + "//LIBHDR   DD DSN=&&HDR,DISP=(OLD,PASS)\n")
+    deck += "//\n"
+    steps = B["STEP"].findall(deck)
+    require(len(steps) == len(set(steps)) == 38 and
+            steps[-4:] == ["MKCOMP", "RCOMP", "MKSTD", "RSTD"]
+            and deck.count("PGM=*.LCOMP.SYSLMOD") == 2
+            and deck.count("COND=(16,NE,RCOMP)") == 2
+            and deck.count("PASSWORD=REDACTED") == 1 and deck.isascii()
+            and all(len(row) <= (71 if row.startswith("//") else 80)
+                    for row in deck.splitlines())
+            and all("&&" in row or "DISP=SHR" in row for row in deck.splitlines()
+                    if row.startswith("//") and "DSN=" in row), "invalid handler deck")
+    return {JOB: (deck, dict(steps=steps, oracle=[100, None],
+                            sha256=hashlib.sha256(deck.encode("ascii")).hexdigest()))}
+
+
+def check(key, output):
+    parm, rc, diagnostic = CASES[key]
+    entry = re.findall(r"NCC1 ENTRY +(\d+) +(\d+) +(\d+)", output)
+    final = re.findall(r"NCC1 FINAL +(\d+) +(\d+)", output)
+    water = re.findall(r"NCC1 HWM +(\d+)", output)
+    require(len(entry) == len(final) == len(water) == 1, "missing or repeated observations")
+    compiler, standard, codegen = map(int, entry[0])
+    high = int(water[0])
+    require(min(compiler, standard, codegen) > 0 and compiler != standard
+            and tuple(map(int, final[0])) == (compiler if key == "COMP" else standard, standard)
+            and 13448 < high < 16384, "handler selection or stack bounds")
+    sequence = ["NCC1 ENTRY", "BCPL 5th Mar 81", "COMPILATION SUCCESSFUL",
+                "NCC1 FINAL", "NCC1 HWM", diagnostic]
+    require(all(output.count(s) == 1 for s in sequence)
+            and sorted(sequence, key=output.index) == sequence
+            and output.count("STEP ABEND") == (key == "STD")
+            and output.count("BCPL compiler abort") == (key == "COMP")
+            and output.count("MAP AND COUNTS FROM ") == (key == "STD")
+            and not re.search("STACK OVERFLOW|GLOBAL ZERO CORRUPTED|IMPROPER LINK", output),
+            "unexpected handler diagnostics")
+    require(re.findall(r"(?m)Stacksize = +(\d+) +Parm = +(\S+) *$", output) == [("16448", parm)]
+            and re.findall(r"(\d+) unused words of workspace\(workspace size = (\d+)\)",
+                           output) == [("11682", "13448")], "compiler banner or workspace")
+    print(f"PASS {key} {parm} RC={rc} entry={entry[0]} final={final[0]} HWM={high} {diagnostic}")
+
+
+def judge(name, plan, report, receipt, folder):
+    codes = {"R" + k: v[1] for k, v in CASES.items()}
+    parts = I["check_build"](plan, report, receipt, folder, codes)
+    for key in CASES:
+        check(key, parts[key])
+
+
+if __name__ == "__main__":
+    try:
+        P["panel"](prepare, judge, "native handlers", "ncc1-handlers-", __doc__)
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.1 handlers: {error}")

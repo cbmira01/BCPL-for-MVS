@@ -51,12 +51,14 @@ def audit(deck, *, direct=False):
     return steps
 
 
-def build(config, job, *, application=True):
+def build(config, job, *, application=True, master_probe=None):
     deck = N["start"](config, job) + N["common"]()
     deck += N["assembly"]("ASTABLE", "TABLE", N["read"](C["ROOT"] / "jcl/bcplstb.asm"))
     deck += R["headers"]()
     objects = []
     for section, source in C["inputs"]().items():
+        if section == "BCPL" and master_probe is not None:
+            source = master_probe(source)
         key = B["MAP"]["SECTION_KEYS"][section]
         deck += R["compile_step"](config, "X" + key, section, source, False)
         objects.append("A" + key + "O")

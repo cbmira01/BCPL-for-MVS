@@ -1,6 +1,6 @@
 # NCC.1 — Native compiler interface cases
 
-**Status** — Prepared offline. Await owner authorization for one NC1IFACE job.
+**Status** — PASS on MVS, JOB 601. Owner authorized one NC1IFACE submission.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-20
 
 After [JOBS 599 and 600](ncc1-first-20261220.md) the owner directed
@@ -30,4 +30,18 @@ Only `tools/checks/run-ncc1-interface --run` submits. Retain the entire
 workarea for --replay and inspect the original job before any retry.
 Agent verified deck preparation, 49 passing offline NCC.1 tests and
 unchanged NC1FIRST and NC1DIR deck hashes under the same configuration.
-No NC1IFACE target evidence yet.
+
+## Owner-reported JOB 601
+
+At f47f04ca55596e0ac8b3f6e678fca0c4fb435940 the owner ran NC1IFACE.
+JES dated the run 21 DEC 26, 00.10.28 to 00.11.12. Retain
+`workarea/ncc1-interface-5_svcxuc` on Morkies. All 51 steps matched.
+RGET and RWARN returned 0. RINPUT, RDECK, ROPT, RMISS, RSYNTAX and
+RFSYN returned 8. Every diagnostic check above passed. All remaining
+steps returned 0. No assembler flags, severity 0, job success with
+highest RC 8 and panel RC 0. Both syntax cases followed STOP(8).
+See [controlled handler verification](ncc1-handlers-20261220.md).
+
+## Revision notes
+
+- 2026-12-20 — ChatGPT Codex (GPT-6) recorded owner-reported JOB 601.

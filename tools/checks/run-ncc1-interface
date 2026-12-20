@@ -93,20 +93,25 @@ def check_case(key, output):
 
 def judge(name, plan, report, receipt, folder):
     codes = {"R" + key: case[2] for key, case in CASES.items()}
+    parts = check_build(plan, report, receipt, folder, codes)
+    for key, (parm, _, rc, messages) in CASES.items():
+        check_case(key, parts[key])
+        print(f"PASS {name} {key} {parm} RC={rc} {messages}")
+
+
+def check_build(plan, report, receipt, folder, codes):
     require("JOB RESULT: SUCCESS" in receipt and B["RC"].findall(receipt) ==
             [(step, f"{codes.get(step, 0):04}") for step in plan["steps"]],
             "unexpected or missing step results")
     for label in ("Statements flagged", "Highest severity"):
         require(re.findall(rf"(?m)^ *{label}: +(\d+) *$", receipt) == ["0"], label)
     require(B["CODE"].findall(report) == ["0"] * 11 and
-            B["MARK"].findall(report) == ["LINK", *CASES], "compiler build or markers")
+            B["MARK"].findall(report) == ["LINK", *(step[1:] for step in codes)], "compiler build or markers")
     parts = A["segments"](report)
     for key, output in parts.items():
         (folder / (key + ".txt")).write_text(output)
     F["R"]["link_map"](parts["LINK"], {})
-    for key, (parm, _, rc, messages) in CASES.items():
-        check_case(key, parts[key])
-        print(f"PASS {name} {key} {parm} RC={rc} {messages}")
+    return parts
 
 
 if __name__ == "__main__":

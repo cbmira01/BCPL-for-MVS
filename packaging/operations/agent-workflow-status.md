@@ -10,11 +10,15 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build panel 526–534 passed at 101d8994. Startup execution 535–547 passed at b18cd7b9. PARM, root stack and APTOVEC jobs 548–564 passed at c0bf9bec. I/O jobs 565–574 passed at a1707d59. DATE and controlled ABORT jobs 575–582 passed at c8087119. Logging jobs 583–587 passed at d79ef77a. JOB 588 rejected before execution. Runtime limits jobs 589–594 passed at 06e3467f. NCC.1 readiness review complete. Private map probes and offline compiler checks prepared. Map jobs 595–596 passed at b8103893. NC1BUILD JOB 597 passed at 6c2d9b7d. NC1BOUND JOB 598 passed at 19f4cbbb. NC1FIRST JOB 599 passed at 666c4b1c. NC1DIR JOB 600 passed at 93684d31. NC1IFACE awaits JES approval. No target activity by agent. |
+| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build panel 526–534 passed at 101d8994. Startup execution 535–547 passed at b18cd7b9. PARM, root stack and APTOVEC jobs 548–564 passed at c0bf9bec. I/O jobs 565–574 passed at a1707d59. DATE and controlled ABORT jobs 575–582 passed at c8087119. Logging jobs 583–587 passed at d79ef77a. JOB 588 rejected before execution. Runtime limits jobs 589–594 passed at 06e3467f. NCC.1 readiness review complete. Private map probes and offline compiler checks prepared. Map jobs 595–596 passed at b8103893. NC1BUILD JOB 597 passed at 6c2d9b7d. NC1BOUND JOB 598 passed at 19f4cbbb. NC1FIRST JOB 599 passed at 666c4b1c. NC1DIR JOB 600 passed at 93684d31. NC1IFACE JOB 601 passed at f47f04ca. NC1HAND awaits JES approval. No target activity by agent. |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-20 — Native interface passed and handler verification prepared
+
+Owner reported JOB 601. Agent prepared [NC1HAND](../milestones/native-cambridge-compiler/ncc1-handlers-20261220.md) and ran 51 passing offline tests. No target activity by agent.
 
 ### 2026-12-20 — Direct SYSGO passed and compiler interface cases prepared
 
@@ -996,3 +1000,5 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded first native run and direct preparation.
 
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded JOB 600 and interface preparation.
+
+- 2026-12-20 — ChatGPT Codex (GPT-6) recorded JOB 601 and NC1HAND preparation.
