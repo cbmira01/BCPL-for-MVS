@@ -38,6 +38,21 @@ ARMS = "ABCDEFGHIJKLMNOPQRSUVWXYZ"  # CBR5 dump arm T has a special dependency.
 REQUIRE = OBJ["require"]
 
 
+def dump_steps(dumps):
+    # Read the binary records via the accepted raw-only CBR.5 QSAM dumper.
+    # All source generation occurs before the dumps and link-edit.
+    hex_steps = OBJ["render_hex_steps"](dumps)
+    # The CBR.5 helper is normally independently gated. This panel
+    # requires every prerequisite to be successful: a bypassed producer
+    # has no RC for a step-specific COND and its &&dataset is absent.
+    hex_steps, replaced = re.subn(r"(?m)^// +COND=.*$", "//             COND=(0,NE)", hex_steps)
+    REQUIRE(replaced == len(dumps) + 1, "unexpected CBR.5 dumper conditions")
+    anchor = "//             PARM='OBJECT,NODECK,NOLIST,NOXREF',REGION=256K\n"
+    REQUIRE(hex_steps.count(anchor) == 1, "unexpected CBR.5 assembler step")
+    hex_steps = hex_steps.replace(anchor, anchor.rstrip() + ",\n//             COND=(0,NE)\n")
+    return hex_steps
+
+
 def build_plans(config):
     decks, expected = NCC["check"](config)
     plans = {}
@@ -59,17 +74,7 @@ def build_plans(config):
                 obj = re.search(r"^//SYSGO +DD DSN=&&(\w+),", text, re.M)[1]
                 builds.append((step, text))
                 dumps.append((ARMS[len(dumps)], step, obj))
-        # Read the binary records via the accepted raw-only CBR.5 QSAM dumper.
-        # All source generation occurs before the dumps and link-edit.
-        hex_steps = OBJ["render_hex_steps"](dumps)
-        # The CBR.5 helper is normally independently gated. This panel
-        # requires every prerequisite to be successful: a bypassed producer
-        # has no RC for a step-specific COND and its &&dataset is absent.
-        hex_steps, replaced = re.subn(r"(?m)^// +COND=.*$", "//             COND=(0,NE)", hex_steps)
-        REQUIRE(replaced == len(dumps) + 1, "unexpected CBR.5 dumper conditions")
-        anchor = "//             PARM='OBJECT,NODECK,NOLIST,NOXREF',REGION=256K\n"
-        REQUIRE(hex_steps.count(anchor) == 1, "unexpected CBR.5 assembler step")
-        hex_steps = hex_steps.replace(anchor, anchor.rstrip() + ",\n//             COND=(0,NE)\n")
+        hex_steps = dump_steps(dumps)
         output = head + "".join(text for _, text in builds) + hex_steps
         for i, (step, _, _, text) in enumerate(links):
             output += (f"//MK{i:<6} EXEC PGM=IEBGENER,COND=(0,NE)\n"

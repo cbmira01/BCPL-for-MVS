@@ -10,11 +10,18 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build panel 526–534 passed at 101d8994. Startup execution 535–547 passed at b18cd7b9. PARM, root stack and APTOVEC jobs 548–564 passed at c0bf9bec. I/O jobs 565–574 passed at a1707d59. DATE and controlled ABORT jobs 575–582 passed at c8087119. Logging jobs 583–587 passed at d79ef77a. JOB 588 rejected before execution. Runtime limits jobs 589–594 passed at 06e3467f. NCC.1 readiness review complete. Private map probes and offline compiler checks prepared. Map jobs 595–596 passed at b8103893. Preparing NCC.1 construction and link verification. No target activity by agent. |
+| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build panel 526–534 passed at 101d8994. Startup execution 535–547 passed at b18cd7b9. PARM, root stack and APTOVEC jobs 548–564 passed at c0bf9bec. I/O jobs 565–574 passed at a1707d59. DATE and controlled ABORT jobs 575–582 passed at c8087119. Logging jobs 583–587 passed at d79ef77a. JOB 588 rejected before execution. Runtime limits jobs 589–594 passed at 06e3467f. NCC.1 readiness review complete. Private map probes and offline compiler checks prepared. Map jobs 595–596 passed at b8103893. NC1BUILD prepared. Await owner approval for one construction-only job. No target activity by agent. |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-20 — Private CBRCOMP construction prepared
+
+MAPSTORE evidence reached main at e73bb6d0. No Actions run.
+[NC1BUILD](../milestones/native-cambridge-compiler/ncc1-construction-20261220.md)
+prepares two temporary links with the same private runtime. Agent verified
+40 offline tests and preflight. No JES submission or CBRCOMP execution.
 
 ### 2026-12-20 — MAPSTORE probes passed
 
@@ -947,3 +954,5 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded diagnostic work and offline verification.
 
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded the map panel results.
+
+- 2026-12-20 — ChatGPT Codex (GPT-6) recorded private construction preparation.

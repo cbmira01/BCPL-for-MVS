@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""Build two private checked CBRCOMP images. No compiler entry. Only --run submits."""
+from pathlib import Path
+import hashlib
+import json
+import re
+import runpy
+
+HERE = Path(__file__).resolve().parent
+C = runpy.run_path(str(HERE / "check-ncc1-compiler"))
+P = runpy.run_path(str(HERE / "run-ncc1-parm"))
+B, N, require = C["B"], C["N"], C["require"]
+A = B["MAP"]["A"]
+JOB = "NC1BUILD"
+PATHS = {"ifox": "LFOX", "direct": "LDIR"}
+SHARED = ["TABLE", "APT", "IO", "MAIN", "SEC", "LEV"]
+RUNTIME = {"BCPLMAIN", "BCPLAPT", "BCPLLEV", "BCPLSECT", *B["RUNTIME_SECTIONS"]}
+
+
+def headers():
+    # Stage maintained sources only. ICINT20 member GET needs unblocked FB80.
+    text = ""
+    for i, name in enumerate(["LIBHDR", *A["HEADER_MEMBERS"]]):
+        root = N["LIB"].parents[1] if not i else C["ROOT"]
+        body = N["read"](root / "headers" / name.lower(), 80)
+        text += (f"//HDR{i}     EXEC PGM=IEBGENER,COND=(0,NE)\n"
+                 "//SYSPRINT DD SYSOUT=*\n//SYSIN    DD DUMMY\n" + A["inline"]("SYSUT1", body))
+        if not i:
+            text += A["temp"]("SYSUT2", space="(TRK,(2,1))").replace("&&SYSUT2", "&&HDR")
+        else:
+            text += f"//SYSUT2   DD DSN=&&HDRLIB({name}),\n"
+            text += ("//             DISP=(NEW,PASS),UNIT=SYSDA,SPACE=(TRK,(5,5,5)),\n"
+                     "//             DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)\n"
+                     if i == 1 else "//             DISP=(OLD,PASS)\n")
+    return text
+
+
+def compile_step(config, step, section, source, direct):
+    parm = "/C/" if direct else "/CLN/"
+    text = (f"//{step:<8} EXEC PGM=ICINT20G,REGION=384K,TIME=10,\n"
+            f"//             PARM='{parm}',COND=(0,NE)\n"
+            f"//STEPLIB  DD DSN={N['dsn'](config, 'CAMB_LOAD')},DISP=SHR\n"
+            f"//INTIN    DD DSN={N['dsn'](config, 'CAMB_INTCODE')}(RSTCOMP),DISP=SHR\n"
+            "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
+            "//SYSUDUMP DD SYSOUT=*\n" + A["inline"]("SYSIN", source)
+            + "//LIBHDR   DD DSN=&&HDR,DISP=(OLD,PASS)\n")
+    if section == "BLIB":
+        text += "//         DD DATA,DLM=Z9\nGLOBAL $( ABORT:112 $)\nZ9\n"
+    text += ("//HEADERS  DD DSN=&&HDRLIB,DISP=(OLD,PASS),\n"
+             "//             DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)\n")
+    if direct:
+        return text + B["MAP"]["object_dd"](step + "O")
+    asm = "A" + step[1:]
+    # Use the same FB80 blocking on both paths for the QSAM dumper.
+    text += A["temp"]("CODE", space="(TRK,(80,40))").replace("&&CODE", "&&" + step + "C")
+    assembly = A["assemble_step"](asm, step, after=step)
+    assembly = assembly.replace(f"COND=(0,NE,{step})", "COND=(0,NE)").replace("NOLIST,NOXREF", "LIST,NOXREF")
+    return (text + assembly.split("//SYSGO")[0] + B["MAP"]["object_dd"](asm + "O")
+            + f"//SYSIN    DD DSN=&&{step}C,DISP=(OLD,DELETE)\n")
+
+
+def audit(deck):
+    steps = B["STEP"].findall(deck)
+    programs = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", deck, re.M)
+    require(len(programs) == len(steps) == len(set(steps)) and
+            set(programs) == {"ICINT20G", "IFOX00", "IEBGENER", "IEWL", "*.HEXLINK.SYSLMOD"}
+            and programs.count("ICINT20G") == 22 and programs.count("*.HEXLINK.SYSLMOD") == 23
+            and programs.count("IEWL") == 3, "unexpected executable or step inventory")
+    require(deck.count("PASSWORD=REDACTED") == 1 and deck.isascii() and
+            all(len(row) <= (71 if row.startswith("//") else 80) for row in deck.splitlines()),
+            "invalid card or credentials")
+    require(all("&&" in line or "DISP=SHR" in line for line in deck.splitlines()
+                if line.startswith("//") and "DSN=" in line), "permanent output")
+    require(deck.count("GLOBAL $( ABORT:112 $)") == 2 and deck.count("(RSTCOMP)") == 22
+            and deck.count(" ENTRY BCPL\n NAME CBRCOMP(R)") == 2
+            and deck.count("PARM='NCAL,LIST,XREF,MAP'") == 2
+            and re.findall(r"^ INCLUDE OBJ\((\w+)\)", deck, re.M) == list(N["RUNTIME"]) * 2,
+            "library, runtime or link selection")
+    require(deck.count("PARM='/CLN/'") == deck.count("PARM='/C/'") == 11
+            and deck.count("DD DSN=&&HDRLIB,DISP=(OLD,PASS)") == 22
+            and deck.count("DD DSN=&&HDR,DISP=(OLD,PASS)") == 22,
+            "compiler options or headers differ")
+    for path, link in PATHS.items():
+        block = deck.split(f"//{link} ", 1)[-1].split("//SYSPRINT", 1)[0]
+        prefix = "A" if path == "ifox" else "D"
+        objects = [prefix + B["MAP"]["SECTION_KEYS"][s] + "O" for s in C["WITNESS"]]
+        require(re.findall(r"DD DSN=&&(\w+),DISP=\(OLD,PASS\)", block) == objects + SHARED
+                and f"DD DSN=&&{link}(CBRCOMP)," in block
+                and "DISP=(NEW,DELETE)" in block, f"{link}: private link inputs or output differ")
+    return steps
+
+
+def prepare(config):
+    parts = C["inputs"]()
+    deck = N["start"](config, JOB) + N["common"]()
+    deck += N["assembly"]("ASTABLE", "TABLE", N["read"](C["ROOT"] / "jcl/bcplstb.asm"))
+    deck += headers()
+    dumps = [("ASTABLE", "TABLE", "BCPLSTB", "both")]
+    links = {}
+    for path, link in PATHS.items():
+        direct = path == "direct"
+        links[link] = []
+        for section, source in parts.items():
+            key = B["MAP"]["SECTION_KEYS"][section]
+            step = ("D" if direct else "X") + key
+            deck += compile_step(config, step, section, source, direct)
+            producer = step if direct else "A" + key
+            links[link].append(producer + "O")
+            dumps.append((producer, producer + "O", section, path))
+    require(len(dumps) <= len(B["ARMS"]), "dump arm exhaustion")
+    arms = dict(zip(B["ARMS"], dumps))
+    deck += B["dump_steps"]([(arm, *d[:2]) for arm, d in arms.items()])
+    for link, objects in links.items():
+        deck += P["marker"](link)
+        jcl = N["link"](config, link[1:], "BCPL", objects + SHARED, run=False)
+        deck += (jcl.replace("NAME BCPL(R)", "NAME CBRCOMP(R)")
+                 .replace("(BCPL),UNIT", "(CBRCOMP),UNIT").replace("(NEW,PASS)", "(NEW,DELETE)")
+                 .replace("(100,20", "(300,80"))
+    deck += "//\n"
+    plan = dict(steps=audit(deck), arms=arms, oracle=[0, None],
+                sha256=hashlib.sha256(deck.encode("ascii")).hexdigest())
+    print(f"{JOB}: {len(plan['steps'])} steps, {len(arms)} raw decks, two links, no CBRCOMP execution")
+    return {JOB: (deck, plan)}
+
+
+def frames(cards, section, direct):
+    # CGENTRY aligns its length-prefixed seven-character name before CGSAVE.
+    # Direct BAL uses an index, IFOX may use the equivalent base field.
+    image = bytearray(16384)
+    for card in cards:
+        if card[1:4] == "TXT".encode("cp037"):
+            start = int.from_bytes(card[5:8], "big")
+            count = int.from_bytes(card[10:12], "big")
+            require(start + count <= len(image), f"{section}: TXT exceeds section limit")
+            image[start:start+count] = card[16:16+count]
+    end = int.from_bytes(image[10:12], "big")
+    exports = {}
+    for p in range(end - 8, 39, -8):
+        address = int.from_bytes(image[p+4:p+8], "big")
+        if not address:
+            break
+        exports[int.from_bytes(image[p:p+4], "big") // 4] = address
+    calls = [bytes.fromhex("45EB003C")]
+    if not direct:
+        calls.append(bytes.fromhex("45E0B03C"))
+    found = {}
+    for i in range(40, end - 11, 4):
+        if image[i-8] != 7 or image[i] != 0x90 or image[i+1] >> 4 != 4 or image[i+2:i+4] != b"\xf0\0":
+            continue
+        name = image[i-7:i].decode("cp037").rstrip()
+        size = int.from_bytes(image[i+8:i+12], "big")
+        require(image[i+4:i+8] in calls and 0 < size <= 65536 and size % 4 == 0,
+                f"{section}+{i}: invalid checked entry {name!r}, frame {size}")
+        found[i] = dict(name=name, words=size // 4)
+    for slot in C["WITNESS"][section]:
+        require(exports.get(slot) in found, f"{section}: unchecked or missing G!{slot}")
+    return dict(exports=exports, frames=found)
+
+
+def link_map(segment, sizes):
+    sections, symbols, messages = B["MAP"]["parse_map"](segment)
+    wanted = set(C["WITNESS"]) | RUNTIME | {"BCPLSTB"}
+    require(set(sections) == wanted, f"map section differences: {set(sections) ^ wanted}")
+    require(symbols and all(symbols.values()) and "$UNRESOLVED" not in segment
+            and "$LOAD$" not in segment and not any("IEW0461" in m for m in messages),
+            "missing XREF or unresolved link")
+    entry = re.findall(r"(?m)^ *ENTRY +ADDRESS +([0-9A-F]+)\b", segment)
+    require(len(entry) == 1 and int(entry[0], 16) == int(sections["BCPL"][0], 16),
+            "incorrect ENTRY BCPL")
+    for section, size in sizes.items():
+        require(sections[section][1] == size, f"{section}: SD/map length mismatch")
+    return {name: int(origin, 16) for name, (origin, _) in sections.items()}
+
+
+def judge(name, plan, report, receipt, folder):
+    require("JOB RESULT: SUCCESS" in receipt and
+            B["RC"].findall(receipt) == [(step, "0000") for step in plan["steps"]],
+            "missing, unexpected or nonzero step")
+    require(B["CODE"].findall(report) == ["0"] * 22, "interpreted compilation failed or missing")
+    for label in ("Statements flagged", "Highest severity"):
+        require(re.findall(rf"(?m)^ *{label}: +(\d+) *$", receipt) == ["0"], f"check {label}")
+    require(B["MARK"].findall(report) == list(PATHS.values()), "link markers differ")
+    segments = A["segments"](report)
+    for path, link in PATHS.items():
+        (folder / path).mkdir(exist_ok=True)
+        (folder / (link + ".map")).write_text(segments[link])
+    objects = {path: {} for path in PATHS}
+    for arm, (_, _, section, owner) in plan["arms"].items():
+        cards = B["OBJ"]["cards_from_report"](report, arm)
+        for path in PATHS:
+            if owner in (path, "both"):
+                (folder / path / (section + ".obj")).write_bytes(b"".join(cards))
+                objects[path][section] = cards
+    inventories = {}
+    for path, link in PATHS.items():
+        direct = path == "direct"
+        owners = C["inspect"](folder / path, direct)
+        sizes, details = {}, {}
+        for section, cards in objects[path].items():
+            sizes[section] = B["object_section"](cards, section)[0]
+            if section != "BCPLSTB":
+                details[section] = frames(cards, section, direct)
+        bases = link_map(segments[link], sizes)
+        for section, info in details.items():
+            info["link_offsets"] = {g: bases[section] + offset for g, offset in info["exports"].items()}
+        inventories[path] = dict(owners=owners, sections=details)
+        (folder / path / "inventory.json").write_text(json.dumps(inventories[path], indent=2) + "\n")
+    require(inventories["ifox"]["owners"] == inventories["direct"]["owners"],
+            "static global ownership differs")
+    for section in C["WITNESS"]:
+        first, second = (inventories[path]["sections"][section] for path in PATHS)
+        require(first["frames"] == second["frames"] and first["exports"] == second["exports"],
+                f"{section}: checked frames or export offsets differ")
+        rows = first["frames"]
+        peak = max(rows.values(), key=lambda row: row["words"])
+        print(f"{section}: {len(first['exports'])} exports, {len(rows)} checked entries, "
+              f"largest frame {peak['name']} {peak['words']} words")
+    print(f"PASS {name} private links and static checks only. CBRCOMP never entered.")
+
+
+if __name__ == "__main__":
+    try:
+        P["panel"](prepare, judge, "CBRCOMP construction", "ncc1-construction-", __doc__)
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.1 construction: {error}")
