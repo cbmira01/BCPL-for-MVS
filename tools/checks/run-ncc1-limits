@@ -8,7 +8,9 @@ HERE = Path(__file__).resolve().parent
 D = runpy.run_path(str(HERE / "run-ncc1-diagnostics"))
 P, N, B, require = D["P"], D["N"], D["B"], D["require"]
 once = D["D"]["replace_once"]
-PARM = "0123456789" * 9 + "ENDOFVALUE"
+# JOB 588 rejected a quoted value spanning two cards. The list
+# separator is part of the delivered text, including at byte 48.
+PARM = "0123456789" * 4 + "0123456," + "9876543210" * 4 + "98ENDOFVALUE"
 FIXED = {"NC1SEC": (0, 4096000000, 38400),
          "NC1ROLL": (0xFFFFFFFE, 0x100000000 + 106665, 1)}
 CO = {289: "C3INIT", 290: "C3CREATE", 291: "C3DELETE", 292: "C3CALL",
@@ -45,8 +47,10 @@ def prepare(config):
     for job, (deck, plan) in list(tasks.items()):
         if job == "NC1P100":
             first = "//             PARM='"
-            cut = 71 - len(first)
-            cards = first + PARM[:cut] + "\n//             " + PARM[cut:] + "',\n"
+            left, right = PARM.split(",")
+            require(len(PARM) == 100, "wrong EXEC PARM boundary")
+            cards = (f"//         PARM=('{left}',\n"
+                     f"//         '{right}'),\n")
             deck = once(deck, first + "BOUNDARY',\n", cards)
             deck = once(deck, "//SYSUDUMP DD SYSOUT=*\n//\n",
                         "//BCPIN    DD DATA,DLM=ZZ\nAB\nZZ\n//SYSUDUMP DD SYSOUT=*\n//\n")

@@ -13,10 +13,11 @@ class LimitsTests(unittest.TestCase):
 
     def test_parameter_cards(self):
         run = self.tasks["NC1P100"][0].split("//RTEST ")[1].splitlines()
-        self.assertEqual(len(run[1]), 71)
-        self.assertTrue(run[2].startswith("//             "))
-        parm = run[1].split("'")[1] + run[2][15:].split("'")[0]
-        self.assertEqual(len(parm), 100)
+        self.assertEqual(run[1], "//         PARM=('01234567890123456789012345678901234567890123456',")
+        self.assertEqual(run[2], "//         '987654321098765432109876543210987654321098ENDOFVALUE'),")
+        self.assertEqual(run[3], "//             COND=(0,NE)")
+        parm = ",".join(card.split("'")[1] for card in run[1:3])
+        self.assertEqual(len(parm.encode("cp037")), 100)
         self.assertEqual(parm, R["PARM"])
 
     def test_clocks(self):
