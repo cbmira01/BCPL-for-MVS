@@ -10,11 +10,19 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| None | — | — | — | — |
+| ChatGPT Codex | main | NCC.2 comparator and tests under tools/checks/ | — | Offline implementation and negative tests |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-20 — NCC.2 opened by owner direction
+
+[Opening and approved comparisons](../milestones/native-cambridge-compiler/ncc2-opening-20261220.md)
+on base c029c6bc. Agent reviewed the contract and existing comparison tools.
+Owner-reported NCC.1 results remain separate. No NCC.2 JES authority or
+target evidence. Next prepare the offline comparator before a code push.
+
 
 ### 2026-12-20 — NCC.1 closed by owner direction
 
@@ -1016,3 +1024,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded JOB 602 and prepared NC1WORK.
 
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded owner closure of NCC.1.
+- 2026-12-20 — ChatGPT Codex (GPT-6) recorded NCC.2 opening and comparator work.
