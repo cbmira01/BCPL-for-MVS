@@ -10,11 +10,20 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.2 comparator and tests under tools/checks/ | — | Review private CGB repair and raw differences |
+| ChatGPT Codex | main | NCC.2 application corpus under native-cambridge-compiler/tests/ncc2 and tools/checks | — | Prepare private four-way comparisons |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-21 — NCCEMPTY accepted
+
+[Owner evidence and difference review](../milestones/native-cambridge-compiler/ncc2-entry-20261221.md)
+at 856a8b0d. JOB 606 built the repaired private candidate. JOB 607 passed
+all four executions. Agent reconciled all 48 differences per cross-path
+pair from the owner-supplied lists. Keep jobs 604 and 605 as failed attempts.
+Next use the pinned private image for the expanded NCC.2 corpus.
+No installation or further JES authorization.
 
 ### 2026-12-21 — NCC.2 CGB scope correction
 
@@ -1065,3 +1074,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded NC2EMPTY preparation and authority.
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded JOB 604 and private CGB repair.
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded CGB scope correction and retry.
+- 2026-12-21 — ChatGPT Codex (GPT-6) recorded NCCEMPTY acceptance.
