@@ -10,11 +10,19 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.2 comparator and tests under tools/checks/ | — | Offline implementation and negative tests |
+| ChatGPT Codex | main | NCC.2 comparator and tests under tools/checks/ | — | Decode binary FB80 and test record handling |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-20 — NCC.2 decoded section comparison
+
+On base e92d36fe, added tools/checks/ncc2_compare.py and test_ncc2_compare.py.
+Agent ran 59 offline tests successfully (53 NCC.1 and six NCC.2).
+Synthetic NCCEMPTY fragments exercise byte coverage, entry, relocation
+semantics and common origins. Binary FB80 decoding and replay of actual
+decks remain pending. No NCC.2 JES activity or target acceptance.
 
 ### 2026-12-20 — NCC.2 opened by owner direction
 
@@ -1025,3 +1033,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded owner closure of NCC.1.
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded NCC.2 opening and comparator work.
+- 2026-12-20 — ChatGPT Codex (GPT-6) recorded offline section comparison tests.
