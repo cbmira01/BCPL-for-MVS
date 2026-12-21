@@ -1,6 +1,6 @@
 # NCC.1 — First native run
 
-**Status** — OPEN by owner direction, 19 December 2026 EST; owner approved the proposed first implementation batch and authorized commit/push. No JES, device, permanent dataset, or compiler execution authorization.
+**Status** — [CLOSED on 20 December 2026 EST](ncc1-closure-20261220.md). Opened by owner direction, 19 December 2026 EST; owner approved the proposed first implementation batch and authorized commit/push. No JES, device, permanent dataset, or compiler execution authorization.
 **Prepared by** — ChatGPT (GPT-6.2), 2026-12-19; owner direction/approval recorded below
 
 The owner supplied the NCC.1 handoff at `da0dd722b29cd62644e6e3f53b3bcdc59b5c92f4` and authorized opening NCC.1. The agent verified remote main and a clean local shallow checkout at that exact revision, no open pull requests and no in-flight entries in the agent workflow status. [NCC.0 closure](ncc0-closure-20261219.md) and its [approved execution contract](ncc0-execution-contract-20261218.md) govern this march; no prior decision is reopened.
@@ -44,3 +44,7 @@ The approved NCC.1 criteria remain those in the [execution contract](ncc0-execut
 ## Opening checks
 
 Agent executed `tools/checks/run-cbr4-integration --check`: existing private source-card validation and registrar host check PASS. This verifies cards, not native assembly, linkage, or execution. No new MVS evidence, target work, installation, release or tape. The owner approved proceeding as recommended and authorized the commit/push on 19 December 2026. Target authorization remains separate.
+
+## Revision notes
+
+- 2026-12-20 — ChatGPT Codex (GPT-6) recorded owner closure of NCC.1.

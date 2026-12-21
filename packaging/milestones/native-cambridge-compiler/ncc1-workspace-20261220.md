@@ -1,6 +1,6 @@
 # NCC.1 — Native compiler workspace boundary
 
-**Status** — Prepared offline. NC1WORK awaits separate JES approval.
+**Status** — PASS on MVS. The owner approved one NC1WORK submission.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-20
 
 The owner requested recording [JOB 602](ncc1-handlers-20261220.md)
@@ -26,3 +26,24 @@ No change to defaults, installation or application link.
 Agent verified 53 offline NCC.1 tests and deck preparation.
 Only `tools/checks/run-ncc1-workspace --run` submits. Retain the full
 workarea for --replay and review any failure before retrying.
+
+## Owner-reported JOB 603
+
+The owner ran NC1WORK at 3643e626f98781218ce330a3985f604295d61383.
+JES dated the run 21 DEC 26, 02.53.56 to 02.54.41. Retain
+`workarea/ncc1-workspace-v3bneseq` on Morkies.
+
+| Step | Upper bound | Observed | RC |
+| --- | ---: | --- | ---: |
+| RABOVE | 5,001 | Successful, 3,235 reported unused | 0 |
+| RMIN | 5,000 | Successful, 3,234 reported unused | 0 |
+| RBELOW | 4,999 | INSUFFICIENT REGION SIZE | 8 |
+
+All 40 steps matched. The other 37 returned zero. Assembler statements
+flagged and highest severity were zero. JES reported success with highest
+RC 8. Panel RC 0. Both successful bounds minus TRNUNUSED give 1,766.
+The owner approved [NCC.1 closure](ncc1-closure-20261220.md).
+
+## Revision notes
+
+- 2026-12-20 — ChatGPT Codex (GPT-6) recorded JOB 603.

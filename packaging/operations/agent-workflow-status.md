@@ -10,11 +10,18 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT | main | NCC.1 opening and runtime reconciliation (core-runtime/, native-cambridge-compiler/, related tests and milestone records) | none | Candidate a7c20c9; owner approved job-private startup verification. Build panel 526–534 passed at 101d8994. Startup execution 535–547 passed at b18cd7b9. PARM, root stack and APTOVEC jobs 548–564 passed at c0bf9bec. I/O jobs 565–574 passed at a1707d59. DATE and controlled ABORT jobs 575–582 passed at c8087119. Logging jobs 583–587 passed at d79ef77a. JOB 588 rejected before execution. Runtime limits jobs 589–594 passed at 06e3467f. NCC.1 readiness review complete. Private map probes and offline compiler checks prepared. Map jobs 595–596 passed at b8103893. NC1BUILD JOB 597 passed at 6c2d9b7d. NC1BOUND JOB 598 passed at 19f4cbbb. NC1FIRST JOB 599 passed at 666c4b1c. NC1DIR JOB 600 passed at 93684d31. NC1IFACE JOB 601 passed at f47f04ca. NC1HAND JOB 602 passed at dc68fb41. NC1WORK awaits JES approval. No target activity by agent. |
+| None | — | — | — | — |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-20 — NCC.1 closed by owner direction
+
+Owner reported JOB 603 at 3643e626. [Closure](../milestones/native-cambridge-compiler/ncc1-closure-20261220.md)
+records the four acceptance categories and retained limits. NCC.2 is unopened.
+No further JES activity authorized.
+
 ### 2026-12-20 — Native handler selection passed
 
 Owner reported JOB 602. Agent prepared [NC1WORK](../milestones/native-cambridge-compiler/ncc1-workspace-20261220.md) and verified 53 offline tests. No agent JES submission.
@@ -1007,3 +1014,5 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded JOB 601 and NC1HAND preparation.
 
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded JOB 602 and prepared NC1WORK.
+
+- 2026-12-20 — ChatGPT Codex (GPT-6) recorded owner closure of NCC.1.
