@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""NCC.2 global and static storage. Only --run submits NC2STORE."""
+from pathlib import Path
+import runpy
+import sys
+
+A = runpy.run_path(str(Path(__file__).with_name("run-ncc2-apps")))
+E, N = A["E"], A["N"]
+JOB = "NC2STORE"
+MARKER = "NC2 STORE PASS"
+
+
+def tasks(config, image):
+    path = A["ROOT"] / "native-cambridge-compiler/tests/ncc2/store.bcpl"
+    source = N["read"](path, 80)
+    A["require"](source.startswith(f'SECTION "{JOB}"\n'), "wrong storage section")
+    deck, spec = A["R"]["trial"](config, image, job=JOB, section=JOB, source=source)
+    return {JOB: (deck, spec)}
+
+
+def prepare(config):
+    return tasks(config, A["candidate"](A["IMAGE"]))
+
+
+def judge(name, spec, report, receipt, folder):
+    E["judge"](name, spec, report, receipt, folder, expected_job=JOB,
+               section=JOB, marker=MARKER)
+
+
+if __name__ == "__main__":
+    try:
+        if len(sys.argv) == 1:
+            tasks(N["CORE"]["load_config"](), "Z\n")
+            print("PASS NC2STORE template with placeholder INTIN. No submission.")
+        else:
+            E["P"]["panel"](prepare, judge, "storage", "ncc2-store-", __doc__, march="NCC.2")
+    except (RuntimeError, OSError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.2 storage: {error}")

@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import runpy
 
+from ncc2_compare import check_code
 from ncc2_fb80 import compare, empty, replay, decode, Relocation
 
 F = runpy.run_path(str(Path(__file__).with_name("run-ncc1-first")))
@@ -118,7 +119,9 @@ def judge(name, plan, report, receipt, folder, *, expected_job=JOB,
             continue
         print(a, b, "raw differences", len(rawdiff), "section differences", rows)
     require(not failures, "\n".join(failures))
-    require(files["SRCIT"] == files["SRCNT"], "CODE differs, inspect SRCIT and SRCNT")
+    note = check_code(section, files)
+    if note:
+        print("QUALIFIED", note)
     print("PASS four executions and section checks. Review raw record differences before acceptance.")
 
 

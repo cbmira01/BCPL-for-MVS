@@ -59,3 +59,25 @@ def differences(left, right, origins):
             if a.get(i) != b.get(i):
                 rows.append((left.name, kind, i, a.get(i), b.get(i)))
     return sorted(rows, key=lambda row: (row[1], row[2], repr(row[3])))
+
+
+def check_code(section, files):
+    """Return the reviewed representation difference, or None for identity."""
+    it, nt = files["SRCIT"], files["SRCNT"]
+    if not it or len(it) % 80 or len(it) != len(nt):
+        raise ValueError("invalid or unequal CODE extents")
+    if it == nt:
+        return None
+
+    # JOB 609 only. Match whole CP037 records including leading and trailing
+    # blanks. Never normalize the decks or relax either binary comparison.
+    start = 121 * 80
+    end = start + 80
+    if (section == "NC2FLOAT" and len(it) == 139 * 80
+            and it[:start] == nt[:start] and it[end:] == nt[end:]
+            and it[start:end] == " DC X'80000000'".ljust(80).encode("cp037")
+            and nt[start:end] == " DC F'-2147483648'".ljust(80).encode("cp037")
+            and files["OBJIT"] and files["OBJIT"] == files["OBJNT"]
+            and files["OBJID"] and files["OBJID"] == files["OBJND"]):
+        return "NC2FLOAT CODE record 122: IT X'80000000' vs NT F'-2147483648' (JOB 609)"
+    raise ValueError("CODE differs, inspect SRCIT and SRCNT")

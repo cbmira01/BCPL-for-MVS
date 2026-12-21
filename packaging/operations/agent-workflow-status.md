@@ -10,11 +10,18 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.2 application corpus under native-cambridge-compiler/tests/ncc2 and tools/checks | — | Review NC2WORDS and NC2FLOAT evidence |
+| ChatGPT Codex | main | NCC.2 application corpus under native-cambridge-compiler/tests/ncc2 and tools/checks | — | Await separate NC2STORE JES authority |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-21 — NCC.2 application review and storage fixture
+
+On base c8573bdb the owner accepted JOB 608 and qualified JOB 609.
+See [application evidence](../milestones/native-cambridge-compiler/ncc2-apps-20261221.md).
+Agent verified both reconstructed CODE hashes and the reviewed exception.
+The separate run-ncc2-store runner selects NC2STORE alone. No JES submission.
 
 ### 2026-12-21 — NCC.2 application campaign prepared
 
@@ -1085,3 +1092,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded CGB scope correction and retry.
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded NCCEMPTY acceptance.
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded application campaign preparation.
+- 2026-12-21 — ChatGPT Codex (GPT-6) recorded application review and NC2STORE preparation.
