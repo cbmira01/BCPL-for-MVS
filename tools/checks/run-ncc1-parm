@@ -98,7 +98,7 @@ def judge(name, plan, report, receipt, folder):
     print(f"PASS {name} RC={rc} {got}", flush=True)
 
 
-def panel(prepare, judge, label, prefix, description):
+def panel(prepare, judge, label, prefix, description, *, march="NCC.1", before_run=None):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--run", action="store_true", help="submit after offline evidence checks")
     parser.add_argument("--replay", type=Path, help="judge saved execution reports offline")
@@ -118,6 +118,8 @@ def panel(prepare, judge, label, prefix, description):
                     "wrong execution identity")
             judge(job, plan, (folder / "jes.report").read_text(), receipt, folder)
     elif args.run:
+        if before_run is not None:
+            before_run()
         clean = B["execute"](["git", "status", "--porcelain", "--untracked-files=no"])
         require(clean.returncode == 0 and not clean.stdout.strip(), "dirty tracked checkout")
         out = Path(tempfile.mkdtemp(dir=ROOT / "workarea", prefix=prefix))
@@ -130,7 +132,7 @@ def panel(prepare, judge, label, prefix, description):
             B["collect"](job, deck, plan, config, out / job, judge=judge, limit=plan["oracle"][0])
     else:
         return
-    print(f"PASS NCC.1 {label} execution panel")
+    print(f"PASS {march} {label} execution panel")
 
 
 def main():

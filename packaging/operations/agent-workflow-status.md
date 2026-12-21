@@ -10,11 +10,23 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.2 comparator and tests under tools/checks/ | — | Decode binary FB80 and test record handling |
+| ChatGPT Codex | main | NCC.2 comparator and tests under tools/checks/ | — | Review NC2EMPTY owner evidence and raw differences |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-21 — NCC.2 NC2EMPTY prepared
+
+On base b01606e5 the owner approved the push and one NC2EMPTY submission.
+Agent verified 69 offline tests and generated one private 67-step job.
+The shared panel now supports an optional pre-submission check. NC2EMPTY
+checks the retained JOB 599 and 600 hashes and decoded sections before JES.
+Compare RSTCOMP and private CBRCOMP via IFOX and direct SYSGO. Preserve
+the two CODE streams, four objects, raw difference reports and JES evidence.
+The decoder targets one named zero-origin BCPL section. Bench replay,
+execution and review of record differences remain pending. Investigate
+failures before retry.
 
 ### 2026-12-20 — NCC.2 decoded section comparison
 
@@ -1034,3 +1046,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded owner closure of NCC.1.
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded NCC.2 opening and comparator work.
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded offline section comparison tests.
+- 2026-12-21 — ChatGPT Codex (GPT-6) recorded NC2EMPTY preparation and authority.

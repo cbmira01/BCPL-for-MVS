@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""NCC.2 four-way NCCEMPTY. Only --run replays retained decks and submits one job."""
+import hashlib
+import json
+from pathlib import Path
+import re
+import runpy
+
+from ncc2_fb80 import compare, empty, replay
+
+F = runpy.run_path(str(Path(__file__).with_name("run-ncc1-first")))
+A, B, N, P, R, require = (F[k] for k in ("A", "B", "N", "P", "R", "require"))
+JOB = "NC2EMPTY"
+KEYS = ("IT", "ID", "NT", "ND")
+MARKS = ["LINK", *KEYS, "DUMPS", *("APP" + k for k in KEYS)]
+
+
+def prepare(config):
+    deck = F["build"](config, JOB).replace("NCC1 PRIVATE", "NCC2 PRIVATE", 1)
+    source = N["read"](N["FIX"] / "empty.bcpl", 80)
+    dumps = []
+    for k in KEYS:
+        direct = k.endswith("D")
+        parm = "/" if direct else "/LN/"
+        deck += P["marker"](k)
+        native = k.startswith("N")
+        pgm = "*.LCOMP.SYSLMOD,REGION=1024K,TIME=(,10)" if native else "ICINT20G,REGION=384K,TIME=10"
+        deck += f"//GEN{k}    EXEC PGM={pgm},\n//             PARM='{parm}',COND=(0,NE)\n"
+        if not native:
+            deck += (f"//STEPLIB  DD DSN={N['dsn'](config, 'CAMB_LOAD')},DISP=SHR\n"
+                     f"//INTIN    DD DSN={N['dsn'](config, 'CAMB_INTCODE')}(RSTCOMP),DISP=SHR\n")
+        deck += ("//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
+                 "//SYSUDUMP DD SYSOUT=*\n" + A["inline"]("SYSIN", source)
+                 + "//LIBHDR   DD DSN=&&HDR,DISP=(OLD,PASS)\n")
+        if not direct:
+            deck += A["temp"]("CODE").replace("&&CODE", "&&SRC" + k)
+            dumps.append(("A" if k == "IT" else "D", "GEN" + k, "SRC" + k))
+            asm = A["assemble_step"]("ASM" + k, k, after="GEN" + k)
+            asm = asm.replace("NOLIST,NOXREF", "LIST,NOXREF")
+            deck += asm.split("//SYSGO")[0].replace(f"COND=(0,NE,GEN{k})", "COND=(0,NE)")
+        deck += B["MAP"]["object_dd"]("OBJ" + k)
+        if not direct:
+            deck += f"//SYSIN    DD DSN=&&SRC{k},DISP=(OLD,PASS)\n"
+        dumps.append((dict(IT="B", ID="C", NT="E", ND="F")[k],
+                      ("GEN" if direct else "ASM") + k, "OBJ" + k))
+    deck += P["marker"]("DUMPS") + B["dump_steps"](dumps)
+    for k in KEYS:
+        deck += P["marker"]("APP" + k)
+        deck += N["link"](config, "APP" + k, "NCCEMPTY", ["OBJ" + k, "TEMPTY", "LIB"] + R["SHARED"][1:])
+    deck += "//\n"
+    steps = B["STEP"].findall(deck)
+    pgms = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", deck, re.M)
+    require(67 == len(steps) == len(set(steps)) == len(pgms) and pgms.count("ICINT20G") == 14
+            and pgms.count("IEWL") == 6 and deck.count("(RSTCOMP)") == 14
+            and [p for p in pgms if p.startswith("*")] == ["*.LCOMP.SYSLMOD"] * 2
+            + ["*.HEXLINK.SYSLMOD"] * 6 + [f"*.LAPP{k}.SYSLMOD" for k in KEYS]
+            and deck.count(source) == 4 and deck.count(" ENTRY NCCEMPTY\n") == 4
+            and deck.count("PASSWORD=REDACTED") == 1 and deck.isascii()
+            and all(len(row) <= (71 if row.startswith("//") else 80) for row in deck.splitlines())
+            and all("&&" in row or "DISP=SHR" in row for row in deck.splitlines()
+                    if row.startswith("//") and "DSN=" in row), "unexpected job layout")
+    return {JOB: (deck, dict(steps=steps, oracle=[0, None], dumps=dumps,
+                             sha256=hashlib.sha256(deck.encode()).hexdigest()))}
+
+
+def judge(name, plan, report, receipt, folder):
+    require(name == JOB and "JOB RESULT: SUCCESS" in receipt and
+            B["RC"].findall(receipt) == [(s, "0000") for s in plan["steps"]], "step failures or omissions")
+    for label in ("Statements flagged", "Highest severity"):
+        require(re.findall(rf"(?m)^ *{label}: +(\d+) *$", receipt) == ["0"], label)
+    require(B["MARK"].findall(report) == MARKS and B["CODE"].findall(report) == ["0"] * 14,
+            "unexpected markers or ICINT results")
+    parts = A["segments"](report)
+    R["link_map"](parts["LINK"], {})
+    files = {}
+    for arm, _, dataset in plan["dumps"]:
+        data = b"".join(B["OBJ"]["cards_from_report"](parts["DUMPS"], arm))
+        files[dataset] = data
+        (folder / dataset).write_bytes(data)
+        print(dataset, len(data), hashlib.sha256(data).hexdigest())
+    sections = {}
+    for k in KEYS:
+        app = parts["APP" + k]
+        direct = k.endswith("D")
+        raw = files["OBJ" + k]
+        sections[k] = empty(raw, direct)
+        cards = [raw[i:i+80] for i in range(0, len(raw), 80)]
+        _, _, exports = B["object_section"](cards, "NCCEMPTY", compiler=True, direct=direct)
+        mapped, _, _ = B["MAP"]["parse_map"](app)
+        require(exports == [1] and "NCCEMPTY" in mapped and mapped["NCCEMPTY"][1] == 120
+                and "$UNRESOLVED" not in app and len(re.findall(r"(?m)^ *NCC1 EMPTY TABLE PASS *$", app)) == 1,
+                f"{k} exports, linkage or execution differ")
+        if k.startswith("N"):
+            F["check_output"](parts[k], app, "/" if direct else "/LN/")
+        else:
+            require(B["CODE"].findall(parts[k]) == ["0"], f"{k} restored compiler failed")
+    for a, b in (("IT", "NT"), ("ID", "ND"), ("IT", "ID"), ("NT", "ND")):
+        x, y = files["OBJ" + a], files["OBJ" + b]
+        rawdiff = [(i//80+1, i%80+1, x[i:i+1].hex(), y[i:i+1].hex())
+                   for i in range(max(len(x), len(y))) if x[i:i+1] != y[i:i+1]]
+        (folder / f"{a}-{b}.json").write_text(json.dumps(rawdiff, indent=2))
+        rows = compare(sections[a], sections[b], a[0] == b[0])
+        print(a, b, "raw differences", len(rawdiff), "section differences", rows)
+    require(files["SRCIT"] == files["SRCNT"], "CODE differs, inspect SRCIT and SRCNT")
+    print("PASS four executions and section checks. Review raw record differences before acceptance.")
+
+
+if __name__ == "__main__":
+    try:
+        P["panel"](prepare, judge, "NCCEMPTY", "ncc2-empty-", __doc__, march="NCC.2",
+                   before_run=lambda: replay(P["ROOT"] / "workarea"))
+    except (ValueError, RuntimeError, OSError) as error:
+        raise SystemExit(f"FAIL NCC.2 NCCEMPTY: {error}")
