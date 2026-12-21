@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Four-way compiler and library generation only. --run submits the selected jobs."""
+from pathlib import Path
+import json
+import re
+import runpy
+import sys
+
+from ncc2_compare import check_code
+from ncc2_fb80 import Relocation, compare, decode
+from ncc2_review import PAIRS, report_differences
+
+A = runpy.run_path(str(Path(__file__).with_name("run-ncc2-apps")))
+E, N, require = A["E"], A["N"], A["require"]
+B, F, P = E["B"], E["F"], E["P"]
+C = F["C"]
+JOBS = {"NC2FRONT": ("BCPL", "SYN", "LEX"), "NC2TRANS": ("TRNA", "TRNB", "CGA"),
+        "NC2GEN": ("CGB", "CGC", "CGD"), "NC2LIB": ("CGE", "COMPBLIB", "BLIB")}
+KEYS = E["KEYS"]
+
+
+def build(config, image, job, inputs):
+    text = F["build"](config, job, application=False).replace("NCC1 PRIVATE", "NCC2 PRIVATE", 1)
+    dumps, marks = [], ["LINK"]
+    arms = iter("ABCDEFGHIJKLMNOPQR")
+    for prefix, unit in zip("ABC", JOBS[job]):
+        source = inputs["BLIB" if unit == "COMPBLIB" else unit]
+        more, cases = E["generation"](config, source, prefix, unit=unit, arms=arms)
+        require(more.count(E["A"]["inline"]("SYSIN", source)) == 4, "source changed")
+        text += more
+        marks.extend(prefix+k for k in KEYS)
+        dumps.extend(cases)
+    text += P["marker"]("DUMPS") + B["dump_steps"](dumps) + "//\n"
+    ref = f"//INTIN    DD DSN={N['dsn'](config, 'CAMB_INTCODE')}(RSTCOMP),DISP=SHR\n"
+    require(text.count(ref) == 17, "compiler selection drift")
+    text = text.replace(ref, "//INTIN    DD DSN=&&INNEW,DISP=(OLD,PASS)\n")
+    stage = E["A"]["stage_step"]("NEW", image).replace("COND=((0,NE,ASM),(0,NE,LKED))", "COND=(0,NE)")
+    text = A["R"]["C"]["edit"](text, "//ASAPT ", stage+"//ASAPT ")
+    steps = B["STEP"].findall(text)
+    calls = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", text, re.M)
+    require(len(steps) == len(set(steps)) == len(calls) == 86
+            and calls.count("ICINT20G") == 17 and calls.count("IEWL") == 2
+            and [c for c in calls if c.startswith("*")] ==
+            ["*.LCOMP.SYSLMOD"]*6 + ["*.HEXLINK.SYSLMOD"]*18
+            and text.count("GLOBAL $( ABORT:112 $)") == (5 if job == "NC2LIB" else 1)
+            and text.count("//HEADERS  DD DSN=&&HDRLIB,") == 23
+            and "(RSTCOMP)" not in text and text.count(" ENTRY BCPL\n NAME CBRCOMP(R)") == 1,
+            f"{job}: compiler layout differs ({len(steps)} steps)")
+    return text, dict(A["R"]["plan"](text, steps), marks=marks+["DUMPS"],
+                      dumps=dumps, oracle=[0, None])
+
+
+def tasks(config, image, jobs):
+    inputs = C["inputs"]()
+    require([u for group in JOBS.values() for u in group if u != "COMPBLIB"] == list(inputs),
+            "compiler source inventory drift")
+    return {job: build(config, image, job, inputs) for job in jobs}
+
+
+def verify(unit, files, parts, prefix):
+    name = "BLIB" if unit == "COMPBLIB" else unit
+    witnesses = {3, 76} if unit == "BLIB" else C["WITNESS"][name]
+    sections, slots = {}, {}
+    for k in KEYS:
+        native, direct = k.startswith("N"), k.endswith("D")
+        output = parts[prefix+k]
+        if native:
+            parm = ("/" if direct else "/LN/") if unit == "BLIB" else ("/C/" if direct else "/CLN/")
+            require(re.search(r"BCPL 5th Mar 81 +Stacksize = +\d+ +Parm = "+re.escape(parm)+r" *$", output, re.M)
+                    and re.findall(r"(?m)^ *COMPILATION (\w+) *$", output) == ["SUCCESSFUL"]
+                    and "FAILED TO OVERLAY" not in output, f"{k} native diagnostics")
+            margin = re.findall(r"(\d+) unused words of workspace\(workspace size = (\d+)\)", output)
+            require(len(margin) == 1 and 0 < int(margin[0][0]) <= int(margin[0][1]), f"{k} workspace")
+            print(unit, k, "unused/size", *margin[0])
+        else:
+            require(B["CODE"].findall(output) == ["0"], f"{k} restored diagnostics")
+        raw = files["OBJ"+k]
+        sec, refs = decode(raw)
+        require(sec.name == name and refs == ["BCPLMAIN"] and sec.entry is None
+                and len(sec.data) == sec.length and sec.length >= 48
+                and all(sec.data[i] == 0 for i in range(12, 16))
+                and [r for r in sec.relocations if r.target == "BCPLMAIN"] ==
+                [Relocation(12, "BCPLMAIN", 4, 1)], f"{k} inventory")
+        cards = [raw[i:i+80] for i in range(0, len(raw), 80)]
+        _, _, exports = B["object_section"](cards, name, compiler=True, direct=direct)
+        require(witnesses <= set(exports) and
+                (unit != "BLIB" or 112 not in exports) and
+                (unit != "COMPBLIB" or 3 not in exports), f"{k} wrong {unit} exports")
+        sections[k], slots[k] = sec, exports
+    for pair in PAIRS:
+        a, b = pair.split("-")
+        require(slots[a] == slots[b], f"{pair} export mismatch")
+        print(unit, pair, "section differences", compare(sections[a], sections[b], a[0] == b[0]))
+    check_code(name, files)
+    code = files["SRCIT"]
+    lines = [code[i:i+80].decode("cp037").split() for i in range(0, len(code), 80)]
+    require([row for row in lines if len(row) > 1 and row[1] == "CSECT"] == [[name, "CSECT"]],
+            f"{unit} wrong CODE section")
+    print(unit, "section bytes", sections["IT"].length, "exports", slots["IT"])
+    return slots["IT"]
+
+
+def judge(name, plan, report, receipt, folder):
+    require(name in JOBS and "JOB RESULT: SUCCESS" in receipt
+            and B["RC"].findall(receipt) == [(s, "0000") for s in plan["steps"]], "step failures")
+    for label in ("Statements flagged", "Highest severity"):
+        require(re.findall(rf"(?m)^ *{label}: +(\d+) *$", receipt) == ["0"], label)
+    require(B["MARK"].findall(report) == plan["marks"] and B["CODE"].findall(report) == ["0"]*17,
+            "unexpected markers or ICINT results")
+    parts = E["A"]["segments"](report)
+    E["R"]["link_map"](parts["LINK"], {})
+    failures, results = [], {}
+    for prefix, unit in zip("ABC", JOBS[name]):
+        dest = folder / unit
+        dest.mkdir(exist_ok=True)
+        files = {}
+        for arm, _, dataset in plan["dumps"]:
+            if dataset[3] == prefix:
+                key = dataset[:3]+dataset[4:]
+                data = b"".join(B["OBJ"]["cards_from_report"](parts["DUMPS"], arm))
+                (dest/key).write_bytes(data)
+                files[key] = data
+                print(unit, key, len(data), A["R"]["digest"](data))
+        label = "BLIB" if unit == "COMPBLIB" else unit
+        print("Review", unit)
+        errors = report_differences(label, files, dest)
+        failures.extend(unit+" "+msg for msg in errors)
+        try:
+            results[unit] = verify(unit, files, parts, prefix)
+        except ValueError as error:
+            failures.append(f"{unit}: {error}")
+    require(not failures, "\n".join(failures))
+    (folder/"exports.json").write_text(json.dumps(results, indent=2))
+    print("PASS", name, "compiler generation only")
+    return results
+
+
+def inventory(results):
+    require(set(results) == set(C["WITNESS"]) | {"COMPBLIB"}, "incomplete export inventory")
+    compiler = {unit: results[unit] for unit in C["TABLE"] + ["BCPL"]}
+    compiler["BLIB"] = results["COMPBLIB"]
+    C["owners"](compiler)
+    require(set(results["BLIB"]) - {3} == set(results["COMPBLIB"]) - {112},
+            "unexpected BLIB and COMPBLIB export differences")
+    print("PASS ten compiler sections and both library export inventories")
+
+
+if __name__ == "__main__":
+    try:
+        jobs = list(JOBS)
+        if len(sys.argv) > 1 and sys.argv[1] in JOBS:
+            jobs = [sys.argv.pop(1)]
+        if len(sys.argv) == 1:
+            for job, (_, spec) in tasks(N["CORE"]["load_config"](), "Z\n", jobs).items():
+                print("PASS", job, len(spec["steps"]), "steps, placeholder INTIN, no submission")
+        else:
+            def prepare(config):
+                return tasks(config, A["candidate"](A["IMAGE"]), jobs)
+            completed = {}
+
+            def collect(name, plan, report, receipt, folder):
+                completed.update(judge(name, plan, report, receipt, folder))
+                if len(jobs) == len(JOBS) and name == jobs[-1]:
+                    inventory(completed)
+
+            P["panel"](prepare, collect, "compiler", "ncc2-compiler-", __doc__, march="NCC.2")
+    except (RuntimeError, OSError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.2 compiler: {error}")

@@ -22,7 +22,7 @@ def fields(section, rec, a, b):
     if len(a) != 80 or len(b) != 80 or a[:4] != b[:4]:
         return known
     if (a[72:] == f"{rec:08}".encode("cp037")
-            and b[72:] == f"{section[:4]}{rec:04}".encode("cp037")):
+            and b[72:] == f"{section[:4]:<4}{rec:04}".encode("cp037")):
         known.update(dict.fromkeys(range(73, 77), "card ID"))
     tag = a[1:4].decode("cp037")
     if tag == "ESD" and a[32:41] == b[32:41] == "BCPLMAIN".encode("cp037")+bytes([2]):
@@ -48,8 +48,44 @@ def fields(section, rec, a, b):
     return known
 
 
+def packed_tail(section, left, right):
+    """Prove a change in RLD card boundaries before attributing a shifted END."""
+    def read(raw, direct):
+        if len(raw) % 80:
+            raise ValueError("short deck")
+        cards = [raw[i:i+80] for i in range(0, len(raw), 80)]
+        first = next(i for i, c in enumerate(cards) if c[1:4].decode("cp037") == "RLD")
+        entries = []
+        for rec, card in enumerate(cards[first:], first+1):
+            ident = f"{section[:4]:<4}{rec:04}" if direct else f"{rec:08}"
+            if card[72:] != ident.encode("cp037"):
+                raise ValueError("unexpected card ID")
+            if rec == len(cards):
+                if card[:4] != bytes.fromhex("02c5d5c4"):
+                    raise ValueError("missing END")
+                break
+            if (card[:4] != bytes.fromhex("02d9d3c4") or card[4:10] != b"@"*6
+                    or card[12:16] != b"@"*4):
+                raise ValueError("unexpected RLD header")
+            entries.extend(relocations(card))
+        return first, Counter(entries), cards[-1]
+
+    try:
+        i, a, end = read(left, False)
+        j, b, other = read(right, True)
+    except (ValueError, StopIteration):
+        return None
+    if i != j or not a or a != b:
+        return None
+    allowed = fields(section, i+1, end, other)
+    if any(end[n] != other[n] and n+1 not in allowed for n in range(72)):
+        return None
+    return i*80
+
+
 def review(section, left, right, cross):
     raw, unknown, counts = [], [], Counter()
+    tail = packed_tail(section, left, right) if cross and len(left) != len(right) else None
     for i in range(0, max(len(left), len(right)), 80):
         a, b = left[i:i+80], right[i:i+80]
         if a == b:
@@ -61,7 +97,9 @@ def review(section, left, right, cross):
             if x == y:
                 continue
             raw.append((rec, j+1, x.hex(), y.hex()))
-            if j+1 in labels:
+            if tail is not None and i >= tail:
+                counts["RLD repacking and shifted END"] += 1
+            elif j+1 in labels:
                 counts[labels[j+1]] += 1
             else:
                 unknown.append(raw[-1])
@@ -77,6 +115,8 @@ def report_differences(section, files, folder):
         (folder / f"{pair}.json").write_text(json.dumps(raw, indent=2))
         results[pair] = raw
         print(pair, "raw bytes differing", len(raw), counts, "unexplained", len(unknown))
+        if "RLD repacking and shifted END" in counts:
+            print(pair, "verified RLD multiset, IDs and END, deck records", len(x)//80, len(y)//80)
         if counts.get("RLD packing"):
             for i in range(0, len(x), 80):
                 card, other = x[i:i+80], y[i:i+80]

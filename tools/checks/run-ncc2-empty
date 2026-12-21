@@ -16,14 +16,16 @@ KEYS = ("IT", "ID", "NT", "ND")
 MARKS = ["LINK", *KEYS, "DUMPS", *("APP" + k for k in KEYS)]
 
 
-def generation(config, source, prefix=""):
+def generation(config, source, prefix="", *, unit=None, arms=None):
     dumps = []
     deck = ""
-    arms = iter("GHIJKL" if prefix else "ABCDEF")
+    arms = iter(arms or ("GHIJKL" if prefix else "ABCDEF"))
     for key in KEYS:
         k = prefix + key
         direct = k.endswith("D")
         parm = "/" if direct else "/LN/"
+        if unit and unit != "BLIB":
+            parm = "/C/" if direct else "/CLN/"
         deck += P["marker"](k)
         native = key.startswith("N")
         pgm = "*.LCOMP.SYSLMOD,REGION=1024K,TIME=(,10)" if native else "ICINT20G,REGION=384K,TIME=10"
@@ -34,6 +36,11 @@ def generation(config, source, prefix=""):
         deck += ("//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
                  "//SYSUDUMP DD SYSOUT=*\n" + A["inline"]("SYSIN", source)
                  + "//LIBHDR   DD DSN=&&HDR,DISP=(OLD,PASS)\n")
+        if unit == "COMPBLIB":
+            deck += "//         DD DATA,DLM=Z9\nGLOBAL $( ABORT:112 $)\nZ9\n"
+        if unit:
+            deck += ("//HEADERS  DD DSN=&&HDRLIB,DISP=(OLD,PASS),\n"
+                     "//             DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)\n")
         if not direct:
             deck += A["temp"]("CODE").replace("&&CODE", "&&SRC" + k)
             dumps.append((next(arms), "GEN" + k, "SRC" + k))

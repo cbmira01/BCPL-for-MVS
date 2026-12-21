@@ -10,11 +10,19 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.2 application corpus under native-cambridge-compiler/tests/ncc2 and tools/checks | — | JOBS 610 and 611 reconciled, owner acceptance pending |
+| ChatGPT Codex | main | NCC.2 compiler comparisons under tools/checks | — | Await separate JES authority for four private jobs |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-21 — NCC.2 compiler matrix prepared
+
+On base a25386ab the owner authorized continuation, commit and push.
+[Compiler generation](../milestones/native-cambridge-compiler/ncc2-compiler-20261221.md)
+covers ten compiler sections and two BLIB configurations. Agent passed
+43 NCC.2 tests and four 86-step templates. No new JES results. Jobs 610
+and 611 remain reconciled pending owner acceptance.
 
 ### 2026-12-21 — NCC.2 linked sections PASS
 
@@ -1117,3 +1125,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded storage and difference review.
 - 2026-12-21 — ChatGPT Codex (GPT-6) prepared NC2SECTS.
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded NC2SECTS results.
+- 2026-12-21 — ChatGPT Codex (GPT-6) prepared the NCC.2 compiler matrix.

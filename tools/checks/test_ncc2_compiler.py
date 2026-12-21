@@ -1,0 +1,117 @@
+"""CPU-only tests of the NCC.2 compiler matrix and raw comparisons."""
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+import runpy
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from test_ncc2_fb80 import card, deck
+from ncc2_review import review
+
+R = runpy.run_path(str(Path(__file__).with_name("run-ncc2-compiler")))
+
+
+def module(unit, direct):
+    name = "BLIB" if unit == "COMPBLIB" else unit
+    raw = bytearray(deck(direct))
+    raw[16:24] = name.ljust(8).encode("cp037")
+    slots = [3, 76] if unit == "BLIB" else sorted(R["C"]["WITNESS"][name])
+    for index, slot in enumerate(reversed(slots)):
+        offset = 112 - index*8
+        pos = 80*(1+offset//56)+16+offset%56
+        raw[pos:pos+8] = (4*slot).to_bytes(4, "big")+bytes.fromhex("00000034")
+        if index:
+            raw[331] += 8
+            raw[352:360] = bytes.fromhex("000100010c00006c")
+    return bytes(raw)
+
+
+def tail(direct):
+    ids = bytes.fromhex("00010001")
+    full = [ids+bytes([12, 0, 0, i*4]) for i in range(8)]
+    if direct:
+        bodies = [b"".join(full[:7]), full[7]]
+    else:
+        bodies = [ids+b"".join(bytes([13 if i < 7 else 12, 0, 0, i*4]) for i in range(8))]
+    rows = [card("RLD", body) for body in bodies]+[card("END")]
+    return b"".join(c[:72]+(f"SYN {i:04}" if direct else f"{i:08}").encode("cp037")
+                    for i, c in enumerate(rows, 1))
+
+
+class Compiler(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.jobs = R["tasks"](R["N"]["CORE"]["load_config"](), "Z\n", R["JOBS"])
+
+    def test_plans(self):
+        self.assertEqual(len(self.jobs), 4)
+        for job, (text, spec) in self.jobs.items():
+            self.assertEqual(len(spec["steps"]), 86)
+            self.assertEqual(len({d[0] for d in spec["dumps"]}), 18)
+            self.assertEqual(len({d[2] for d in spec["dumps"]}), 18)
+            self.assertEqual(text.count("DSN=&&INNEW,DISP=(OLD,PASS)"), 17)
+            self.assertEqual(text.count("//HEADERS  DD DSN=&&HDRLIB,"), 23)
+            self.assertEqual(text.count("PARM='/CLN/'"), 15 if job == "NC2LIB" else 17)
+            self.assertEqual(text.count("PARM='/C/'"), 4 if job == "NC2LIB" else 6)
+            self.assertEqual(text.count("GLOBAL $( ABORT:112 $)"), 5 if job == "NC2LIB" else 1)
+            self.assertNotIn("(RSTCOMP)", text)
+            self.assertNotIn("PGM=*.LAPP", text)
+            for _, _, key in spec["dumps"]:
+                self.assertIn("//CARDS    DD DSN=&&"+key+",DISP=(OLD,PASS)", text)
+
+    def test_rld_card_boundary(self):
+        a, b = tail(False), tail(True)
+        raw, counts, unknown = review("SYN", a, b, True)
+        self.assertEqual(unknown, [])
+        self.assertEqual(counts["RLD repacking and shifted END"], len(raw))
+        self.assertEqual(review("SYN", a, b, False)[2], raw)
+        for pos in (5, 16, 20, 23, 72, 80+25, 160+15, 160+35, 239):
+            bad = b[:pos]+b"!"+b[pos+1:]
+            self.assertTrue(review("SYN", a, bad, True)[2], pos)
+
+    def test_library_selection(self):
+        for unit, other in (("BLIB", "COMPBLIB"), ("COMPBLIB", "BLIB")):
+            files = {"OBJIT": module(other, False)}
+            with self.assertRaisesRegex(ValueError, "exports"):
+                R["verify"](unit, files, {"AIT": "EXECUTION CYCLES = 1, CODE = 0\n"}, "A")
+
+    def test_inventory(self):
+        exports = {k: sorted(v) for k, v in R["C"]["WITNESS"].items()}
+        exports["COMPBLIB"] = exports["BLIB"]
+        exports["BLIB"] = [3, 76]
+        with redirect_stdout(StringIO()):
+            R["inventory"](exports)
+        exports["LEX"].append(150)
+        with self.assertRaisesRegex(ValueError, "conflict"):
+            R["inventory"](exports)
+
+    def test_reports(self):
+        for name, (_, plan) in self.jobs.items():
+            receipt = "JOB RESULT: SUCCESS\nStatements flagged: 0\nHighest severity: 0\n"
+            receipt += "".join(f"{s} TEST RC=0000\n" for s in plan["steps"])
+            rc = "EXECUTION CYCLES = 10, CODE = 0\n"
+            parts = dict.fromkeys(plan["marks"], "")
+            units = dict(zip("ABC", R["JOBS"][name]))
+            for prefix, unit in units.items():
+                for k in R["KEYS"]:
+                    parm = ("/" if k.endswith("D") else "/LN/") if unit == "BLIB" else (
+                        "/C/" if k.endswith("D") else "/CLN/")
+                    parts[prefix+k] = rc if k.startswith("I") else (
+                        f"BCPL 5th Mar 81 Stacksize = 16384 Parm = {parm}\n"
+                        "COMPILATION SUCCESSFUL\n100 unused words of workspace(workspace size = 5000)\n")
+            for arm, _, key in plan["dumps"]:
+                unit = units[key[3]]
+                label = "BLIB" if unit == "COMPBLIB" else unit
+                data = module(unit, key.endswith("D")) if key.startswith("OBJ") else (
+                    label+" CSECT").ljust(80).encode("cp037")
+                for i in range(0, len(data), 40):
+                    parts["DUMPS"] += f"CBR5 {arm} {1+i//40%2} {data[i:i+40].hex().upper()}\n"
+            report = rc*11 + "".join(f"@@STEP {k}@@\n{v}" for k, v in parts.items())
+            with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()), \
+                    patch.dict(R["E"]["R"], {"link_map": lambda *_: {}}):
+                R["judge"](name, plan, report, receipt, Path(tmp))
+                self.assertEqual(len(list(Path(tmp).glob("*/*.json"))), 12)
+                with self.assertRaisesRegex(ValueError, "workspace"):
+                    R["judge"](name, plan, report.replace("100 unused", "0 unused", 1), receipt, Path(tmp))
