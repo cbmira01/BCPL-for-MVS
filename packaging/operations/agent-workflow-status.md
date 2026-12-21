@@ -10,11 +10,19 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.2 comparator and tests under tools/checks/ | — | Review NC2EMPTY owner evidence and raw differences |
+| ChatGPT Codex | main | NCC.2 comparator and tests under tools/checks/ | — | Review private CGB repair and raw differences |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-21 — NCC.2 procedure-name listing repair
+
+[JOB 604 and repair](../milestones/native-cambridge-compiler/ncc2-entry-20261221.md)
+on base 14ac6e80. Owner reported all MVS steps successful and CODE comparison
+failure. Agent verified 74 NCC and 57 CBR offline tests and private JCL
+preparation. NC2CGB and NC2ENTRY await operator execution under separate
+JES authority. Installed RSTCOMP remains unchanged.
 
 ### 2026-12-21 — NCC.2 NC2EMPTY prepared
 
@@ -1047,3 +1055,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded NCC.2 opening and comparator work.
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded offline section comparison tests.
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded NC2EMPTY preparation and authority.
+- 2026-12-21 — ChatGPT Codex (GPT-6) recorded JOB 604 and private CGB repair.

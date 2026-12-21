@@ -83,6 +83,13 @@ def candidate_sources(out, profile="cbr5"):
             IF I<=8 DO W!I := HOSTNAMECHAR(CH)
         $)
 """)
+    if profile == "cbr8float":
+        # RSTCOMP receives EBCDIC procedure names from OCODE. Only the
+        # listing passes through ICINT20 ASCII WRCH. Preserve GENDCX bytes.
+        cgb = edit(cgb, '    GENLAB(M, " ENTRY TO ")\n'
+                   '    IF LISTING DO\n        $( FOR I = 1 TO N DO WRCH(V!I)\n',
+                   '    GENLAB(M, " ENTRY TO ")\n'
+                   '    IF LISTING DO\n        $( FOR I = 1 TO N DO WRCH(HOSTNAMECHAR(V!I))\n')
     units["CGB"] = cgb.rstrip() + "\n\n" + convert + """AND HOSTNAMECHAR(CH) = VALOF
 $( FOR I=32 TO 126 IF OBJCHAR(I)=CH RESULTIS I
    RESULTIS '?'
@@ -147,11 +154,11 @@ def source_record_dd(name, source):
     return f"//{name:<8} DD DATA,DLM=Z8\n" + "\n".join(lines) + "\nZ8\n"
 
 
-def build_jcl(core, config, paths, profile="cbr5"):
+def build_jcl(core, config, paths, profile="cbr5", *, redact=False):
     dsn = {name: core.full_dsn(config, config["datasets"][name]) for name in
            ("MR10_LOAD", "MR10_SOURCE", "BOOT_SOURCE", "BOOT_INTCODE")}
     template = (ROOT / "bootstrap-toolchain/jcl/cambbld.jcl").read_text("ascii")
-    head = core.authenticated_job_card(config, JOB, "CBR5 PRIVATE CG370", False)
+    head = core.authenticated_job_card(config, JOB, "CBR5 PRIVATE CG370", redact)
     steps = []
     for section, (number, _) in PROFILES[profile].items():
         prefix = f"C{number:02}"

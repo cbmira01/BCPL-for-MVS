@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Private CGB repair and four-way NCCEMPTY verification. Only --run submits."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import re
+import runpy
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+E = runpy.run_path(str(ROOT / "tools/checks/run-ncc2-empty"))
+D = runpy.run_path(str(ROOT / "tools/bootstrap/build-restored-compiler"))
+B, N, A, require = (E[k] for k in ("B", "N", "A", "require"))
+C = D["CANDIDATE"]
+C["PROFILES"]["nc2entry"] = {"CGB": C["PROFILES"]["cbr8float"]["CGB"]}
+BUILD, TEST = "NC2CGB", "NC2ENTRY"
+COMMENT = "L1 EQU * ENTRY TO START".ljust(80).encode("cp037")
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def retained(folder):
+    it, nt = [(folder / f"SRC{k}").read_bytes() for k in ("IT", "NT")]
+    require(digest(it) == "0f2b8ea1e3ad614557d53181cef5de84e66a36192ba84c320517a33308134386"
+            and digest(nt) == "73fe09f1709174e9b8eba530f8bb60e9b44009f34997c9debf0b1143195004fc",
+            "JOB 604 CODE hashes differ")
+    i = 18*80 + 18
+    require(nt[18*80:19*80] == COMMENT and it == nt[:i] + bytes.fromhex("0000010000") + nt[i+5:],
+            "JOB 604 record 19 differs from owner evidence")
+    print("PASS JOB 604 reproduced CODE difference only at record 19 columns 19-23")
+
+
+def plan(deck, steps):
+    require(B["STEP"].findall(deck) == steps and deck.count("PASSWORD=REDACTED") == 1
+            and all(len(line) <= (71 if line.startswith("//") else 80) for line in deck.splitlines())
+            and all("&&" in line or "DISP=SHR" in line for line in deck.splitlines()
+                    if line.startswith("//") and "DSN=" in line), "unexpected private job layout")
+    return dict(steps=steps, sha256=digest(deck.encode("ascii")))
+
+
+def build(config, out):
+    paths = C["candidate_sources"](out, D["PROFILE"])
+    core = D["COMPILER"].core
+    deck = C["build_jcl"](core, config, paths, "nc2entry", redact=True)
+    deck = C["edit"](deck, "//CBR5CG   JOB", f"//{BUILD:<8} JOB").replace("CBR5 PRIVATE CG370", "NCC2 PRIVATE CGB")
+    # Reuse the CBR.9 three-step marker/copy pattern for the resident image.
+    copy = D["unit_save_step"](core, config, "CGB")
+    copy = C["edit"](copy, N["dsn"](config, "BOOT_INTCODE") + "(CGB)",
+                     N["dsn"](config, "CAMB_INTCODE") + "(RSTCOMP)")
+    deck = deck.rstrip()[:-2] + copy + "//\n"
+    require("WRCH(HOSTNAMECHAR(V!I))" in deck and deck.count("(RSTCOMP)") == 1, "wrong build inputs")
+    return deck, plan(deck, ["C07CMP", "C07CG", "SVCGB", "SBCGB", "SUCGB", "SECGB"])
+
+
+def image_from(report):
+    def extract(index):
+        text = D["MR10"]["extract_saved_stream"](report, "intcode", index)
+        return D["clean_intcode"](text)
+    old = extract(D["UNIT_SAVE"]["CGB"])
+    new = extract(7)
+    require(D["LIT"]["WRAPPER"] in old and len(list(C["modules"](new))) == 1,
+            "missing restored wrapper or unexpected CGB modules")
+    result = C["replace_sections"](old, {"CGB": new}, "nc2entry")
+    require(result != old, "CGB unchanged")
+    return result
+
+
+def trial(config, image):
+    deck, original = E["prepare"](config)[E["JOB"]]
+    deck = C["edit"](deck, "//NC2EMPTY JOB", f"//{TEST:<8} JOB")
+    ref = f"//INTIN    DD DSN={N['dsn'](config, 'CAMB_INTCODE')}(RSTCOMP),DISP=SHR\n"
+    require(deck.count(ref) == 14, "unexpected restored selections")
+    deck = deck.replace(ref, "//INTIN    DD DSN=&&INNEW,DISP=(OLD,PASS)\n")
+    stage = A["stage_step"]("NEW", image).replace("COND=((0,NE,ASM),(0,NE,LKED))", "COND=(0,NE)")
+    require("(RSTCOMP)" not in deck and "NE,ASM)" not in stage, "candidate selection failed")
+    deck = C["edit"](deck, "//ASAPT ", stage + "//ASAPT ")
+    return deck, dict(original, **plan(deck, ["STGNEW", *original["steps"]]))
+
+
+def check_build(name, spec, report, receipt, folder):
+    require(name == BUILD and "JOB RESULT: SUCCESS" in receipt and
+            B["RC"].findall(receipt) == [(s, "0000") for s in spec["steps"]]
+            and D["MR10"]["interpreted_execution_codes"](report) == [0, 0], "CGB build failed")
+    image = image_from(report)
+    (folder / "candidate.intcode").write_text(image, encoding="ascii")
+    print("PASS private CGB replacement, image SHA256", digest(image.encode("ascii")))
+
+
+def check_trial(name, spec, report, receipt, folder):
+    require(name == TEST, "wrong trial job")
+    E["judge"](name, spec, report, receipt, folder, expected_job=TEST)
+    code = (folder / "SRCIT").read_bytes()
+    require(len(code) == 3280 and code[18*80:19*80] == COMMENT, "expected START comment missing")
+    print("PASS NC2ENTRY record 19 START and all 41 CODE records identical")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--run", action="store_true")
+    mode.add_argument("--replay", type=Path)
+    args = parser.parse_args()
+    os.chdir(ROOT)
+    os.umask(0o077)
+    config = N["CORE"]["load_config"]()
+    with tempfile.TemporaryDirectory() as tmp:
+        first = build(config, Path(tmp))
+        trial(config, "Z\n")
+    print("PASS private deck preparation, 6 build and 68 comparison steps", flush=True)
+    if not args.run and not args.replay:
+        return
+    if args.run:
+        clean = B["execute"](["git", "status", "--porcelain", "--untracked-files=no"])
+        require(clean.returncode == 0 and not clean.stdout.strip(), "dirty tracked checkout")
+        retained(ROOT / "workarea/ncc2-empty-rmvvkm4v/NC2EMPTY")
+        out = Path(tempfile.mkdtemp(dir=ROOT / "workarea", prefix="ncc2-entry-"))
+        (out / "revision.txt").write_text(B["execute"](["git", "rev-parse", "HEAD"]).stdout)
+    else:
+        out = args.replay
+    print("Reports:", out, flush=True)
+    for job, judge in ((BUILD, check_build), (TEST, check_trial)):
+        folder = out / job
+        deck, spec = first if job == BUILD else trial(config, (out / BUILD / "candidate.intcode").read_text("ascii"))
+        if args.run:
+            idle = B["execute"](["tools/reconstruction/jes-idle", "--live"])
+            (out / (job + "-idle.log")).write_text(idle.stdout + idle.stderr)
+            require(idle.returncode == 0, "JES idle check failed")
+            B["collect"](job, deck, spec, config, folder, judge=judge, limit=0)
+        else:
+            B["verify_saved_plan"](folder, deck, spec)
+            receipt = (folder / "jes.summary").read_text()
+            require(re.search(rf"(?m)^JOB +{B['recorded_job'](folder)} +{job}\s*$", receipt), "job identity")
+            judge(job, spec, (folder / "jes.report").read_text(), receipt, folder)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.2 entry: {error}")

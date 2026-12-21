@@ -63,8 +63,8 @@ def prepare(config):
                              sha256=hashlib.sha256(deck.encode()).hexdigest()))}
 
 
-def judge(name, plan, report, receipt, folder):
-    require(name == JOB and "JOB RESULT: SUCCESS" in receipt and
+def judge(name, plan, report, receipt, folder, *, expected_job=JOB):
+    require(name == expected_job and "JOB RESULT: SUCCESS" in receipt and
             B["RC"].findall(receipt) == [(s, "0000") for s in plan["steps"]], "step failures or omissions")
     for label in ("Statements flagged", "Highest severity"):
         require(re.findall(rf"(?m)^ *{label}: +(\d+) *$", receipt) == ["0"], label)
