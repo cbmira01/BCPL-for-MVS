@@ -10,11 +10,20 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.2 application corpus under native-cambridge-compiler/tests/ncc2 and tools/checks | — | Prepare private four-way comparisons |
+| ChatGPT Codex | main | NCC.2 application corpus under native-cambridge-compiler/tests/ncc2 and tools/checks | — | Review NC2WORDS and NC2FLOAT evidence |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-21 — NCC.2 application campaign prepared
+
+On base eb46d9e1, tools/checks/run-ncc2-apps prepares NC2WORDS followed
+by NC2FLOAT. Each private job compares four builds and executions. The
+runner checks the JOB 606 image digest before submission. Agent passed
+80 NCC and 57 CBR tests and prepared both 68-step templates with placeholder
+INTIN. Actual candidate staging and MVS execution remain pending separate
+JES authority. Preserve reports and investigate any failure before retry.
 
 ### 2026-12-21 — NCCEMPTY accepted
 
@@ -1075,3 +1084,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded JOB 604 and private CGB repair.
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded CGB scope correction and retry.
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded NCCEMPTY acceptance.
+- 2026-12-21 — ChatGPT Codex (GPT-6) recorded application campaign preparation.

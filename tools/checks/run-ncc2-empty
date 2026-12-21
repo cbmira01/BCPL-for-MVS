@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import runpy
 
-from ncc2_fb80 import compare, empty, replay
+from ncc2_fb80 import compare, empty, replay, decode, Relocation
 
 F = runpy.run_path(str(Path(__file__).with_name("run-ncc1-first")))
 A, B, N, P, R, require = (F[k] for k in ("A", "B", "N", "P", "R", "require"))
@@ -15,9 +15,9 @@ KEYS = ("IT", "ID", "NT", "ND")
 MARKS = ["LINK", *KEYS, "DUMPS", *("APP" + k for k in KEYS)]
 
 
-def prepare(config):
+def prepare(config, *, section="NCCEMPTY", source=None):
     deck = F["build"](config, JOB).replace("NCC1 PRIVATE", "NCC2 PRIVATE", 1)
-    source = N["read"](N["FIX"] / "empty.bcpl", 80)
+    source = source or N["read"](N["FIX"] / "empty.bcpl", 80)
     dumps = []
     for k in KEYS:
         direct = k.endswith("D")
@@ -46,7 +46,7 @@ def prepare(config):
     deck += P["marker"]("DUMPS") + B["dump_steps"](dumps)
     for k in KEYS:
         deck += P["marker"]("APP" + k)
-        deck += N["link"](config, "APP" + k, "NCCEMPTY", ["OBJ" + k, "TEMPTY", "LIB"] + R["SHARED"][1:])
+        deck += N["link"](config, "APP" + k, section, ["OBJ" + k, "TEMPTY", "LIB"] + R["SHARED"][1:])
     deck += "//\n"
     steps = B["STEP"].findall(deck)
     pgms = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", deck, re.M)
@@ -54,7 +54,7 @@ def prepare(config):
             and pgms.count("IEWL") == 6 and deck.count("(RSTCOMP)") == 14
             and [p for p in pgms if p.startswith("*")] == ["*.LCOMP.SYSLMOD"] * 2
             + ["*.HEXLINK.SYSLMOD"] * 6 + [f"*.LAPP{k}.SYSLMOD" for k in KEYS]
-            and deck.count(source) == 4 and deck.count(" ENTRY NCCEMPTY\n") == 4
+            and deck.count(source) == 4 and deck.count(f" ENTRY {section}\n") == 4
             and deck.count("PASSWORD=REDACTED") == 1 and deck.isascii()
             and all(len(row) <= (71 if row.startswith("//") else 80) for row in deck.splitlines())
             and all("&&" in row or "DISP=SHR" in row for row in deck.splitlines()
@@ -63,7 +63,8 @@ def prepare(config):
                              sha256=hashlib.sha256(deck.encode()).hexdigest()))}
 
 
-def judge(name, plan, report, receipt, folder, *, expected_job=JOB):
+def judge(name, plan, report, receipt, folder, *, expected_job=JOB,
+          section="NCCEMPTY", marker="NCC1 EMPTY TABLE PASS"):
     require(name == expected_job and "JOB RESULT: SUCCESS" in receipt and
             B["RC"].findall(receipt) == [(s, "0000") for s in plan["steps"]], "step failures or omissions")
     for label in ("Statements flagged", "Highest severity"):
@@ -83,24 +84,40 @@ def judge(name, plan, report, receipt, folder, *, expected_job=JOB):
         app = parts["APP" + k]
         direct = k.endswith("D")
         raw = files["OBJ" + k]
-        sections[k] = empty(raw, direct)
+        if section == "NCCEMPTY":
+            sections[k] = empty(raw, direct)
+        else:
+            sec, refs = decode(raw)
+            require(sec.name == section and refs == ["BCPLMAIN"] and sec.entry is None
+                    and len(sec.data) == sec.length and sec.length >= 48
+                    and all(sec.data[i] == 0 for i in range(12, 16))
+                    and [r for r in sec.relocations if r.target == "BCPLMAIN"]
+                    == [Relocation(12, "BCPLMAIN", 4, 1)],
+                    f"{k} unexpected section inventory")
+            sections[k] = sec
         cards = [raw[i:i+80] for i in range(0, len(raw), 80)]
-        _, _, exports = B["object_section"](cards, "NCCEMPTY", compiler=True, direct=direct)
+        _, _, exports = B["object_section"](cards, section, compiler=True, direct=direct)
         mapped, _, _ = B["MAP"]["parse_map"](app)
-        require(exports == [1] and "NCCEMPTY" in mapped and mapped["NCCEMPTY"][1] == 120
-                and "$UNRESOLVED" not in app and len(re.findall(r"(?m)^ *NCC1 EMPTY TABLE PASS *$", app)) == 1,
+        require(exports == [1] and section in mapped and mapped[section][1] == sections[k].length
+                and "$UNRESOLVED" not in app and len(re.findall(rf"(?m)^ *{re.escape(marker)} *$", app)) == 1,
                 f"{k} exports, linkage or execution differ")
         if k.startswith("N"):
-            F["check_output"](parts[k], app, "/" if direct else "/LN/")
+            F["check_output"](parts[k], app, "/" if direct else "/LN/", marker=marker)
         else:
             require(B["CODE"].findall(parts[k]) == ["0"], f"{k} restored compiler failed")
+    failures = []
     for a, b in (("IT", "NT"), ("ID", "ND"), ("IT", "ID"), ("NT", "ND")):
         x, y = files["OBJ" + a], files["OBJ" + b]
         rawdiff = [(i//80+1, i%80+1, x[i:i+1].hex(), y[i:i+1].hex())
                    for i in range(max(len(x), len(y))) if x[i:i+1] != y[i:i+1]]
         (folder / f"{a}-{b}.json").write_text(json.dumps(rawdiff, indent=2))
-        rows = compare(sections[a], sections[b], a[0] == b[0])
+        try:
+            rows = compare(sections[a], sections[b], a[0] == b[0])
+        except ValueError as error:
+            failures.append(f"{a}-{b}: {error}")
+            continue
         print(a, b, "raw differences", len(rawdiff), "section differences", rows)
+    require(not failures, "\n".join(failures))
     require(files["SRCIT"] == files["SRCNT"], "CODE differs, inspect SRCIT and SRCNT")
     print("PASS four executions and section checks. Review raw record differences before acceptance.")
 

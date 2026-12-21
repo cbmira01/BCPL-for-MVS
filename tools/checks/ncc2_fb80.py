@@ -8,7 +8,6 @@ from ncc2_compare import Section, Relocation, differences
 
 OBJ = runpy.run_path(str(Path(__file__).with_name("run-cbr5-object")))
 number, require = OBJ["number"], OBJ["require"]
-ORIGINS = {"BCPLMAIN": 0x20000, "NCCEMPTY": 0x10000}
 OLD = (
     ("ncc1-first-t2rvog1v/NC1FIRST", "3abee611e4530ccd47c5925c59816d6b5c1ce990eb22aab458cb7c9c3c1c4ef3"),
     ("ncc1-direct-5ar8qw6e/NC1DIR", "baa09f0feffa4daec4577e04e698563f93f459b30a20399d153f40b0365262c1"),
@@ -80,7 +79,7 @@ def empty(raw, direct):
 
 
 def compare(a, b, cross):
-    rows = differences(a, b, ORIGINS)
+    rows = differences(a, b, {a.name: 0x10000, "BCPLMAIN": 0x20000})
     allowed = [(a.name, kind, i, old, new) for kind in ("TXT", "relocated")
                for i, old, new in ((5, 0x4f, 0x40), (6, 0, 0xf0))]
     require(not rows or (cross and rows == allowed), f"unexplained differences: {rows}")

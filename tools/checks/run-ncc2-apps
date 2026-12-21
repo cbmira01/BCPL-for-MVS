@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""NCC.2 private application comparisons using JOB 606. Only --run submits."""
+from pathlib import Path
+import runpy
+import sys
+
+HERE = Path(__file__).resolve().parent
+R = runpy.run_path(str(HERE / "run-ncc2-entry"))
+E, N, ROOT, require = (R[k] for k in ("E", "N", "ROOT", "require"))
+IMAGE = ROOT / "workarea/ncc2-entry-z6_ra7fk/NC2CGB/candidate.intcode"
+SHA = "dd52dd2756102730a3f80f927e9f02d5fdc632933fc35b0ccb132865a2cf2a83"
+CASES = {"NC2WORDS": ("words", "NC2 WORDS AB3ZD"), "NC2FLOAT": ("float", "NC2 FLOAT PASS")}
+
+
+def candidate(path):
+    raw = path.read_bytes()
+    require(R["digest"](raw) == SHA, "JOB 606 candidate hash differs")
+    print("PASS private JOB 606 image", SHA)
+    return raw.decode("ascii")
+
+
+def tasks(config, image):
+    result = {}
+    for job, (fixture, marker) in CASES.items():
+        source = N["read"](ROOT / f"native-cambridge-compiler/tests/ncc2/{fixture}.bcpl", 80)
+        require(source.startswith(f'SECTION "{job}"\n'), f"{job} section differs")
+        deck, spec = R["trial"](config, image, job=job, section=job, source=source)
+        spec["marker"] = marker
+        result[job] = deck, spec
+    return result
+
+
+def prepare(config):
+    return tasks(config, candidate(IMAGE))
+
+
+def judge(name, spec, report, receipt, folder):
+    require(CASES[name][1] == spec["marker"], "unexpected application oracle")
+    E["judge"](name, spec, report, receipt, folder, expected_job=name,
+               section=name, marker=spec["marker"])
+
+
+if __name__ == "__main__":
+    try:
+        if len(sys.argv) == 1:
+            tasks(N["CORE"]["load_config"](), "Z\n")
+            print("PASS two private deck templates with placeholder INTIN. No submission.")
+        else:
+            E["P"]["panel"](prepare, judge, "applications", "ncc2-apps-", __doc__, march="NCC.2")
+    except (RuntimeError, OSError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.2 applications: {error}")

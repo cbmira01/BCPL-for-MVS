@@ -103,14 +103,14 @@ def prepare(config, *, direct=False):
                             sha256=hashlib.sha256(deck.encode("ascii")).hexdigest()))}
 
 
-def check_output(native, app, parm="/LN/"):
+def check_output(native, app, parm="/LN/", *, marker="NCC1 EMPTY TABLE PASS"):
     require(re.search(r"BCPL 5th Mar 81 +Stacksize = +\d+ +Parm = " + re.escape(parm) + r" *$", native, re.M)
             and re.findall(r"(?m)^ *COMPILATION (\w+) *$", native) == ["SUCCESSFUL"]
             and "FAILED TO OVERLAY" not in native, "native compiler diagnostics differ")
     margins = re.findall(r"(\d+) unused words of workspace\(workspace size = (\d+)\)", native)
     require(len(margins) == 1 and 0 < int(margins[0][0]) <= int(margins[0][1]),
             "missing or invalid workspace report")
-    require(len(re.findall(r"(?m)^ *NCC1 EMPTY TABLE PASS *$", app)) == 1,
+    require(len(re.findall(rf"(?m)^ *{re.escape(marker)} *$", app)) == 1,
             "application output differs")
     return margins[0]
 

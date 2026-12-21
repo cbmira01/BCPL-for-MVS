@@ -68,9 +68,9 @@ def image_from(report):
     return result
 
 
-def trial(config, image):
-    deck, original = E["prepare"](config)[E["JOB"]]
-    deck = C["edit"](deck, "//NC2EMPTY JOB", f"//{TEST:<8} JOB")
+def trial(config, image, *, job=TEST, **fixture):
+    deck, original = E["prepare"](config, **fixture)[E["JOB"]]
+    deck = C["edit"](deck, "//NC2EMPTY JOB", f"//{job:<8} JOB")
     ref = f"//INTIN    DD DSN={N['dsn'](config, 'CAMB_INTCODE')}(RSTCOMP),DISP=SHR\n"
     require(deck.count(ref) == 14, "unexpected restored selections")
     deck = deck.replace(ref, "//INTIN    DD DSN=&&INNEW,DISP=(OLD,PASS)\n")
