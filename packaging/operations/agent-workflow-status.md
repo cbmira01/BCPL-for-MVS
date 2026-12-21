@@ -16,6 +16,14 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 ## Completed work log
 
+### 2026-12-21 — NCC.2 CGB scope correction
+
+[JOB 605](../milestones/native-cambridge-compiler/ncc2-entry-20261221.md)
+at d3857bb6 failed C07CMP with CODE=8 despite zero step RCs. Owner confirmed
+HOSTNAMECHAR was undeclared. NC2ENTRY did not run. Agent checked 75 NCC
+and 57 CBR tests and prepared the two private decks. Owner authorized
+one corrected retry. Await fresh bench evidence.
+
 ### 2026-12-21 — NCC.2 procedure-name listing repair
 
 [JOB 604 and repair](../milestones/native-cambridge-compiler/ncc2-entry-20261221.md)
@@ -1056,3 +1064,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded offline section comparison tests.
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded NC2EMPTY preparation and authority.
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded JOB 604 and private CGB repair.
+- 2026-12-21 — ChatGPT Codex (GPT-6) recorded CGB scope correction and retry.

@@ -27,7 +27,12 @@ class Repair(unittest.TestCase):
             old = C["candidate_sources"](root, "cbr8")["CGB"].read_text()
             new = C["candidate_sources"](root, D["PROFILE"])["CGB"].read_text()
             self.assertEqual(new.count("WRCH(HOSTNAMECHAR(V!I))"), 1)
-            self.assertEqual(new.replace("WRCH(HOSTNAMECHAR(V!I))", "WRCH(V!I)"), old)
+            body, helpers = old.split("AND OBJCHAR(CH) = VALOF")
+            helpers = "AND OBJCHAR(CH) = VALOF" + helpers
+            self.assertLess(new.index("AND CGENTRY"), new.index(helpers))
+            self.assertLess(new.index(helpers), new.index("LET CGSTRING"))
+            restored = new.replace(helpers + "\n", "").replace("WRCH(HOSTNAMECHAR(V!I))", "WRCH(V!I)")
+            self.assertEqual(restored.rstrip(), body.rstrip())
             self.assertIn('GENLAB(M, " ENTRY TO ")', new)
 
     def test_private_decks(self):
@@ -66,3 +71,15 @@ class Repair(unittest.TestCase):
                 else:
                     with self.assertRaisesRegex(ValueError, "START"):
                         R["check_trial"](R["TEST"], {}, "", "", Path(tmp))
+
+    def test_job605_internal_failure_blocks_candidate(self):
+        steps = ["C07CMP", "C07CG", "SVCGB", "SBCGB", "SUCGB", "SECGB"]
+        receipt = "JOB RESULT: SUCCESS\n" + "".join(f"{s} TEST RC=0000\n" for s in steps)
+        report = (" INTCODE SYSTEM ENTERED\n REPORT:   NAME NOT DECLARED\n HOSTNAMECHAR\n"
+                  " EXECUTION CYCLES = 5557806, CODE = 8\n INTCODE SYSTEM ENTERED\n"
+                  " EXECUTION CYCLES = 1639290, CODE = 0\n" + REPORT)
+        with tempfile.TemporaryDirectory() as tmp, patch("builtins.print") as output:
+            with self.assertRaisesRegex(ValueError, r"C07CMP/C07CG codes \[8, 0\]"):
+                R["check_build"](R["BUILD"], {"steps": steps}, report, receipt, Path(tmp))
+            self.assertIn("HOSTNAMECHAR", output.call_args.args[0])
+            self.assertFalse((Path(tmp) / "candidate.intcode").exists())

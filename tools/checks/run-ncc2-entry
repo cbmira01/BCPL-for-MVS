@@ -82,8 +82,13 @@ def trial(config, image):
 
 def check_build(name, spec, report, receipt, folder):
     require(name == BUILD and "JOB RESULT: SUCCESS" in receipt and
-            B["RC"].findall(receipt) == [(s, "0000") for s in spec["steps"]]
-            and D["MR10"]["interpreted_execution_codes"](report) == [0, 0], "CGB build failed")
+            B["RC"].findall(receipt) == [(s, "0000") for s in spec["steps"]], "CGB JES steps differ")
+    codes = D["MR10"]["interpreted_execution_codes"](report)
+    if codes != [0, 0]:
+        start = report.find("INTCODE SYSTEM ENTERED")
+        if start >= 0:
+            print(report[start:].split("@@BCPL-INTCODE-07-BEGIN@@")[0][:6000])
+        raise ValueError(f"ICINT19 C07CMP/C07CG codes {codes}, expected [0, 0]")
     image = image_from(report)
     (folder / "candidate.intcode").write_text(image, encoding="ascii")
     print("PASS private CGB replacement, image SHA256", digest(image.encode("ascii")))

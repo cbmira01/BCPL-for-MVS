@@ -90,11 +90,19 @@ def candidate_sources(out, profile="cbr5"):
                    '    IF LISTING DO\n        $( FOR I = 1 TO N DO WRCH(V!I)\n',
                    '    GENLAB(M, " ENTRY TO ")\n'
                    '    IF LISTING DO\n        $( FOR I = 1 TO N DO WRCH(HOSTNAMECHAR(V!I))\n')
-    units["CGB"] = cgb.rstrip() + "\n\n" + convert + """AND HOSTNAMECHAR(CH) = VALOF
+    helpers = convert + """AND HOSTNAMECHAR(CH) = VALOF
 $( FOR I=32 TO 126 IF OBJCHAR(I)=CH RESULTIS I
    RESULTIS '?'
 $)
 """
+
+    if profile == "cbr8float":
+        # CGENTRY is in the first LET group. Declare both helpers in that
+        # group so CGENTRY and the later CGSTART can both reference them.
+        boundary = "LET CGSTRING(N) BE"
+        units["CGB"] = edit(cgb, boundary, helpers + "\n" + boundary)
+    else:
+        units["CGB"] = cgb.rstrip() + "\n\n" + helpers
 
     cgd = edit(units["CGD"], "V!18 := CSECTN1", "V!18 := OBJNAMEWORD(CSECTN1)")
     cgd = edit(cgd, "N REM 10 + '0'", "N REM 10 + #XF0")
