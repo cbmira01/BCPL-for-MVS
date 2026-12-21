@@ -28,6 +28,10 @@ def fields(section, rec, a, b):
     if tag == "ESD" and a[32:41] == b[32:41] == "BCPLMAIN".encode("cp037")+bytes([2]):
         if a[45:48] == b"@@@" and b[45:48] == bytes(3):
             known.update(dict.fromkeys(range(46, 49), "ER length"))
+    if (tag == "ESD" and section == "NC2CALLR" and a[10:12] == b[10:12] == bytes([0, 48])
+            and a[48:57] == b[48:57] == "NC2MATHX".encode("cp037")+bytes([2])
+            and a[61:64] == b"@@@" and b[61:64] == bytes(3)):
+        known.update(dict.fromkeys(range(62, 65), "NEEDS ER length"))
     if tag == "TXT" and a[5:8] == b[5:8] == bytes(3):
         if a[20:24].hex() == "584f000c" and b[20:24].hex() == "5840f00c":
             known.update({22: "RX +05/+06", 23: "RX +05/+06"})

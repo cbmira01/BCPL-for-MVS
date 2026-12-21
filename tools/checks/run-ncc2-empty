@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""NCC.2 four-way NCCEMPTY. Only --run replays retained decks and submits one job."""
+"""NCC.2 four-way application support. Standalone --run submits NCCEMPTY."""
 import hashlib
 from ncc2_review import PAIRS, report_differences
 from pathlib import Path
@@ -16,15 +16,16 @@ KEYS = ("IT", "ID", "NT", "ND")
 MARKS = ["LINK", *KEYS, "DUMPS", *("APP" + k for k in KEYS)]
 
 
-def prepare(config, *, section="NCCEMPTY", source=None):
-    deck = F["build"](config, JOB).replace("NCC1 PRIVATE", "NCC2 PRIVATE", 1)
-    source = source or N["read"](N["FIX"] / "empty.bcpl", 80)
+def generation(config, source, prefix=""):
     dumps = []
-    for k in KEYS:
+    deck = ""
+    arms = iter("GHIJKL" if prefix else "ABCDEF")
+    for key in KEYS:
+        k = prefix + key
         direct = k.endswith("D")
         parm = "/" if direct else "/LN/"
         deck += P["marker"](k)
-        native = k.startswith("N")
+        native = key.startswith("N")
         pgm = "*.LCOMP.SYSLMOD,REGION=1024K,TIME=(,10)" if native else "ICINT20G,REGION=384K,TIME=10"
         deck += f"//GEN{k}    EXEC PGM={pgm},\n//             PARM='{parm}',COND=(0,NE)\n"
         if not native:
@@ -35,26 +36,46 @@ def prepare(config, *, section="NCCEMPTY", source=None):
                  + "//LIBHDR   DD DSN=&&HDR,DISP=(OLD,PASS)\n")
         if not direct:
             deck += A["temp"]("CODE").replace("&&CODE", "&&SRC" + k)
-            dumps.append(("A" if k == "IT" else "D", "GEN" + k, "SRC" + k))
+            dumps.append((next(arms), "GEN" + k, "SRC" + k))
             asm = A["assemble_step"]("ASM" + k, k, after="GEN" + k)
             asm = asm.replace("NOLIST,NOXREF", "LIST,NOXREF")
             deck += asm.split("//SYSGO")[0].replace(f"COND=(0,NE,GEN{k})", "COND=(0,NE)")
         deck += B["MAP"]["object_dd"]("OBJ" + k)
         if not direct:
             deck += f"//SYSIN    DD DSN=&&SRC{k},DISP=(OLD,PASS)\n"
-        dumps.append((dict(IT="B", ID="C", NT="E", ND="F")[k],
+        dumps.append((next(arms),
                       ("GEN" if direct else "ASM") + k, "OBJ" + k))
+    return deck, dumps
+
+
+def prepare(config, *, section="NCCEMPTY", source=None, helper=None):
+    deck = F["build"](config, JOB).replace("NCC1 PRIVATE", "NCC2 PRIVATE", 1)
+    source = source or N["read"](N["FIX"] / "empty.bcpl", 80)
+    extra, dumps = generation(config, source)
+    deck += extra
+    if helper:
+        name, other = helper
+        old = N["assembly"]("ASEMPTY", "TEMPTY", N["table"](()))
+        require(deck.count(old) == 1, "unexpected section table")
+        deck = deck.replace(old, N["assembly"]("ASEMPTY", "TEMPTY", N["table"]((name,))))
+        extra, more = generation(config, other, "H")
+        deck += extra
+        dumps.extend(more)
     deck += P["marker"]("DUMPS") + B["dump_steps"](dumps)
     for k in KEYS:
         deck += P["marker"]("APP" + k)
-        deck += N["link"](config, "APP" + k, section, ["OBJ" + k, "TEMPTY", "LIB"] + R["SHARED"][1:])
+        secondary = ["OBJH" + k] if helper else []
+        deck += N["link"](config, "APP" + k, section, ["OBJ" + k] + secondary + ["TEMPTY", "LIB"] + R["SHARED"][1:])
     deck += "//\n"
     steps = B["STEP"].findall(deck)
     pgms = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", deck, re.M)
-    require(67 == len(steps) == len(set(steps)) == len(pgms) and pgms.count("ICINT20G") == 14
-            and pgms.count("IEWL") == 6 and deck.count("(RSTCOMP)") == 14
-            and [p for p in pgms if p.startswith("*")] == ["*.LCOMP.SYSLMOD"] * 2
-            + ["*.HEXLINK.SYSLMOD"] * 6 + [f"*.LAPP{k}.SYSLMOD" for k in KEYS]
+    extra_steps = 16 if helper else 0
+    images = 16 if helper else 14
+    require(67 + extra_steps == len(steps) == len(set(steps)) == len(pgms) and pgms.count("ICINT20G") == images
+            and pgms.count("IEWL") == 6 and deck.count("(RSTCOMP)") == images
+            and [p for p in pgms if p.startswith("*")] == ["*.LCOMP.SYSLMOD"] * (4 if helper else 2)
+            + ["*.HEXLINK.SYSLMOD"] * len(dumps) + [f"*.LAPP{k}.SYSLMOD" for k in KEYS]
+            and (not helper or deck.count(other) == 4)
             and deck.count(source) == 4 and deck.count(f" ENTRY {section}\n") == 4
             and deck.count("PASSWORD=REDACTED") == 1 and deck.isascii()
             and all(len(row) <= (71 if row.startswith("//") else 80) for row in deck.splitlines())
@@ -65,12 +86,14 @@ def prepare(config, *, section="NCCEMPTY", source=None):
 
 
 def judge(name, plan, report, receipt, folder, *, expected_job=JOB,
-          section="NCCEMPTY", marker="NCC1 EMPTY TABLE PASS"):
+          section="NCCEMPTY", marker="NCC1 EMPTY TABLE PASS", helper=None):
     require(name == expected_job and "JOB RESULT: SUCCESS" in receipt and
             B["RC"].findall(receipt) == [(s, "0000") for s in plan["steps"]], "step failures or omissions")
     for label in ("Statements flagged", "Highest severity"):
         require(re.findall(rf"(?m)^ *{label}: +(\d+) *$", receipt) == ["0"], label)
-    require(B["MARK"].findall(report) == MARKS and B["CODE"].findall(report) == ["0"] * 14,
+    marks = MARKS if not helper else MARKS[:5] + ["H"+k for k in KEYS] + MARKS[5:]
+    require(B["MARK"].findall(report) == marks
+            and B["CODE"].findall(report) == ["0"] * (16 if helper else 14),
             "unexpected markers or ICINT results")
     parts = A["segments"](report)
     R["link_map"](parts["LINK"], {})
@@ -80,7 +103,27 @@ def judge(name, plan, report, receipt, folder, *, expected_job=JOB,
         files[dataset] = data
         (folder / dataset).write_bytes(data)
         print(dataset, len(data), hashlib.sha256(data).hexdigest())
-    failures = report_differences(section, files, folder)
+    groups = [(section, files, folder, "", 1, helper)]
+    if helper:
+        sub = folder / helper
+        sub.mkdir(exist_ok=True)
+        second = {key[:3]+key[4:]: data for key, data in files.items() if key[3] == "H"}
+        groups.append((helper, second, sub, "H", 600, None))
+    errors = []
+    for name, artifacts, dest, prefix, export, need in groups:
+        print("Review", name)
+        errors.extend(report_differences(name, artifacts, dest))
+    for name, artifacts, dest, prefix, export, need in groups:
+        try:
+            verify(name, artifacts, parts, marker, prefix, export, need)
+        except ValueError as error:
+            errors.append(f"{name}: {error}")
+    require(not errors, "\n".join(errors))
+    print("PASS four executions and section checks. Raw differences reconciled. Owner acceptance separate.")
+
+
+def verify(section, files, parts, marker, prefix, export, need):
+    failures = []
     sections = {}
     for k in KEYS:
         app = parts["APP" + k]
@@ -90,7 +133,8 @@ def judge(name, plan, report, receipt, folder, *, expected_job=JOB,
             sections[k] = empty(raw, direct)
         else:
             sec, refs = decode(raw)
-            require(sec.name == section and refs == ["BCPLMAIN"] and sec.entry is None
+            require(sec.name == section and refs == sorted(["BCPLMAIN"] + ([need] if need else [])) and sec.entry is None
+                    and all(r.target != need for r in sec.relocations)
                     and len(sec.data) == sec.length and sec.length >= 48
                     and all(sec.data[i] == 0 for i in range(12, 16))
                     and [r for r in sec.relocations if r.target == "BCPLMAIN"]
@@ -100,13 +144,13 @@ def judge(name, plan, report, receipt, folder, *, expected_job=JOB,
         cards = [raw[i:i+80] for i in range(0, len(raw), 80)]
         _, _, exports = B["object_section"](cards, section, compiler=True, direct=direct)
         mapped, _, _ = B["MAP"]["parse_map"](app)
-        require(exports == [1] and section in mapped and mapped[section][1] == sections[k].length
+        require(exports == [export] and section in mapped and mapped[section][1] == sections[k].length
                 and "$UNRESOLVED" not in app and len(re.findall(rf"(?m)^ *{re.escape(marker)} *$", app)) == 1,
                 f"{k} exports, linkage or execution differ")
         if k.startswith("N"):
-            F["check_output"](parts[k], app, "/" if direct else "/LN/", marker=marker)
+            F["check_output"](parts[prefix+k], app, "/" if direct else "/LN/", marker=marker)
         else:
-            require(B["CODE"].findall(parts[k]) == ["0"], f"{k} restored compiler failed")
+            require(B["CODE"].findall(parts[prefix+k]) == ["0"], f"{k} restored compiler failed")
     for pair in PAIRS:
         a, b = pair.split("-")
         try:
@@ -116,10 +160,18 @@ def judge(name, plan, report, receipt, folder, *, expected_job=JOB,
             continue
         print(a, b, "section differences", rows)
     require(not failures, "\n".join(failures))
+    if need or prefix:
+        for key in ("SRCIT", "SRCNT"):
+            raw = files[key]
+            lines = [raw[i:i+80].decode("cp037").strip() for i in range(0, len(raw), 80)]
+            names = [line.split() for line in lines if line.endswith(" CSECT")]
+            refs = [line.split() for line in lines if line.startswith("EXTRN ")]
+            expected = [["EXTRN", "BCPLMAIN"]] + ([["EXTRN", need]] if need else [])
+            require(names == [[section, "CSECT"]] and refs == expected,
+                    f"{key} section or NEEDS listing differs")
     note = check_code(section, files)
     if note:
         print("QUALIFIED", note)
-    print("PASS four executions and section checks. Raw differences reconciled. Owner acceptance separate.")
 
 
 if __name__ == "__main__":

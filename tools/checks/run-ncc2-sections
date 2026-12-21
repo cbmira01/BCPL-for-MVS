@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""NCC.2 linked sections and NEEDS. Only --run submits NC2SECTS."""
+from pathlib import Path
+import runpy
+import sys
+
+A = runpy.run_path(str(Path(__file__).with_name("run-ncc2-apps")))
+E, N = A["E"], A["N"]
+JOB = "NC2SECTS"
+MARKER = "NC2 SECTIONS PASS"
+
+
+def tasks(config, image):
+    root = A["ROOT"] / "native-cambridge-compiler/tests/ncc2"
+    caller = N["read"](root / "caller.bcpl", 80)
+    other = N["read"](root / "math.bcpl", 80)
+    A["require"](caller.startswith('SECTION "NC2CALLR"\nNEEDS "NC2MATHX"\n')
+                 and other.startswith('SECTION "NC2MATHX"\n'), "section declarations differ")
+    deck, spec = A["R"]["trial"](config, image, job=JOB, section="NC2CALLR",
+                                  source=caller, helper=("NC2MATHX", other))
+    return {JOB: (deck, spec)}
+
+
+def prepare(config):
+    return tasks(config, A["candidate"](A["IMAGE"]))
+
+
+def judge(name, spec, report, receipt, folder):
+    E["judge"](name, spec, report, receipt, folder, expected_job=JOB,
+               section="NC2CALLR", helper="NC2MATHX", marker=MARKER)
+
+
+if __name__ == "__main__":
+    try:
+        if len(sys.argv) == 1:
+            tasks(N["CORE"]["load_config"](), "Z\n")
+            print("PASS NC2SECTS template with placeholder INTIN. No submission.")
+        else:
+            E["P"]["panel"](prepare, judge, "sections", "ncc2-sections-", __doc__, march="NCC.2")
+    except (RuntimeError, OSError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.2 sections: {error}")

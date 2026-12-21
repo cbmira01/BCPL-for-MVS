@@ -72,7 +72,7 @@ def trial(config, image, *, job=TEST, **fixture):
     deck, original = E["prepare"](config, **fixture)[E["JOB"]]
     deck = C["edit"](deck, "//NC2EMPTY JOB", f"//{job:<8} JOB")
     ref = f"//INTIN    DD DSN={N['dsn'](config, 'CAMB_INTCODE')}(RSTCOMP),DISP=SHR\n"
-    require(deck.count(ref) == 14, "unexpected restored selections")
+    require(deck.count(ref) == (16 if fixture.get("helper") else 14), "unexpected restored selections")
     deck = deck.replace(ref, "//INTIN    DD DSN=&&INNEW,DISP=(OLD,PASS)\n")
     stage = A["stage_step"]("NEW", image).replace("COND=((0,NE,ASM),(0,NE,LKED))", "COND=(0,NE)")
     require("(RSTCOMP)" not in deck and "NE,ASM)" not in stage, "candidate selection failed")
