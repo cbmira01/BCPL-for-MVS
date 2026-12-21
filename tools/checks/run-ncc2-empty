@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """NCC.2 four-way NCCEMPTY. Only --run replays retained decks and submits one job."""
 import hashlib
-import json
+from ncc2_review import PAIRS, report_differences
 from pathlib import Path
 import re
 import runpy
@@ -80,6 +80,7 @@ def judge(name, plan, report, receipt, folder, *, expected_job=JOB,
         files[dataset] = data
         (folder / dataset).write_bytes(data)
         print(dataset, len(data), hashlib.sha256(data).hexdigest())
+    failures = report_differences(section, files, folder)
     sections = {}
     for k in KEYS:
         app = parts["APP" + k]
@@ -106,23 +107,19 @@ def judge(name, plan, report, receipt, folder, *, expected_job=JOB,
             F["check_output"](parts[k], app, "/" if direct else "/LN/", marker=marker)
         else:
             require(B["CODE"].findall(parts[k]) == ["0"], f"{k} restored compiler failed")
-    failures = []
-    for a, b in (("IT", "NT"), ("ID", "ND"), ("IT", "ID"), ("NT", "ND")):
-        x, y = files["OBJ" + a], files["OBJ" + b]
-        rawdiff = [(i//80+1, i%80+1, x[i:i+1].hex(), y[i:i+1].hex())
-                   for i in range(max(len(x), len(y))) if x[i:i+1] != y[i:i+1]]
-        (folder / f"{a}-{b}.json").write_text(json.dumps(rawdiff, indent=2))
+    for pair in PAIRS:
+        a, b = pair.split("-")
         try:
             rows = compare(sections[a], sections[b], a[0] == b[0])
         except ValueError as error:
             failures.append(f"{a}-{b}: {error}")
             continue
-        print(a, b, "raw differences", len(rawdiff), "section differences", rows)
+        print(a, b, "section differences", rows)
     require(not failures, "\n".join(failures))
     note = check_code(section, files)
     if note:
         print("QUALIFIED", note)
-    print("PASS four executions and section checks. Review raw record differences before acceptance.")
+    print("PASS four executions and section checks. Raw differences reconciled. Owner acceptance separate.")
 
 
 if __name__ == "__main__":

@@ -10,11 +10,19 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.2 application corpus under native-cambridge-compiler/tests/ncc2 and tools/checks | — | Await separate NC2STORE JES authority |
+| ChatGPT Codex | main | NCC.2 application corpus under native-cambridge-compiler/tests/ncc2 and tools/checks | — | JOB 610 reconciled, owner acceptance pending |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-21 — NCC.2 storage review and automatic diagnostics
+
+On base 0ea67962 the operator reported JOB 610 PASS. All 81 raw differences
+are explained in the [application record](../milestones/native-cambridge-compiler/ncc2-apps-20261221.md).
+Owner requested automatic reviews. Agent passed 34 NCC.2 tests including
+synthetic JOB 610 fields and checked three application templates offline.
+No new JES submissions.
 
 ### 2026-12-21 — NCC.2 application review and storage fixture
 
@@ -1093,3 +1101,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded NCCEMPTY acceptance.
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded application campaign preparation.
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded application review and NC2STORE preparation.
+- 2026-12-21 — ChatGPT Codex (GPT-6) recorded storage and difference review.
