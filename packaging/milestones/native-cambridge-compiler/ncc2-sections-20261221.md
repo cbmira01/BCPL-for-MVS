@@ -1,11 +1,11 @@
 # NCC.2 — Linked sections and NEEDS
 
-**Status** — Prepared for separate JES authorization. NCC.2 remains open.
+**Status** — JOB 611 PASS, owner acceptance pending. NCC.2 remains open.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-21, owner direction recorded below
 
 The owner directed continuation and authorized commit and push on base
 f9659fb6aa0b59d65f255cd25c67261d1294fa40. The [opening](ncc2-opening-20261220.md)
-governs. No new target results or acceptance claimed.
+governs. The operator subsequently authorized one submission.
 
 ## Private NC2SECTS
 
@@ -36,5 +36,37 @@ preserve all evidence before considering a retry.
 and a wrong G!601 export. With placeholder INTIN the private template
 passed layout checks. The shared generator produced unchanged pre-staging
 decks and plans for NCCEMPTY, NC2WORDS, NC2FLOAT and NC2STORE.
-The operator must separately authorize the single submission using
-`tools/checks/run-ncc2-sections --run`.
+
+## JOB 611 — operator evidence
+
+Revision 0614297c69960d021139acd188e0c4c3b56c093a, 21 December 2026,
+21:12:47–21:13:38 MVS time. Retained under
+`workarea/ncc2-sections-4ju3nv89/NC2SECTS`. The operator passed 38
+offline tests and the JOB 606 image check. All 84 steps returned zero,
+with zero flagged statements and severity zero. CPU 47.53 s, SRB 0.50 s.
+Campaign RC=0. All four runs passed the two G!600 calls, export checks,
+dependency checks, map checks and execution marker.
+
+| Section | CODE cards | Object cards per path | ER length | NEEDS ER length | Card ID | RX | IFOX ID/date | Total per cross-path pair |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| NC2CALLR | 70 | 7 | 3 | 3 | 28 | 2 | 19 | 55 |
+| NC2MATHX | 34 | 5 | 3 | 0 | 20 | 2 | 19 | 44 |
+
+For each section CODE matched byte for byte. Object differences were zero
+for IT–NT and ID–ND. IT–ID and NT–ND produced identical lists with zero
+unexplained bytes. Before and after relocation only +05 and +06 differ
+(4F 00 versus 40 F0 in the equivalent RX load at +04).
+No further diagnostic run is needed.
+
+| Section | Matching artifacts | SHA-256 |
+| --- | --- | --- |
+| NC2CALLR | SRCIT, SRCNT | 8c81ced18a3570d43da821ce660f15d27f29c62a83e53789510d1ec16819d5a0 |
+| NC2CALLR | OBJIT, OBJNT | c0a0e544145ab3f4d8e8783dead2575cea50a90d81fa1fc4f66a382123ded45a |
+| NC2CALLR | OBJID, OBJND | d6c9a2696c219330114e89b213703e328d3dffbf59173ccc1663416ca54363d8 |
+| NC2MATHX | SRCHIT, SRCHNT | 7aa714fe273732040bdf9fdf503d6dc0f3ad817ba5948eb8c22d3f080a8464c5 |
+| NC2MATHX | OBJHIT, OBJHNT | 175430b18feea3077559407e67e9147ef5c813848b691d7537a26eab9b65f108 |
+| NC2MATHX | OBJHID, OBJHND | f77efafb9b28c8c737c2501bb390387235ff923d0c5a8197a406acb7227e3f92 |
+
+## Revision notes
+
+- 2026-12-21 — ChatGPT Codex (GPT-6) recorded JOB 611 and automatic review.
