@@ -39,9 +39,11 @@ class Front(unittest.TestCase):
 
     def test_instructions(self):
         for name, pos, last in (("SYN", 0x456, 16), ("SYN", 0x4a0, 16), ("LEX", 0x126c, 17),
-                                ("TRNA", 0x08c, 16)):
+                                ("TRNA", 0x08c, 16), ("CGC", 0xf44, 0)):
             def fragment(direct):
                 inst = bytes([0x41, 0x70 if direct else 0x72, 0x27 if direct else 7, last])
+                if name == "CGC":
+                    inst = bytes.fromhex("41701000" if direct else "41710000")
                 image = bytes.fromhex("5840f00c" if direct else "584f000c")
                 data = dict(enumerate(image, 4))
                 data.update(enumerate(inst, pos))
@@ -75,6 +77,19 @@ class Front(unittest.TestCase):
                               ("LEX", {"SRCIT": files["SRCIT"][80:]+b"@"*80})):
             with self.assertRaises(ValueError):
                 check_code(name, dict(files, **changes))
+
+    def test_cgd_constant(self):
+        def source(s):
+            return b"@"*(2004*80) + s.ljust(80).encode("cp037") + b"@"*(72*80)
+        files = dict(SRCIT=source(" DC X'80000000'"), SRCNT=source(" DC F'-2147483648'"),
+                     OBJIT=b"T", OBJNT=b"T", OBJID=b"D", OBJND=b"D")
+        self.assertIn("2005", check_code("CGD", files))
+        for change in ({"OBJNT": b"!"}, {"OBJND": b"!"},
+                       {"SRCNT": source(" DC F'-2147483647'")},
+                       {"SRCIT": files["SRCIT"][80:]+b"@"*80},
+                       {"SRCIT": files["SRCNT"], "SRCNT": files["SRCIT"]}):
+            with self.assertRaises(ValueError):
+                check_code("CGD", dict(files, **change))
 
     def test_replay_guard(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(R["N"], {"ROOT": Path(tmp)}):
@@ -124,6 +139,18 @@ class Front(unittest.TestCase):
             self.assertEqual(flags, ["--run"])
             self.assertEqual(R["continuation"](args)[2], [])
             for bad in (args[:2], args[:2]+["--run"], args+["--run", "--run"]):
+                with self.assertRaises(ValueError):
+                    R["continuation"](bad)
+
+    def test_617_continuation(self):
+        args = ["--after-617", "front", "trans", "gen"]
+        with patch.dict(R["A"], {"candidate": lambda _: "Z\n"}), patch.dict(
+                R["continuation"].__globals__, {"replay_saved": lambda n, p, d, plan: {n: p.name}}):
+            jobs, saved, flags = R["continuation"](args + ["--run"])
+            self.assertEqual(jobs, ["NC2LIB"])
+            self.assertEqual(saved, {"614": "front", "616": "trans", "617": "gen"})
+            self.assertEqual(flags, ["--run"])
+            for bad in (args[:-1], args[:-1]+["--run"], args+["--run", "--run"]):
                 with self.assertRaises(ValueError):
                     R["continuation"](bad)
 

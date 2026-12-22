@@ -156,6 +156,7 @@ def inventory(results):
 
 RETAINED = {
     "614": ("NC2FRONT", "ba88b93929164c29e8821905d60a76d1d36cca94"),
+    "617": ("NC2GEN", "602c904fd8a02e7bfb4f27879f3617a8f9e5cb66"),
     "616": ("NC2TRANS", "ebda14119449c02329b58476c5d35dea4129b07c"),
 }
 
@@ -182,11 +183,13 @@ def replay_saved(number, root, deck, plan):
 
 def continuation(args):
     """Require the full successful prefix before selecting any new jobs."""
-    numbers = ["614", "616"] if args[0] == "--after-616" else ["614"]
+    numbers = {"--after-614": ("614",), "--after-616": ("614", "616"),
+               "--after-617": ("614", "616", "617")}[args[0]]
     stop = 1 + len(numbers)
     require(len(args) >= stop and args[stop:] in ([], ["--run"])
             and all(not a.startswith("--") for a in args[1:stop]),
-            "usage: --after-614 DIR614 [--run] or --after-616 DIR614 DIR616 [--run]")
+            "usage: --after-614 DIR614 [--run] or --after-616 DIR614 DIR616 [--run]"
+            " or --after-617 DIR614 DIR616 DIR617 [--run]")
     config = N["CORE"]["load_config"]()
     image = A["candidate"](A["IMAGE"])
     remaining, saved = list(JOBS), {}
@@ -202,7 +205,7 @@ if __name__ == "__main__":
     try:
         jobs = list(JOBS)
         saved = {}
-        if len(sys.argv) > 1 and sys.argv[1] in ("--after-614", "--after-616"):
+        if len(sys.argv) > 1 and sys.argv[1] in ("--after-614", "--after-616", "--after-617"):
             jobs, saved, sys.argv[1:] = continuation(sys.argv[1:])
         elif len(sys.argv) > 1 and sys.argv[1] in JOBS:
             jobs = [sys.argv.pop(1)]

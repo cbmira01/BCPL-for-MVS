@@ -37,11 +37,11 @@ def fields(section, rec, a, b):
         if a[20:24].hex() == "584f000c" and b[20:24].hex() == "5840f00c":
             known.update({22: "RX +05/+06", 23: "RX +05/+06"})
     if tag == "TXT" and a[4:16] == b[4:16]:
-        for pos, displacement in LA_SITES.get(section, {}).items():
+        for pos, pair in LA_SITES.get(section, {}).items():
             off = pos - number(a[5:8])
             start = 16 + off
             if (0 <= off <= number(a[10:12])-4
-                    and (a[start:start+4], b[start:start+4]) == la_encodings(displacement)):
+                    and (a[start:start+4], b[start:start+4]) == la_encodings(pair)):
                 known.update(dict.fromkeys((start+2, start+3), f"LA +{pos:04X}"))
     if tag == "END" and b[32:52] == b"@" * 20:
         if re.fullmatch(r"15741SC103 0201[0-9]{5}", a[32:52].decode("cp037")):

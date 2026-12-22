@@ -61,17 +61,17 @@ def differences(left, right, origins):
     return sorted(rows, key=lambda row: (row[1], row[2], repr(row[3])))
 
 
-# JOBS 614 and 616. Section-relative LA sites only, IFOX then CG370.
+# JOBs 614, 616 and 617. Exact section-relative LA pairs, IFOX then CG370.
 LA_SITES = {
-    "SYN": {0x456: 0x710, 0x4A0: 0x710},
-    "LEX": {0x126C: 0x711},
-    "TRNA": {0x08C: 0x710},
+    "SYN": {0x456: ("41720710", "41702710"), 0x4A0: ("41720710", "41702710")},
+    "LEX": {0x126C: ("41720711", "41702711")},
+    "TRNA": {0x08C: ("41720710", "41702710")},
+    "CGC": {0xF44: ("41710000", "41701000")},
 }
 
 
-def la_encodings(displacement):
-    return (bytes.fromhex("4172") + displacement.to_bytes(2, "big"),
-            bytes.fromhex("4170") + (0x2000 | displacement).to_bytes(2, "big"))
+def la_encodings(pair):
+    return bytes.fromhex(pair[0]), bytes.fromhex(pair[1])
 
 
 def check_code(section, files):
@@ -82,7 +82,8 @@ def check_code(section, files):
     if it == nt:
         return None
 
-    cases = {"NC2FLOAT": (139, 122, 609), "LEX": (2113, 2066, 614)}
+    cases = {"NC2FLOAT": (139, 122, 609), "LEX": (2113, 2066, 614),
+             "CGD": (2077, 2005, 617)}
     count, record, job = cases.get(section, (0, 0, 0))
     # Match whole CP037 records including leading and trailing
     # blanks. Never normalize the decks or relax either binary comparison.

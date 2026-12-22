@@ -1,6 +1,6 @@
 # NCC.2 — Compiler and library generation
 
-**Status** — Lexer repair accepted. JOB 614 replay passed. JOB 616 full replay pending. NCC.2 remains open.
+**Status** — Lexer repair accepted. JOBs 614 and 616 replayed successfully. JOB 617 replay and NC2LIB pending. NCC.2 remains open.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-21, owner direction recorded below
 
 The owner directed continuation and authorized commit and push on
@@ -409,9 +409,31 @@ in fresh directories and verify all 36 artifacts. Carry the six replayed
 export lists into the final inventory. Submit only NC2GEN and NC2LIB.
 A replay failure prevents both submissions.
 
+## NC2GEN JOB 617 on 602c904f, 22 December 2026
+
+The operator passed 53 tests and replayed JOBs 614 and 616 with all 36
+artifacts verified. NC2GEN returned highest RC 0000. The host stopped
+with RC 1 before NC2LIB. CGB passed. The owner approved two dispositions.
+
+- CGC at +0F44, CODE record 1183, LA 7,0(1). IFOX 41710000 uses R1
+  as index and CG370 41701000 uses R1 as base. Both compute the same
+  address. Require this exact directional pair and no overlapping relocation.
+- CGD record 2005 of 2077 in the fullword pool uses DC X'80000000'
+  for IT and DC F'-2147483648' for NT. Preserve both original decks.
+  Require exact padded cards, identity elsewhere and byte-identical
+  IT/NT and ID/ND object pairs. Both constants encode the same fullword.
+
+Agent passed 55 offline tests and generated the 86-step NC2LIB placeholder.
+Use `--after-617 DIR614 DIR616 DIR617` to replay all three reports and
+verify 54 artifacts. With operator-authorized `--run`, only NC2LIB may
+follow successful replay. Include all nine saved units in the final
+inventory alongside CGE and both BLIB variants. Generation evidence alone
+does not establish execution or close NCC.2.
+
 ## Revision notes
 
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded JOB 612 and the approved repair.
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded JOB 613 acceptance, JOB 614 and replay safeguards.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded replay, failed workspace evidence and approved stack override.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 616 and guarded continuation.
+- 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 617 review and three-job replay support.

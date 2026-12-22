@@ -85,8 +85,8 @@ def compare(a, b, cross):
     if cross and a.name in LA_SITES:
         # Require each differing instruction in full, with no relocation
         # touching it. Check both original and relocated bytes below.
-        for pos, displacement in LA_SITES[a.name].items():
-            before, after = la_encodings(displacement)
+        for pos, pair in LA_SITES[a.name].items():
+            before, after = la_encodings(pair)
             span = range(pos, pos+4)
             if (all(a.data.get(i) == before[i-pos] and b.data.get(i) == after[i-pos] for i in span)
                     and not any(r.offset < pos+4 and r.offset+r.width > pos
