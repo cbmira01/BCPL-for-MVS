@@ -16,14 +16,21 @@ KEYS = ("IT", "ID", "NT", "ND")
 MARKS = ["LINK", *KEYS, "DUMPS", *("APP" + k for k in KEYS)]
 
 
-def generation(config, source, prefix="", *, unit=None, arms=None, native_stack=False):
+def generator_parm(options, direct):
+    require(options in ("", "C", "K", "CK"), "unexpected entry options")
+    if direct:
+        return f"/{options}/" if options else "/"
+    return f"/{options}LN/"
+
+
+def generation(config, source, prefix="", *, unit=None, arms=None, native_stack=False, options=""):
     dumps = []
     deck = ""
     arms = iter(arms or ("GHIJKL" if prefix else "ABCDEF"))
     for key in KEYS:
         k = prefix + key
         direct = k.endswith("D")
-        parm = "/" if direct else "/LN/"
+        parm = generator_parm(options, direct)
         if unit and unit != "BLIB":
             parm = "/C/" if direct else "/CLN/"
         deck += P["marker"](k)
@@ -57,10 +64,10 @@ def generation(config, source, prefix="", *, unit=None, arms=None, native_stack=
     return deck, dumps
 
 
-def prepare(config, *, section="NCCEMPTY", source=None, helper=None):
+def prepare(config, *, section="NCCEMPTY", source=None, helper=None, options=""):
     deck = F["build"](config, JOB).replace("NCC1 PRIVATE", "NCC2 PRIVATE", 1)
     source = source or N["read"](N["FIX"] / "empty.bcpl", 80)
-    extra, dumps = generation(config, source)
+    extra, dumps = generation(config, source, options=options)
     deck += extra
     if helper:
         name, other = helper
@@ -95,7 +102,7 @@ def prepare(config, *, section="NCCEMPTY", source=None, helper=None):
 
 
 def judge(name, plan, report, receipt, folder, *, expected_job=JOB,
-          section="NCCEMPTY", marker="NCC1 EMPTY TABLE PASS", helper=None):
+          section="NCCEMPTY", marker="NCC1 EMPTY TABLE PASS", helper=None, options=""):
     require(name == expected_job and "JOB RESULT: SUCCESS" in receipt and
             B["RC"].findall(receipt) == [(s, "0000") for s in plan["steps"]], "step failures or omissions")
     for label in ("Statements flagged", "Highest severity"):
@@ -124,14 +131,14 @@ def judge(name, plan, report, receipt, folder, *, expected_job=JOB,
         errors.extend(report_differences(name, artifacts, dest))
     for name, artifacts, dest, prefix, export, need in groups:
         try:
-            verify(name, artifacts, parts, marker, prefix, export, need)
+            verify(name, artifacts, parts, marker, prefix, export, need, options)
         except ValueError as error:
             errors.append(f"{name}: {error}")
     require(not errors, "\n".join(errors))
     print("PASS four executions and section checks. Raw differences reconciled. Owner acceptance separate.")
 
 
-def verify(section, files, parts, marker, prefix, export, need):
+def verify(section, files, parts, marker, prefix, export, need, options=""):
     failures = []
     sections = {}
     for k in KEYS:
@@ -157,7 +164,7 @@ def verify(section, files, parts, marker, prefix, export, need):
                 and "$UNRESOLVED" not in app and len(re.findall(rf"(?m)^ *{re.escape(marker)} *$", app)) == 1,
                 f"{k} exports, linkage or execution differ")
         if k.startswith("N"):
-            F["check_output"](parts[prefix+k], app, "/" if direct else "/LN/", marker=marker)
+            F["check_output"](parts[prefix+k], app, generator_parm(options, direct), marker=marker)
         else:
             require(B["CODE"].findall(parts[prefix+k]) == ["0"], f"{k} restored compiler failed")
     for pair in PAIRS:

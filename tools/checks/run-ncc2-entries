@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""NCC.2 normal entry checks. Only --run submits the three private jobs."""
+from pathlib import Path
+import re
+import runpy
+import sys
+
+A = runpy.run_path(str(Path(__file__).with_name("run-ncc2-apps")))
+E, N, require = A["E"], A["N"], A["require"]
+CASES = {"NC2CHK": "C", "NC2COUNT": "K", "NC2BOTH": "CK"}
+SERVICE = {"C": 60, "K": 20, "CK": 80}
+SECTION = "NC2CALLS"
+MARKER = "NC2 SUM 10 PASS"
+
+
+def tasks(config, image):
+    source = N["read"](A["ROOT"] / "native-cambridge-compiler/tests/ncc2/entries.bcpl", 80)
+    require(source.startswith(f'SECTION "{SECTION}"\n'), "unexpected fixture")
+    return {job: A["R"]["trial"](config, image, job=job, section=SECTION,
+                                 source=source, options=opt)
+            for job, opt in CASES.items()}
+
+
+def prepare(config):
+    return tasks(config, A["candidate"](A["IMAGE"]))
+
+
+def layout(sec, opt):
+    """Read aligned name, STM, BAL and inline words in each original object."""
+    image = bytes(sec.data[i] for i in range(sec.length))
+    frames = []
+    for proc, stm in (("START", 0x9046F000), ("ADVANCE", 0x9048F000)):
+        tag = bytes([7]) + proc.ljust(7).encode("cp037")
+        entries = [i+8 for i in range(0, len(image)-7, 4) if image[i:i+8] == tag]
+        require(len(entries) == 1, f"{proc} entry name missing or duplicated")
+        pos, = entries
+        end = pos+8+4*len(opt)
+        require(end <= len(image) and not any(r.offset < end and r.offset+r.width > pos
+                                               for r in sec.relocations), f"{proc} entry extent or RLD")
+        words = [int.from_bytes(image[i:i+4], "big") for i in range(pos, end, 4)]
+        require(words[0] == stm and
+                words[1] == 0x45EB0000 + SERVICE[opt], f"{proc} STM or BAL")
+        if "K" in opt:
+            require(words[2] == 0, f"{proc} nonzero initial count")
+        if "C" in opt:
+            size = words[-1]
+            require((52 if proc == "START" else 20) <= size <= 16384*4 and size % 4 == 0, f"{proc} invalid frame")
+            frames.append(size)
+        print(proc, f"+{pos:04X}", " ".join(f"{w:08X}" for w in words))
+    return frames
+
+
+def listing(raw, frames):
+    lines = [raw[i:i+80].decode("cp037").strip() for i in range(0, len(raw), 80)]
+    names = [line.split()[-1] for line in lines if " ENTRY TO " in line]
+    require(names == ["START", "ADVANCE"], "unexpected entry listing")
+    words, sizes = [], {}
+    for line in lines:
+        if "STACK FRAME SIZE" not in line:
+            continue
+        word = re.fullmatch(r"DC A\((L[0-9]+)\) STACK FRAME SIZE", line)
+        size = re.fullmatch(r"(L[0-9]+) EQU ([0-9]+) STACK FRAME SIZE", line)
+        if word:
+            words.append(word[1])
+        elif size and size[1] not in sizes:
+            sizes[size[1]] = int(size[2])
+        else:
+            raise ValueError(f"unexpected frame listing {line}")
+    require(len(words) == len(set(words)) == len(sizes) and
+            [sizes.get(label) for label in words] == frames, "frame listing differs from objects")
+
+
+def observations(app, opt, frames):
+    actual = re.findall(r"(?m)^ *(NC2 (?:BEFORE|AFTER|FRAMES|SUM)\b[^\n]*)", app)
+    counts = "K" in opt
+    before, after = ((1, 0), (1, 4)) if counts else (frames, frames)
+    expected = [f"NC2 BEFORE {before[0]} {before[1]}", f"NC2 AFTER {after[0]} {after[1]}"]
+    if opt == "CK":
+        expected.append(f"NC2 FRAMES {frames[0]} {frames[1]}")
+    require([" ".join(line.split()) for line in actual] == expected+[MARKER],
+            f"{opt} unexpected entry observations {actual}")
+    print(opt, *expected, MARKER)
+
+
+def judge(name, plan, report, receipt, folder):
+    opt = CASES[name]
+    E["judge"](name, plan, report, receipt, folder, expected_job=name,
+               section=SECTION, marker=MARKER, options=opt)
+    parts = E["A"]["segments"](report)
+    for key in E["KEYS"]:
+        section, _ = E["decode"]((folder/("OBJ"+key)).read_bytes())
+        print(name, key)
+        frames = layout(section, opt)
+        listing((folder/("SRC"+key[0]+"T")).read_bytes(), frames)
+        observations(parts["APP"+key], opt, frames)
+    print("PASS", name, "four normal entry checks")
+
+
+if __name__ == "__main__":
+    try:
+        if sys.argv[1:] in ([], ["--check"]):
+            image = A["candidate"](A["IMAGE"]) if sys.argv[1:] else "Z\n"
+            for job, (_, spec) in tasks(N["CORE"]["load_config"](), image).items():
+                print("PASS", job, len(spec["steps"]), "steps,", spec["sha256"], "no submission")
+        else:
+            E["P"]["panel"](prepare, judge, "entries", "ncc2-entries-", __doc__, march="NCC.2")
+    except (RuntimeError, OSError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.2 entries: {error}")
