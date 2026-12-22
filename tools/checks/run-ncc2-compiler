@@ -96,7 +96,7 @@ def verify(unit, files, parts, prefix, *, stack=16448):
     for pair in PAIRS:
         a, b = pair.split("-")
         require(slots[a] == slots[b], f"{pair} export mismatch")
-        print(unit, pair, "section differences", compare(sections[a], sections[b], a[0] == b[0]))
+        print(unit, pair, "section differences", compare(sections[a], sections[b], a[0] == b[0], unit=unit))
     note = check_code(name, files)
     if note:
         print("QUALIFIED", note)
@@ -129,9 +129,8 @@ def judge(name, plan, report, receipt, folder):
                 (dest/key).write_bytes(data)
                 files[key] = data
                 print(unit, key, len(data), A["R"]["digest"](data))
-        label = "BLIB" if unit == "COMPBLIB" else unit
         print("Review", unit)
-        errors = report_differences(label, files, dest)
+        errors = report_differences(unit, files, dest)
         failures.extend(unit+" "+msg for msg in errors)
         try:
             results[unit] = verify(unit, files, parts, prefix,
@@ -155,6 +154,7 @@ def inventory(results):
 
 
 RETAINED = {
+    "618": ("NC2LIB", "c77b566841ce4582208d02c1ec570ac19f4585e9"),
     "614": ("NC2FRONT", "ba88b93929164c29e8821905d60a76d1d36cca94"),
     "617": ("NC2GEN", "602c904fd8a02e7bfb4f27879f3617a8f9e5cb66"),
     "616": ("NC2TRANS", "ebda14119449c02329b58476c5d35dea4129b07c"),
@@ -184,12 +184,14 @@ def replay_saved(number, root, deck, plan):
 def continuation(args):
     """Require the full successful prefix before selecting any new jobs."""
     numbers = {"--after-614": ("614",), "--after-616": ("614", "616"),
-               "--after-617": ("614", "616", "617")}[args[0]]
+               "--after-617": ("614", "616", "617"),
+               "--replay-618": ("614", "616", "617", "618")}[args[0]]
     stop = 1 + len(numbers)
-    require(len(args) >= stop and args[stop:] in ([], ["--run"])
+    require((args[0] != "--replay-618" or len(args) == stop)
+            and len(args) >= stop and args[stop:] in ([], ["--run"])
             and all(not a.startswith("--") for a in args[1:stop]),
             "usage: --after-614 DIR614 [--run] or --after-616 DIR614 DIR616 [--run]"
-            " or --after-617 DIR614 DIR616 DIR617 [--run]")
+            " or --after-617 DIR614 DIR616 DIR617 [--run] or --replay-618 DIR614 DIR616 DIR617 DIR618")
     config = N["CORE"]["load_config"]()
     image = A["candidate"](A["IMAGE"])
     remaining, saved = list(JOBS), {}
@@ -205,11 +207,13 @@ if __name__ == "__main__":
     try:
         jobs = list(JOBS)
         saved = {}
-        if len(sys.argv) > 1 and sys.argv[1] in ("--after-614", "--after-616", "--after-617"):
+        if len(sys.argv) > 1 and sys.argv[1] in ("--after-614", "--after-616", "--after-617", "--replay-618"):
             jobs, saved, sys.argv[1:] = continuation(sys.argv[1:])
         elif len(sys.argv) > 1 and sys.argv[1] in JOBS:
             jobs = [sys.argv.pop(1)]
-        if len(sys.argv) == 1:
+        if not jobs:
+            inventory(saved)
+        elif len(sys.argv) == 1:
             for job, (_, spec) in tasks(N["CORE"]["load_config"](), "Z\n", jobs).items():
                 print("PASS", job, len(spec["steps"]), "steps, placeholder INTIN, no submission")
         else:

@@ -36,7 +36,7 @@ def fields(section, rec, a, b):
     if tag == "TXT" and a[5:8] == b[5:8] == bytes(3):
         if a[20:24].hex() == "584f000c" and b[20:24].hex() == "5840f00c":
             known.update({22: "RX +05/+06", 23: "RX +05/+06"})
-    if tag == "TXT" and a[4:16] == b[4:16]:
+    if section != "BLIB" and tag == "TXT" and a[4:16] == b[4:16]:
         for pos, pair in LA_SITES.get(section, {}).items():
             off = pos - number(a[5:8])
             start = 16 + off
@@ -91,7 +91,37 @@ def packed_tail(section, left, right):
     return i*80
 
 
+def library_labels(unit, left, right):
+    # COMPBLIB +04CE spans TXT records 23 and 24. Match complete
+    # instructions by section address, retaining the original card columns.
+    cells, labels = {}, {}
+    for i in range(0, min(len(left), len(right)), 80):
+        a, b = left[i:i+80], right[i:i+80]
+        if (len(a) != 80 or len(b) != 80 or a[:16] != b[:16]
+                or a[:4] != b"\x02" + "TXT".encode("cp037")):
+            continue
+        size = number(a[10:12])
+        if not 0 < size <= 56:
+            continue
+        base = number(a[5:8])
+        for j in range(size):
+            pos = base+j
+            if pos in cells:
+                raise ValueError("duplicate library TXT address")
+            cells[pos] = (i+16+j, a[16+j], b[16+j])
+    for pos, pair in LA_SITES[unit].items():
+        span = [cells.get(pos+j) for j in range(4)]
+        if all(span) and tuple(bytes(c[k] for c in span) for k in (1, 2)) == la_encodings(pair):
+            for j in (1, 2):
+                labels[span[j][0]] = f"LA +{pos:04X}"
+    return labels
+
+
 def review(section, left, right, cross):
+    library = section in ("BLIB", "COMPBLIB")
+    sites = library_labels(section, left, right) if cross and library else {}
+    if library:
+        section = "BLIB"
     raw, unknown, counts = [], [], Counter()
     tail = packed_tail(section, left, right) if cross else None
     for i in range(0, max(len(left), len(right)), 80):
@@ -107,6 +137,8 @@ def review(section, left, right, cross):
             raw.append((rec, j+1, x.hex(), y.hex()))
             if tail is not None and len(left) != len(right) and i >= tail:
                 counts["RLD repacking and shifted END"] += 1
+            elif i+j in sites:
+                counts[sites[i+j]] += 1
             elif j+1 in labels:
                 counts[labels[j+1]] += 1
             elif (tail is not None and tail <= i < len(left)-80

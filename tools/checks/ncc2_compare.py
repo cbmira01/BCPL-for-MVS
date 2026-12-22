@@ -63,6 +63,8 @@ def differences(left, right, origins):
 
 # JOBs 614, 616 and 617. Exact section-relative LA pairs, IFOX then CG370.
 LA_SITES = {
+    "COMPBLIB": {pos: ("41720710", "41702710") for pos in (0x4CE, 0xCD2)},
+    "BLIB": {pos: ("41720710", "41702710") for pos in (0x4B0, 0xC8C)},
     "SYN": {0x456: ("41720710", "41702710"), 0x4A0: ("41720710", "41702710")},
     "LEX": {0x126C: ("41720711", "41702711")},
     "TRNA": {0x08C: ("41720710", "41702710")},

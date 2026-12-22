@@ -78,14 +78,16 @@ def empty(raw, direct):
     return section
 
 
-def compare(a, b, cross):
+def compare(a, b, cross, *, unit=None):
+    key = unit or a.name
+    require(a.name == ("BLIB" if key == "COMPBLIB" else key), "wrong comparison unit")
     rows = differences(a, b, {a.name: 0x10000, "BCPLMAIN": 0x20000})
     allowed = [(a.name, kind, i, old, new) for kind in ("TXT", "relocated")
                for i, old, new in ((5, 0x4f, 0x40), (6, 0, 0xf0))]
-    if cross and a.name in LA_SITES:
+    if cross and key in LA_SITES:
         # Require each differing instruction in full, with no relocation
         # touching it. Check both original and relocated bytes below.
-        for pos, pair in LA_SITES[a.name].items():
+        for pos, pair in LA_SITES[key].items():
             before, after = la_encodings(pair)
             span = range(pos, pos+4)
             if (all(a.data.get(i) == before[i-pos] and b.data.get(i) == after[i-pos] for i in span)

@@ -1,6 +1,6 @@
 # NCC.2 — Compiler and library generation
 
-**Status** — Lexer repair accepted. JOBs 614 and 616 replayed successfully. JOB 617 replay and NC2LIB pending. NCC.2 remains open.
+**Status** — Lexer repair accepted. JOBs 614, 616 and 617 replayed. JOB 618 MVS execution passed. Four-job replay and aggregate inventory pending. NCC.2 remains open.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-21, owner direction recorded below
 
 The owner directed continuation and authorized commit and push on
@@ -430,6 +430,34 @@ follow successful replay. Include all nine saved units in the final
 inventory alongside CGE and both BLIB variants. Generation evidence alone
 does not establish execution or close NCC.2.
 
+## NC2LIB JOB 618 — 22 December 2026
+
+The operator ran c77b5668 with the pinned JOB 606 image. JOBs 614,
+616 and 617 passed offline review with all 54 artifacts. NC2LIB ran
+once. All 86 steps returned 0000, with zero flagged statements and
+severity zero. Retain workarea/ncc2-compiler-duq2xj9o. CGE passed.
+All three units had identical IT/NT CODE and exact IT/NT and ID/ND
+object pairs. Cross-path raw counts per pair were 917 for CGE,
+798 for COMPBLIB and 789 for BLIB. Four bytes per library pair
+remained unexplained. The continuation returned 1 before inventory.
+
+The owner approved only these additional LA sites, subject to replay
+checking the original and relocated images and excluding RLD overlap.
+Both units emit BLIB. Use the compilation unit to select the sites.
+
+| Unit | Offsets | IFOX | CG370 |
+| --- | --- | --- | --- |
+| COMPBLIB | +04CE, +0CD2 | 41720710 | 41702710 |
+| BLIB | +04B0, +0C8C | 41720710 | 41702710 |
+
+Both forms load R7 with R2 plus X'710'. The first COMPBLIB instruction
+straddles TXT cards 23 and 24. Preserve both cards and their columns.
+
+Agent passed 57 offline NCC.2 tests and four 86-step placeholder plans.
+Use `--replay-618 DIR614 DIR616 DIR617 DIR618` without --run to check
+all 72 artifacts, then compiler ownership and the BLIB export sets.
+Do not infer rebuilt compiler execution or march acceptance.
+
 ## Revision notes
 
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded JOB 612 and the approved repair.
@@ -437,3 +465,4 @@ does not establish execution or close NCC.2.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded replay, failed workspace evidence and approved stack override.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 616 and guarded continuation.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 617 review and three-job replay support.
+- 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 618 and offline replay.

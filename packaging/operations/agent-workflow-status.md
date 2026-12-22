@@ -10,11 +10,18 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.2 compiler comparisons under tools/checks | — | Replay JOBs 614, 616 and 617 before NC2LIB |
+| ChatGPT Codex | main | NCC.2 compiler comparisons under tools/checks | — | Replay JOBs 614, 616, 617 and 618 offline and check aggregate exports |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-22 — NCC.2 library review
+
+JOBs 614, 616 and 617 replayed successfully. [JOB 618](../milestones/native-cambridge-compiler/ncc2-compiler-20261221.md)
+passed on MVS. The comparator stopped before inventory. Owner approved
+four scoped LA dispositions. Agent passed 57 offline tests. Operator
+replay of 72 artifacts and aggregate export review remain pending.
 
 ### 2026-12-22 — NCC.2 code generator review
 
@@ -1168,3 +1175,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 614 replay and JOB 615 workspace boundary.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 616 and two-job replay.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 617 review and three-job replay support.
+- 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 618 review and replay preparation.

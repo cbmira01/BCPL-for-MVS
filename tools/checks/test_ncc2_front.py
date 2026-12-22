@@ -160,3 +160,45 @@ class Front(unittest.TestCase):
             (root/"revision.txt").write_text(R["RETAINED"]["614"][1])
             with self.assertRaisesRegex(ValueError, "wrong JOB 616 revision"):
                 R["replay_saved"]("616", root, "", {})
+
+    def test_library_sites(self):
+        for unit, pos in (("COMPBLIB", 0x4CE), ("COMPBLIB", 0xCD2),
+                          ("BLIB", 0x4B0), ("BLIB", 0xC8C)):
+            other = "BLIB" if unit == "COMPBLIB" else "COMPBLIB"
+
+            def fragment(direct):
+                inst = bytes.fromhex("41702710" if direct else "41720710")
+                data = dict(enumerate(bytes.fromhex("5840f00c" if direct else "584f000c"), 4))
+                data.update(enumerate(inst, pos))
+                raw = card("TXT", inst, 1, pos)
+                if pos == 0x4CE:
+                    raw = card("TXT", bytes(54)+inst[:2], 1, pos-54) + card("TXT", inst[2:], 1, pos+2)
+                return raw, Section("BLIB", pos+4, data, ())
+
+            x, a = fragment(False)
+            y, b = fragment(True)
+            self.assertEqual(review(unit, x, y, True)[1:], ({f"LA +{pos:04X}": 2}, []))
+            self.assertEqual(len(compare(a, b, True, unit=unit)), 8)
+            self.assertTrue(review(other, x, y, True)[2])
+            self.assertTrue(review(unit, y, x, True)[2])
+            self.assertTrue(review(unit, x, y, False)[2])
+            with self.assertRaises(ValueError):
+                compare(a, b, True, unit=other)
+            if pos == 0x4CE:
+                self.assertTrue(review(unit, x[:80], y[:80], True)[2])
+                self.assertTrue(review(unit, x, y[:97]+b"!"+y[98:], True)[2])
+            for offset in range(pos, pos+4):
+                a.relocations = b.relocations = (Relocation(offset, "BLIB", 1, 1),)
+                with self.assertRaises(ValueError):
+                    compare(a, b, True, unit=unit)
+
+    def test_618_offline_only(self):
+        args = ["--replay-618", "front", "trans", "gen", "lib"]
+        with patch.dict(R["A"], {"candidate": lambda _: "Z\n"}), patch.dict(
+                R["continuation"].__globals__, {"replay_saved": lambda n, p, d, plan: {n: p.name}}):
+            jobs, saved, flags = R["continuation"](args)
+            self.assertEqual((jobs, flags), ([], []))
+            self.assertEqual(saved, {"614": "front", "616": "trans", "617": "gen", "618": "lib"})
+            for bad in (args[:-1], args+["--run"], args[:-1]+["--run"]):
+                with self.assertRaises(ValueError):
+                    R["continuation"](bad)
