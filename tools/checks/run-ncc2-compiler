@@ -18,6 +18,8 @@ C = F["C"]
 JOBS = {"NC2FRONT": ("BCPL", "SYN", "LEX"), "NC2TRANS": ("TRNA", "TRNB", "CGA"),
         "NC2GEN": ("CGB", "CGC", "CGD"), "NC2LIB": ("CGE", "COMPBLIB", "BLIB")}
 KEYS = E["KEYS"]
+# Keep NC2FRONT byte-identical to the saved JOB 614 plan.
+LARGE_STACK = {"NC2TRANS", "NC2GEN", "NC2LIB"}
 
 
 def build(config, image, job, inputs):
@@ -26,7 +28,8 @@ def build(config, image, job, inputs):
     arms = iter("ABCDEFGHIJKLMNOPQR")
     for prefix, unit in zip("ABC", JOBS[job]):
         source = inputs["BLIB" if unit == "COMPBLIB" else unit]
-        more, cases = E["generation"](config, source, prefix, unit=unit, arms=arms)
+        more, cases = E["generation"](config, source, prefix, unit=unit, arms=arms,
+                                      native_stack=job in LARGE_STACK)
         require(more.count(E["A"]["inline"]("SYSIN", source)) == 4, "source changed")
         text += more
         marks.extend(prefix+k for k in KEYS)
@@ -40,6 +43,7 @@ def build(config, image, job, inputs):
     steps = B["STEP"].findall(text)
     calls = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", text, re.M)
     require(len(steps) == len(set(steps)) == len(calls) == 86
+            and text.count("PARM='$128S$") == (6 if job in LARGE_STACK else 0)
             and calls.count("ICINT20G") == 17 and calls.count("IEWL") == 2
             and [c for c in calls if c.startswith("*")] ==
             ["*.LCOMP.SYSLMOD"]*6 + ["*.HEXLINK.SYSLMOD"]*18
@@ -58,7 +62,7 @@ def tasks(config, image, jobs):
     return {job: build(config, image, job, inputs) for job in jobs}
 
 
-def verify(unit, files, parts, prefix):
+def verify(unit, files, parts, prefix, *, stack=16448):
     name = "BLIB" if unit == "COMPBLIB" else unit
     witnesses = {3, 76} if unit == "BLIB" else C["WITNESS"][name]
     sections, slots = {}, {}
@@ -67,11 +71,12 @@ def verify(unit, files, parts, prefix):
         output = parts[prefix+k]
         if native:
             parm = ("/" if direct else "/LN/") if unit == "BLIB" else ("/C/" if direct else "/CLN/")
-            require(re.search(r"BCPL 5th Mar 81 +Stacksize = +\d+ +Parm = "+re.escape(parm)+r" *$", output, re.M)
+            require(re.findall(r"BCPL 5th Mar 81 +Stacksize = +(\d+) +Parm = +(\S+) *$",
+                               output, re.M) == [(str(stack), parm)]
                     and re.findall(r"(?m)^ *COMPILATION (\w+) *$", output) == ["SUCCESSFUL"]
                     and "FAILED TO OVERLAY" not in output, f"{k} native diagnostics")
             margin = re.findall(r"(\d+) unused words of workspace\(workspace size = (\d+)\)", output)
-            require(len(margin) == 1 and 0 < int(margin[0][0]) <= int(margin[0][1]), f"{k} workspace")
+            require(len(margin) == 1 and 0 < int(margin[0][0]) <= int(margin[0][1]) == stack - 3000, f"{k} workspace")
             print(unit, k, "unused/size", *margin[0])
         else:
             require(B["CODE"].findall(output) == ["0"], f"{k} restored diagnostics")
@@ -129,7 +134,8 @@ def judge(name, plan, report, receipt, folder):
         errors = report_differences(label, files, dest)
         failures.extend(unit+" "+msg for msg in errors)
         try:
-            results[unit] = verify(unit, files, parts, prefix)
+            results[unit] = verify(unit, files, parts, prefix,
+                                   stack=32832 if name in LARGE_STACK else 16448)
         except ValueError as error:
             failures.append(f"{unit}: {error}")
     require(not failures, "\n".join(failures))

@@ -16,7 +16,7 @@ KEYS = ("IT", "ID", "NT", "ND")
 MARKS = ["LINK", *KEYS, "DUMPS", *("APP" + k for k in KEYS)]
 
 
-def generation(config, source, prefix="", *, unit=None, arms=None):
+def generation(config, source, prefix="", *, unit=None, arms=None, native_stack=False):
     dumps = []
     deck = ""
     arms = iter(arms or ("GHIJKL" if prefix else "ABCDEF"))
@@ -28,6 +28,8 @@ def generation(config, source, prefix="", *, unit=None, arms=None):
             parm = "/C/" if direct else "/CLN/"
         deck += P["marker"](k)
         native = key.startswith("N")
+        if native and native_stack:
+            parm = "$128S$" + parm
         pgm = "*.LCOMP.SYSLMOD,REGION=1024K,TIME=(,10)" if native else "ICINT20G,REGION=384K,TIME=10"
         deck += f"//GEN{k}    EXEC PGM={pgm},\n//             PARM='{parm}',COND=(0,NE)\n"
         if not native:

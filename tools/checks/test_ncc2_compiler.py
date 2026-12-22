@@ -2,6 +2,7 @@
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
+import re
 import runpy
 import tempfile
 import unittest
@@ -53,8 +54,16 @@ class Compiler(unittest.TestCase):
             self.assertEqual(len({d[2] for d in spec["dumps"]}), 18)
             self.assertEqual(text.count("DSN=&&INNEW,DISP=(OLD,PASS)"), 17)
             self.assertEqual(text.count("//HEADERS  DD DSN=&&HDRLIB,"), 23)
-            self.assertEqual(text.count("PARM='/CLN/'"), 15 if job == "NC2LIB" else 17)
-            self.assertEqual(text.count("PARM='/C/'"), 4 if job == "NC2LIB" else 6)
+            pairs = re.findall(r"^//GEN([ABC])([IN][TD]) +EXEC .*\n// +PARM='([^']+)'", text, re.M)
+            self.assertEqual(len(pairs), 12)
+            for slot, key, actual in pairs:
+                opts = {"T": "/CLN/", "D": "/C/"}
+                if job == "NC2LIB" and slot == "C":
+                    opts = {"T": "/LN/", "D": "/"}
+                prefix = "$128S$" if job != "NC2FRONT" and key[0] == "N" else ""
+                self.assertEqual(actual, prefix + opts[key[1]])
+            self.assertEqual(text.count("$128S$"), 0 if job == "NC2FRONT" else 6)
+            self.assertEqual(text.count("*.LCOMP.SYSLMOD,REGION=1024K"), 6)
             self.assertEqual(text.count("GLOBAL $( ABORT:112 $)"), 5 if job == "NC2LIB" else 1)
             self.assertNotIn("(RSTCOMP)", text)
             self.assertNotIn("PGM=*.LAPP", text)
@@ -89,6 +98,7 @@ class Compiler(unittest.TestCase):
 
     def test_reports(self):
         for name, (_, plan) in self.jobs.items():
+            stack, workspace = (16448, 13448) if name == "NC2FRONT" else (32832, 29832)
             receipt = "JOB RESULT: SUCCESS\nStatements flagged: 0\nHighest severity: 0\n"
             receipt += "".join(f"{s} TEST RC=0000\n" for s in plan["steps"])
             rc = "EXECUTION CYCLES = 10, CODE = 0\n"
@@ -99,8 +109,8 @@ class Compiler(unittest.TestCase):
                     parm = ("/" if k.endswith("D") else "/LN/") if unit == "BLIB" else (
                         "/C/" if k.endswith("D") else "/CLN/")
                     parts[prefix+k] = rc if k.startswith("I") else (
-                        f"BCPL 5th Mar 81 Stacksize = 16384 Parm = {parm}\n"
-                        "COMPILATION SUCCESSFUL\n100 unused words of workspace(workspace size = 5000)\n")
+                        f"BCPL 5th Mar 81 Stacksize = {stack} Parm = {parm}\n"
+                        f"COMPILATION SUCCESSFUL\n100 unused words of workspace(workspace size = {workspace})\n")
             for arm, _, key in plan["dumps"]:
                 unit = units[key[3]]
                 label = "BLIB" if unit == "COMPBLIB" else unit
@@ -115,3 +125,7 @@ class Compiler(unittest.TestCase):
                 self.assertEqual(len(list(Path(tmp).glob("*/*.json"))), 12)
                 with self.assertRaisesRegex(ValueError, "workspace"):
                     R["judge"](name, plan, report.replace("100 unused", "0 unused", 1), receipt, Path(tmp))
+
+                for field in (f"Stacksize = {stack}", f"workspace size = {workspace}", "Parm = /CLN/"):
+                    with self.subTest(job=name, field=field), self.assertRaises(ValueError):
+                        R["judge"](name, plan, report.replace(field, field+"9", 1), receipt, Path(tmp))
