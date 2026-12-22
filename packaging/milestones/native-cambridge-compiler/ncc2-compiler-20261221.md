@@ -1,6 +1,6 @@
 # NCC.2 — Compiler and library generation
 
-**Status** — Lexer repair accepted. JOBs 614, 616 and 617 replayed. JOB 618 MVS execution passed. Four-job replay and aggregate inventory pending. NCC.2 remains open.
+**Status** — Lexer repair accepted. JOBs 614, 616 and 617 replayed. JOB 618 MVS execution passed. Owner accepted generation and aggregate inventory on 22 December 2026. NCC.2 remains open.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-21, owner direction recorded below
 
 The owner directed continuation and authorized commit and push on
@@ -458,6 +458,19 @@ Use `--replay-618 DIR614 DIR616 DIR617 DIR618` without --run to check
 all 72 artifacts, then compiler ownership and the BLIB export sets.
 Do not infer rebuilt compiler execution or march acceptance.
 
+## Accepted aggregate replay — 22 December 2026
+
+Operator replay on 9df0843d passed 57 tests, the JOB 606 image hash,
+18 artifacts each for JOBs 614, 616, 617 and 618, and the aggregate
+export inventory, RC 0. All 12 IT/NT and 12 ID/ND object pairs were
+byte-identical. All 12 cross-path difference lists agreed. All 48 raw
+comparisons had zero unexplained bytes. Retain the LEX and CGD CODE
+qualifications and the reviewed LA and deck differences above.
+The four library sites passed the relocation guards. BLIB (6944 bytes)
+exports G!3 and COMPBLIB (7080 bytes) exports G!112 instead. All other
+export slots agree. This accepts generation only. Rebuilt compiler
+execution and convergence remain unproven.
+
 ## Revision notes
 
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded JOB 612 and the approved repair.
@@ -466,3 +479,4 @@ Do not infer rebuilt compiler execution or march acceptance.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 616 and guarded continuation.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 617 review and three-job replay support.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 618 and offline replay.
+- 2026-12-22 — ChatGPT Codex (GPT-6) recorded accepted aggregate replay.

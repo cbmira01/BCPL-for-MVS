@@ -75,7 +75,7 @@ records separately from changes to executable content.
    Separate interpreted X46 evidence from native results.
 3. Compare all ten compiler sections from bcpl, syn, trn and cg, COMPBLIB
    and applicable BLIB inputs. Select exactly one library per link.
-4. Check C entry counts, K frame layout and overflow, and CK counting before
+4. Check K entry counts, C frame layout and overflow, and CK counting before
    checking. Keep procedure entries separate from code-site visits.
 5. Exercise P and CP independently on both generation paths. Start with
    single-section fixtures because MAPSTORE sees the primary extent.
@@ -97,3 +97,7 @@ records separately from changes to executable content.
 | Exit on third trip | Before test 3, remaining body 2, destination 1 |
 
 No NCC.2 target evidence or acceptance is claimed at opening.
+
+
+## Revision notes
+- 2026-12-22 — ChatGPT Codex (GPT-6) corrected transposed C and K labels against the [approved interface](ncc0-compiler-interface-20261218.md) and both BCPL drivers. No option semantics changed.

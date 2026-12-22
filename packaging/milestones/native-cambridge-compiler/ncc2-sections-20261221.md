@@ -1,6 +1,6 @@
 # NCC.2 — Linked sections and NEEDS
 
-**Status** — JOB 611 PASS, owner acceptance pending. NCC.2 remains open.
+**Status** — JOB 611 PASS, accepted by the owner on 22 December 2026. NCC.2 remains open.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-21, owner direction recorded below
 
 The owner directed continuation and authorized commit and push on base
@@ -70,3 +70,4 @@ No further diagnostic run is needed.
 ## Revision notes
 
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded JOB 611 and automatic review.
+- 2026-12-22 — ChatGPT Codex (GPT-6) recorded NC2SECTS acceptance.
