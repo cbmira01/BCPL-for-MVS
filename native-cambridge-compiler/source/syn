@@ -1008,7 +1008,17 @@ LET RCH() BE
              WRCH(CH)  $)
 
        CHCOUNT := CHCOUNT + 1
-       CHBUF!(CHCOUNT&63) := CH  $)
+       CHBUF!(CHCOUNT&63) := CH
+
+       // Keep the original byte above for listings and diagnostics.
+       // Hercules source aliases to historical 370 codes, including
+       // quoted characters and strings. Leave logical controls alone.
+       IF CH=#X6A DO CH := #X4F  // vertical bar
+       IF CH=#XE0 DO CH := #X62  // backslash
+       IF CH=#XA1 DO CH := #X5F  // tilde
+       IF CH=#XAD DO CH := #X42  // left bracket
+       IF CH=#XBD DO CH := #X43  // right bracket
+    $)
 
 AND WRCHBUF() BE
     $( WRITES("*N...")

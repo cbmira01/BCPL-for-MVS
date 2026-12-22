@@ -1,0 +1,20 @@
+SECTION "NC2CHARS"
+GET "LIBHDR"
+
+LET START() BE
+$( LET V = 4
+   LET S = "|\~[]"
+   LET N = 2 || The rest of this line is a comment.
+   UNLESS [V | N]=6 DO STOP(81)
+   |* The next line must be ignored.
+   STOP(82)
+   *|
+   UNLESS [V \/ N]=6 & [V /\ N]=0 DO STOP(83)
+   UNLESS [V ~= N] DO STOP(84)
+   UNLESS '|'=#X4F & '\'=#X62 & '~'=#X5F DO STOP(85)
+   UNLESS '['=#X42 & ']'=#X43 DO STOP(86)
+   UNLESS S!0=#X054F625F & S!1=#X42430000 DO STOP(87)
+   UNLESS '*N'=10 DO STOP(88)
+   WRITES("NC2 CHARS PASS*N")
+   FINISH
+$)

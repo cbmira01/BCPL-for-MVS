@@ -16,3 +16,7 @@ allocation or installation follows from this source preparation.
 `tests/ncc1/` holds first-run probes. The host-only preparation tool is
 `tools/checks/prepare-ncc1-startup.py`. Generated JCL is private and
 must not be submitted until the owner has separately authorized it.
+
+During NCC.2 the maintained LEX section in `source/syn` gained five
+Hercules source aliases in RCH. See the [JOB 612 record](../packaging/milestones/native-cambridge-compiler/ncc2-compiler-20261221.md)
+for byte values, literal semantics and the private NC2CHARS regression.
