@@ -61,10 +61,11 @@ def differences(left, right, origins):
     return sorted(rows, key=lambda row: (row[1], row[2], repr(row[3])))
 
 
-# JOB 614. Section-relative LA sites only, IFOX then CG370.
+# JOBS 614 and 616. Section-relative LA sites only, IFOX then CG370.
 LA_SITES = {
     "SYN": {0x456: 0x710, 0x4A0: 0x710},
     "LEX": {0x126C: 0x711},
+    "TRNA": {0x08C: 0x710},
 }
 
 

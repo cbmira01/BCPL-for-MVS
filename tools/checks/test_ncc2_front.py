@@ -38,7 +38,8 @@ class Front(unittest.TestCase):
             self.assertTrue(review("BCPL", a, changed, True)[2])
 
     def test_instructions(self):
-        for name, pos, last in (("SYN", 0x456, 16), ("SYN", 0x4a0, 16), ("LEX", 0x126c, 17)):
+        for name, pos, last in (("SYN", 0x456, 16), ("SYN", 0x4a0, 16), ("LEX", 0x126c, 17),
+                                ("TRNA", 0x08c, 16)):
             def fragment(direct):
                 inst = bytes([0x41, 0x70 if direct else 0x72, 0x27 if direct else 7, last])
                 image = bytes.fromhex("5840f00c" if direct else "584f000c")
@@ -96,12 +97,39 @@ class Front(unittest.TestCase):
                 return {"BCPL": [1, 3]}
 
             fake("NC2FRONT", {}, "", "", src)
-            with patch.dict(R["replay_front"].__globals__, {"judge": fake}), patch("builtins.print"):
-                self.assertEqual(R["replay_front"](root, "deck", {}), {"BCPL": [1, 3]})
+            with patch.dict(R["replay_saved"].__globals__, {"judge": fake}), patch("builtins.print"):
+                self.assertEqual(R["replay_saved"]("614", root, "deck", {}), {"BCPL": [1, 3]})
                 (src/"LEX/OBJND").write_bytes(b"changed")
                 with self.assertRaisesRegex(ValueError, "retained"):
-                    R["replay_front"](root, "deck", {})
+                    R["replay_saved"]("614", root, "deck", {})
                 self.assertEqual((src/"LEX/OBJND").read_bytes(), b"changed")
                 (src/"job.txt").write_text("612")
                 with self.assertRaises(ValueError):
-                    R["replay_front"](root, "deck", {})
+                    R["replay_saved"]("614", root, "deck", {})
+
+    def test_continuation(self):
+        calls = []
+
+        def replay(number, root, deck, plan):
+            calls.append((number, root.name))
+            return {key: [] for key in R["JOBS"][R["RETAINED"][number][0]]}
+
+        args = ["--after-616", "front", "trans"]
+        with patch.dict(R["A"], {"candidate": lambda _: "Z\n"}), \
+                patch.dict(R["continuation"].__globals__, {"replay_saved": replay}):
+            jobs, saved, flags = R["continuation"](args + ["--run"])
+            self.assertEqual(calls, [("614", "front"), ("616", "trans")])
+            self.assertEqual(jobs, ["NC2GEN", "NC2LIB"])
+            self.assertEqual(set(saved), {"BCPL", "SYN", "LEX", "TRNA", "TRNB", "CGA"})
+            self.assertEqual(flags, ["--run"])
+            self.assertEqual(R["continuation"](args)[2], [])
+            for bad in (args[:2], args[:2]+["--run"], args+["--run", "--run"]):
+                with self.assertRaises(ValueError):
+                    R["continuation"](bad)
+
+    def test_616_rejects_wrong_revision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/"revision.txt").write_text(R["RETAINED"]["614"][1])
+            with self.assertRaisesRegex(ValueError, "wrong JOB 616 revision"):
+                R["replay_saved"]("616", root, "", {})

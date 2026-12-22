@@ -154,39 +154,56 @@ def inventory(results):
     print("PASS ten compiler sections and both library export inventories")
 
 
-def replay_front(root, deck, plan):
-    """Read the failed host review in place. Write only to fresh scratch."""
-    source = root / "NC2FRONT"
-    require((root/"revision.txt").read_text().strip() == "ba88b93929164c29e8821905d60a76d1d36cca94",
-            "wrong JOB 614 revision")
+RETAINED = {
+    "614": ("NC2FRONT", "ba88b93929164c29e8821905d60a76d1d36cca94"),
+    "616": ("NC2TRANS", "ebda14119449c02329b58476c5d35dea4129b07c"),
+}
+
+
+def replay_saved(number, root, deck, plan):
+    """Read the original run in place. Write only to fresh scratch."""
+    job, revision = RETAINED[number]
+    source = root / job
+    require((root/"revision.txt").read_text().strip() == revision, f"wrong JOB {number} revision")
     B["verify_saved_plan"](source, deck, plan)
     receipt = (source/"jes.summary").read_text()
-    require((source/"job.txt").is_file() and B["recorded_job"](source) == "614"
-            and re.search(r"(?m)^JOB +614 +NC2FRONT *$", receipt), "wrong JOB 614 identity")
-    dest = Path(tempfile.mkdtemp(prefix="ncc2-review614-", dir=N["ROOT"]/"workarea"))
-    print("JOB 614 offline review:", dest, flush=True)
-    result = judge("NC2FRONT", plan, (source/"jes.report").read_text(), receipt, dest)
-    for unit in JOBS["NC2FRONT"]:
+    require((source/"job.txt").is_file() and B["recorded_job"](source) == number
+            and re.search(rf"(?m)^JOB +{number} +{job} *$", receipt), f"wrong JOB {number} identity")
+    dest = Path(tempfile.mkdtemp(prefix=f"ncc2-review{number}-", dir=N["ROOT"]/"workarea"))
+    print(f"JOB {number} offline review:", dest, flush=True)
+    result = judge(job, plan, (source/"jes.report").read_text(), receipt, dest)
+    for unit in JOBS[job]:
         for key in ("SRCIT", "SRCNT", "OBJIT", "OBJID", "OBJNT", "OBJND"):
             require((source/unit/key).read_bytes() == (dest/unit/key).read_bytes(),
-                    f"JOB 614 retained {unit} {key} differs from report")
-    print("PASS JOB 614 replay and all 18 retained artifacts")
+                    f"JOB {number} retained {unit} {key} differs from report")
+    print(f"PASS JOB {number} replay and all 18 retained artifacts")
     return result
+
+
+def continuation(args):
+    """Require the full successful prefix before selecting any new jobs."""
+    numbers = ["614", "616"] if args[0] == "--after-616" else ["614"]
+    stop = 1 + len(numbers)
+    require(len(args) >= stop and args[stop:] in ([], ["--run"])
+            and all(not a.startswith("--") for a in args[1:stop]),
+            "usage: --after-614 DIR614 [--run] or --after-616 DIR614 DIR616 [--run]")
+    config = N["CORE"]["load_config"]()
+    image = A["candidate"](A["IMAGE"])
+    remaining, saved = list(JOBS), {}
+    for number, path in zip(numbers, args[1:stop]):
+        job = RETAINED[number][0]
+        deck, plan = tasks(config, image, [job])[job]
+        saved.update(replay_saved(number, Path(path).resolve(), deck, plan))
+        remaining.remove(job)
+    return remaining, saved, args[stop:]
 
 
 if __name__ == "__main__":
     try:
         jobs = list(JOBS)
-        front = {}
-        if sys.argv[1:2] == ["--after-614"]:
-            require(len(sys.argv) in (3, 4) and (len(sys.argv) == 3 or sys.argv[3] == "--run"),
-                    "usage: --after-614 CAMPAIGN_DIRECTORY [--run]")
-            root = Path(sys.argv[2]).resolve()
-            del sys.argv[1:3]
-            jobs.remove("NC2FRONT")
-            config = N["CORE"]["load_config"]()
-            image = A["candidate"](A["IMAGE"])
-            front = replay_front(root, *tasks(config, image, ["NC2FRONT"])["NC2FRONT"])
+        saved = {}
+        if len(sys.argv) > 1 and sys.argv[1] in ("--after-614", "--after-616"):
+            jobs, saved, sys.argv[1:] = continuation(sys.argv[1:])
         elif len(sys.argv) > 1 and sys.argv[1] in JOBS:
             jobs = [sys.argv.pop(1)]
         if len(sys.argv) == 1:
@@ -195,11 +212,11 @@ if __name__ == "__main__":
         else:
             def prepare(config):
                 return tasks(config, A["candidate"](A["IMAGE"]), jobs)
-            completed = dict(front)
+            completed = dict(saved)
 
             def collect(name, plan, report, receipt, folder):
                 completed.update(judge(name, plan, report, receipt, folder))
-                if (front or len(jobs) == len(JOBS)) and name == jobs[-1]:
+                if (saved or len(jobs) == len(JOBS)) and name == jobs[-1]:
                     inventory(completed)
 
             P["panel"](prepare, collect, "compiler", "ncc2-compiler-", __doc__, march="NCC.2")

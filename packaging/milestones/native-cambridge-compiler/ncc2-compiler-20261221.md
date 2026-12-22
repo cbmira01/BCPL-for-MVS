@@ -1,6 +1,6 @@
 # NCC.2 — Compiler and library generation
 
-**Status** — Lexer repair accepted. JOB 614 replay passed. JOB 615 workspace retry pending. NCC.2 remains open.
+**Status** — Lexer repair accepted. JOB 614 replay passed. JOB 616 full replay pending. NCC.2 remains open.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-21, owner direction recorded below
 
 The owner directed continuation and authorized commit and push on
@@ -378,8 +378,40 @@ NC2FRONT campaign directory. Submit NC2TRANS once more and NC2GEN
 and NC2LIB once each only with operator authorization. Preserve the
 new workarea separately. Aggregate ownership remains pending.
 
+## NC2TRANS JOB 616 — 22 December 2026
+
+Operator revision ebda14119449c02329b58476c5d35dea4129b07c. JOB 614
+again passed offline replay. JOB 616 ran 16:43:14–16:44:25 MVS time,
+CPU 67.34 s. All 86 steps returned zero. Preserve the original host
+RC=1 and `workarea/ncc2-compiler-uik340vq/NC2TRANS`. Neither NC2GEN
+nor NC2LIB was submitted. The owner accepted the stack correction.
+
+| Unit | Native used | Unused of 29,832 | IFOX/direct cards | Raw differences per cross-path pair |
+| --- | ---: | ---: | ---: | ---: |
+| TRNA | 11,048 | 18,784 | 140/142 | 866 |
+| TRNB | 11,665 | 18,167 | 174/176 | 1,036 |
+| CGA | 13,684 | 16,148 | 152/153 | 876 |
+
+CODE matched for each unit. IT=NT and ID=ND for all objects.
+The only unclassified pair of bytes was TRNA record 4 columns 46–47.
+The owner approved the LA at section +008C. IFOX 41720710 and CG370
+41702710 both load R7 with R2 plus 1808. Require these full instructions
+in this order, without overlapping relocation, on cross-path comparisons
+only. No general instruction exemption. The supplied TXT excerpts passed
+the revised review with synthetic surrounding data.
+
+Agent passed 53 offline tests. All four placeholder decks and plans
+matched ebda1411. Full JOB 616 replay is pending on Morkies.
+Use `tools/checks/run-ncc2-compiler --after-616 DIR614 DIR616` with
+the original campaign directories in order. Append `--run` only with
+operator authorization. Rebuild comparisons from each original JES report
+in fresh directories and verify all 36 artifacts. Carry the six replayed
+export lists into the final inventory. Submit only NC2GEN and NC2LIB.
+A replay failure prevents both submissions.
+
 ## Revision notes
 
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded JOB 612 and the approved repair.
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded JOB 613 acceptance, JOB 614 and replay safeguards.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded replay, failed workspace evidence and approved stack override.
+- 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 616 and guarded continuation.
