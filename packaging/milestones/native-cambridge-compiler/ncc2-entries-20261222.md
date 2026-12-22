@@ -1,6 +1,6 @@
 # NCC.2 — Procedure entries and checked frames
 
-**Status** — Prepared for operator review. No target result yet.
+**Status** — Normal entries accepted by the owner on 22 December 2026. NCC.2 remains open.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-22, owner direction recorded below
 
 The owner approved continuing NCC.2 after accepting compiler generation.
@@ -45,7 +45,31 @@ inspect that job and the retained evidence before considering a retry.
 
 Agent verification on 22 December passed 61 offline NCC.2 tests, three
 68-step placeholder plans and four 86-step compiler placeholder plans.
-The operator still needs to check the private image and execute the jobs.
+The operator subsequently verified the JOB 606 image and ran all three jobs.
 Normal returns cannot establish controlled overflow or prove that CK
 counts an entry rejected by the stack check. Those cases remain open,
 as do P/CP, permanent registration and final difference review.
+
+## Owner acceptance — 22 December 2026
+
+The operator ran 3c58dda1 with 61 passing tests. Retain
+`workarea/ncc2-entries-bs5mjdtp`. All 204 steps returned 0000 with
+zero flagged statements and severity zero. Panel RC 0. All twelve
+executions produced sum 10. START at +0034 saved R4 through R6.
+ADVANCE saved R4 through R8.
+
+| Job | ADVANCE offset | START / ADVANCE frame bytes | Counts before → after |
+| --- | --- | --- | --- |
+| NC2CHK 619 | +0148 | 56 / 28 | No counters |
+| NC2COUNT 620 | +014C | No frame words | 1 / 0 → 1 / 4 |
+| NC2BOTH 621 | +014C | 56 / 28 | 1 / 0 → 1 / 4 |
+
+All four arms matched the expected service and inline words above.
+IT/NT and ID/ND objects matched byte for byte. Each IT/ID and NT/ND
+comparison had 89 differing bytes, comprising ER length 3, card IDs 48,
+RX 2, RLD packing 17 and IFOX ID/date 19. No unexplained differences
+or new comparison dispositions. Acceptance covers normal entry only.
+
+## Revision notes
+
+- 2026-12-22 — ChatGPT Codex (GPT-6) recorded owner acceptance of JOBs 619–621.
