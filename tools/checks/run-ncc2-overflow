@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Private C and CK overflow checks. Only --run submits jobs."""
+from pathlib import Path
+import re
+import runpy
+import sys
+
+R = runpy.run_path(str(Path(__file__).with_name("run-ncc2-entries")))
+A, E, N, require = (R[k] for k in ("A", "E", "N", "require"))
+FIX = A["ROOT"] / "native-cambridge-compiler/tests/ncc2"
+CASES = {"NC2OVC": "C", "NC2OVCK": "CK"}
+MARKERS = {"C": "NC2 C ARMED", "CK": "NC2 CK ARMED ZERO"}
+SECTION = "NC2LIMIT"
+
+
+def caller(opt):
+    ck = opt == "CK"
+    text = N["read"](FIX / "overflow.asm")
+    for key, value in (("SERVICE", "45EB0050" if ck else "45EB003C"),
+                       ("FRAME", "64" if ck else "60"),
+                       ("BEFORE", "         CLC   60(4,15),=F'0'\n         BNE   BAD" if ck else "* C has no counter."),
+                       ("AFTER", "         CLC   60(4,3),=F'1'\n         BNE   BAD" if ck else "* C has no counter.")):
+        text = text.replace("@"+key+"@", value)
+    require("@" not in text and max(map(len, text.splitlines())) <= 71, "bad caller cards")
+    return text
+
+
+def tasks(config, image):
+    source = N["read"](FIX / "overflow.bcpl", 80)
+    main = N["read"](N["ASM"] / "bcplmain.asm")
+    # The caller observes the result after return. Guard instruction order
+    # separately in the actual BCPLMAIN input assembled by this deck.
+    sequence = """STKCIMP  L     4,0(14)
+         AL    4,CNTONE
+         ST    4,0(14)
+         LA    14,4(14)
+         B     STKIMPL"""
+    guards = (sequence, "SYSSTK   BC    15,STKIMPL", "SYSSTKC  BC    15,STKCIMP",
+              "CNTONE   DC    F'1'", "STKIMPL  L     4,0(14)")
+    require(all(main.splitlines().count(line) == 1 for line in guards[1:])
+            and main.count(sequence) == 1, "review STKCIMP count/check order")
+    jobs = {}
+    for job, opt in CASES.items():
+        deck, spec = A["R"]["trial"](config, image, job=job, section=SECTION,
+                                     source=source, options=opt)
+        asm = N["assembly"]("ASWATCH", "WATCH", caller(opt))
+        require(deck.count(main) == 1 and deck.count("//ASEMPTY ") == 1, "runtime input drift")
+        deck = deck.replace("//ASEMPTY ", asm+"//ASEMPTY ")
+        steps = spec["steps"].copy()
+        steps.insert(steps.index("ASEMPTY"), "ASWATCH")
+        for k in E["KEYS"]:
+            objects = ["OBJ"+k, "TEMPTY", "LIB"] + E["R"]["SHARED"][1:]
+            old = N["link"](config, "APP"+k, SECTION, objects)
+            new = N["link"](config, "APP"+k, SECTION, objects+["WATCH"])
+            require(deck.count(old) == 1, f"unexpected {k} link")
+            deck = deck.replace(old, new.replace(" ENTRY NC2LIMIT\n", " ENTRY NC2WATCH\n"))
+        require(deck.count(" ENTRY NC2WATCH\n") == 4 and len(steps) == 69, "watcher links")
+        spec.update(A["R"]["plan"](deck, steps))
+        jobs[job] = deck, spec
+    return jobs
+
+
+def prepare(config):
+    return tasks(config, A["candidate"](A["IMAGE"]))
+
+
+def check_entry(sec, opt):
+    data = bytes(sec.data[i] for i in range(sec.length))
+    end = 68 if opt == "CK" else 64
+    expected = bytes.fromhex("9046F000" + ("45EB005000000000" if opt == "CK" else "45EB003C"))
+    require(len(data) >= end and data[44:52] == bytes([7])+"REFUSED".encode("cp037")
+            and data[52:end-4] == expected and
+            not any(r.offset < end and r.offset+r.width > 44 for r in sec.relocations),
+            "REFUSED entry, counter or relocation")
+    frame = int.from_bytes(data[end-4:end], "big")
+    require(12 <= frame <= 65536 and frame % 4 == 0, "bad original frame")
+    print("REFUSED +0034", data[52:end].hex().upper(), "original frame bytes", frame)
+
+
+def output(app, opt):
+    lines = [s.strip() for s in app.splitlines()]
+    mark = MARKERS[opt]
+    require(lines.count(mark) == 1 and lines.count("STACK OVERFLOW") == 1
+            and lines.index(mark) < lines.index("STACK OVERFLOW")
+            and not any(s.startswith("NC2 ") and s != mark for s in lines),
+            f"{opt} overflow sequence or forbidden execution")
+
+
+def judge(name, plan, report, receipt, folder):
+    opt = CASES[name]
+    E["judge"](name, plan, report, receipt, folder, expected_job=name,
+               section=SECTION, marker=MARKERS[opt], options=opt)
+    parts = E["A"]["segments"](report)
+    for k in E["KEYS"]:
+        app = parts["APP"+k]
+        mapped, _, _ = E["B"]["MAP"]["parse_map"](app)
+        require("NC2WATCH" in mapped and "BCPLMAIN" in mapped, f"{k} missing watch or runtime")
+        sec, _ = E["decode"]((folder/("OBJ"+k)).read_bytes())
+        check_entry(sec, opt)
+        output(app, opt)
+        print("PASS", name, k, "overflow, caller return, primary inactive", "count 0 to 1" if opt == "CK" else "")
+
+
+if __name__ == "__main__":
+    try:
+        if sys.argv[1:] in ([], ["--check"]):
+            image = A["candidate"](A["IMAGE"]) if sys.argv[1:] else "Z\n"
+            for job, (_, spec) in tasks(N["CORE"]["load_config"](), image).items():
+                print("PASS", job, len(spec["steps"]), "steps,", spec["sha256"], "no submission")
+        else:
+            E["P"]["panel"](prepare, judge, "overflow", "ncc2-overflow-", __doc__, march="NCC.2")
+    except (RuntimeError, OSError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.2 overflow: {error}")
