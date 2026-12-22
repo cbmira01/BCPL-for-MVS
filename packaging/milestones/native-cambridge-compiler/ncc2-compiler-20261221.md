@@ -1,6 +1,6 @@
 # NCC.2 — Compiler and library generation
 
-**Status** — JOB 612 failed. Lexer repair pending target verification. NCC.2 remains open.
+**Status** — Lexer repair accepted. JOB 614 full replay pending. NCC.2 remains open.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-21, owner direction recorded below
 
 The owner directed continuation and authorized commit and push on
@@ -117,6 +117,57 @@ and all five placeholder templates. No target execution of this repair
 claimed. The offline mapping check reads source tables and statements.
 Only the MVS campaign executes the generated native lexer.
 
+## JOB 613 and JOB 614 — operator evidence
+
+Revision ba88b93929164c29e8821905d60a76d1d36cca94. The MVS clock showed
+22 December 2026. Both jobs used the verified JOB 606 private image.
+
+- NC2CHARS JOB 613, 02:00:02–02:00:52, CPU 46.21 s. All 68 steps RC=0.
+  Four executions passed. CODE matched on all 139 cards, with identical
+  objects within each path. All 68 cross-path differences reconciled.
+  Owner accepted the lexer repair and JOB 613. Retain
+  `workarea/ncc2-chars-gts63ga0/NC2CHARS`.
+- NC2FRONT JOB 614, 02:00:57–02:02:07, CPU 66.19 s. All 86 steps RC=0,
+  including GENANT. Original host campaign RC=1. Retain
+  `workarea/ncc2-compiler-y3n0az6b/NC2FRONT` unchanged. The other three
+  jobs were never submitted.
+
+| Unit | CODE cards | IFOX/direct object cards | Cross-path raw differences per pair | Native unused of 13,448 words |
+| --- | ---: | ---: | ---: | ---: |
+| BCPL | 2080 | 130/130 | 636 | 4591 |
+| SYN | 3563 | 199/202 | 1270 | 570 |
+| LEX | 2113 | 116/117 | 690 | 3823 |
+
+IT=NT and ID=ND byte for byte for all three object pairs. Preserve the
+current workspace allocation. The owner approved these explanations.
+
+- BCPL RLD cards 128–129 account for 92 previously unclassified bytes.
+  IFOX groups 13+1 entries and direct groups 7+7. Require the same
+  decoded relocation multiset and validated card headers, IDs, padding
+  and END, even when total deck lengths match.
+- SYN +0456 and +04A0 (hex), records 21 and 23, encode LA as 41720710
+  versus 41702710. LEX +126C, record 86, uses 41720711 versus 41702711.
+  Both load R7 with R2 plus 1808 or 1809 respectively. Accept only those
+  exact directional pairs at those sites, with no overlapping relocation.
+  The existing prefix rule and relocated comparison remain in force.
+- LEX CODE record 2066 columns 5 and 7–18 show the same fullword
+  representation as JOB 609. Require the exact 80-byte ordered pair,
+  extent, identical surrounding records and both same-path object matches.
+
+Agent passed 51 tests and all four templates. Supplied RLD and TXT
+excerpts and LEX record 2066 passed targeted checks with synthetic
+surrounding data. Stubbed selection excluded NC2FRONT. Full replay
+requires the operator's saved JES report and decks.
+
+Use `tools/checks/run-ncc2-compiler --after-614 workarea/ncc2-compiler-y3n0az6b`
+for offline replay. The runner verifies revision, saved plan, redacted
+deck and job identity, reads the original report, writes to a fresh
+directory and checks all 18 artifacts against the originals. With
+separate operator authorization append `--run` to replay first and then
+submit NC2TRANS, NC2GEN and NC2LIB only. Retain replayed exports for the
+combined inventory. Failure stops the continuation. No new target claim.
+
 ## Revision notes
 
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded JOB 612 and the approved repair.
+- 2026-12-21 — ChatGPT Codex (GPT-6) recorded JOB 613 acceptance, JOB 614 and replay safeguards.

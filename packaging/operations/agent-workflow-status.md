@@ -10,11 +10,19 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.2 compiler comparisons under tools/checks | — | Await separate NC2CHARS and compiler retry authority |
+| ChatGPT Codex | main | NCC.2 compiler comparisons under tools/checks | — | Replay JOB 614 before three remaining jobs |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-21 — NCC.2 JOB 613 acceptance and JOB 614 review
+
+Owner accepted the lexer repair and JOB 613 and approved the
+[JOB 614 comparison rules](../milestones/native-cambridge-compiler/ncc2-compiler-20261221.md).
+Agent passed 51 offline tests and checked supplied card excerpts.
+Full saved-report replay and three private jobs remain on the bench.
+Do not repeat NC2FRONT for this continuation.
 
 ### 2026-12-21 — NCC.2 source characters
 
@@ -1135,3 +1143,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded NC2SECTS results.
 - 2026-12-21 — ChatGPT Codex (GPT-6) prepared the NCC.2 compiler matrix.
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded JOB 612 and lexer repair.
+- 2026-12-21 — ChatGPT Codex (GPT-6) recorded lexer acceptance and JOB 614 review.

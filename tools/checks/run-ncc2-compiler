@@ -5,6 +5,7 @@ import json
 import re
 import runpy
 import sys
+import tempfile
 
 from ncc2_compare import check_code
 from ncc2_fb80 import Relocation, compare, decode
@@ -91,7 +92,9 @@ def verify(unit, files, parts, prefix):
         a, b = pair.split("-")
         require(slots[a] == slots[b], f"{pair} export mismatch")
         print(unit, pair, "section differences", compare(sections[a], sections[b], a[0] == b[0]))
-    check_code(name, files)
+    note = check_code(name, files)
+    if note:
+        print("QUALIFIED", note)
     code = files["SRCIT"]
     lines = [code[i:i+80].decode("cp037").split() for i in range(0, len(code), 80)]
     require([row for row in lines if len(row) > 1 and row[1] == "CSECT"] == [[name, "CSECT"]],
@@ -145,10 +148,40 @@ def inventory(results):
     print("PASS ten compiler sections and both library export inventories")
 
 
+def replay_front(root, deck, plan):
+    """Read the failed host review in place. Write only to fresh scratch."""
+    source = root / "NC2FRONT"
+    require((root/"revision.txt").read_text().strip() == "ba88b93929164c29e8821905d60a76d1d36cca94",
+            "wrong JOB 614 revision")
+    B["verify_saved_plan"](source, deck, plan)
+    receipt = (source/"jes.summary").read_text()
+    require((source/"job.txt").is_file() and B["recorded_job"](source) == "614"
+            and re.search(r"(?m)^JOB +614 +NC2FRONT *$", receipt), "wrong JOB 614 identity")
+    dest = Path(tempfile.mkdtemp(prefix="ncc2-review614-", dir=N["ROOT"]/"workarea"))
+    print("JOB 614 offline review:", dest, flush=True)
+    result = judge("NC2FRONT", plan, (source/"jes.report").read_text(), receipt, dest)
+    for unit in JOBS["NC2FRONT"]:
+        for key in ("SRCIT", "SRCNT", "OBJIT", "OBJID", "OBJNT", "OBJND"):
+            require((source/unit/key).read_bytes() == (dest/unit/key).read_bytes(),
+                    f"JOB 614 retained {unit} {key} differs from report")
+    print("PASS JOB 614 replay and all 18 retained artifacts")
+    return result
+
+
 if __name__ == "__main__":
     try:
         jobs = list(JOBS)
-        if len(sys.argv) > 1 and sys.argv[1] in JOBS:
+        front = {}
+        if sys.argv[1:2] == ["--after-614"]:
+            require(len(sys.argv) in (3, 4) and (len(sys.argv) == 3 or sys.argv[3] == "--run"),
+                    "usage: --after-614 CAMPAIGN_DIRECTORY [--run]")
+            root = Path(sys.argv[2]).resolve()
+            del sys.argv[1:3]
+            jobs.remove("NC2FRONT")
+            config = N["CORE"]["load_config"]()
+            image = A["candidate"](A["IMAGE"])
+            front = replay_front(root, *tasks(config, image, ["NC2FRONT"])["NC2FRONT"])
+        elif len(sys.argv) > 1 and sys.argv[1] in JOBS:
             jobs = [sys.argv.pop(1)]
         if len(sys.argv) == 1:
             for job, (_, spec) in tasks(N["CORE"]["load_config"](), "Z\n", jobs).items():
@@ -156,11 +189,11 @@ if __name__ == "__main__":
         else:
             def prepare(config):
                 return tasks(config, A["candidate"](A["IMAGE"]), jobs)
-            completed = {}
+            completed = dict(front)
 
             def collect(name, plan, report, receipt, folder):
                 completed.update(judge(name, plan, report, receipt, folder))
-                if len(jobs) == len(JOBS) and name == jobs[-1]:
+                if (front or len(jobs) == len(JOBS)) and name == jobs[-1]:
                     inventory(completed)
 
             P["panel"](prepare, collect, "compiler", "ncc2-compiler-", __doc__, march="NCC.2")

@@ -61,6 +61,18 @@ def differences(left, right, origins):
     return sorted(rows, key=lambda row: (row[1], row[2], repr(row[3])))
 
 
+# JOB 614. Section-relative LA sites only, IFOX then CG370.
+LA_SITES = {
+    "SYN": {0x456: 0x710, 0x4A0: 0x710},
+    "LEX": {0x126C: 0x711},
+}
+
+
+def la_encodings(displacement):
+    return (bytes.fromhex("4172") + displacement.to_bytes(2, "big"),
+            bytes.fromhex("4170") + (0x2000 | displacement).to_bytes(2, "big"))
+
+
 def check_code(section, files):
     """Return the reviewed representation difference, or None for identity."""
     it, nt = files["SRCIT"], files["SRCNT"]
@@ -69,15 +81,17 @@ def check_code(section, files):
     if it == nt:
         return None
 
-    # JOB 609 only. Match whole CP037 records including leading and trailing
+    cases = {"NC2FLOAT": (139, 122, 609), "LEX": (2113, 2066, 614)}
+    count, record, job = cases.get(section, (0, 0, 0))
+    # Match whole CP037 records including leading and trailing
     # blanks. Never normalize the decks or relax either binary comparison.
-    start = 121 * 80
+    start = (record - 1) * 80
     end = start + 80
-    if (section == "NC2FLOAT" and len(it) == 139 * 80
+    if (record and len(it) == count * 80
             and it[:start] == nt[:start] and it[end:] == nt[end:]
             and it[start:end] == " DC X'80000000'".ljust(80).encode("cp037")
             and nt[start:end] == " DC F'-2147483648'".ljust(80).encode("cp037")
             and files["OBJIT"] and files["OBJIT"] == files["OBJNT"]
             and files["OBJID"] and files["OBJID"] == files["OBJND"]):
-        return "NC2FLOAT CODE record 122: IT X'80000000' vs NT F'-2147483648' (JOB 609)"
+        return f"{section} CODE record {record}: IT X'80000000' vs NT F'-2147483648' (JOB {job})"
     raise ValueError("CODE differs, inspect SRCIT and SRCNT")

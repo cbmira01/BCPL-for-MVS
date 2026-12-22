@@ -4,6 +4,7 @@ import json
 import re
 
 from ncc2_fb80 import OBJ, number
+from ncc2_compare import LA_SITES, la_encodings
 
 PAIRS = ("IT-NT", "ID-ND", "IT-ID", "NT-ND")
 
@@ -35,6 +36,13 @@ def fields(section, rec, a, b):
     if tag == "TXT" and a[5:8] == b[5:8] == bytes(3):
         if a[20:24].hex() == "584f000c" and b[20:24].hex() == "5840f00c":
             known.update({22: "RX +05/+06", 23: "RX +05/+06"})
+    if tag == "TXT" and a[4:16] == b[4:16]:
+        for pos, displacement in LA_SITES.get(section, {}).items():
+            off = pos - number(a[5:8])
+            start = 16 + off
+            if (0 <= off <= number(a[10:12])-4
+                    and (a[start:start+4], b[start:start+4]) == la_encodings(displacement)):
+                known.update(dict.fromkeys((start+2, start+3), f"LA +{pos:04X}"))
     if tag == "END" and b[32:52] == b"@" * 20:
         if re.fullmatch(r"15741SC103 0201[0-9]{5}", a[32:52].decode("cp037")):
             known.update(dict.fromkeys(range(33, 53), "IFOX ID/date"))
@@ -49,7 +57,7 @@ def fields(section, rec, a, b):
 
 
 def packed_tail(section, left, right):
-    """Prove a change in RLD card boundaries before attributing a shifted END."""
+    """Prove a change in RLD card boundaries including equal-length decks."""
     def read(raw, direct):
         if len(raw) % 80:
             raise ValueError("short deck")
@@ -85,7 +93,7 @@ def packed_tail(section, left, right):
 
 def review(section, left, right, cross):
     raw, unknown, counts = [], [], Counter()
-    tail = packed_tail(section, left, right) if cross and len(left) != len(right) else None
+    tail = packed_tail(section, left, right) if cross else None
     for i in range(0, max(len(left), len(right)), 80):
         a, b = left[i:i+80], right[i:i+80]
         if a == b:
@@ -97,10 +105,13 @@ def review(section, left, right, cross):
             if x == y:
                 continue
             raw.append((rec, j+1, x.hex(), y.hex()))
-            if tail is not None and i >= tail:
+            if tail is not None and len(left) != len(right) and i >= tail:
                 counts["RLD repacking and shifted END"] += 1
             elif j+1 in labels:
                 counts[labels[j+1]] += 1
+            elif (tail is not None and tail <= i < len(left)-80
+                  and (j in (10, 11) or 16 <= j < 72)):
+                counts["RLD packing across cards"] += 1
             else:
                 unknown.append(raw[-1])
     return raw, dict(counts), unknown

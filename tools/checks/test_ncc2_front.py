@@ -1,0 +1,107 @@
+"""JOB 614 boundaries, using synthetic records and sections."""
+from pathlib import Path
+import runpy
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from ncc2_compare import Section, Relocation, check_code
+from ncc2_fb80 import compare
+from ncc2_review import review
+from test_ncc2_fb80 import card
+
+R = runpy.run_path(str(Path(__file__).with_name("run-ncc2-compiler")))
+
+
+def decks(direct):
+    ids = bytes.fromhex("00010001")
+    full = [ids+bytes([12, 0, 0, i*4]) for i in range(13)]
+    last = bytes.fromhex("000200010c00000c")
+    if direct:
+        bodies = [b"".join(full[:7]), b"".join(full[7:])+last]
+    else:
+        bodies = [ids+b"".join(bytes([13 if i < 12 else 12, 0, 0, i*4]) for i in range(13)), last]
+    rows = [card("RLD", x) for x in bodies]+[card("END")]
+    return b"".join(c[:72]+(f"BCPL{i:04}" if direct else f"{i:08}").encode("cp037")
+                    for i, c in enumerate(rows, 1))
+
+
+class Front(unittest.TestCase):
+    def test_equal_size(self):
+        a, b = decks(False), decks(True)
+        raw, counts, bad = review("BCPL", a, b, True)
+        self.assertFalse(bad)
+        self.assertGreater(counts["RLD packing across cards"], 0)
+        self.assertEqual(review("BCPL", a, b, False)[2], raw)
+        for i in (6, 20, 23, 72, 80+17, 160+15, 160+32, 239):
+            changed = b[:i]+b"!"+b[i+1:]
+            self.assertTrue(review("BCPL", a, changed, True)[2])
+
+    def test_instructions(self):
+        for name, pos, last in (("SYN", 0x456, 16), ("SYN", 0x4a0, 16), ("LEX", 0x126c, 17)):
+            def fragment(direct):
+                inst = bytes([0x41, 0x70 if direct else 0x72, 0x27 if direct else 7, last])
+                image = bytes.fromhex("5840f00c" if direct else "584f000c")
+                data = dict(enumerate(image, 4))
+                data.update(enumerate(inst, pos))
+                return card("TXT", inst, 1, pos), Section(name, pos+4, data, (), None)
+            x, a = fragment(False)
+            y, b = fragment(True)
+            self.assertEqual(len(compare(a, b, True)), 8)
+            self.assertFalse(review(name, x, y, True)[2])
+            self.assertTrue(review("BCPL", x, y, True)[2])
+            with self.assertRaises(ValueError):
+                compare(a, b, False)
+            for i in (16, 19):
+                u, v = [z[:i]+b"!"+z[i+1:] for z in (x, y)]
+                self.assertTrue(review(name, u, v, True)[2])
+            a.relocations = b.relocations = (Relocation(pos, name, 4, 1),)
+            with self.assertRaises(ValueError):
+                compare(a, b, True)
+            a.relocations = b.relocations = ()
+            a.data[pos] = b.data[pos] = 0x58
+            with self.assertRaises(ValueError):
+                compare(a, b, True)
+
+    def test_lex_constant(self):
+        def source(s):
+            return b"@"*(2065*80) + s.ljust(80).encode("cp037") + b"@"*(47*80)
+        files = dict(SRCIT=source(" DC X'80000000'"), SRCNT=source(" DC F'-2147483648'"),
+                     OBJIT=b"T", OBJNT=b"T", OBJID=b"D", OBJND=b"D")
+        self.assertIn("2066", check_code("LEX", files))
+        for name, changes in (("SYN", {}), ("LEX", {"OBJID": b"!"}),
+                              ("LEX", {"SRCNT": source(" DC F'-2147483647'")}),
+                              ("LEX", {"SRCIT": files["SRCIT"][80:]+b"@"*80})):
+            with self.assertRaises(ValueError):
+                check_code(name, dict(files, **changes))
+
+    def test_replay_guard(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(R["N"], {"ROOT": Path(tmp)}):
+            root = Path(tmp)
+            (root/"workarea").mkdir()
+            src = root/"NC2FRONT"
+            src.mkdir()
+            for key, value in {"revision.txt": "ba88b93929164c29e8821905d60a76d1d36cca94",
+                               "NC2FRONT/review.jcl": "deck", "NC2FRONT/plan.json": "{}",
+                               "NC2FRONT/job.txt": "614", "NC2FRONT/printer.cursor": "",
+                               "NC2FRONT/submission.log": "JOB 614", "NC2FRONT/jes.report": "",
+                               "NC2FRONT/jes.summary": "JOB 614  NC2FRONT\n"}.items():
+                (root/key).write_text(value)
+
+            def fake(name, plan, report, receipt, folder):
+                for unit in R["JOBS"][name]:
+                    (folder/unit).mkdir()
+                    for key in ("SRCIT", "SRCNT", "OBJIT", "OBJID", "OBJNT", "OBJND"):
+                        (folder/unit/key).write_bytes(b"data")
+                return {"BCPL": [1, 3]}
+
+            fake("NC2FRONT", {}, "", "", src)
+            with patch.dict(R["replay_front"].__globals__, {"judge": fake}), patch("builtins.print"):
+                self.assertEqual(R["replay_front"](root, "deck", {}), {"BCPL": [1, 3]})
+                (src/"LEX/OBJND").write_bytes(b"changed")
+                with self.assertRaisesRegex(ValueError, "retained"):
+                    R["replay_front"](root, "deck", {})
+                self.assertEqual((src/"LEX/OBJND").read_bytes(), b"changed")
+                (src/"job.txt").write_text("612")
+                with self.assertRaises(ValueError):
+                    R["replay_front"](root, "deck", {})
