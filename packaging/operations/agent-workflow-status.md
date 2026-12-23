@@ -10,11 +10,17 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.2 C/K/CK under tools/checks and native-cambridge-compiler/tests | — | Operator preflight and authorized NC2OVC and NC2OVCK verification |
+| ChatGPT Codex | main | NCC.2 P/CP under tools/checks and native-cambridge-compiler/tests | — | Prepare generation and mapping before execution |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-22 — NCC.2 controlled overflow accepted
+
+Owner accepted [JOBs 622 and 623](../milestones/native-cambridge-compiler/ncc2-overflow-20261222.md)
+on a8ff6cfe. Eight executions passed with all differences reconciled.
+NCC.2 remains open for P/CP, coverage registration and review.
 
 ### 2026-12-22 — NCC.2 controlled overflow prepared
 
@@ -1205,3 +1211,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded normal entry preparation.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded normal entry acceptance.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded overflow preparation.
+- 2026-12-22 — ChatGPT Codex (GPT-6) recorded overflow acceptance.

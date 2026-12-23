@@ -1,6 +1,6 @@
 # NCC.2 — Controlled overflow and rejected entry counting
 
-**Status** — Prepared for operator verification. NCC.2 remains open.
+**Status** — Accepted by the owner on 22 December 2026. NCC.2 remains open.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-22, owner direction recorded below
 
 Following owner acceptance of [normal entry checks](ncc2-entries-20261222.md),
@@ -52,4 +52,27 @@ reported workarea on any failure and investigate before resubmission.
 
 Agent passed 66 offline NCC.2 tests and both placeholder templates.
 The missing private image correctly stopped --check in the agent workspace.
-Private image preflight, assembly, linkage and MVS execution remain pending.
+The operator subsequently completed private preflight and execution.
+
+## Operator verification and acceptance — 22 December 2026
+
+The owner accepted NC2OVC JOB 622 and NC2OVCK JOB 623 on a8ff6cfe.
+Retain `workarea/ncc2-overflow-5jhj03bb`. All 66 tests and the JOB 606
+image check passed. Both jobs completed 69 steps at RC 0000 with no
+flagged statements and severity zero. Panel RC 0.
+
+All eight executions passed controlled rejection, caller return and
+primary stream inactivity. REFUSED at +0034 had an original 40-byte
+frame. All four CK observations showed 0 to 1. Together with the
+STKCIMP source order guard this satisfies the rejected-entry check
+within the evidence limits above.
+
+IT/NT and ID/ND matched exactly in each job. Both cross-path pairs
+had 85 raw differences each, comprising 44 ID, 19 IFOX ID/date, 17
+RLD packing, 3 ER length and 2 RX bytes. NC2LIMIT TXT +05/+06 and
+the same relocated offsets were the reviewed prefix load
+584F000C versus 5840F00C. No unexplained difference or new exception.
+
+## Revision notes
+
+- 2026-12-22 — ChatGPT Codex (GPT-6) recorded owner acceptance of JOBs 622–623.
