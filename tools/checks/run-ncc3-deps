@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""NCC.3 section names and NEEDS with installed ICINT20G/RSTCOMP."""
+import argparse
+import os
+from pathlib import Path
+import re
+import runpy
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+JOB = "NC3DEPS"
+STEPS = ("DEPS", "DEPTEXT", "UNIQ", "ASUNIQ", "HEXASM", "HEXLINK", "HEXM", "ASDEPS")
+NEEDS = ("CBR5RPT1", "CBR5RPT2", "CBR5RPT3", "CBR5RPT1")
+
+
+def validate(job, report, receipt):
+    results = re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M)
+    expected = [(name, "0008" if name == "ASDEPS" else "0000") for name in STEPS]
+    if (not re.search(rf"(?m)^JOB +{job} +{JOB}\s*$", receipt)
+            or "JOB RESULT: SUCCESS" not in receipt or results != expected):
+        raise ValueError(f"unexpected {JOB} receipt {results}")
+    if not re.search(r"(?m)^ *CBR5EDGE +CSECT *$", report):
+        raise ValueError("missing eight-byte CSECT")
+    names = re.findall(r"(?m)^ +EXTRN +(CBR5RPT\S*) *$", report)
+    if tuple(names) != NEEDS:
+        raise ValueError(f"unexpected ordered declarations {names}")
+    if not re.search(r"\bIFO196 +CBR5RPT1 HAS BEEN PREVIOUSLY DEFINED\b", report):
+        raise ValueError("missing duplicate EXTRN diagnostic")
+
+
+def render(lib, config, folder):
+    compiler, obj, dd = lib["COMPILER"], lib["OBJECT"], lib["CBR3"]["dd"]
+    deck = ""
+    for step, parm, dataset in (("DEPS", "/L/", "DEPS"),
+                                ("DEPTEXT", "/LN/", "DEPCODE"),
+                                ("UNIQ", "/LN/", "UNIQCODE")):
+        path = folder / (step + ".bcpl")
+        program = lib["dependency_source"](repeated=step != "UNIQ")
+        names = re.findall(r'^NEEDS "([^"]+)"$', program, re.M)
+        wanted = NEEDS[:3] if step == "UNIQ" else NEEDS[:3] + ("CBR5RPT1SUFFIX",)
+        if not program.startswith('SECTION "CBR5EDGESUFFIX"\n') or tuple(names) != wanted:
+            raise ValueError("unexpected historical fixture")
+        path.write_text(program, "ascii")
+        template = compiler.build_deck(config, path, JOB, False, compiler_image="RSTCOMP",
+                                       host=compiler.HOST_ICINT20G)
+        start = template.index("//COMP ")
+        if not deck:
+            deck = template[:start]
+        cards = template[start:template.index("//CODE ")]
+        cards = cards.replace("//COMP ", f"//{step:<8} ", 1)
+        cards = re.sub(r"(?m)^// +PARM=.*$", f"//             PARM='{parm}'", cards)
+        if (cards.count("PGM=ICINT20G") != 1 or cards.count(f"PARM='{parm}'") != 1
+                or not re.search(r"(?m)^//INTIN .*[(]RSTCOMP[)],DISP=SHR$", cards)):
+            raise ValueError("unexpected compiler or option")
+        deck += cards + "//SYSUDUMP DD SYSOUT=*\n"
+        deck += dd("SYSGO" if step == "DEPS" else "CODE", dataset, new=True)
+    deck += obj["app_assembly"](step="ASUNIQ", compile_step="UNIQ",
+                                source_ds="UNIQCODE", object_ds="UNIQOBJ")
+    deck += obj["render_hex_steps"]((("M", "DEPS", "DEPS"),))
+    # Schedule the expected RC8 last so it cannot suppress a positive control.
+    deck += obj["app_assembly"](step="ASDEPS", compile_step="DEPTEXT",
+                                source_ds="DEPCODE", object_ds="DEPOBJ")
+    return deck + "//\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--run", action="store_true")
+    mode.add_argument("--replay", type=Path)
+    args = parser.parse_args()
+    os.chdir(ROOT)
+    os.umask(0o077)
+    lib = runpy.run_path(str(ROOT / "tools/checks/run-cbr5-limits"))
+
+    def verify(job, report, receipt, folder):
+        static = lib["STATIC"]
+        cards = static["capture"](report, "M", folder)
+        validate(job, report, receipt)
+        if sum(card[1:4].decode("cp037") == "ESD" for card in cards) != 2:
+            raise ValueError("expected two ESD cards")
+        details = lib["OBJECT"]["check_object"](
+            cards, direct=True, jes_date=static["receipt_date"](receipt),
+            section_name="CBR5EDGE", needs=NEEDS)
+        print("PASS ordered EXTRNs, distinct control, IFO196 and direct object", details)
+
+    if args.replay:
+        return int(not lib["replay_job"](args.replay, JOB, verify))
+    folder = Path(tempfile.mkdtemp(prefix="ncc3-deps-", dir="workarea"))
+    print("Reports:", folder, flush=True)
+    deck = render(lib, lib["COMPILER"].core.load_config(), folder)
+    return int(not lib["run_job"](folder, JOB, deck, STEPS, verify, prepare_only=args.check))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

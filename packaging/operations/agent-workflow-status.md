@@ -10,11 +10,17 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.3 retained checks, registry, diagnostics and records | — | Batch B boundary retry |
+| ChatGPT Codex | main | NCC.3 retained checks, registry, diagnostics and records | — | Batch B NC3DEPS |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-23 — NCC.3 section boundary verified
+
+Operator reported [JOBs 649–651](../milestones/native-cambridge-compiler/ncc3-size-20261223.md)
+PASS at aa3f4152. Campaign RC0. Agent prepared NC3DEPS and checked three
+synthetic verifier tests and simulated rendering. Operator preflight pending.
 
 ### 2026-12-23 — NCC.3 size alignment
 
@@ -1308,3 +1314,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded NCC.3 opening and approved scope.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded Batch A results and size preparation.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded NCC.3 size alignment.
+- 2026-12-23 — ChatGPT Codex (GPT-6) recorded boundary acceptance and NC3DEPS preparation.
