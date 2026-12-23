@@ -5,8 +5,7 @@
 
 On 23 December 2026 the owner replied "Let's open NCC4 as you recommend" to the
 coordinator's recommendation, made after [NCC.3 closure](ncc3-closure-20261223.md).
-That approves the opening and the terms below. It does not approve decisions D1 to D6,
-which are proposals. Starting revision on main is `845030b`. The
+That approves the opening and the terms below. D1 to D6 were approved the same day, below. Starting revision on main is `845030b`. The
 [milestone](milestone-native-cambridge-compiler.md) remains OPEN. The
 [approved execution contract](ncc0-execution-contract-20261218.md) governs, including
 its stage and load comparison rules. No JES submission, installation, promotion,
@@ -71,18 +70,18 @@ cannot find computed values. Round A repeats it over the exact prepared inputs.
 5. **Limits first.** Round A measures stack, region and JES wait before the full campaign.
 6. **Baseline suites** stay green and are not rerun without cause.
 
-## Decisions D1 to D6 (proposals, not yet approved)
+## Decisions D1 to D6 (approved by the owner on 23 December 2026)
 
 | ID | Decision | Recommendation |
 | --- | --- | --- |
-| D1 | Seed: the NCC.2 job-private `CBRCOMP` image (JOB 606, digest-checked), not a fresh rebuild | Use the NCC.2 image. Fewer changed variables. |
+| D1 | Seed: the digest-checked JOB 606 interpreted compiler image (SHA-256 `dd52dd27…cf2a83`, `workarea/ncc2-entry-z6_ra7fk/NC2CGB/candidate.intcode`), from which the job builds the native seed `CBRCOMP` exactly as NCC.2 does | Use the NCC.2 image. Fewer changed variables. *Clarified after approval: the saved JOB 606 object is the interpreted compiler image, not a native load module. The owner accepted the clarification on 23 December 2026.* |
 | D2 | Corpus: the ten compiler sections, as in NC2FRONT, NC2TRANS and NC2GEN | Yes. G0 is already in hand. |
 | D3 | Both paths (text via IFOX00 and direct SYSGO), as in NCC.2 | Both. |
 | D4 | Beyond byte equality, G1 and G2 compilers compile the NCC.2 application fixtures and the results run | Yes, reusing suite 017 fixtures and expected outputs. |
 | D5 | On a G1/G2 difference: stop, preserve evidence, no retry without cause | Yes. |
 | D6 | `GLOBWORD=#XC7D3F000`: confirm by independent byte prediction, not tolerance | Yes. |
 
-These need owner approval before any bench campaign.
+The owner approved D1 to D6 as recommended on 23 December 2026. Each bench campaign still needs separate authorization.
 
 ## Planned bench rounds
 
@@ -97,3 +96,7 @@ One consolidated, copy/paste-ready WSL script per round, drafted for the owner t
 
 Closure needs the fixed point demonstrated with job evidence and owner acceptance.
 This record does not open NCC.5.
+
+## Revision notes
+
+- 2026-12-23 — Claude Code (Claude Sonnet 5.5): recorded approval of D1 to D6 and the D1 clarification.
