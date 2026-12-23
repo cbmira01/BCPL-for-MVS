@@ -138,6 +138,9 @@ The owner approved this order on 19 December 2026. Each opening requires separat
 
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded JOB 602 and prepared NC1WORK.
 
+[NCC.4 — Self-compilation fixed point](ncc4-opening-20261223.md) **OPENED** by owner direction on 23 December 2026 EST.
+
+
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded owner closure of NCC.1.
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded owner opening of NCC.2.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded suite 017 acceptance and NCC.2 closure.
