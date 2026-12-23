@@ -16,10 +16,10 @@ RAW = {"SYSPRINT": ["ST", "P"*132, "Q"*132, "Q", "Z"],
        "CODE": ["K"*80, "L"]}
 
 
-def text_check():
-    outputs = "".join(row + "\n" for i, name in enumerate(RAW)
+def text_check(records=RAW):
+    outputs = "".join(row + "\n" for i, name in enumerate(records)
                       for row in W["output_cards"](name, f"OUT{i}", 80 if name == "CODE" else 132))
-    source = "\n".join(W["verifier"](RAW, {"CODE": 80})) + "\n"
+    source = "\n".join(W["verifier"](records, {"CODE": 80})) + "\n"
     check = N["assembly"]("VASM", "VOBJ", source)
     check += ("//VLINK    EXEC PGM=IEWL,PARM='NCAL,LIST',COND=(0,NE)\n"
               "//SYSLIN   DD DSN=&&VOBJ,DISP=(OLD,DELETE)\n"
@@ -30,7 +30,7 @@ def text_check():
               "//SYSPRINT DD SYSOUT=*\n"
               "//VCHK     EXEC PGM=*.VLINK.SYSLMOD,COND=(0,NE)\n")
     return outputs, check + "".join(f"//{name:<8} DD DSN=&&OUT{i},DISP=(OLD,DELETE)\n"
-                                    for i, name in enumerate(RAW)) + DUMP
+                                    for i, name in enumerate(records)) + DUMP
 
 
 def binary(mode):

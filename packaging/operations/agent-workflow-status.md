@@ -10,11 +10,19 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.3 retained checks, registry, diagnostics and records | — | Batch C frames and wrap |
+| ChatGPT Codex | main | NCC.3 retained checks, registry, diagnostics and records | — | Batch D DEBUGINT |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-23 — NCC.3 Batch C passed
+
+Owner reported [JOBs 655 and 656](../milestones/native-cambridge-compiler/ncc3-frames-20261223.md)
+PASS at 902177b5. Agent counted 128 zero and 12 expected RC36 steps.
+[Batch D](../milestones/native-cambridge-compiler/ncc3-debugint-20261223.md)
+prepared with three isolated tests and simulated application renders.
+Operator preflight and MVS evidence pending.
 
 ### 2026-12-23 — NCC.3 Batch B target probes passed
 
@@ -1337,3 +1345,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded JOB 652 and static preparation.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded the static verifier correction.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded Batch B results and Batch C preparation.
+- 2026-12-23 — ChatGPT Codex (GPT-6) recorded Batch C and prepared Batch D.

@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""NCC.3 DEBUGINT behavior and live bindings. Default is offline preflight."""
+from pathlib import Path
+import runpy
+
+HERE = Path(__file__).resolve().parent
+IO = runpy.run_path(str(HERE / "run-ncc1-io"))
+BOUND = runpy.run_path(str(HERE / "run-ncc1-bindings"))
+N, B, P, require = (IO[k] for k in ("N", "B", "P", "require"))
+EXTRA = """   FOR I = 1 TO 131 DO WRCH('8')
+   DEBUGINT(89)
+   WRCH(10)
+   FOR I = 1 TO 132 DO WRCH('9')
+   DEBUGINT(42)
+   WRCH(10)"""
+
+
+def records(full):
+    primary = ["L(0)(1)(42)(2147483647)(-1)(-42)(-2147483648)R", "P-42Q", "7"*132]
+    if full:
+        primary.extend(["8"*132, "9"*132])
+    return {"SYSPRINT": primary + ["Z"], "BCPALT": ["AB"]}
+
+
+def prepare(config):
+    tasks = {}
+    template = N["read"](N["FIX"].parent / "ncc3/debugint.bcpl", 80)
+    for job in ("NC3DEBUG", "NC3FULL"):
+        full = job == "NC3FULL"
+        source = IO["F"]["replace_once"](template, "   // EXTRA RECORDS", EXTRA if full else "")
+        dds, check = IO["text_check"](records(full))
+        deck = N["start"](config, job) + N["common"]()
+        deck += N["assembly"]("ASTABLE", "TABLE", N["table"](()))
+        deck += N["compile_bcpl"](config, "CAPPA", "APPA", source)
+        deck += N["compile_bcpl"](config, "CLIBA", "LIBA", N["read"](N["LIB"], 80))
+        objects = ["APPA", "TABLE", "LIBA", "APT", "IO", "MAIN", "SEC", "LEV"]
+        deck += P["marker"]("LINKA") + N["link"](config, "A", "NC3DIAG", objects, run=False)
+        deck += P["marker"]("RUNA")
+        deck += "//RA       EXEC PGM=*.LA.SYSLMOD,REGION=1024K,TIME=(,1),COND=(0,NE)\n"
+        deck += dds + IO["DUMP"] + check + "//\n"
+        steps = B["STEP"].findall(deck)
+        require(len(set(steps)) == len(steps) and steps[-3:] == ["VASM", "VLINK", "VCHK"]
+                and deck.count("PASSWORD=REDACTED") == 1 and deck.isascii()
+                and all(len(line) <= (71 if line.startswith("//") else 80)
+                        for line in deck.splitlines()), f"{job} invalid deck")
+        tasks[job] = deck, dict(steps=steps, oracle=[0])
+    tasks.update(BOUND["prepare"](config))
+    return tasks
+
+
+def judge(name, plan, report, receipt, folder):
+    if name == BOUND["JOB"]:
+        return BOUND["judge"](name, plan, report, receipt, folder)
+    require("JOB RESULT: SUCCESS" in receipt and
+            B["RC"].findall(receipt) == [(step, "0000") for step in plan["steps"]],
+            f"{name} step or byte comparison failed")
+    require(B["CODE"].findall(report) == ["0", "0"] and
+            B["MARK"].findall(report) == ["LINKA", "RUNA"], "compiler or markers differ")
+    mapping = B["MAP"]["A"]["segments"](report)["LINKA"]
+    sections, symbols, messages = B["MAP"]["parse_map"](mapping)
+    required = {"NC3DIAG", "BCPLMAIN", "BCPLIO", "BCPLSTB", "BCPLSECT", "BLIB"}
+    require(required <= sections.keys() and all(symbols.values())
+            and not any("IEW0461" in m for m in messages), "invalid private link")
+    print(f"PASS {name} primary and alternate FB132 bytes and EOF")
+
+
+if __name__ == "__main__":
+    try:
+        P["panel"](prepare, judge, "DEBUGINT", "ncc3-debug-", __doc__, march="NCC.3")
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.3 DEBUGINT: {error}")

@@ -111,7 +111,7 @@ def verifier(records_by_dd, widths=None):
         for record in expected:
             check += 1
             name = f"EXP{check}"
-            require(record and len(record) <= width and re.fullmatch("[A-Z ()]+", record),
+            require(record and len(record) <= width and re.fullmatch("[A-Z0-9 ()-]+", record),
                     "unsupported record for the text verifier")
             rows += [f"         LA    8,{check}", f"         GET   {dcb},BUF",
                      f"         CLC   BUF({width}),{name}", "         BNE   BAD"]
