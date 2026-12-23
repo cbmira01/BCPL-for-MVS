@@ -194,6 +194,25 @@ def compare_blocks(segment):
     return blocks
 
 
+def loaddiff(folder):
+    """Offline listing of every unequal load module record in a saved report.
+    Prints, per compare step, each unequal record with its differing byte offsets."""
+    report = (Path(folder) / "jes.report").read_text()
+    segment = report[report.index("@@STEP LOAD@@"):]
+    for step, block in zip(("KLSD", "KL12", "KLDD", "KLTD"), compare_blocks(segment)):
+        print(f"LOADDIFF {step}: {block['total']} records compared, {len(block['diffs'])} unequal listed")
+        for d in block["diffs"]:
+            a, b = d["a"], d["b"]
+            if len(a) != len(b):
+                print(f"LOADDIFF {step} record {d['rec']} {d['kind']}: lengths {len(a)//2} vs {len(b)//2} bytes,"
+                      f" starts {a[:24]} / {b[:24]}")
+                continue
+            at = sorted({i // 2 for i, (x, y) in enumerate(zip(a, b)) if x != y})
+            show = [f"{i}:{a[2*i:2*i+2]}>{b[2*i:2*i+2]}" for i in at[:12]]
+            print(f"LOADDIFF {step} record {d['rec']} {d['kind']}: {len(a)//2} bytes, {len(at)} differ at {show}"
+                  f"{' (IDR time bytes only)' if d['a'].startswith(IDR_PREFIX) and set(at) <= set(IDR_TIME_BYTES) else ''}")
+
+
 def only_link_time(block):
     """True when exactly one record differs and only the four IDR time bytes differ."""
     if len(block["diffs"]) != 1:
@@ -311,7 +330,9 @@ def inspect(folder, old):
 
 if __name__ == "__main__":
     try:
-        if len(sys.argv) == 4 and sys.argv[1] == "--inspect":
+        if len(sys.argv) == 3 and sys.argv[1] == "--loadcmp":
+            loaddiff(sys.argv[2])
+        elif len(sys.argv) == 4 and sys.argv[1] == "--inspect":
             raise SystemExit(1 if inspect(sys.argv[2], sys.argv[3]) else 0)
         elif len(sys.argv) == 1:
             for job, (_, spec) in tasks(N["CORE"]["load_config"](), "Z\n").items():

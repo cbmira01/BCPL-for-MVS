@@ -191,6 +191,17 @@ class LoadCompare(unittest.TestCase):
         self.assertEqual(len(block["diffs"]), 2)
         self.assertFalse(R["only_link_time"](block))
 
+    def test_loaddiff_lists_differing_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "jes.report").write_text("noise\n@@STEP LOAD@@\n" + KLSD + KLSD + KLSD + KLTD)
+            out = StringIO()
+            with redirect_stdout(out):
+                R["loaddiff"](tmp)
+            text = out.getvalue()
+        self.assertIn("LOADDIFF KLSD record 8 IEB221I: 22 bytes, 2 differ", text)
+        self.assertIn("IDR time bytes only", text)
+        self.assertIn("LOADDIFF KLTD record 9 IEB255I: lengths", text)
+
     def test_blocks_split_per_step(self):
         blocks = R["compare_blocks"](KLSD + KLSD + KLTD)
         self.assertEqual(len(blocks), 3)
