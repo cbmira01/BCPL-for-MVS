@@ -54,6 +54,33 @@ appends, with position capped at 132. These private values await target
 verification. Four isolated tests and simulated rendering passed. No
 arguments prepares offline. Only --run submits.
 
+## NC3STATD PASS — Batch D target verification complete
+
+Operator reported 15 tests and preflight passing at
+3e37a86c573f2be81263421f746419cb9369358c. JOB 660 ran 17.51.28–17.51.32
+on 23 December 2026. All 15 steps returned zero, including VCHK, with
+zero statements flagged and highest assembler severity zero. Panel RC0.
+Retained evidence in `workarea/ncc3-status-9s5lxd75/NC3STATD`.
+
+The operator's VCHK pass confirms the eleven fullword triples below
+through the expected binary FB132 comparison and EOF. Values are decoded
+from the checked oracle. The console did not print a raw trace.
+
+| Calls | Case | IODRET R15 | IOSTATUS | Primary IOPOS after append |
+| --- | --- | ---: | ---: | --- |
+| 1–7 | Signed formatting | 0 | 0 | 3, 6, 10, 22, 26, 31, 44 |
+| 8 | BCPALT selected | 0 | 0 | 4 |
+| 9 | Exact fit | 0 | 0 | 132 |
+| 10 | One byte free | 12 | 12 | 132 |
+| 11 | Full buffer | 12 | 12 | 132 |
+
+The last call followed the partial append. No independent reset of
+IOSTATUS between them is claimed. The private status does not specify a
+BCPL function result. JOBs 657–658 established uninstrumented behavior.
+No production changes. [Registration proposal](ncc3-registry-20261223.md)
+follows separately.
+
 ## Revision notes
 
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded JOBs 657–659 and prepared the private status check.
+- 2026-12-23 — ChatGPT Codex (GPT-6) recorded JOB 660 and Batch D target completion.
