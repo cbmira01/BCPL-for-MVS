@@ -20,6 +20,9 @@ does not change the existing bootstrap build, BOOT_OBJ or dataset manifest.
   LIBHDR is unchanged. BLIB adapts PRINTWIDTH to the fixed FB132 primary
   stream and keeps the absent-stream minimum of 72. Stream handles cannot
   be dereferenced as historical DCB addresses.
+  MAPSTORE recognizes both exact module-prefix loads for R4 from
+  R15+12, with R15 as the CG370 base or the IFOX index. The remaining
+  module header checks are unchanged.
   Historical copyright and redistribution qualifications remain unchanged.
   The compiler variant adds the historical ABORT:112 declaration after
   LIBHDR; it is not a second maintained BLIB body.

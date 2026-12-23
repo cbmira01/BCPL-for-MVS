@@ -171,12 +171,32 @@ RETAINED = {
 }
 
 
+def verify_generation_plan(folder, deck, plan):
+    """Rebuild pre-repair plans with the pinned BLIB cards from the original job."""
+    saved = (folder/"review.jcl").read_text("ascii")
+    if saved != deck:
+        # Only the original Z8 SYSIN body can be substituted, only on replay.
+        # Recheck the complete deck and plan, including the reconstructed hash.
+        count = {"NC2FRONT": 1, "NC2TRANS": 1, "NC2GEN": 1, "NC2LIB": 9,
+                 "NC2SITES": 1}.get(folder.name)
+        inline = E["A"]["inline"]
+        current = inline("SYSIN", N["read"](N["LIB"], 80))
+        old = re.search(r'(?ms)^//SYSIN +DD DATA,DLM=Z8\n(SECTION "BLIB"\n.*?\n)Z8$', saved)
+        require(count and deck.count(current) == count and old and
+                A["R"]["digest"](old[1].encode("ascii")) ==
+                "5381e692bbe2131f2886965dc3cb242c8fdf004293fc91cec8735f3fd6133c23",
+                "unrecognized historical BLIB input")
+        deck = deck.replace(current, inline("SYSIN", old[1]))
+        plan = dict(plan, sha256=A["R"]["digest"](deck.encode("ascii")))
+    B["verify_saved_plan"](folder, deck, plan)
+
+
 def replay_saved(number, root, deck, plan):
     """Read the original run in place. Write only to fresh scratch."""
     job, revision = RETAINED[number]
     source = root / job
     require((root/"revision.txt").read_text().strip() == revision, f"wrong JOB {number} revision")
-    B["verify_saved_plan"](source, deck, plan)
+    verify_generation_plan(source, deck, plan)
     receipt = (source/"jes.summary").read_text()
     require((source/"job.txt").is_file() and B["recorded_job"](source) == number
             and re.search(rf"(?m)^JOB +{number} +{job} *$", receipt), f"wrong JOB {number} identity")

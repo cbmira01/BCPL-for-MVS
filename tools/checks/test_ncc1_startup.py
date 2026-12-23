@@ -23,6 +23,22 @@ class StartupTests(unittest.TestCase):
             if name == "bcpl":
                 self.assertEqual(data.count(b'NEEDS "$LOAD$"\n'), 1)
                 data = data.replace(b'NEEDS "$LOAD$"\n', b"", 1)
+            if name == "syn":
+                # NCC.2 JOB 613 accepted these five source translations.
+                # test_ncc2_chars independently checks all 256 input bytes.
+                anchor = b"       CHBUF!(CHCOUNT&63) := CH  $)"
+                self.assertEqual(data.count(anchor), 1)
+                data = data.replace(anchor, b"""       CHBUF!(CHCOUNT&63) := CH
+
+       // Keep the original byte above for listings and diagnostics.
+       // Hercules source aliases to historical 370 codes, including
+       // quoted characters and strings. Leave logical controls alone.
+       IF CH=#X6A DO CH := #X4F  // vertical bar
+       IF CH=#XE0 DO CH := #X62  // backslash
+       IF CH=#XA1 DO CH := #X5F  // tilde
+       IF CH=#XAD DO CH := #X42  // left bracket
+       IF CH=#XBD DO CH := #X43  // right bracket
+    $)""")
             self.assertEqual((ROOT / "native-cambridge-compiler/source" / name).read_bytes(), data)
         for name in ["synhdr", "trnhdr", "cghdr"]:
             self.assertEqual((ROOT / "native-cambridge-compiler/headers" / name).read_bytes(),
@@ -34,6 +50,13 @@ class StartupTests(unittest.TestCase):
             b"// Keep the historical minimum when SYSPRINT is unavailable.\n"
             b'AND  PRINTWIDTH() = (FINDOUTPUT("SYSPRINT")=0) -> 72, 132\n\n\n'
         ) + old[old.index(b"AND  STACKHWM()"):]
+        expected = expected.replace(
+            b"MODULEWD1=#X5840F00C\n",
+            b"MODULEWD1=#X5840F00C\n"
+            b"               IFOXLOAD=#X584F000C  // L 4,12(15) USING R15 AS INDEX\n", 1)
+        expected = expected.replace(
+            b"IF  P!0=MODULEWD0 & P!1=MODULEWD1 &",
+            b"IF  P!0=MODULEWD0 &\n                         (P!1=MODULEWD1 | P!1=IFOXLOAD) &", 1)
         self.assertEqual(new, expected)
         self.assertIn("IOMAX    DC    F'132'", (NCC.ASM / "bcplio.asm").read_text())
         self.assertEqual((ROOT / "core-runtime/headers/libhdr").read_bytes(),

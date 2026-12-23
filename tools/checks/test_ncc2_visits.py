@@ -37,6 +37,7 @@ def sample(mode):
         lines.append(line)
     body = "\n".join(lines)
     report = (f"NC2 VALUES 7 1422 1226 132\nMAP AND COUNTS FROM 10000(009C40) TO {10000+size//4}\n"
+              f"  10000  SECTION NC2VISIT   COMPILED ON 22 DEC 26   LENGTH {size//4} WORDS\n"
               f"{body}\nNC2 VISITS DONE\n"+"".join(f"NC2RAW {n:08X}\n" for n in words))
     return report, Section("NC2VISIT",size,dict(enumerate(data)),())
 
@@ -97,6 +98,16 @@ class Visits(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     R["observations"](bad,m,sec)
 
+    def test_section_heading(self):
+        for mode in ("OFF", "P", "CP"):
+            report, sec = sample(mode)
+            heading = next(line for line in report.splitlines(True) if "SECTION" in line)
+            for replacement in ("", heading*2, heading.replace("NC2VISIT", "OTHER"),
+                                heading.replace("10000", "10001"),
+                                re.sub(r"LENGTH [0-9]+", "LENGTH 1", heading)):
+                with self.assertRaisesRegex(ValueError, "heading"):
+                    R["observations"](report.replace(heading,replacement), mode, sec)
+
     def test_independent_rejections(self):
         report, sec = sample("CP")
         for bad in (report.replace("NC2RAW 00000000","NC2RAW 00000001",1),
@@ -148,3 +159,36 @@ class Visits(unittest.TestCase):
             pins["P"]["OBJIT"] = "wrong"
             with self.assertRaisesRegex(ValueError,"P IT: JOB 624 object differs"):
                 R["judge"]("NC2RUN",self.plan,report,receipt,folder)
+
+    def test_original_generation_only(self):
+        import json
+        g = R["G"]
+        current = R["N"]["read"](R["N"]["LIB"], 80)
+        self.assertIn(current, self.deck)
+        self.assertIn("IFOXLOAD=#X584F000C", current)
+        self.assertIn("(P!1=MODULEWD1 | P!1=IFOXLOAD)", current)
+        # Recreate the pre-repair cards independently of the replay reader.
+        original = re.sub(r"(?m)^ +IFOXLOAD=.*\n", "", current).replace(
+            "P!0=MODULEWD0 &\n                         (P!1=MODULEWD1 | P!1=IFOXLOAD) &",
+            "P!0=MODULEWD0 & P!1=MODULEWD1 &")
+        inline = R["E"]["A"]["inline"]
+        digest = R["A"]["R"]["digest"]
+        with tempfile.TemporaryDirectory() as tmp:
+            for job, copies in (("NC2SITES",1), ("NC2LIB",9)):
+                folder = Path(tmp)/job
+                folder.mkdir()
+                before = inline("SYSIN",original)*copies + "//\n"
+                after = inline("SYSIN",current)*copies + "//\n"
+                plan = dict(sha256=digest(after.encode()), steps=["ASAPT"])
+                saved = dict(plan, sha256=digest(before.encode()))
+                (folder/"plan.json").write_text(json.dumps(saved))
+                review = folder/"review.jcl"
+                review.write_text(before)
+                g["verify_generation_plan"](folder,after,plan)
+                self.assertEqual(review.read_text(),before)
+                with self.assertRaises(ValueError):
+                    g["verify_generation_plan"](folder,after,dict(plan,steps=[]))
+                for changed in (before+"//EXTRA\n", before.replace("MODULEWD0","OTHER",1)):
+                    review.write_text(changed)
+                    with self.assertRaises(ValueError):
+                        g["verify_generation_plan"](folder,after,plan)

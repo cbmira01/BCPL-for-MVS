@@ -25,7 +25,7 @@ def retained(config, image, root):
     require((root/"revision.txt").read_text().strip() == REV and
             (folder/"job.txt").is_file() and B["recorded_job"](folder) == "624", "wrong site revision or job")
     deck, plan = S["tasks"](config, image)["NC2SITES"]
-    B["verify_saved_plan"](folder, deck, plan)
+    G["verify_generation_plan"](folder, deck, plan)
     report = (folder/"jes.report").read_text()
     receipt = (folder/"jes.summary").read_text()
     require(re.search(r"(?m)^JOB +624 +NC2SITES *$", receipt), "wrong site receipt")
@@ -138,7 +138,10 @@ def observations(app, mode, sec):
     raw = [line.strip() for line in app.splitlines() if line.strip().startswith("NC2RAW")]
     want = [f"NC2RAW {s['visits']:08X}" for s in SITES] if mode!="OFF" else []
     require(raw==want, f"raw word mismatch at indices {[i for i in range(max(len(raw),len(want))) if raw[i:i+1]!=want[i:i+1]]}")
-    headings = re.findall(r"SECTION +([A-Z0-9]+)", body)
+    headings = re.findall(r"\bSECTION +([A-Z0-9]+)", body)
+    section = re.search(r"(?m)^ *(\d+) +SECTION +NC2VISIT +COMPILED ON.*? +LENGTH +(\d+) WORDS *$", body)
+    require(headings == ["NC2VISIT"] and section and int(section[1]) == origin
+            and int(section[2]) == int(h[3])-origin, f"MAPSTORE section heading {headings}")
     return dict(entries=actual, sites=counts, raw=[int(v.split()[1],16) for v in raw],
                 headings=headings)
 

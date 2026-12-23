@@ -107,6 +107,7 @@ $(1 LET T = @A
 
 MANIFEST   $(  ENTRYMASK=#XFFF0FFFF;  ENTRYWORD=#X9040F000
                MODULEWD0=#X90ECD00C;  MODULEWD1=#X5840F00C
+               IFOXLOAD=#X584F000C  // L 4,12(15) USING R15 AS INDEX
                GLOBWORD=#XC7D3F000;   GLOBCON79=GLOBWORD+4*79
                EVENSTACK=#X5C40E2E3;  ODDSTACK=#XC3D2405C
                TOPBITS=#XFF000000;    BCPLBIT=#X800000
@@ -255,7 +256,8 @@ $(MS  LET TESTWRAP(N, J, WRAP) = VALOF
                     $)
                 $)
 
-                 IF  P!0=MODULEWD0 & P!1=MODULEWD1 &
+                 IF  P!0=MODULEWD0 &
+                         (P!1=MODULEWD1 | P!1=IFOXLOAD) &
                          9<=(P!4>>24)<=11 & (P!7>>24)<=8  DO
                       $(  WRITEF("*N*N%I7  SECTION %S   ", P, P+7)
                           WRITEF("COMPILED ON%S   LENGTH %N WORDS*N",
