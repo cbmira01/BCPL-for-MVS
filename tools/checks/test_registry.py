@@ -25,8 +25,8 @@ class RegistryTests(unittest.TestCase):
 
     def test_inventory_and_manifests(self):
         validate(self.reg)
-        self.assertEqual(len(self.reg.tests), 373)
-        self.assertEqual(sum(map(len, self.reg.selections.values())), 382)
+        self.assertEqual(len(self.reg.tests), 375)
+        self.assertEqual(sum(map(len, self.reg.selections.values())), 384)
 
     def test_scopes_and_aliases(self):
         for no, name, owned, selected in (

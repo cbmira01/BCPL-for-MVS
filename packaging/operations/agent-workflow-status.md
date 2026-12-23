@@ -10,11 +10,21 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/ncc4-round-b2` | NCC.4 round B reshape (compares last, direct links, 18 applications, IDR time judge) and records | PR pending | Owner reviews and merges PR |
+| Claude Code | `claude/ncc4-evidence-suite` | NCC.4 JOB 694 evidence, KLTD classifier, suite 020 registration, closure proposal | PR pending | Owner reviews and merges PR |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-23 — NCC.4 round B passed (JOB 694), suite 020 and closure proposal drafted
+
+Owner-reported: JOB 694 at `ba75f447` passed (18 applications, 33 object compares, load modules
+differ between generations only in the IDR link time stamp). Agent-checked offline: KLTD classifier,
+suite 020 registration (20 suites, 375 owners, 384 references), registry and NCC.4 unit tests.
+Not yet run: `--loadcmp`/`--deckdiff` on the real report, and suite 020 on the bench.
+[Round B record](../milestones/native-cambridge-compiler/ncc4-round-b-20261223.md),
+[closure proposal](../milestones/native-cambridge-compiler/ncc4-closure-proposal-20261223.md).
+NCC.4 is not closed. Closure is the owner's decision.
 
 ### 2026-12-23 — NCC.4 opened (planning only)
 

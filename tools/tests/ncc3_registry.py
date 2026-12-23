@@ -6,14 +6,16 @@ from registry import ROOT, require
 
 SECTIONS = "native-section-contract"
 DIAGNOSTICS = "core-runtime-diagnostics"
+SELFCOMP = "native-self-compilation"
 FRAMES = tuple(f"nk-rb-{group}{i}" for group, count in zip("whbf", (2, 4, 6, 6))
                for i in range(1, count+1))
 SIZES = tuple("NC3S" + str(n) for n in (4018, 4094, 4095, 4096, 4202))
 DEPS = ("ns-names", "ns-repeat", "ns-distinct")
 STATIC = ("ns-multi", "ns-bridge", "ns-decl", "ns-missing")
 IDS = {SECTIONS: (*SIZES, *DEPS, *STATIC, "NC3NAME"),
-       DIAGNOSTICS: ("NC3DEBUG", "NC3FULL", "NC1BOUND", "NC3STATD")}
-GROUPS = {"NC3FRAMES": FRAMES, "NC3DEPS": DEPS, "NC3STAT": STATIC}
+       DIAGNOSTICS: ("NC3DEBUG", "NC3FULL", "NC1BOUND", "NC3STATD"),
+       SELFCOMP: ("nc4-fixed-point", "nc4-applications")}
+GROUPS = {"NC3FRAMES": FRAMES, "NC3DEPS": DEPS, "NC3STAT": STATIC, "NC4FIX": IDS[SELFCOMP]}
 REQUIRES = "compiler-sources rstcomp icint20g boot-obj"
 
 
@@ -132,6 +134,10 @@ def decks(config, out, ids):
             static = load("run-ncc3-static")
             yield (name, static["render"](n, lib["STATIC"], config, name),
                    dict.fromkeys(static["STEPS"][name]), 4 if name == "NC3STAT" else 0)
+        elif name == "NC4FIX":
+            fix, apps = load("run-ncc4-fixtures"), load("run-ncc2-apps")
+            deck, spec = fix["tasks"](config, apps["candidate"](apps["IMAGE"]))["NC4FIX"]
+            yield name, deck, spec, spec["oracle"][0]
         else:
             debug = load("run-ncc3-debugint")
             if name == "NC3STATD":
@@ -169,6 +175,22 @@ def judge(name, plan, report, receipt, folder):
                 "section setup failure")
         return {key: verdict(section_case, key, lib, deps, job, report, receipt, folder, codes)
                 for key in GROUPS[name]}
+    elif name == "NC4FIX":
+        fix = load("run-ncc4-fixtures")
+
+        def fixed_point():
+            fix["G"]["judge"](name, plan, report, receipt, folder)
+
+        def applications():
+            parts = fix["E"]["A"]["segments"](report)
+            for app in plan["apps"]:
+                require(len(re.findall(rf"(?m)^ *{re.escape(app['marker'])} *$", parts[app["label"]])) == 1,
+                        f"{app['label']}: expected output {app['marker']!r} not found exactly once")
+
+        import contextlib
+        import io
+        with contextlib.redirect_stdout(io.StringIO()):
+            return {IDS[SELFCOMP][0]: verdict(fixed_point), IDS[SELFCOMP][1]: verdict(applications)}
     elif name == "NC3NAME":
         static = load("run-cbr5-static")
         load("run-ncc3-static")["validate"](job, name, report, receipt, static["unresolved"])
@@ -205,6 +227,7 @@ def run(out, prepare_only, ids, jobs, check_jcl):
         try:
             b["collect"](name, deck, plan, config, folder, judge=collect_results, limit=limit)
             required = FRAMES if name in ("NC3FRMD", "NC3FRMT") else GROUPS.get(name, (name,))
+            required = tuple(required)
             require(tuple(observed) == required, f"{name}: incomplete job verdicts")
         except Exception as error:
             print(f"FAIL {name} {error}", flush=True)

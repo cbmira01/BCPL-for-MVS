@@ -157,6 +157,14 @@ suites:
   runner: tools/tests/run-promoted-suite
   engine: native
   profiles: [job-private]
+- suite_no: "020"
+  suite_name: native-self-compilation
+  label: Cambridge compiler fixed point, linked generations and applications
+  family: native-cambridge-compiler
+  tests: 020-native-self-compilation.yaml
+  runner: tools/tests/run-promoted-suite
+  engine: native
+  profiles: [job-private]
 selections:
   mr10: owned
   mr10-coroutines-supported: owned
@@ -223,12 +231,19 @@ selections:
   native-compiler-equivalence: owned
   native-section-contract: owned
   core-runtime-diagnostics: owned
+  native-self-compilation: owned
 units:
   NC3FRAMES:
     adapter: native-checking
     runner: tools/tests/run-promoted-suite
     engine: native
     profiles: [RSTCOMP]
+    requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  NC4FIX:
+    adapter: native-self-compilation
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
     requires: [compiler-sources, rstcomp, icint20g, boot-obj]
   NC3DEPS:
     adapter: native-section-contract
