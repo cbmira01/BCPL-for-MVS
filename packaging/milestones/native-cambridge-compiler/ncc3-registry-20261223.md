@@ -3,7 +3,7 @@
 Prepared by ChatGPT Codex (GPT-6), 23 December 2026 at 3e37a86c.
 The [opening decisions](ncc3-opening-20261223.md) approve the three suite
 destinations. The owner approved all four registration decisions including the added
-promoted-bench jobs. Batch E implementation follows. Batch F is pending.
+promoted-bench jobs. Batch E implementation follows. Batch F passed.
 
 | Registered identities | Independent obligations |
 | --- | --- |
@@ -51,6 +51,22 @@ frozen baseline and gate checks, all 47 individual dispatches and
 the three manifest inventories passed. Complete operator registry,
 history, preflight and MVS acceptance remain outstanding.
 
+## Batch F operator acceptance
+
+On 23 December 2026 at `8f9f686965ceb063656ca8516ed082208ea9fac8`,
+diff, registry (19 suites, 373 owners, 382 references), history (10,926
+references in 440 files), 54 registry tests, 15 NCC.3 tests, coordinator
+selection and all three deck preparations passed.
+
+After separate authorization for 15 jobs, all 47 selected identities
+passed in 4m 41s with RC=0 and no failures, skips or blocks.
+Suite 014 passed 30 (12 existing and 18 added), 018 passed 13 and
+019 passed four. Retain the private coordinator summary at
+`workarea/project-regressions/20261223T172328Z-81243-hq8wa5r7/summary.json`
+and its linked suite directories. Numeric JES receipts are absent
+from the progress transcript. NCC.3 remains open.
+
 ## Revision notes
 
 - 2026-12-23 — ChatGPT Codex (GPT-6) implemented approved registration.
+- 2026-12-23 — ChatGPT Codex (GPT-6) recorded Batch F results.

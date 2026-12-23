@@ -10,11 +10,16 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.3 retained checks, registry, diagnostics and records | — | Batch E operator checks and Batch F |
+| ChatGPT Codex | main | NCC.3 retained checks, registry, diagnostics and records | — | Reconcile receipts and qualifications |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-23 — NCC.3 Batch F passed
+
+Operator reported [47 passes](../milestones/native-cambridge-compiler/ncc3-registry-20261223.md)
+at 8f9f6869. NCC.3 remains open.
 
 ### 2026-12-23 — NCC.3 approved registrations implemented
 
@@ -1369,3 +1374,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded DEBUGINT behavior and bindings.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded JOB 660 and Batch E review.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded Batch E implementation.
+- 2026-12-23 — ChatGPT Codex (GPT-6) recorded Batch F results.
