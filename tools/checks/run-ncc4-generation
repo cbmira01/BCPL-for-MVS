@@ -67,7 +67,7 @@ def link(config, name, objects):
 
 
 def compare(label, first, second):
-    return (f"//{label:<8} EXEC PGM=IEBCOMP\n//SYSPRINT DD SYSOUT=*\n"
+    return (f"//{label:<8} EXEC PGM=IEBCOMPR\n//SYSPRINT DD SYSOUT=*\n"
             f"//SYSUT1   DD DSN=&&{first},DISP=(OLD,PASS)\n"
             f"//SYSUT2   DD DSN=&&{second},DISP=(OLD,PASS)\n"
             "//SYSIN    DD *\n COMPARE TYPORG=PS\n/*\n")
@@ -111,7 +111,7 @@ def audit(deck, meta):
     native_progs = [p for p in programs if p.startswith("*.")]
     require(len(steps) == len(set(steps)) == len(programs) and len(steps) <= 255,
             "duplicate or excessive steps")
-    require(programs.count("IEBCOMP") == 3 * n and programs.count("ICINT20G") == n
+    require(programs.count("IEBCOMPR") == 3 * n and programs.count("ICINT20G") == n
             and native_progs.count("*.LCOMP.SYSLMOD") == 2 * n
             and native_progs.count("*.L1T.SYSLMOD") == 2 * n
             and programs.count("IEWL") == 4 and programs.count("*.HEXLINK.SYSLMOD") == 2 * n,
@@ -137,14 +137,14 @@ def tasks(config, image):
 def judge(name, plan, report, receipt, folder):
     require(name == JOB and "JOB RESULT: SUCCESS" in receipt and
             B["RC"].findall(receipt) == [(s, "0000") for s in plan["steps"]],
-            "step failures or omissions (IEBCOMP RC 0 means identical objects)")
+            "step failures or omissions (IEBCOMPR RC 0 means identical objects)")
     for label in ("Statements flagged", "Highest severity"):
         require(re.findall(rf"(?m)^ *{label}: +(\d+) *$", receipt) == ["0"], label)
     require(B["MARK"].findall(report) == plan["marks"], "markers differ")
     require(B["CODE"].findall(report) == ["0"] * len(UNITS), "interpreted compile failed")
     parts = E["A"]["segments"](report)
     R["link_map"](parts["LINK"], {})
-    print("G1 objects equal G2 and equal G0 per IEBCOMP RC 0 for", len(plan["checks"]), "comparisons")
+    print("G1 objects equal G2 and equal G0 per IEBCOMPR RC 0 for", len(plan["checks"]), "comparisons")
     found = 0
     for arm, _, dataset in plan["dumps"]:
         data = b"".join(B["OBJ"]["cards_from_report"](parts["DUMPS"], arm))
@@ -160,9 +160,49 @@ def judge(name, plan, report, receipt, folder):
     print("PASS NC4GEN round A: G1 to G2 fixed point on both paths")
 
 
+def inspect(folder, old):
+    """Decode the G2 dumps of a saved report and compare them with NCC.2 decks.
+    Informational only: no verdict, works on a failed job, never submits."""
+    folder, old = Path(folder), Path(old)
+    plan = tasks(N["CORE"]["load_config"](), "Z\n")[JOB][1]
+    report = (folder / "jes.report").read_text()
+    require(B["MARK"].findall(report)[:len(MARKS)] == MARKS, "markers differ in saved report")
+    parts = E["A"]["segments"](report)
+    where = {"BC": ("NC2FRONT", "BCPL"), "SY": ("NC2FRONT", "SYN"), "LX": ("NC2FRONT", "LEX"),
+             "TA": ("NC2TRANS", "TRNA"), "TB": ("NC2TRANS", "TRNB"), "CA": ("NC2TRANS", "CGA"),
+             "CB": ("NC2GEN", "CGB"), "CC": ("NC2GEN", "CGC"), "CD": ("NC2GEN", "CGD"),
+             "CE": ("NC2LIB", "CGE"), "BL": ("NC2LIB", "COMPBLIB")}
+    out = folder / "decoded"
+    out.mkdir(exist_ok=True)
+    glob = 0
+    for arm, _, dataset in plan["dumps"]:
+        data = b"".join(B["OBJ"]["cards_from_report"](parts["DUMPS"], arm))
+        (out / dataset).write_bytes(data)
+        job, unit = where[dataset[3:5]]
+        ref = old / job / unit / ("OBJND" if dataset[1] == "2" and dataset[2] == "D" else "OBJNT")
+        mine = [data[i:i + 80] for i in range(0, len(data), 80)]
+        if not ref.is_file():
+            print(f"XCHECK {dataset} no NCC.2 deck at {ref}")
+            continue
+        raw = ref.read_bytes()
+        theirs = [raw[i:i + 80] for i in range(0, len(raw), 80)]
+        diff = [i for i in range(min(len(mine), len(theirs))) if mine[i] != theirs[i]]
+        state = "identical" if mine == theirs else \
+            f"DIFFERENT records {len(mine)} vs {len(theirs)}, {len(diff)} differ, first {diff[:1]}"
+        print(f"XCHECK {dataset} {unit:8} {len(mine):4} records {state}")
+        if dataset in ("H2TBCO", "G2DBCO"):
+            sec, _ = decode(data)
+            hits = [hex(i) for i in range(len(sec.data)) if sec.data[i:i + 4] == GLOBWORD]
+            print(f"XCHECK D6 GLOBWORD C7D3F000 in {dataset}: {hits}")
+            glob += len(hits)
+    print("XCHECK done; decoded decks in", out)
+
+
 if __name__ == "__main__":
     try:
-        if len(sys.argv) == 1:
+        if len(sys.argv) == 4 and sys.argv[1] == "--inspect":
+            inspect(sys.argv[2], sys.argv[3])
+        elif len(sys.argv) == 1:
             for job, (_, spec) in tasks(N["CORE"]["load_config"](), "Z\n").items():
                 print("PASS", job, len(spec["steps"]), "steps, placeholder INTIN, no submission")
         else:
