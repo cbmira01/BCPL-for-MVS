@@ -1,6 +1,6 @@
 # NCC.2 — Compiler and library generation
 
-**Status** — Lexer repair accepted. JOBs 614, 616 and 617 replayed. JOB 618 MVS execution passed. Owner accepted generation and aggregate inventory on 22 December 2026. JOB 627 target generation passed. Offline comparison and owner acceptance pending. NCC.2 remains open.
+**Status** — Lexer repair accepted. JOBs 614, 616 and 617 replayed. JOB 618 MVS execution passed. Owner accepted generation and aggregate inventory on 22 December 2026. Owner accepted JOB 627 generation and both NC2LIB replays on 22 December 2026. NCC.2 remains open.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-21, owner direction recorded below
 
 The owner directed continuation and authorized commit and push on
@@ -510,8 +510,28 @@ Run `tools/checks/run-ncc2-compiler --replay-627 DIR614 DIR616 DIR617 DIR627`
 without submission. Require the exact repaired plan, job identity, report,
 18 retained artifacts and aggregate inventory after the three prefix jobs.
 Keep JOB 618 separate. Both replay selectors reject --run. Agent passed 81
-offline NCC.2 tests and four compiler templates. Full operator replay remains
-pending. No additional JES job is required.
+offline NCC.2 tests and four compiler templates. No additional JES job is required.
+
+## Owner acceptance of JOB 627 — 22 December 2026 EST
+
+The owner supplied the WSL output on 8491e0908ef66b3250cb9dc13c71bb1815deac26
+and explicitly accepted the repaired BLIB and COMPBLIB generation results.
+All 81 tests passed. Both offline replays returned 0. Each checked the same
+JOB 614, 616 and 617 prefix (54 artifacts) and its own 18 NC2LIB artifacts.
+
+| NC2LIB job | BLIB bytes | COMPBLIB bytes | Raw comparisons with no unexplained bytes |
+| --- | ---: | ---: | ---: |
+| 618 | 6944 | 7080 | 48/48 including prefix |
+| 627 | 6968 | 7104 | 48/48 including prefix |
+
+Agent review of the transcript confirmed 12 matching cross-path difference
+lists per replay. Both passed the relocation and relocated-image checks,
+ten compiler sections and both export inventories. Each library grew by
+24 bytes. Each exports 21 slots with G!3 in BLIB and G!112 in COMPBLIB
+as the sole substitution. Retain the LEX 2066 and CGD 2005 CODE
+qualifications. The original JOB 627 panel RC=1 remains part of the record.
+Offline replay resolves its comparison failure. This accepts generation
+only. Rebuilt compiler execution and convergence remain separate.
 
 ## Revision notes
 
@@ -524,3 +544,4 @@ pending. No additional JES job is required.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded accepted aggregate replay.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded owner acceptance of JOB 626 and targeted NC2LIB follow-up.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 627 and prepared offline replay.
+- 2026-12-22 — ChatGPT Codex (GPT-6) recorded owner acceptance of JOB 627 and both NC2LIB replays.

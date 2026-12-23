@@ -10,11 +10,18 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.2 compiler and library generation | — | Offline replay of JOBs 618 and 627 with the retained prefix, then owner review |
+| ChatGPT Codex | main | NCC.2 acceptance review | — | Review the matrix and propose permanent RTR ownership for owner decision |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-22 — NCC.2 NC2LIB acceptance
+
+Owner approved [JOB 627](../milestones/native-cambridge-compiler/ncc2-compiler-20261221.md)
+after reporting 81 tests and both replays passing on 8491e090. Agent
+reviewed 48 raw comparisons per replay and both aggregate inventories.
+NCC.2 remains open. Registry changes await proposal review.
 
 ### 2026-12-22 — NCC.2 NC2LIB offline replay
 
@@ -1259,3 +1266,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 625 and MAPSTORE verification preparation.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded owner acceptance of JOB 626 and targeted NC2LIB follow-up.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 627 and prepared offline replay.
+- 2026-12-22 — ChatGPT Codex (GPT-6) recorded owner acceptance of JOB 627 and both NC2LIB replays.
