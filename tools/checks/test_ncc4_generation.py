@@ -2,7 +2,13 @@
 from pathlib import Path
 import re
 import runpy
+import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from unittest.mock import patch
+
+from test_ncc2_fb80 import deck as synthetic_deck, card
 
 R = runpy.run_path(str(Path(__file__).with_name("run-ncc4-generation")))
 B, N = R["B"], R["N"]
@@ -57,6 +63,69 @@ class Plan(unittest.TestCase):
     def test_dump_arms_fit(self):
         self.assertEqual(len(self.plan["dumps"]), 22)
         self.assertLessEqual(len(self.plan["dumps"]), len(B["ARMS"]))
+
+
+def planted(direct=True):
+    """Real-shaped FB80 object deck with GLOBWORD written at section offset 20."""
+    raw = bytearray(synthetic_deck(direct))
+    for i in range(0, len(raw), 80):
+        if raw[i + 1:i + 4] == "TXT".encode("cp037"):
+            raw[i + 16 + 20:i + 16 + 24] = R["GLOBWORD"]
+            break
+    return bytes(raw)
+
+
+class DecodePath(unittest.TestCase):
+    """The round A crash (Section.data is a dict) passed the plan tests. These use decoded decks."""
+
+    def test_image_and_hits(self):
+        raw = planted()
+        image = R["image_of"](R["decode"](raw)[0])
+        self.assertEqual(len(image), R["decode"](raw)[0].length)
+        self.assertEqual(R["globword_hits"](raw), [20])
+        self.assertEqual(R["globword_hits"](synthetic_deck(True)), [])
+
+    def saved(self, root, differing=False):
+        plan = R["tasks"](N["CORE"]["load_config"](), "Z\n")[R["JOB"]][1]
+        folder, old = root / "NC4GEN", root / "old"
+        folder.mkdir()
+        (folder / "jes.report").write_text("".join(f"@@STEP {m}@@\n" for m in R["MARKS"]))
+        jobs = {"BC": ("NC2FRONT", "BCPL"), "SY": ("NC2FRONT", "SYN"), "LX": ("NC2FRONT", "LEX"),
+                "TA": ("NC2TRANS", "TRNA"), "TB": ("NC2TRANS", "TRNB"), "CA": ("NC2TRANS", "CGA"),
+                "CB": ("NC2GEN", "CGB"), "CC": ("NC2GEN", "CGC"), "CD": ("NC2GEN", "CGD"),
+                "CE": ("NC2LIB", "CGE"), "BL": ("NC2LIB", "COMPBLIB")}
+        for job, unit in jobs.values():
+            (old / job / unit).mkdir(parents=True)
+            (old / job / unit / "OBJND").write_bytes(planted())
+            (old / job / unit / "OBJNT").write_bytes(planted(False))
+        if differing:
+            (old / "NC2FRONT" / "SYN" / "OBJND").write_bytes(synthetic_deck(True))
+        return plan, folder, old
+
+    def run_inspect(self, differing):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, folder, old = self.saved(Path(tmp), differing)
+            decks = {arm: (planted(a[2] == "D")) for arm, _, a in plan["dumps"]}
+
+            def fake(report, arm):
+                return [decks[arm][i:i + 80] for i in range(0, len(decks[arm]), 80)]
+            out = StringIO()
+            with patch.dict(R["B"]["OBJ"], {"cards_from_report": fake}), \
+                    patch.dict(R["E"]["A"], {"segments": lambda report: {"DUMPS": ""}}), \
+                    redirect_stdout(out):
+                blocking = R["inspect"](folder, old)
+            return blocking, out.getvalue()
+
+    def test_inspect_clean(self):
+        blocking, out = self.run_inspect(False)
+        self.assertEqual(blocking, 0, out)
+        self.assertIn("decks decoded 22 of 22", out)
+        self.assertIn("GLOBWORD C7D3F000 in G2DBCO: ['0x14']", out)
+
+    def test_inspect_flags_direct_difference(self):
+        blocking, out = self.run_inspect(True)
+        self.assertEqual(blocking, 1, out)
+        self.assertIn("BLOCKING", out)
 
 
 if __name__ == "__main__":
