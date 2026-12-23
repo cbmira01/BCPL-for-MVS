@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""NCC.3 private static bridge and generated NAME probes. Only --run submits."""
+import argparse
+import os
+from pathlib import Path
+import re
+import runpy
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+JOBS = ("NC3STAT", "NC3NAME")
+COMMON = ("ASAPT", "ASIO", "ASMAIN", "ASSEC", "ASLEV", "ASEMPTY", "CBLIB")
+STEPS = {
+    JOBS[0]: COMMON + ("MULTI", "SINGLE", "DECL", "ASBRIDGE", "HEXASM", "HEXLINK",
+                       "HEXM", "HEXS", "HEXU", "HEXB", "LINKA", "LINKB", "RUNA",
+                       "RUNB", "LINKDECL", "LINKMISS"),
+    JOBS[1]: COMMON + ("NAMEA", "NAMEB", "HEXASM", "HEXLINK", "HEXA", "HEXB",
+                       "LINKA", "LINKB", "RUNA", "RUNB"),
+}
+PRIVATE = ("TEMPTY", "LIB", "APT", "IO", "MAIN", "SEC", "LEV")
+
+
+def link(n, config, step, member, entry, app, *, bridge=False, named=False):
+    controls = "".join(f" INCLUDE OBJ({obj})\n" for obj in n["RUNTIME"])
+    controls += f" ENTRY {entry}\n"
+    inputs = list(PRIVATE)
+    if not named:
+        inputs.insert(0, app)
+        if bridge:
+            inputs.insert(1, "BRIDGE")
+        controls += f" NAME {member}(R)\n"
+    dd = "".join(f"//{'SYSLIN' if i == 0 else '':<8} DD DSN=&&{obj},DISP=(OLD,PASS)\n"
+                 for i, obj in enumerate(inputs))
+    dd += "//         DD *\n" + controls + "/*\n"
+    if named:
+        # The compiler's NAME card must terminate this link.
+        dd += f"//         DD DSN=&&{app},DISP=(OLD,DELETE)\n"
+    # Independent private libraries avoid a second allocation of the same PDS.
+    library = step + "LIB" if named else step
+    suffix = "" if named else f"({member})"
+    cond = "(4,LT)" if step == "LINKMISS" else "(0,NE)"
+    return (f"//{step:<8} EXEC PGM=IEWL,REGION=1024K,COND={cond},\n"
+            "//             PARM='NCAL,LIST,XREF,MAP'\n"
+            f"//OBJ      DD DSN={n['dsn'](config, 'BOOT_OBJ')},DISP=SHR\n"
+            + dd + f"//SYSLMOD  DD DSN=&&{library}{suffix},UNIT=SYSDA,\n"
+            "//             SPACE=(1024,(120,40,2)),DISP=(NEW,PASS)\n"
+            "//SYSUT1   DD UNIT=SYSDA,SPACE=(1024,(100,20))\n"
+            "//SYSPRINT DD SYSOUT=*\n")
+
+
+def render(n, static, config, job):
+    named = job == JOBS[1]
+    deck = "\n".join(n["CORE"]["authenticated_job_card"](config, job, "NCC3 STATIC", False)) + "\n"
+    deck += n["common"]() + n["assembly"]("ASEMPTY", "TEMPTY", n["table"](()))
+    deck += n["compile_bcpl"](config, "CBLIB", "LIB", n["read"](n["LIB"], 80))
+    multi, first, decl = static["sources"]()
+    if named:
+        second = first.replace('SECTION "CBR5APP"', 'SECTION "CBR5TWO"')
+        second = second.replace("WRCH('A')", "WRCH('B')").replace('WRITES("0")', 'WRITES("1")')
+        for arm, src in zip("AB", (first, second)):
+            cards = n["compile_bcpl"](config, "NAME" + arm, "OBJ" + arm, src.rstrip() + "\n")
+            deck += cards.replace("PARM='/'", "PARM='/M/'")
+        # Match the in-stream IEWL control cards. Keep the dump utility unchanged.
+        deck = deck.replace("LRECL=80,BLKSIZE=800)", "LRECL=80,BLKSIZE=80)")
+        cases = [(a, "NAME" + a, "OBJ" + a) for a in "AB"]
+    else:
+        for step, src in zip(("MULTI", "SINGLE", "DECL"), (multi, first, decl)):
+            deck += n["compile_bcpl"](config, step, step, src.rstrip() + "\n")
+        deck += static["bridge_step"]()
+        cases = (("M", "MULTI", "MULTI"), ("S", "SINGLE", "SINGLE"),
+                 ("U", "DECL", "DECL"), ("B", "ASBRIDGE", "BRIDGE"))
+    deck += static["OBJECT"]["render_hex_steps"](cases, records_per_block=1 if named else 10)
+    for arm, section, target in (("A", "CBR5APP", "CBR5GO1"), ("B", "CBR5TWO", "CBR5GO2")):
+        deck += link(n, config, "LINK" + arm, section if named else "LINK" + arm,
+                     section if named else target, "OBJ" + arm if named else "MULTI",
+                     named=named, bridge=not named)
+    for arm, section in (("A", "CBR5APP"), ("B", "CBR5TWO")):
+        pgm = section if named else f"*.LINK{arm}.SYSLMOD"
+        deck += f"//RUN{arm}     EXEC PGM={pgm},REGION=512K,TIME=(,1),COND=(0,NE)\n"
+        if named:
+            deck += f"//STEPLIB  DD DSN=&&LINK{arm}LIB,DISP=(OLD,DELETE)\n"
+        deck += ("//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
+                 "//SYSUDUMP DD SYSOUT=*\n")
+    if not named:
+        deck += link(n, config, "LINKDECL", "LINKDECL", "CBR5APP", "DECL")
+        deck += link(n, config, "LINKMISS", "LINKMISS", "CBR5GO1", "SINGLE", bridge=True)
+    return deck + "//\n"
+
+
+def validate(job, name, report, receipt, unresolved):
+    expected = [(step, "0004" if step in ("LINKDECL", "LINKMISS") else "0000")
+                for step in STEPS[name]]
+    if (not re.search(rf"(?m)^JOB +{job} +{name}\s*$", receipt)
+            or re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M) != expected):
+        raise ValueError(f"unexpected {name} steps or RCs")
+    if name == "NC3STAT":
+        for symbol in ("CBR5GAP", "CBR5TWO"):
+            if not (unresolved(report, symbol) or "").startswith("IEW0461"):
+                raise ValueError(f"missing IEW0461 for {symbol}")
+    if [s.strip() for s in report.splitlines() if s.strip() in ("A0", "B1")] != ["A0", "B1"]:
+        raise ValueError("expected A0 then B1")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--run", action="store_true")
+    mode.add_argument("--replay", type=Path)
+    parser.add_argument("--job", choices=JOBS)
+    args = parser.parse_args()
+    os.chdir(ROOT)
+    os.umask(0o077)
+    lib = runpy.run_path(str(ROOT / "tools/checks/run-cbr5-limits"))
+    static = lib["STATIC"]
+    n = runpy.run_path(str(ROOT / "tools/checks/prepare-ncc1-startup.py"))
+    out = args.replay or Path(tempfile.mkdtemp(prefix="ncc3-static-", dir="workarea"))
+    print("Reports:", out, flush=True)
+    tasks = []
+    for name in ((args.job,) if args.job else JOBS):
+        folder = out / name
+
+        def verify(job, report, receipt, dest, case=name):
+            validate(job, case, report, receipt, static["unresolved"])
+            inspect = static["inspect_names" if case == "NC3NAME" else "inspect"]
+            inspect(job, report, receipt, dest, expected_steps=STEPS[case])
+
+        if args.replay:
+            if not lib["replay_job"](folder, name, verify):
+                return 1
+            continue
+        folder.mkdir()
+        deck = render(n, static, lib["COMPILER"].core.load_config(), name)
+        task = (folder, name, deck, STEPS[name], verify)
+        if not lib["run_job"](*task, prepare_only=True):
+            return 1
+        tasks.append(task)
+    if args.run:
+        for task in tasks:
+            if not lib["run_job"](*task, prepare_only=False):
+                return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

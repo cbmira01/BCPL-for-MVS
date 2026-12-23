@@ -191,10 +191,10 @@ def capture(report, arm, out):
     return cards
 
 
-def inspect(job, report, receipt, out):
+def inspect(job, report, receipt, out, *, expected_steps=STEPS):
     require("JOB RESULT: SUCCESS" in receipt, "job did not finish within the expected RC range")
     steps = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M))
-    require(set(steps) == set(STEPS), f"unexpected executed steps {steps}")
+    require(set(steps) == set(expected_steps), f"unexpected executed steps {steps}")
     require(all(steps[step] == "0000" for step in STEPS if step not in ("LINKDECL", "LINKMISS")),
             f"unexpected positive step RCs {steps}")
     date = receipt_date(receipt)
@@ -240,10 +240,10 @@ def inspect(job, report, receipt, out):
     print(f"PASS JOB {job} missing relocation target: {missing}")
 
 
-def inspect_names(job, report, receipt, out):
+def inspect_names(job, report, receipt, out, *, expected_steps=NAME_STEPS):
     require("JOB RESULT: SUCCESS" in receipt, "NAME job failed")
     steps = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M))
-    require(steps == dict.fromkeys(NAME_STEPS, "0000"), f"unexpected NAME step RCs {steps}")
+    require(steps == dict.fromkeys(expected_steps, "0000"), f"unexpected NAME step RCs {steps}")
     date = receipt_date(receipt)
     for arm, (section, _, literal) in zip(("A", "B"), SECTIONS):
         OBJECT["check_sections"](capture(report, arm, out), date,
