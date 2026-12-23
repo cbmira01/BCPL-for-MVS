@@ -10,11 +10,15 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.3 retained checks, registry, diagnostics and records | — | Await owner decision on qualified closure |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-23 — NCC.3 closed (qualified)
+
+The owner directed [NCC.3 closure](../milestones/native-cambridge-compiler/ncc3-closure-20261223.md)
+after Batch G. The milestone remains open. NCC.4 remains unopened.
 
 ### 2026-12-23 — NCC.3 Batch G review
 
@@ -1381,3 +1385,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded Batch E implementation.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded Batch F results.
 - 2026-12-23 — ChatGPT Codex (GPT-6) reconciled Batch F receipts and qualifications.
+- 2026-12-23 — ChatGPT Codex (GPT-6) recorded qualified closure of NCC.3.
