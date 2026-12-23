@@ -198,7 +198,7 @@ class LoadCompare(unittest.TestCase):
             with redirect_stdout(out):
                 R["loaddiff"](tmp)
             text = out.getvalue()
-        self.assertIn("LOADDIFF KLSD record 8 IEB221I: 22 bytes, 2 differ", text)
+        self.assertIn("LOADDIFF KLSD record 8 IEB221I: 22 bytes, 1 differ at", text)
         self.assertIn("IDR time bytes only", text)
         self.assertIn("LOADDIFF KLTD record 9 IEB255I: lengths", text)
 
