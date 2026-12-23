@@ -92,7 +92,7 @@ and fresh MVS installed-link verification are required in the interim.
 
 | Global | Name | Owner | Allocation | Implementation |
 |---:|---|---|---|---|
-| 310 | DEBUGINT | Core Runtime (BCPLMAIN) | Owner-approved permanent allocation | Migration pending CBR.4; existing installed baseline still uses G!150 |
+| 310 | DEBUGINT | Core Runtime (BCPLMAIN) | Owner-approved permanent allocation | Maintained Core Runtime displacement 1240 verified in [JOB 598](../milestones/native-cambridge-compiler/ncc1-bindings-20261220.md) |
 
 Change native byte displacement 600 to 1240 and ownership index 150 to 310; reconcile all affected current declarations, fixtures, tooling and documentation. Preserve historical evidence and accepted diagnostic behavior. Do not install a second DEBUGINT alias at G!150 in the compiler-capable runtime. The lexical audit found no direct conflicting G!310 assignment; computed references, generated trailers and effective executable ownership remain verification gates. This allocation does not install a service or authorize execution.
 
@@ -116,7 +116,7 @@ This allocation does not install a service in the default compiler or runtime an
 | 57 | `LIBHDR`: OS/CMS marker comment | Historical data slot; representation unresolved |
 | 73 | `LIBHDR`: explicitly spare | Historical spare, do not silently allocate |
 | 94 | `LIBHDR`: `OPENBLOCKFILE` **and** `UPDATEBLOCKFILE` | **Duplicate historical assignment**; document, do not change evidence |
-| 150 | Bootstrap `BCPLMAIN` startup DEBUGINT conflicts with historical full Cambridge compiler `FORMTREE:150` in `cambridge-compiler/source/bcpl.bcpl` and `synhdr.bcpl` | **Historical FORMTREE reserved; DEBUGINT migration to approved G!310 pending CBR.4**; see [G!150 review](https://github.com/cbmira01/BCPL-for-MVS/blob/62df114afe16115b1216367b2d827aba790bc9d6/packaging/runtime-extensions-r0-g150-startup-ownership-review-20261021.md) |
+| 150 | Bootstrap `BCPLMAIN` startup DEBUGINT conflicts with historical full Cambridge compiler `FORMTREE:150` in `cambridge-compiler/source/bcpl.bcpl` and `synhdr.bcpl` | **Historical FORMTREE reserved; SYN FORMTREE measured at G!150 in NCC.1 JOB 598, DEBUGINT at G!310**; see [G!150 review](https://github.com/cbmira01/BCPL-for-MVS/blob/62df114afe16115b1216367b2d827aba790bc9d6/packaging/runtime-extensions-r0-g150-startup-ownership-review-20261021.md) |
 | 299 | R.0 and R.2 independent dispatcher probes | Historical fixture-only use; **G!299 is now permanently assigned to native coroutine CHANGECO**. Do not co-link conflicting fixtures. |
 | 699 | `HIGHMARK` in native regression 090 | Test-local assignment; not a permanent public package slot |
 
@@ -504,3 +504,7 @@ This is a source-grounded inventory of the preserved `LIBHDR`, `CGHDR`, the sepa
 - **Related terminology and I/O design:** [Runtime and Library Nomenclature](runtime-and-library-nomenclature.md); [Milestone QSAM](../milestones/qsam/milestone-qsam.md).
 
 The **new slot allocations above are authoritative for this project** even though their implementation and optional registration mechanism have not been completed.
+
+## Revision notes
+
+- 2026-12-23 — ChatGPT Codex (GPT-6) reconciled G!150 and G!310 with NCC.1 JOB 598.

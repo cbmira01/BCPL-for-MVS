@@ -10,10 +10,18 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| ChatGPT Codex | main | NCC.3 retained checks, registry, diagnostics and records | — | Batch B offline preparation |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-23 — NCC.3 opened
+
+Owner approved [D1–D7](../milestones/native-cambridge-compiler/ncc3-opening-20261223.md)
+at 05e08e7c. Agent checked all 17 suite manifests, counted 338 owners and compared
+the two DEBUGINT routines. CBR.9 rows 1 and 2 resolved within JOBs 598, 601 and 602.
+No new registration, JES activity or production change.
 
 ### 2026-12-23 — NCC.2 closed with qualifications
 
@@ -1282,3 +1290,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded owner acceptance of JOB 627 and both NC2LIB replays.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded suite 017 registration.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded suite 017 acceptance and NCC.2 closure.
+- 2026-12-23 — ChatGPT Codex (GPT-6) recorded NCC.3 opening and approved scope.
