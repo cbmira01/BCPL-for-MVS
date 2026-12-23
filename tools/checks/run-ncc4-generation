@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""NCC.4 round A: seed compiler builds G1, G1 links CBRCOMP1, CBRCOMP1 builds G2.
+
+One private job keeps one MVS date for all generations. Offline use prints the
+plan only. --run submits after the JOB 606 digest check. --replay DIRECTORY
+judges saved reports offline. Nothing is installed or promoted."""
+from pathlib import Path
+import hashlib
+import re
+import runpy
+import sys
+
+from ncc2_fb80 import decode
+
+A = runpy.run_path(str(Path(__file__).with_name("run-ncc2-apps")))
+E, N, require = A["E"], A["N"], A["require"]
+B, F, P = E["B"], E["F"], E["P"]
+C, R = F["C"], F["R"]
+JOB = "NC4GEN"
+KEY = B["MAP"]["SECTION_KEYS"]
+UNITS = list(C["inputs"]())
+SMALL_STACK = {"BCPL", "SYN", "LEX"}   # as NC2FRONT. Other units use $128S$.
+GLOBWORD = bytes.fromhex("C7D3F000")   # BCPL source: GLOBWORD=#XC7D3F000 (D6)
+MARKS = ["LINK", "G1", "LINK1", "G2", "DUMPS", "CMP"]
+
+
+def native(config, stage, unit, source, direct, program):
+    """One native compile. Text path adds the IFOX00 assembly, direct writes SYSGO."""
+    key, tag = KEY[unit], stage + ("D" if direct else "T") + KEY[unit]
+    step = "G" + tag
+    parm = ("/C/" if direct else "/CLN/")
+    if unit not in SMALL_STACK:
+        parm = "$128S$" + parm
+    deck = (f"//{step:<8} EXEC PGM=*.{program}.SYSLMOD,REGION=1024K,TIME=(,10),\n"
+            f"//             PARM='{parm}',COND=(0,NE)\n"
+            "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
+            "//SYSUDUMP DD SYSOUT=*\n" + E["A"]["inline"]("SYSIN", source)
+            + "//LIBHDR   DD DSN=&&HDR,DISP=(OLD,PASS)\n")
+    if unit == "BLIB":
+        deck += "//         DD DATA,DLM=Z9\nGLOBAL $( ABORT:112 $)\nZ9\n"
+    deck += ("//HEADERS  DD DSN=&&HDRLIB,DISP=(OLD,PASS),\n"
+             "//             DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=80)\n"
+             ).replace("DSORG=PS", "DSORG=PO")
+    if direct:
+        return deck + B["MAP"]["object_dd"](step + "O"), step + "O"
+    asm = "H" + tag
+    deck += E["A"]["temp"]("CODE", space="(TRK,(80,40))").replace("&&CODE", "&&" + step + "C")
+    assembly = E["A"]["assemble_step"](asm, step, after=step)
+    assembly = assembly.replace(f"COND=(0,NE,{step})", "COND=(0,NE)").replace("NOLIST,NOXREF", "LIST,NOXREF")
+    return deck + assembly, asm + "O"
+
+
+def generation(config, stage, sources, program):
+    deck, objects = "", {"T": [], "D": []}
+    for unit, source in sources.items():
+        for path in "TD":
+            more, obj = native(config, stage, unit, source, path == "D", program)
+            deck += more
+            objects[path].append(obj)
+    return deck, objects
+
+
+def link(config, name, objects):
+    text = N["link"](config, name, "BCPL", objects + R["SHARED"], run=False)
+    return (text.replace("NAME BCPL(R)", "NAME CBRCOMP(R)")
+            .replace("(BCPL),UNIT", "(CBRCOMP),UNIT").replace("(100,20", "(300,80"))
+
+
+def compare(label, first, second):
+    return (f"//{label:<8} EXEC PGM=IEBCOMP\n//SYSPRINT DD SYSOUT=*\n"
+            f"//SYSUT1   DD DSN=&&{first},DISP=(OLD,PASS)\n"
+            f"//SYSUT2   DD DSN=&&{second},DISP=(OLD,PASS)\n"
+            "//SYSIN    DD *\n COMPARE TYPORG=PS\n/*\n")
+
+
+def build(config, image, sources):
+    text = F["build"](config, JOB, application=False).replace("NCC1 PRIVATE", "NCC4 PRIVATE", 1)
+    ref = f"//INTIN    DD DSN={N['dsn'](config, 'CAMB_INTCODE')}(RSTCOMP),DISP=SHR\n"
+    require(text.count(ref) == len(UNITS), "compiler selection drift")
+    text = text.replace(ref, "//INTIN    DD DSN=&&INNEW,DISP=(OLD,PASS)\n")
+    stage = E["A"]["stage_step"]("NEW", image).replace("COND=((0,NE,ASM),(0,NE,LKED))", "COND=(0,NE)")
+    text = A["R"]["C"]["edit"](text, "//ASAPT ", stage + "//ASAPT ")
+    g0 = ["A" + KEY[u] + "O" for u in UNITS]            # restored-compiler IFOX objects
+    text += P["marker"]("G1")
+    more, g1 = generation(config, "1", sources, "LCOMP")
+    text += more + P["marker"]("LINK1")
+    text += link(config, "1T", g1["T"]) + link(config, "1D", g1["D"])
+    text += P["marker"]("G2")
+    more, g2 = generation(config, "2", sources, "L1T")
+    text += more
+    dumps = []
+    arms = iter(B["ARMS"])
+    for path in "TD":
+        for obj in g2[path]:
+            dumps.append((next(arms), obj[:-1] if path == "D" else obj[:-1], obj))
+    text += P["marker"]("DUMPS") + B["dump_steps"]([(a, s, d) for a, s, d in dumps])
+    text += P["marker"]("CMP")
+    checks = []
+    for u, a, b, c, d in zip(UNITS, g0, g1["T"], g2["T"], zip(g1["D"], g2["D"])):
+        k = KEY[u]
+        text += compare("K0T" + k, a, b) + compare("K1T" + k, b, c) + compare("K1D" + k, *d)
+        checks += ["K0T" + k, "K1T" + k, "K1D" + k]
+    text += "//\n"
+    return text, dict(dumps=dumps, checks=checks, g1=g1, g2=g2)
+
+
+def audit(deck, meta):
+    steps = B["STEP"].findall(deck)
+    programs = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", deck, re.M)
+    n = len(UNITS)
+    native_progs = [p for p in programs if p.startswith("*.")]
+    require(len(steps) == len(set(steps)) == len(programs) and len(steps) <= 255,
+            "duplicate or excessive steps")
+    require(programs.count("IEBCOMP") == 3 * n and programs.count("ICINT20G") == n
+            and native_progs.count("*.LCOMP.SYSLMOD") == 2 * n
+            and native_progs.count("*.L1T.SYSLMOD") == 2 * n
+            and programs.count("IEWL") == 4 and programs.count("*.HEXLINK.SYSLMOD") == 2 * n,
+            "unexpected program inventory")
+    require(deck.count("PASSWORD=REDACTED") == 1 and deck.isascii()
+            and all(len(row) <= (71 if row.startswith("//") else 80) for row in deck.splitlines())
+            and all("&&" in row or "DISP=SHR" in row for row in deck.splitlines()
+                    if row.startswith("//") and "DSN=" in row and "SYS1.MACLIB" not in row),
+            "invalid card, credentials or permanent output")
+    require(deck.count("GLOBAL $( ABORT:112 $)") == 5, "compiler library global")
+    return steps
+
+
+def tasks(config, image):
+    sources = C["inputs"]()
+    deck, meta = build(config, image, sources)
+    steps = audit(deck, meta)
+    plan = dict(steps=steps, marks=MARKS, dumps=meta["dumps"], checks=meta["checks"],
+                oracle=[0, None], sha256=hashlib.sha256(deck.encode("ascii")).hexdigest())
+    return {JOB: (deck, plan)}
+
+
+def judge(name, plan, report, receipt, folder):
+    require(name == JOB and "JOB RESULT: SUCCESS" in receipt and
+            B["RC"].findall(receipt) == [(s, "0000") for s in plan["steps"]],
+            "step failures or omissions (IEBCOMP RC 0 means identical objects)")
+    for label in ("Statements flagged", "Highest severity"):
+        require(re.findall(rf"(?m)^ *{label}: +(\d+) *$", receipt) == ["0"], label)
+    require(B["MARK"].findall(report) == plan["marks"], "markers differ")
+    require(B["CODE"].findall(report) == ["0"] * len(UNITS), "interpreted compile failed")
+    parts = E["A"]["segments"](report)
+    R["link_map"](parts["LINK"], {})
+    print("G1 objects equal G2 and equal G0 per IEBCOMP RC 0 for", len(plan["checks"]), "comparisons")
+    found = 0
+    for arm, _, dataset in plan["dumps"]:
+        data = b"".join(B["OBJ"]["cards_from_report"](parts["DUMPS"], arm))
+        (folder / dataset).write_bytes(data)
+        section, refs = decode(data)
+        require(refs == ["BCPLMAIN"] and len(section.data) == section.length, f"{dataset} structure")
+        if dataset.startswith("H2TBC") or dataset.startswith("G2DBC"):
+            hits = [i for i in range(len(section.data)) if section.data[i:i + 4] == GLOBWORD]
+            print(dataset, "GLOBWORD C7D3F000 at", [hex(i) for i in hits])
+            found += len(hits)
+        print(dataset, len(data), hashlib.sha256(data).hexdigest())
+    print("D6 GLOBWORD hits in BCPL G2 decks:", found, "(compare with the independent prediction)")
+    print("PASS NC4GEN round A: G1 to G2 fixed point on both paths")
+
+
+if __name__ == "__main__":
+    try:
+        if len(sys.argv) == 1:
+            for job, (_, spec) in tasks(N["CORE"]["load_config"](), "Z\n").items():
+                print("PASS", job, len(spec["steps"]), "steps, placeholder INTIN, no submission")
+        else:
+            P["panel"](lambda config: tasks(config, A["candidate"](A["IMAGE"])), judge,
+                       "self-compilation round A", "ncc4-generation-", __doc__, march="NCC.4")
+    except (RuntimeError, OSError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.4 generation: {error}")
