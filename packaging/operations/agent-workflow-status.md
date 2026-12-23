@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/ncc4-round-b` | NCC.4 decode fix, `run-ncc4-fixtures`, tests, round A/B records | PR pending | Owner reviews and merges PR |
+| Claude Code | `claude/ncc4-round-b2` | NCC.4 round B reshape (compares last, direct links, 18 applications, IDR time judge) and records | PR pending | Owner reviews and merges PR |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 

@@ -120,18 +120,19 @@ def audit(deck, meta, *, application=False):
     require(len(steps) == len(set(steps)) == len(programs) and len(steps) <= 255,
             "duplicate or excessive steps")
     apps = len(meta["apps"])
-    stage1 = sum(a["by"] == "L1T" for a in meta["apps"])
-    stage2 = sum(a["by"] == "L2T" for a in meta["apps"])
-    extra_links = 1 if apps else 0          # CBRCOMP2 (L2T) in round B
-    loadcmp = 3 if apps else 0              # LCOMP/L1T, L1T/L2T, L1T/L1D
+    by = lambda who: sum(a["by"] == who for a in meta["apps"])
+    extra_links = 2 if apps else 0          # CBRCOMP2 text and direct (L2T, L2D)
+    loadcmp = 4 if apps else 0              # LCOMP/L1T, L1T/L2T, L1D/L2D, L1T/L1D (info)
     require(programs.count("IEBCOMPR") == 3 * n + loadcmp
             and programs.count("ICINT20G") == n + (1 if application else 0)
             and native_progs.count("*.LCOMP.SYSLMOD") == 2 * n
-            and native_progs.count("*.L1T.SYSLMOD") == 2 * n + stage1
-            and native_progs.count("*.L2T.SYSLMOD") == stage2
+            and native_progs.count("*.L1T.SYSLMOD") == 2 * n + by("L1T")
+            and native_progs.count("*.L2T.SYSLMOD") == by("L2T")
+            and native_progs.count("*.L1D.SYSLMOD") == by("L1D")
+            and native_progs.count("*.L2D.SYSLMOD") == by("L2D")
             and programs.count("IEWL") == 4 + extra_links + apps
             and programs.count("*.HEXLINK.SYSLMOD") == 2 * n
-            and sum(p.startswith(("*.LA", "*.LB")) for p in native_progs) == apps,
+            and sum(bool(re.fullmatch(r"\*\.L[ABCD](EM|WD|FL)[TD]\.SYSLMOD", p)) for p in native_progs) == apps,
             "unexpected program inventory")
     require(deck.count("PASSWORD=REDACTED") == 1 and deck.isascii()
             and all(len(row) <= (71 if row.startswith("//") else 80) for row in deck.splitlines())
@@ -142,13 +143,13 @@ def audit(deck, meta, *, application=False):
     return steps
 
 
-def tasks(config, image, *, job=JOB, application=False, extra=None, marks=()):
+def tasks(config, image, *, job=JOB, application=False, extra=None, marks=(), loadcmp=None):
     sources = C["inputs"]()
     deck, meta = build(config, image, sources, job=job, application=application, extra=extra)
     steps = audit(deck, meta, application=application)
     plan = dict(steps=steps, marks=MARKS + list(marks), dumps=meta["dumps"], checks=meta["checks"],
                 apps=meta["apps"], interp=len(UNITS) + (1 if application else 0),
-                oracle=[0, None], sha256=hashlib.sha256(deck.encode("ascii")).hexdigest())
+                loadcmp=loadcmp or {}, oracle=[8 if loadcmp else 0, None], sha256=hashlib.sha256(deck.encode("ascii")).hexdigest())
     return {job: (deck, plan)}
 
 
@@ -162,10 +163,76 @@ def globword_hits(raw):
     return [i for i in range(len(image) - 3) if image[i:i + 4] == GLOBWORD]
 
 
+# The linkage editor stamps its IDR record with the link time of day. The owner approved
+# listing exactly this field as the only allowed difference between compiler generations
+# (23 December 2026, after JOB 693). Anything else that differs fails.
+IDR_PREFIX = "801502F5F7F5F2E2C3F1F0F4"     # IDR record, "5752SC104"
+IDR_TIME_BYTES = range(18, 22)
+
+
+def compare_blocks(segment):
+    """Parse IEBCOMPR SYSPRINT output: one block per compare step, in step order."""
+    blocks = []
+    for text in re.split(r"(?m)^ *COMPARE UTILITY +PAGE 0001\s*$", segment)[1:]:
+        text = re.sub(r"(?m)^ *COMPARE UTILITY +PAGE \d+\s*$", "", text)
+        diffs = []
+        for m in re.finditer(r"(?ms)^(IEB\d{3}I) .*?(?=^IEB\d{3}I |^ *END OF JOB|\Z)", text):
+            lines = m[0].splitlines()
+            sides, cur = [], None
+            for line in lines[1:]:
+                if "DDNAME" in line:
+                    cur = dict(rec=None, hex="")
+                    sides.append(cur)
+                elif cur is not None and "PHYSICAL RECORD NUMBER" in line and cur["rec"] is None:
+                    cur["rec"] = int(re.search(r"NUMBER = (\d+)", line)[1])
+                elif cur is not None and re.fullmatch(r"[0-9A-F]+", line.strip()):
+                    cur["hex"] += line.strip()
+            if len(sides) == 2:
+                diffs.append(dict(kind=m[1], rec=sides[0]["rec"], a=sides[0]["hex"], b=sides[1]["hex"]))
+        total = re.search(r"TOTAL NUMBER OF RECORDS COMPARED = (\d+)", text)
+        blocks.append(dict(diffs=diffs, total=int(total[1]) if total else None))
+    return blocks
+
+
+def loaddiff(folder):
+    """Offline listing of every unequal load module record in a saved report.
+    Prints, per compare step, each unequal record with its differing byte offsets."""
+    report = (Path(folder) / "jes.report").read_text()
+    segment = report[report.index("@@STEP LOAD@@"):]
+    for step, block in zip(("KLSD", "KL12", "KLDD", "KLTD"), compare_blocks(segment)):
+        print(f"LOADDIFF {step}: {block['total']} records compared, {len(block['diffs'])} unequal listed")
+        for d in block["diffs"]:
+            a, b = d["a"], d["b"]
+            if len(a) != len(b):
+                print(f"LOADDIFF {step} record {d['rec']} {d['kind']}: lengths {len(a)//2} vs {len(b)//2} bytes,"
+                      f" starts {a[:24]} / {b[:24]}")
+                continue
+            at = sorted({i // 2 for i, (x, y) in enumerate(zip(a, b)) if x != y})
+            show = [f"{i}:{a[2*i:2*i+2]}>{b[2*i:2*i+2]}" for i in at[:12]]
+            print(f"LOADDIFF {step} record {d['rec']} {d['kind']}: {len(a)//2} bytes, {len(at)} differ at {show}"
+                  f"{' (IDR time bytes only)' if d['a'].startswith(IDR_PREFIX) and set(at) <= set(IDR_TIME_BYTES) else ''}")
+
+
+def only_link_time(block):
+    """True when exactly one record differs and only the four IDR time bytes differ."""
+    if len(block["diffs"]) != 1:
+        return False
+    d = block["diffs"][0]
+    if d["kind"] != "IEB221I" or len(d["a"]) != len(d["b"]) or not d["a"].startswith(IDR_PREFIX):
+        return False
+    bad = {i // 2 for i, (x, y) in enumerate(zip(d["a"], d["b"])) if x != y}
+    return bool(bad) and bad <= set(IDR_TIME_BYTES)
+
+
 def judge(name, plan, report, receipt, folder):
-    require(name in (JOB, "NC4FIX") and "JOB RESULT: SUCCESS" in receipt and
-            B["RC"].findall(receipt) == [(s, "0000") for s in plan["steps"]],
-            "step failures or omissions (IEBCOMPR RC 0 means identical objects)")
+    loadcmp = plan.get("loadcmp", {})
+    expected = [(s, "0000") for s in plan["steps"]]
+    seen = B["RC"].findall(receipt)
+    require(name in (JOB, "NC4FIX") and "ABEND:" not in receipt and len(seen) == len(expected)
+            and all(a[0] == b[0] and (a[1] == b[1] or (a[0] in loadcmp and a[1] in ("0000", "0008")))
+                    for a, b in zip(seen, expected))
+            and ("JOB RESULT: SUCCESS" in receipt or loadcmp),
+            "step failures or omissions (IEBCOMPR RC 0 means identical records)")
     for label in ("Statements flagged", "Highest severity"):
         require(re.findall(rf"(?m)^ *{label}: +(\d+) *$", receipt) == ["0"], label)
     require(B["MARK"].findall(report) == plan["marks"], "markers differ")
@@ -173,6 +240,20 @@ def judge(name, plan, report, receipt, folder):
             "interpreted compile failed")
     parts = E["A"]["segments"](report)
     R["link_map"](parts["LINK"], {})
+    if loadcmp:
+        blocks = dict(zip(list(loadcmp), compare_blocks(parts["LOAD"])))
+        require(len(blocks) == len(loadcmp), "load compare output blocks missing")
+        status = dict(B["RC"].findall(receipt))
+        for step, mandatory in loadcmp.items():
+            block = blocks[step]
+            print(f"LOADCMP {step} RC {status[step]}: {block['total']} records, "
+                  f"{len(block['diffs'])} unequal, first records {[d['rec'] for d in block['diffs'][:6]]}")
+            if status[step] == "0008" and mandatory:
+                require(only_link_time(block),
+                        f"{step}: load modules differ beyond the IDR link time stamp")
+                print(f"LOADCMP {step} only the IDR link time stamp differs (owner-approved)")
+            elif status[step] == "0008":
+                print(f"LOADCMP {step} informational: cross-path difference, not part of the fixed point")
     print("G1 objects equal G2 and equal G0 per IEBCOMPR RC 0 for", len(plan["checks"]), "comparisons")
     found = 0
     for arm, _, dataset in plan["dumps"]:
@@ -249,7 +330,9 @@ def inspect(folder, old):
 
 if __name__ == "__main__":
     try:
-        if len(sys.argv) == 4 and sys.argv[1] == "--inspect":
+        if len(sys.argv) == 3 and sys.argv[1] == "--loadcmp":
+            loaddiff(sys.argv[2])
+        elif len(sys.argv) == 4 and sys.argv[1] == "--inspect":
             raise SystemExit(1 if inspect(sys.argv[2], sys.argv[3]) else 0)
         elif len(sys.argv) == 1:
             for job, (_, spec) in tasks(N["CORE"]["load_config"](), "Z\n").items():
