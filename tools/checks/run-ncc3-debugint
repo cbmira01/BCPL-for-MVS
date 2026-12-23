@@ -22,14 +22,19 @@ def records(full):
     return {"SYSPRINT": primary + ["Z"], "BCPALT": ["AB"]}
 
 
-def prepare(config):
+def prepare(config, *, status_probe=None):
     tasks = {}
     template = N["read"](N["FIX"].parent / "ncc3/debugint.bcpl", 80)
-    for job in ("NC3DEBUG", "NC3FULL"):
-        full = job == "NC3FULL"
+    for job in (("NC3STATD",) if status_probe else ("NC3DEBUG", "NC3FULL")):
+        full = job != "NC3DEBUG"
         source = IO["F"]["replace_once"](template, "   // EXTRA RECORDS", EXTRA if full else "")
-        dds, check = IO["text_check"](records(full))
-        deck = N["start"](config, job) + N["common"]()
+        raw = records(full)
+        core = N["common"]()
+        if status_probe:
+            core, dds, check = status_probe(core, raw)
+        else:
+            dds, check = IO["text_check"](raw)
+        deck = N["start"](config, job) + core
         deck += N["assembly"]("ASTABLE", "TABLE", N["table"](()))
         deck += N["compile_bcpl"](config, "CAPPA", "APPA", source)
         deck += N["compile_bcpl"](config, "CLIBA", "LIBA", N["read"](N["LIB"], 80))
@@ -44,7 +49,8 @@ def prepare(config):
                 and all(len(line) <= (71 if line.startswith("//") else 80)
                         for line in deck.splitlines()), f"{job} invalid deck")
         tasks[job] = deck, dict(steps=steps, oracle=[0])
-    tasks.update(BOUND["prepare"](config))
+    if not status_probe:
+        tasks.update(BOUND["prepare"](config))
     return tasks
 
 

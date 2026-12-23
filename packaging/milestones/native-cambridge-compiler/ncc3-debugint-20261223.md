@@ -24,3 +24,36 @@ using assembler VCHK. All steps must return zero. The earlier verifier
 repair and candidate relocation tests remain separate evidence.
 Three isolated tests and two simulated renders passed with substituted
 configuration, runtime sources and panel dependencies. No runtime edits.
+
+## Operator evidence at 722721d08335a8096c763bdb0a71eee5087c6903
+
+14 tests and three-deck preflight passed. The owner reported panel RC0 on
+23 December, evidence in `workarea/ncc3-debug-sdbto9uu`. All steps RC0,
+zero statements flagged and highest assembler severity zero for each job.
+
+| JOB | JES interval | Result |
+| --- | --- | --- |
+| 657 NC3DEBUG | 16.58.26–16.58.30 | PASS. Signed endpoints, primary P-42Q and alternate AB, exact fit, continuation, locals, arguments and FORMTREE witness. |
+| 658 NC3FULL | 16.58.31–16.58.35 | PASS. One byte of 89 appended with one byte free, no append on full record, subsequent Z and EOF. Both jobs compared full FB132 records on both DDs. |
+| 659 NC1BOUND | 16.58.36–16.59.22 | PASS. 214 exports after registration, transfer to COMPILE removed, 16384 root words, 64 clearance, guard intact. |
+
+Load-specific hex addresses were G!1 000A5CBC, G!3 000A59CC, G!112
+000B90C0, SYN G!150 FORMTREE 000A7B7C, BCPLMAIN G!310 DEBUGINT 000BE648
+and G!390 000AFA5C. Preserve the existing assignments. The caller and
+output checks establish procedure behavior without defining a BCPL result.
+
+## Private status follow-up
+
+[NC3STATD](../../../tools/checks/run-ncc3-status) repeats the full case
+with a job-private BCPLIO trace. The maintained runtime is unchanged.
+At IODRET capture R15, IOSTATUS and IOPOS before register restoration.
+At IOFIN append eleven triples as one binary FB132 record following Z.
+VCHK compares that record and all original bytes and EOF. Predict zero
+return and status through exact fit, then 12 for both truncated and full
+appends, with position capped at 132. These private values await target
+verification. Four isolated tests and simulated rendering passed. No
+arguments prepares offline. Only --run submits.
+
+## Revision notes
+
+- 2026-12-23 — ChatGPT Codex (GPT-6) recorded JOBs 657–659 and prepared the private status check.

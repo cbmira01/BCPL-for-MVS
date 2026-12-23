@@ -31,3 +31,19 @@ class Debugint(unittest.TestCase):
         with self.assertRaises((ValueError, RuntimeError)):
             D["judge"]("NC3DEBUG", {"steps": ["VCHK"]}, "",
                        "JOB RESULT: SUCCESS\nVCHK TEST RC=0004\n", None)
+
+    def test_private_status(self):
+        probe = runpy.run_path(str(HERE / "run-ncc3-status"))
+        prefix = "L"
+        positions = []
+        for v in (0, 1, 42, 2147483647, -1, -42, -2147483648):
+            prefix += f"({v})"
+            positions.append(len(prefix)-1)
+        self.assertEqual(list(probe["POSITIONS"]), positions + [4, 132, 132, 132])
+        core = (HERE.parents[1] / "core-runtime/asm/bcplio.asm").read_text("ascii")
+        patched, _, check = probe["instrument"](core, D["records"](True))
+        self.assertEqual(patched.count("ST    15,0(4)\n         MVC   4(4,4),IOSTATUS"), 1)
+        self.assertEqual(check.count("X'0000000C0000000C00000084'"), 2)
+        self.assertEqual(check.count("X'000000000000000000000084'"), 1)
+        self.assertNotIn("132C'T'", check)
+        self.assertTrue(all(len(line) <= 71 for line in check.splitlines()))
