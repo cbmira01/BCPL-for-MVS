@@ -35,7 +35,7 @@ class Plan(unittest.TestCase):
         progs = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", self.deck, re.M)
         self.assertEqual(progs.count("*.LCOMP.SYSLMOD"), 22)
         self.assertEqual(progs.count("*.L1T.SYSLMOD"), 22)
-        self.assertEqual(progs.count("IEBCOMP"), 33)
+        self.assertEqual(progs.count("IEBCOMPR"), 33)
 
     def test_g2_runs_only_after_g1_link(self):
         self.assertLess(self.deck.index("//L1T "), self.deck.index("PGM=*.L1T.SYSLMOD"))
@@ -48,6 +48,11 @@ class Plan(unittest.TestCase):
             self.assertTrue(all(o.startswith(prefix) for o in objs[:11]), objs)
             self.assertEqual([o[3:5] for o in objs[:11]],
                              [R["KEY"][u] for u in R["UNITS"]])
+
+    def test_compare_program_name(self):
+        # S806 in JOB 691: IEBCOMP does not exist. The utility is IEBCOMPR.
+        self.assertNotRegex(self.deck, r"PGM=IEBCOMP\b")
+        self.assertIn("EXEC PGM=IEBCOMPR\n", self.deck)
 
     def test_dump_arms_fit(self):
         self.assertEqual(len(self.plan["dumps"]), 22)
