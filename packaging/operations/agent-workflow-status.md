@@ -15,6 +15,13 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 ## Completed work log
 
+### 2026-12-23 — NCC.4 opened (planning only)
+
+Owner directed opening [NCC.4](../milestones/native-cambridge-compiler/ncc4-opening-20261223.md)
+at 845030b. Agent scanned compiler sources offline: one above-2^31 literal
+(`GLOBWORD=#XC7D3F000`, bcpl line 458). No JES submission or bench evidence.
+Decisions D1-D6 await owner approval.
+
 ### 2026-12-23 — NCC.3 closed (qualified)
 
 The owner directed [NCC.3 closure](../milestones/native-cambridge-compiler/ncc3-closure-20261223.md)
