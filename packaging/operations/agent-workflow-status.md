@@ -10,11 +10,18 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.3 retained checks, registry, diagnostics and records | — | Batch B size preflight |
+| ChatGPT Codex | main | NCC.3 retained checks, registry, diagnostics and records | — | Batch B boundary retry |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-23 — NCC.3 size alignment
+
+Owner reported JOBs 646–647 PASS and JOB 648 failed prediction at 36c9c0bb.
+[Size record](../milestones/native-cambridge-compiler/ncc3-size-20261223.md)
+explains the even trailer length, corrected oracle and three-job selection.
+Agent passed three isolated tests. Target retry pending.
 
 ### 2026-12-23 — NCC.3 Batch A verified and Batch B size probes prepared
 
@@ -1300,3 +1307,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded suite 017 acceptance and NCC.2 closure.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded NCC.3 opening and approved scope.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded Batch A results and size preparation.
+- 2026-12-23 — ChatGPT Codex (GPT-6) recorded NCC.3 size alignment.
