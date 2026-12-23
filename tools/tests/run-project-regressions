@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     import yaml
     import ncc_equivalence as ncc
+    import ncc3_registry as nc3
     from registry import Registry, adapter_rows
     from registry_plan import batches, plan
     from registry_adapters import adapters, sources
@@ -35,7 +36,8 @@ NATIVE_SUITES = ("bootstrap", "runtime-extensions", "bcpltime", "bcplqsam", "cor
 PROMOTED_SUITES = ("icint20-interp", "native-float", "native-checking", "native-compiler-build",
                    "native-runtime-candidate")
 SUITES = ("mr10", "mr10-coroutines-supported", "mr10-coroutines", "mr10-probes", *NATIVE_SUITES,
-          "coroutine-contract", "icint20g", *PROMOTED_SUITES, ncc.NAME)
+          "coroutine-contract", "icint20g", *PROMOTED_SUITES, ncc.NAME, *nc3.IDS)
+PROMOTED_SUITES += tuple(nc3.IDS)
 PROMOTED_RUNNER = ROOT / "tools/tests/run-promoted-suite"
 PROMOTED_LABELS = {
     "icint20-interp": "interpreter fixtures (ICINT20)",
@@ -90,7 +92,7 @@ PROGRESS_NATIVE = re.compile(
     r"^(PASS|FAIL|SKIP|BLOCKED)\s+(\d{2,3})\s+\2-([a-z0-9-]+):")
 PROGRESS_CO6 = re.compile(r"^(PASS|FAIL)\s+(co6-(?:pair|nested)):")
 PROGRESS_IG = re.compile(r"^(PASS|FAIL)\s+(ig-[a-z0-9-]+):")
-PROGRESS_PROMOTED = re.compile(r"^(PASS|FAIL)\s+((?:ii|nf|nk|ncb|nr)-[a-z0-9-]+):")
+PROGRESS_PROMOTED = re.compile(r"^(PASS|FAIL)\s+((?:(?:ii|nf|nk|ncb|nr|ns)-[a-z0-9-]+|NC[13][A-Z0-9]+)):")
 
 
 class VerificationError(ValueError):
@@ -441,6 +443,8 @@ def parse_icint20g(log: str, declared: list[str], rc: int) -> dict:
     require(all(value in ("PASS", "FAIL") for value in statuses), "ICINT20G invalid case state")
     counts = {key: statuses.count(key) for key in ("PASS", "FAIL")}
     expected = "FAIL" if counts["FAIL"] else "PASS"
+    if expected == "PASS" and (suite in nc3.IDS or suite == "native-checking"):
+        nc3.check_evidence(evidence, declared, payload.get("jobs"))
     require(payload.get("status") == expected and payload.get("counts") == counts
             and rc == (1 if counts["FAIL"] else 0), f"ICINT20G result/runner RC mismatch ({rc})")
     return {"status": expected,
@@ -607,7 +611,7 @@ def dispatch_commands(reg, args, groups, inventory):
         command = suite_command(name, selected, args.profile, args.allow_device,
                                 historical=name in args.suite)
         if ids != inventory[name] and name not in ("mr10-coroutines", "mr10-probes"):
-            require(name not in ("icint20g", "native-float", "native-checking"),
+            require(name not in ("icint20g", "native-float"),
                     f"{name}: incomplete shared unit")
             for ident in ids:
                 if name == "mr10":

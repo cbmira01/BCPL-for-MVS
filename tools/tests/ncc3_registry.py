@@ -1,0 +1,221 @@
+"""Execution units for the NCC.3 additions to the registry."""
+import re
+import runpy
+
+from registry import ROOT, require
+
+SECTIONS = "native-section-contract"
+DIAGNOSTICS = "core-runtime-diagnostics"
+FRAMES = tuple(f"nk-rb-{group}{i}" for group, count in zip("whbf", (2, 4, 6, 6))
+               for i in range(1, count+1))
+SIZES = tuple("NC3S" + str(n) for n in (4018, 4094, 4095, 4096, 4202))
+DEPS = ("ns-names", "ns-repeat", "ns-distinct")
+STATIC = ("ns-multi", "ns-bridge", "ns-decl", "ns-missing")
+IDS = {SECTIONS: (*SIZES, *DEPS, *STATIC, "NC3NAME"),
+       DIAGNOSTICS: ("NC3DEBUG", "NC3FULL", "NC1BOUND", "NC3STATD")}
+GROUPS = {"NC3FRAMES": FRAMES, "NC3DEPS": DEPS, "NC3STAT": STATIC}
+REQUIRES = "compiler-sources rstcomp icint20g boot-obj"
+
+
+def unit(key):
+    return next((job for job, group in GROUPS.items() if key in group), key)
+
+
+def expected_jobs(ids):
+    names = []
+    for key in ids:
+        name = unit(key)
+        if key.startswith("nk-") and key not in FRAMES:
+            name = "CBR7NAT"
+        if name == "NC3FRAMES":
+            names.extend(("NC3FRMD", "NC3FRMT"))
+        else:
+            names.append(name)
+    return list(dict.fromkeys(names))
+
+
+def check_evidence(folder, ids, jobs):
+    require(isinstance(jobs, dict) and list(jobs) == expected_jobs(ids),
+            "NCC.3 job membership or order")
+    for name, number in jobs.items():
+        require(re.fullmatch(r"[0-9]+", str(number)), f"{name}: invalid job number")
+        if name == "CBR7NAT":
+            summary = folder / "CBR7NAT.summary"
+        else:
+            summary = folder / name / "jes.summary"
+            require((summary.parent/"job.txt").read_text().strip() == str(number),
+                    f"{name}: job receipt differs")
+        require(re.search(rf"(?m)^JOB +{number} +{name}\s*$", summary.read_text()),
+                f"{name}: summary identity differs")
+
+
+def load(script):
+    return runpy.run_path(str(ROOT / "tools/checks" / script))
+
+
+def verdict(check, *args):
+    try:
+        check(*args)
+        return "PASS", ""
+    except (ValueError, RuntimeError, IndexError, KeyError) as error:
+        return "FAIL", str(error)[:500]
+
+
+def frame_case(b, row, report, codes):
+    errors = b["analyze"](report, codes, cases=[row])
+    if row[5] == "huge":
+        tag = row[6]
+        values = [frame for label, _, _, frame in b["BEGIN"].findall(report) if label == tag]
+        require(values == [tag.split(".")[-1]], f"{tag}: wrong huge word {values}")
+    require(not errors, ", ".join(errors))
+
+
+def section_case(key, lib, deps, job, report, receipt, folder, codes):
+    static, obj = lib["STATIC"], lib["OBJECT"]
+    date = static["receipt_date"](receipt)
+
+    def capture(arm):
+        return static["capture"](report, arm, folder)
+
+    if key == "ns-names":
+        require(re.search(r"(?m)^ *CBR5EDGE +CSECT *$", report), "missing CSECT")
+        cards = capture("M")
+        require(sum(card[1:4].decode("cp037") == "ESD" for card in cards) == 2, "ESD count")
+        obj["check_object"](cards, direct=True, jes_date=date, section_name="CBR5EDGE",
+                            needs=deps["NEEDS"])
+    elif key == "ns-repeat":
+        names = re.findall(r"(?m)^ +EXTRN +(CBR5RPT\S*) *$", report)
+        require(tuple(names) == deps["NEEDS"] and codes["ASDEPS"] == "0008" and
+                re.search(r"\bIFO196 +CBR5RPT1 HAS BEEN PREVIOUSLY DEFINED\b", report),
+                "ordered EXTRNs or IFO196 RC8 missing")
+    elif key == "ns-distinct":
+        require(codes["ASUNIQ"] == "0000", "distinct assembly failed")
+    elif key == "ns-multi":
+        obj["check_sections"](capture("M"), date, static["SECTIONS"])
+    elif key == "ns-bridge":
+        static["inspect_bridge"](capture("B"))
+        static["inspect_entries"](job, report)
+        require([l.strip() for l in report.splitlines() if l.strip() in ("A0", "B1")]
+                == ["A0", "B1"], "wrong bridge output order")
+    elif key in ("ns-decl", "ns-missing"):
+        decl = key == "ns-decl"
+        symbol = "CBR5GAP" if decl else "CBR5TWO"
+        obj["check_sections"](capture("U" if decl else "S"), date,
+                              [("CBR5APP", symbol if decl else "", "0")])
+        if not decl:
+            static["inspect_bridge"](capture("B"))
+        require(codes["LINKDECL" if decl else "LINKMISS"] == "0004" and
+                (static["unresolved"](report, symbol) or "").startswith("IEW0461"),
+                f"missing IEW0461 RC4 for {symbol}")
+    else:
+        raise ValueError(key)
+
+
+def decks(config, out, ids):
+    n = load("prepare-ncc1-startup.py")
+    lib = load("run-cbr5-limits")
+    for name in dict.fromkeys(unit(k) for k in ids):
+        if name == "NC3FRAMES":
+            frames, b = load("run-ncc3-frames"), load("run-cbr7-round-b")
+            require(tuple("nk-rb-" + row[0].lower() for row in b["build_cases"]()) == FRAMES,
+                    "Round B inventory changed")
+            for arm in frames["JOBS"]:
+                yield arm, frames["render"](n, b, config, arm), frames["plan"](b, arm), 36
+        elif name in SIZES:
+            size = load("run-ncc3-size")
+            words = int(name[4:])
+            yield name, size["render"](lib, config, out, words), dict(size["plan"](words)), 8
+        elif name == "NC3DEPS":
+            deps = load("run-ncc3-deps")
+            yield name, deps["render"](lib, config, out), dict.fromkeys(deps["STEPS"]), 8
+        elif name in ("NC3STAT", "NC3NAME"):
+            static = load("run-ncc3-static")
+            yield (name, static["render"](n, lib["STATIC"], config, name),
+                   dict.fromkeys(static["STEPS"][name]), 4 if name == "NC3STAT" else 0)
+        else:
+            debug = load("run-ncc3-debugint")
+            if name == "NC3STATD":
+                tasks = load("run-ncc3-status")["prepare"](config)
+            elif name == "NC1BOUND":
+                tasks = debug["BOUND"]["prepare"](config)
+            else:
+                tasks = debug["prepare"](config, only=name)
+            deck, spec = tasks[name]
+            yield name, deck, spec, 0
+
+
+def judge(name, plan, report, receipt, folder):
+    job = (folder/"job.txt").read_text().strip()
+    require(re.search(rf"(?m)^JOB +{job} +{name}\s*$", receipt) and
+            "JOB RESULT: SUCCESS" in receipt, "bad JES identity or completion")
+    rows = re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M)
+    require([k for k, rc in rows] == plan["steps"], "missing, extra or reordered steps")
+    codes = dict(rows)
+    if name in IDS[DIAGNOSTICS]:
+        load("run-ncc3-debugint")["judge"](name, plan, report, receipt, folder)
+    elif name in SIZES:
+        load("run-ncc3-size")["verify"](int(name[4:]), job, report, receipt)
+    elif name in ("NC3FRMD", "NC3FRMT"):
+        b = load("run-cbr7-round-b")
+        require(all(rc == "0000" for step, rc in rows if not step.startswith("R")),
+                "frame setup failure")
+        return {key: verdict(frame_case, b, row, report, codes)
+                for key, row in zip(FRAMES, b["build_cases"]())}
+    elif name in ("NC3DEPS", "NC3STAT"):
+        lib = load("run-cbr5-limits")
+        deps = load("run-ncc3-deps")
+        require(all(rc == "0000" for step, rc in rows
+                    if step not in ("ASDEPS", "ASUNIQ", "LINKDECL", "LINKMISS")),
+                "section setup failure")
+        return {key: verdict(section_case, key, lib, deps, job, report, receipt, folder, codes)
+                for key in GROUPS[name]}
+    elif name == "NC3NAME":
+        static = load("run-cbr5-static")
+        load("run-ncc3-static")["validate"](job, name, report, receipt, static["unresolved"])
+        static["inspect_names"](job, report, receipt, folder, expected_steps=plan["steps"])
+    else:
+        raise ValueError(name)
+    return {name: ("PASS", "")}
+
+
+def run(out, prepare_only, ids, jobs, check_jcl):
+    """Use the same cursor and job-number checks as NCC.1. Keep review decks redacted."""
+    b = load("run-ncc1-startup-build")
+    config = b["NCC"]["CORE"]["load_config"]()
+    tasks = []
+    for name, deck, spec, limit in decks(config, out, ids):
+        deck = re.sub(r"(?m)^(// +USER=[^,\n]+,PASSWORD=)[^,\n]+,", r"\g<1>REDACTED,", deck)
+        require(deck.count("PASSWORD=REDACTED") == 1, f"{name}: invalid JOB card")
+        plan = spec if "steps" in spec else {"steps": list(spec)}
+        check_jcl(deck, plan["steps"])
+        tasks.append((name, deck, plan, limit))
+        if prepare_only:
+            (out / (name+".jcl")).write_text(deck, "ascii")
+    require([task[0] for task in tasks] == expected_jobs(ids), "missing or reordered NCC.3 job")
+    if prepare_only:
+        return {}
+    results = {}
+    for name, deck, plan, limit in tasks:
+        folder = out / name
+        observed = {}
+
+        def collect_results(*args):
+            observed.update(judge(*args))
+
+        try:
+            b["collect"](name, deck, plan, config, folder, judge=collect_results, limit=limit)
+            required = FRAMES if name in ("NC3FRMD", "NC3FRMT") else GROUPS.get(name, (name,))
+            require(tuple(observed) == required, f"{name}: incomplete job verdicts")
+        except Exception as error:
+            print(f"FAIL {name} {error}", flush=True)
+            if (folder/"job.txt").exists():
+                jobs.append((name, (folder/"job.txt").read_text().strip()))
+            for key in ids:
+                if key not in results or key in FRAMES:
+                    results[key] = ("FAIL", f"{name} incomplete campaign: {error}"[:500])
+            break
+        jobs.append((name, (folder/"job.txt").read_text().strip()))
+        for key, result in observed.items():
+            if key not in results or result[0] == "FAIL":
+                results[key] = result
+    return results

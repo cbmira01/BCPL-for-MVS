@@ -1,6 +1,7 @@
 """Host checks shared by runtime dispatch and the independent parity audit."""
 import csv
 import runpy
+import ncc3_registry as nc3
 import ncc_equivalence as ncc
 
 from registry import ROOT, path, require, adapter_rows, panel_text
@@ -47,6 +48,9 @@ def adapters(reg):
         "native-runtime-candidate": ("PROMOTED_RUNNER", "promoted", "native",
                                      "job-private", "candidate-runtime"),
     }
+    for name in nc3.IDS:
+        contracts[name] = ("PROMOTED_RUNNER", "native-cambridge-compiler", "native",
+                           "job-private", nc3.REQUIRES)
     for name in native["SUITES"]:
         contracts[name] = ("NATIVE", "numbered-native", "native", " ".join(native["PROFILES"]), "")
     require(contracts.keys() == reg.suites.keys(), "adapter coverage")
@@ -60,7 +64,10 @@ def adapters(reg):
             t = reg.tests[identity]
             if t["unit"] in reg.units:
                 require(reg.units[t["unit"]]["adapter"] == name, f"{identity}: wrong unit adapter")
-            if requires:
+            if t["legacy_id"] in nc3.FRAMES:
+                require(name == "native-checking" and t["requires"] == nc3.REQUIRES.split(),
+                        f"{identity}: Round B prerequisites")
+            elif requires:
                 require(t["requires"] == requires.split(), f"{identity}: prerequisites")
         if name in cases:
             check_order(reg, name, [case.ident for case in cases[name]])
@@ -128,7 +135,9 @@ def sources(reg):
         legacy = test["legacy_id"]
         adapter = reg.execution(identity)["adapter"]
         expected = shared.get(adapter, legacy)
-        if adapter == ncc.NAME:
+        if adapter in nc3.IDS or legacy in nc3.FRAMES:
+            expected = nc3.unit(legacy)
+        elif adapter == ncc.NAME:
             expected = ncc.unit(legacy)
         elif adapter == "native-compiler-build":
             expected = "CBR5OBJ" if legacy.startswith("ncb-object-") else "CBR8RDC"

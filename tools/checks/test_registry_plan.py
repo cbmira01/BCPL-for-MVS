@@ -21,13 +21,22 @@ class PlanTests(unittest.TestCase):
     def test_all_historical_references(self):
         actual = [(c.selectors[0], i) for c in plan(self.reg) for i in c.requested]
         original = [(r["selector"], r["identity"]) for r in frozen("selections")]
-        self.assertEqual(actual, original + [("native-compiler-equivalence", f"017-{i:04}")
-                                              for i in range(1, 19)])
+        extra = [("native-checking", f"014-{i:04}") for i in range(13, 31)]
+        pos = original.index(("native-checking", "014-0012")) + 1
+        original[pos:pos] = extra
+        for suite, no, count in (("native-compiler-equivalence", 17, 18),
+                                 ("native-section-contract", 18, 13),
+                                 ("core-runtime-diagnostics", 19, 4)):
+            original.extend((suite, f"{no:03}-{i:04}") for i in range(1, count + 1))
+        self.assertEqual(actual, original)
 
     def test_all_owners_once(self):
         c, = plan(self.reg, suites=list(self.reg.owned))
-        self.assertEqual(list(c.requested), [r["identity"] for r in frozen("inventory")] +
-                         [f"017-{i:04}" for i in range(1, 19)])
+        owners = [r["identity"] for r in frozen("inventory")]
+        owners.extend(f"014-{i:04}" for i in range(13, 31))
+        for no, count in ((17, 18), (18, 13), (19, 4)):
+            owners.extend(f"{no:03}-{i:04}" for i in range(1, count + 1))
+        self.assertEqual(list(c.requested), sorted(owners))
         self.assertCountEqual([i for call in c.invocations for i in call.outcomes], c.requested)
 
     def test_named_campaigns_stay_separate(self):

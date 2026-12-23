@@ -1,0 +1,33 @@
+tests:
+- test_no: "0001"
+  test_name: nc3debug
+  legacy_id: NC3DEBUG
+  unit: NC3DEBUG
+  fixture: native-cambridge-compiler/tests/ncc3/debugint.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "Signed output, routing, exact fit and caller integrity"
+- test_no: "0002"
+  test_name: nc3full
+  legacy_id: NC3FULL
+  unit: NC3FULL
+  fixture: native-cambridge-compiler/tests/ncc3/debugint.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "Partial and full buffer behavior and subsequent output"
+- test_no: "0003"
+  test_name: nc1bound
+  legacy_id: NC1BOUND
+  unit: NC1BOUND
+  fixture: native-cambridge-compiler/tests/ncc1/bind.asm
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "214 live exports including G!150 and G!310"
+- test_no: "0004"
+  test_name: nc3statd
+  legacy_id: NC3STATD
+  unit: NC3STATD
+  fixture: tools/checks/run-ncc3-status
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "Eleven R15, IOSTATUS and IOPOS triples"

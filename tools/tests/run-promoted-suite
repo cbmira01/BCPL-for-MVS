@@ -9,7 +9,9 @@ Suites (cases in tests/registry; none takes --profile):
                           compared with the host model cbr6_hfp.py.
   native-checking         counts.bcpl under the C, K, P, CK and CP options on both
                           paths (and an uninstrumented reference); entry words, counts,
-                          frame words and controlled stack overflow.
+                          frame words and controlled stack overflow, plus paired Round B.
+  native-section-contract  section boundaries, NEEDS, bridge entries and NAME.
+  core-runtime-diagnostics DEBUGINT behavior, status and live compiler bindings.
   native-compiler-build   the restored compiler's 11 sections compiled on both paths,
                           statically linked into a job-private CBRCOMP (never run), and
                           the CBR.5 named-section object-deck and run checks.
@@ -43,6 +45,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/tests"))
 try:
+    import ncc3_registry as nc3
     from registry import adapter_rows
 finally:
     sys.path.pop(0)
@@ -77,11 +80,12 @@ SCRIPTS = (("nr-date", "run-cbr4-date", ()), ("nr-exec-parm", "run-cbr4-exec-par
            ("nr-wrap", "run-cbr4-wrap", ()), ("nr-debugint", "run-cbr4-debugint", ()))
 
 IDS = {
+    **nc3.IDS,
     "icint20-interp": tuple(f"ii-{name}" for name in PANEL_NAMES),
     "native-float": ("nf-fp-hardware", "nf-ops-text", "nf-ops-direct", "nf-expr-text",
                      "nf-expr-direct"),
     "native-checking": tuple(f"nk-{label}-{arm}" for label in OPTION_LABELS
-                             for arm in ("text", "direct")) + ("nk-plain-direct", "nk-frames-agree"),
+                             for arm in ("text", "direct")) + ("nk-plain-direct", "nk-frames-agree") + nc3.FRAMES,
     "native-compiler-build": ("ncb-text-compile", "ncb-direct-compile", "ncb-link-text",
                               "ncb-link-direct", "ncb-paths-agree", "ncb-object-text",
                               "ncb-object-direct", "ncb-object-run"),
@@ -89,9 +93,13 @@ IDS = {
 }
 # Fixtures a case's manifest row must name (repository-relative, comma separated).
 FIXTURE_SCRIPTS = {
+    nc3.SECTIONS: tuple("tools/checks/run-ncc3-" + s for s in ("size", "deps", "static")),
+    nc3.DIAGNOSTICS: ("tools/checks/run-ncc3-debugint", "tools/checks/run-ncc3-status",
+                      "tools/checks/run-ncc1-bindings"),
     "icint20-interp": ("tools/checks/run-icint20-panel",),
     "native-float": ("tools/checks/run-cbr6-probe", "tools/checks/run-cbr6-native"),
-    "native-checking": ("tools/checks/run-cbr7-native",),
+    "native-checking": ("tools/checks/run-cbr7-native", "tools/checks/run-cbr7-round-b",
+                        "tools/checks/run-ncc3-frames"),
     "native-compiler-build": ("tools/checks/run-cbr8-round-c", "tools/checks/run-cbr5-object"),
     "native-runtime-candidate": ("tools/checks/run-cbr4-integration",),
 }
@@ -320,7 +328,7 @@ def judge_checking(ns, job, report, receipt, out):
             results[case] = ("PASS", "")
     frame = [p for p in problems if "frame words differ" in p]
     results["nk-frames-agree"] = ("FAIL", "; ".join(frame)[:300]) if frame else ("PASS", "")
-    for case in IDS["native-checking"]:
+    for case in IDS["native-checking"][:12]:
         results.setdefault(case, ("FAIL", "not judged"))
     return results
 
@@ -524,7 +532,11 @@ def selection(suite, requested):
         return ids
     chosen = set(requested)
     require(len(chosen) == len(requested) and chosen <= set(ids), "unknown or repeated case")
-    if suite == "native-compiler-build":
+    if suite == "native-checking":
+        groups = [set(ids[:12]), set(nc3.FRAMES)]
+    elif suite in nc3.IDS:
+        groups = [set(g) for g in nc3.GROUPS.values() if set(g).intersection(ids)]
+    elif suite == "native-compiler-build":
         groups = [{i for i in ids if i.startswith("ncb-object-") == flag} for flag in (False, True)]
     elif suite == "native-runtime-candidate":
         groups = [{i for i, _ in INTEGRATION}]
@@ -590,6 +602,14 @@ def main(argv=None):
         try:
             if args.replay:
                 results = run_build(out, False, args.replay.resolve())
+            elif suite in nc3.IDS:
+                results = nc3.run(out, args.prepare_only, ids, JOBS, check_jcl)
+            elif suite == "native-checking":
+                results = {}
+                if ids[0] == IDS[suite][0]:
+                    results.update(run_checking(out, args.prepare_only))
+                if nc3.FRAMES[0] in ids and all(v[0] == "PASS" for v in results.values()):
+                    results.update(nc3.run(out, args.prepare_only, nc3.FRAMES, JOBS, check_jcl))
             elif ids != IDS[suite]:
                 results = RUNNERS[suite](out, False, selected=ids)
             else:

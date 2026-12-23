@@ -22,10 +22,12 @@ def records(full):
     return {"SYSPRINT": primary + ["Z"], "BCPALT": ["AB"]}
 
 
-def prepare(config, *, status_probe=None):
+def prepare(config, *, status_probe=None, only=None):
     tasks = {}
     template = N["read"](N["FIX"].parent / "ncc3/debugint.bcpl", 80)
     for job in (("NC3STATD",) if status_probe else ("NC3DEBUG", "NC3FULL")):
+        if only and job != only:
+            continue
         full = job != "NC3DEBUG"
         source = IO["F"]["replace_once"](template, "   // EXTRA RECORDS", EXTRA if full else "")
         raw = records(full)
@@ -49,7 +51,7 @@ def prepare(config, *, status_probe=None):
                 and all(len(line) <= (71 if line.startswith("//") else 80)
                         for line in deck.splitlines()), f"{job} invalid deck")
         tasks[job] = deck, dict(steps=steps, oracle=[0])
-    if not status_probe:
+    if not status_probe and not only:
         tasks.update(BOUND["prepare"](config))
     return tasks
 

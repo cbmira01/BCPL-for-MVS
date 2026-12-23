@@ -141,6 +141,22 @@ suites:
   engine: native
   profiles:
   - job-private
+- suite_no: "018"
+  suite_name: native-section-contract
+  label: CG370 limits, dependencies, bridge and NAME
+  family: native-cambridge-compiler
+  tests: 018-native-section-contract.yaml
+  runner: tools/tests/run-promoted-suite
+  engine: native
+  profiles: [job-private]
+- suite_no: "019"
+  suite_name: core-runtime-diagnostics
+  label: DEBUGINT output, status and compiler bindings
+  family: native-cambridge-compiler
+  tests: 019-core-runtime-diagnostics.yaml
+  runner: tools/tests/run-promoted-suite
+  engine: native
+  profiles: [job-private]
 selections:
   mr10: owned
   mr10-coroutines-supported: owned
@@ -205,7 +221,27 @@ selections:
   - 016-0013
   - 016-0014
   native-compiler-equivalence: owned
+  native-section-contract: owned
+  core-runtime-diagnostics: owned
 units:
+  NC3FRAMES:
+    adapter: native-checking
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [RSTCOMP]
+    requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  NC3DEPS:
+    adapter: native-section-contract
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  NC3STAT:
+    adapter: native-section-contract
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [compiler-sources, rstcomp, icint20g, boot-obj]
   NC2COMPILER:
     adapter: native-compiler-equivalence
     runner: tools/tests/run-native-compiler-equivalence

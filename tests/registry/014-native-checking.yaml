@@ -121,3 +121,147 @@ tests:
   - boot-obj
   policy: standard
   check: "checked-entry frame words equal across all builds and both paths"
+- test_no: "0013"
+  test_name: nk-rb-w1
+  legacy_id: nk-rb-w1
+  unit: NC3FRAMES
+  fixture: cambridge-compiler/tests/cbr7/wrap.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "K wrap through direct SYSGO and IFOX00"
+- test_no: "0014"
+  test_name: nk-rb-w2
+  legacy_id: nk-rb-w2
+  unit: NC3FRAMES
+  fixture: cambridge-compiler/tests/cbr7/wrap.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "CK wrap through direct SYSGO and IFOX00"
+- test_no: "0015"
+  test_name: nk-rb-h1
+  legacy_id: nk-rb-h1
+  unit: NC3FRAMES
+  fixture: cambridge-compiler/tests/cbr7/frames.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "C huge 7FFFFFF0 through direct SYSGO and IFOX00"
+- test_no: "0016"
+  test_name: nk-rb-h2
+  legacy_id: nk-rb-h2
+  unit: NC3FRAMES
+  fixture: cambridge-compiler/tests/cbr7/frames.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "C huge 40000000 through direct SYSGO and IFOX00"
+- test_no: "0017"
+  test_name: nk-rb-h3
+  legacy_id: nk-rb-h3
+  unit: NC3FRAMES
+  fixture: cambridge-compiler/tests/cbr7/frames.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "CK huge 7FFFFFF0 through direct SYSGO and IFOX00"
+- test_no: "0018"
+  test_name: nk-rb-h4
+  legacy_id: nk-rb-h4
+  unit: NC3FRAMES
+  fixture: cambridge-compiler/tests/cbr7/frames.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "CK huge 40000000 through direct SYSGO and IFOX00"
+- test_no: "0019"
+  test_name: nk-rb-b1
+  legacy_id: nk-rb-b1
+  unit: NC3FRAMES
+  fixture: cambridge-compiler/tests/cbr7/frames.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "C limit -4 through direct SYSGO and IFOX00"
+- test_no: "0020"
+  test_name: nk-rb-b2
+  legacy_id: nk-rb-b2
+  unit: NC3FRAMES
+  fixture: cambridge-compiler/tests/cbr7/frames.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "C limit equal through direct SYSGO and IFOX00"
+- test_no: "0021"
+  test_name: nk-rb-b3
+  legacy_id: nk-rb-b3
+  unit: NC3FRAMES
+  fixture: cambridge-compiler/tests/cbr7/frames.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "C limit +4 through direct SYSGO and IFOX00"
+- test_no: "0022"
+  test_name: nk-rb-b4
+  legacy_id: nk-rb-b4
+  unit: NC3FRAMES
+  fixture: cambridge-compiler/tests/cbr7/frames.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "CK limit -4 through direct SYSGO and IFOX00"
+- test_no: "0023"
+  test_name: nk-rb-b5
+  legacy_id: nk-rb-b5
+  unit: NC3FRAMES
+  fixture: cambridge-compiler/tests/cbr7/frames.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "CK limit equal through direct SYSGO and IFOX00"
+- test_no: "0024"
+  test_name: nk-rb-b6
+  legacy_id: nk-rb-b6
+  unit: NC3FRAMES
+  fixture: cambridge-compiler/tests/cbr7/frames.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "CK limit +4 through direct SYSGO and IFOX00"
+- test_no: "0025"
+  test_name: nk-rb-f1
+  legacy_id: nk-rb-f1
+  unit: NC3FRAMES
+  fixture: cambridge-compiler/tests/cbr7/frames.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "C malformed zero through direct SYSGO and IFOX00"
+- test_no: "0026"
+  test_name: nk-rb-f2
+  legacy_id: nk-rb-f2
+  unit: NC3FRAMES
+  fixture: cambridge-compiler/tests/cbr7/frames.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "C malformed six through direct SYSGO and IFOX00"
+- test_no: "0027"
+  test_name: nk-rb-f3
+  legacy_id: nk-rb-f3
+  unit: NC3FRAMES
+  fixture: cambridge-compiler/tests/cbr7/frames.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "C malformed negative through direct SYSGO and IFOX00"
+- test_no: "0028"
+  test_name: nk-rb-f4
+  legacy_id: nk-rb-f4
+  unit: NC3FRAMES
+  fixture: cambridge-compiler/tests/cbr7/frames.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "CK malformed zero through direct SYSGO and IFOX00"
+- test_no: "0029"
+  test_name: nk-rb-f5
+  legacy_id: nk-rb-f5
+  unit: NC3FRAMES
+  fixture: cambridge-compiler/tests/cbr7/frames.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "CK malformed six through direct SYSGO and IFOX00"
+- test_no: "0030"
+  test_name: nk-rb-f6
+  legacy_id: nk-rb-f6
+  unit: NC3FRAMES
+  fixture: cambridge-compiler/tests/cbr7/frames.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "CK malformed negative through direct SYSGO and IFOX00"

@@ -132,10 +132,10 @@ def sections(report):
     return {tag: "\n".join(lines) for tag, lines in result.items()}
 
 
-def analyze(report, steps):
+def analyze(report, steps, *, cases=None):
     problems = []
     parts = sections(report)
-    for step, name, markers, opts, rc, kind, info in build_cases():
+    for step, name, markers, opts, rc, kind, info in (build_cases() if cases is None else cases):
         got = steps.get(f"R{step}")
         if got != rc:
             problems.append(f"R{step} ({kind} {opts}): RC {got}, expected {rc}")

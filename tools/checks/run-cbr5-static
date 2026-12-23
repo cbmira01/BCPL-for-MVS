@@ -208,6 +208,22 @@ def inspect(job, report, receipt, out, *, expected_steps=STEPS):
     inspect_bridge(bridge)
     print(f"PASS JOB {job} bridge has two V relocations for CBR5APP and CBR5TWO")
 
+    inspect_entries(job, report)
+
+    declared = unresolved(report, "CBR5GAP")
+    decl_rc = steps["LINKDECL"]
+    require((decl_rc == "0000" and declared is None)
+            or (decl_rc in ("0004", "0008", "0012") and declared),
+            f"unexpected declaration-only RC and diagnostic {decl_rc} {declared}")
+    print(f"PASS JOB {job} declaration-only NEEDS: IEWL RC={decl_rc}"
+          + (f" {declared}" if declared else " without an unresolved-symbol diagnostic"))
+    missing = unresolved(report, "CBR5TWO")
+    require(steps["LINKMISS"] in ("0004", "0008", "0012") and missing,
+            f"expected unresolved CBR5TWO with LINKMISS RC={steps['LINKMISS']}")
+    print(f"PASS JOB {job} missing relocation target: {missing}")
+
+
+def inspect_entries(job, report):
     entries = []
     for mapping in report.split("CROSS REFERENCE TABLE")[1:]:
         definitions, boundary, references = mapping.partition("LOCATION  REFERS TO SYMBOL")
@@ -226,18 +242,6 @@ def inspect(job, report, receipt, out, *, expected_steps=STEPS):
     output = [line.strip() for line in report.splitlines() if line.strip() in ("A0", "B1")]
     require(sorted(output) == ["A0", "B1"], f"expected both static entry outputs, found {output}")
     print(f"PASS JOB {job} IEWL bridge entry offsets 0 and 6; applications printed A0 and B1")
-
-    declared = unresolved(report, "CBR5GAP")
-    decl_rc = steps["LINKDECL"]
-    require((decl_rc == "0000" and declared is None)
-            or (decl_rc in ("0004", "0008", "0012") and declared),
-            f"unexpected declaration-only RC and diagnostic {decl_rc} {declared}")
-    print(f"PASS JOB {job} declaration-only NEEDS: IEWL RC={decl_rc}"
-          + (f" {declared}" if declared else " without an unresolved-symbol diagnostic"))
-    missing = unresolved(report, "CBR5TWO")
-    require(steps["LINKMISS"] in ("0004", "0008", "0012") and missing,
-            f"expected unresolved CBR5TWO with LINKMISS RC={steps['LINKMISS']}")
-    print(f"PASS JOB {job} missing relocation target: {missing}")
 
 
 def inspect_names(job, report, receipt, out, *, expected_steps=NAME_STEPS):

@@ -142,3 +142,13 @@ textual IDs, MR10 aliases and promoted identifiers. Numeric prose follows the
 native runner's display convention. It does not infer identities from isolated
 numbers such as JOB IDs. The four documented non-case phrases are narrowly
 scoped in `registry_history.py`. Review unfamiliar citation formats separately.
+
+## NCC.3 ownership
+
+The registry contains 19 suites, 373 owned identities and 382 ordered
+references. Suite 014 retains its first twelve cases and adds an 18-case
+shared unit requiring direct and IFOX00 execution. Suite 018 owns 13
+section checks. Suite 019 owns four maintained diagnostic and binding
+checks. Both use the promoted runner under the native-cambridge-compiler
+family. The historical 016 candidate and 017 caller/helper retain their
+existing owners. See the [operator instructions](../../tools/tests/README.md#ncc3-carried-checks).

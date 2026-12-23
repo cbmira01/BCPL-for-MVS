@@ -114,7 +114,7 @@ YAML registries under `tests/registry/`, and no `--profile`:
 | --- | ---: | --- |
 | `icint20-interp` | 42 | the ICINT20 interpreter fixtures (completion class, phase, RC, result) |
 | `native-float` | 5 | System/370 FP oracle probe; float programs vs the host model, both paths |
-| `native-checking` | 12 | C, K, P, CK, CP counting and checking, both paths, frame words |
+| `native-checking` | 30 | Original 12 checking cases and 18 paired counter and frame cases |
 | `native-compiler-build` | 8 | the 11 restored compiler sections on both paths, static link to a job-private CBRCOMP (never run), object-deck and run checks |
 | `native-runtime-candidate` | 17 | CBR.4 runtime services as job-private patches of the production sources |
 
@@ -499,3 +499,38 @@ Keep the whole evidence directory on failure. Judge suites separately.
 
 Use `run-project-regressions` for routine work. The [RTR.3 driver](../checks/run-rtr3-bench)
 reproduces a specific historical comparison and needs its own bench approval.
+
+## NCC.3 carried checks
+
+The approved Batch F selection contains 47 identities in 15 jobs.
+Validate the registry and prepare decks before requesting JES authorization.
+
+```sh
+tools/tests/check-registry
+tools/tests/run-project-regressions --check --suite 014 --suite 018 --suite 019 --verbose
+tools/tests/run-promoted-suite native-checking --prepare-only
+tools/tests/run-promoted-suite native-section-contract --prepare-only
+tools/tests/run-promoted-suite core-runtime-diagnostics --prepare-only
+```
+
+After explicit operator authorization, use
+`tools/tests/run-project-regressions --run --suite 014 --suite 018 --suite 019 --progress`.
+Keep the coordinator summary and the three evidence directories under
+`workarea/promoted-suites`. The new jobs use installed ICINT20G/RSTCOMP,
+private links where needed and printer cursor evidence. Leave the image
+override unset for Batch F. No production installation is performed.
+
+- 014 preserves the original 12-case job. Selecting any of 0013–0030
+  schedules both NC3FRMD and NC3FRMT. Both paths must pass for each
+  verdict. RF1 through RF6 alone expect RC36 in each job. The existing
+  promoted-bench selection gains these two jobs.
+- 018 runs five independent size jobs, NC3DEPS, NC3STAT and NC3NAME.
+  The 4095 budget aligns to 4096. Check CG317, IFO196 and IEW0461
+  with the exact expected steps and codes. The dependency and static
+  units each report their constituent identities.
+- 019 independently selects NC3DEBUG, NC3FULL, NC1BOUND or NC3STATD.
+  Only the last uses instrumented BCPLIO. The first two compare output
+  records and EOF, and NC1BOUND verifies live compiler exports.
+- 018 and 019 belong to native-cambridge-compiler alongside 017. They
+  are outside promoted-bench. To avoid repeating 017 use the explicit
+  three-suite selection above.

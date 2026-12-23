@@ -1,0 +1,105 @@
+tests:
+- test_no: "0001"
+  test_name: nc3s4018
+  legacy_id: NC3S4018
+  unit: NC3S4018
+  fixture: tools/checks/run-ncc3-size
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "4018 words and IFOX00 RC0"
+- test_no: "0002"
+  test_name: nc3s4094
+  legacy_id: NC3S4094
+  unit: NC3S4094
+  fixture: tools/checks/run-ncc3-size
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "4094 words and IFOX00 RC0"
+- test_no: "0003"
+  test_name: nc3s4095
+  legacy_id: NC3S4095
+  unit: NC3S4095
+  fixture: tools/checks/run-ncc3-size
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "4095 budget, 4096 words and CG317 RC8"
+- test_no: "0004"
+  test_name: nc3s4096
+  legacy_id: NC3S4096
+  unit: NC3S4096
+  fixture: tools/checks/run-ncc3-size
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "4096 budget, 4096 words and CG317 RC8"
+- test_no: "0005"
+  test_name: nc3s4202
+  legacy_id: NC3S4202
+  unit: NC3S4202
+  fixture: tools/checks/run-ncc3-size
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "4202 budget, 4202 words and CG317 RC8"
+- test_no: "0006"
+  test_name: ns-names
+  legacy_id: ns-names
+  unit: NC3DEPS
+  fixture: cambridge-compiler/tests/cbr5/named.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "Eight-byte names, two ESD cards and direct relocations"
+- test_no: "0007"
+  test_name: ns-repeat
+  legacy_id: ns-repeat
+  unit: NC3DEPS
+  fixture: cambridge-compiler/tests/cbr5/named.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "Repeated EXTRN order and IFO196 RC8"
+- test_no: "0008"
+  test_name: ns-distinct
+  legacy_id: ns-distinct
+  unit: NC3DEPS
+  fixture: cambridge-compiler/tests/cbr5/named.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "Distinct EXTRNs assemble RC0"
+- test_no: "0009"
+  test_name: ns-multi
+  legacy_id: ns-multi
+  unit: NC3STAT
+  fixture: cambridge-compiler/tests/cbr5/named.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "Multi-section object records"
+- test_no: "0010"
+  test_name: ns-bridge
+  legacy_id: ns-bridge
+  unit: NC3STAT
+  fixture: cambridge-compiler/tests/cbr5/static-entries.asm
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "Bridge V relocations, offsets 0 and 6, A0 then B1"
+- test_no: "0011"
+  test_name: ns-decl
+  legacy_id: ns-decl
+  unit: NC3STAT
+  fixture: cambridge-compiler/tests/cbr5/named.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "Declaration-only CBR5GAP IEW0461 RC4"
+- test_no: "0012"
+  test_name: ns-missing
+  legacy_id: ns-missing
+  unit: NC3STAT
+  fixture: cambridge-compiler/tests/cbr5/named.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "Missing CBR5TWO target IEW0461 RC4"
+- test_no: "0013"
+  test_name: nc3name
+  legacy_id: NC3NAME
+  unit: NC3NAME
+  fixture: cambridge-compiler/tests/cbr5/named.bcpl
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "Both NAME records and member executions"

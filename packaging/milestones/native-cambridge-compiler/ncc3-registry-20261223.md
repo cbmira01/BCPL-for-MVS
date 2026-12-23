@@ -1,11 +1,11 @@
-# NCC.3 — Batch E registration proposal
+# NCC.3 — Batch E registration
 
 Prepared by ChatGPT Codex (GPT-6), 23 December 2026 at 3e37a86c.
 The [opening decisions](ncc3-opening-20261223.md) approve the three suite
-destinations. The identity ranges, execution details and gate effects
-below are proposed for owner review. No live registry changes yet.
+destinations. The owner approved all four registration decisions including the added
+promoted-bench jobs. Batch E implementation follows. Batch F is pending.
 
-| Proposed identities | Independent obligations |
+| Registered identities | Independent obligations |
 | --- | --- |
 | 014-0013–0014 | W1–W2 counter wrap |
 | 014-0015–0018 | H1–H4 huge frames |
@@ -29,9 +29,28 @@ Keep the shared-vector case in 017-0005 and the candidate in 016-0014.
 Use shared execution units for inseparable checks. Preserve each verdict
 when evidence allows attribution. Missing path evidence cannot pass a
 paired case. Retain expected negative RCs and exact diagnostics. Preserve
-frozen RTR inventory and selection prefixes. Expected totals are 19 suites,
-373 owners and 382 ordered references. Proposed Batch F runs 014, 018 and
+frozen RTR inventory and selection prefixes. Registry totals are 19 suites,
+373 owners and 382 ordered references. Batch F runs 014, 018 and
 019 explicitly (3 + 8 + 4 jobs) after offline parity and separate approval.
 
 Evidence covers [limits](ncc3-size-20261223.md), [static linkage](ncc3-static-20261223.md),
 [frame checks](ncc3-frames-20261223.md) and [DEBUGINT](ncc3-debugint-20261223.md).
+
+## Implementation checks
+
+Both new suites use run-promoted-suite under the native-cambridge-compiler
+family. The existing 014 unit remains intact. The new NC3FRAMES unit
+requires both jobs. Report individual verdicts and retain job receipts
+under the suite evidence directory. The coordinator checks successful
+job inventories and identities. No new profile or device flag is needed.
+
+Five isolated NCC.3 registry tests passed, including missing-path and
+wrong-receipt rejection. With unrelated filesystem checks substituted
+in a partial checkout, 11 planning tests, six other registry tests,
+frozen baseline and gate checks, all 47 individual dispatches and
+the three manifest inventories passed. Complete operator registry,
+history, preflight and MVS acceptance remain outstanding.
+
+## Revision notes
+
+- 2026-12-23 — ChatGPT Codex (GPT-6) implemented approved registration.

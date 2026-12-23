@@ -25,8 +25,8 @@ class RegistryTests(unittest.TestCase):
 
     def test_inventory_and_manifests(self):
         validate(self.reg)
-        self.assertEqual(len(self.reg.tests), 338)
-        self.assertEqual(sum(map(len, self.reg.selections.values())), 347)
+        self.assertEqual(len(self.reg.tests), 373)
+        self.assertEqual(sum(map(len, self.reg.selections.values())), 382)
 
     def test_scopes_and_aliases(self):
         for no, name, owned, selected in (
@@ -157,8 +157,8 @@ class RegistryTests(unittest.TestCase):
             directory = Path(tmp) / "registry"
             shutil.copytree(DIRECTORY, directory)
             index = read(directory / "suites.yaml")
-            suite = dict(index["suites"][0], suite_no="018", suite_name="example",
-                         tests="018-example.yaml", label="Host fixture")
+            suite = dict(index["suites"][0], suite_no="999", suite_name="example",
+                         tests="999-example.yaml", label="Host fixture")
             index["suites"].append(suite)
             index["selections"]["example"] = "owned"
             (directory / "suites.yaml").write_text(yaml.safe_dump(index, sort_keys=False))
@@ -169,7 +169,7 @@ class RegistryTests(unittest.TestCase):
             dest.write_text(yaml.safe_dump(doc))
             reg = Registry(directory)
             baseline(reg)
-            self.assertEqual(plan(reg, suites=["018"])[0].requested, ("018-0001", "018-0002"))
+            self.assertEqual(plan(reg, suites=["999"])[0].requested, ("999-0001", "999-0002"))
             # An unimplemented adapter must still fail closed.
             self.assertRaisesRegex(ValueError, "adapter coverage", validate, reg)
             doc["tests"].pop()
@@ -178,8 +178,8 @@ class RegistryTests(unittest.TestCase):
             dest.write_text(yaml.safe_dump(doc))
             reg = Registry(directory)
             baseline(reg)
-            self.assertEqual(reg.resolve("old-two"), "018-0002")
-            self.assertEqual(reg.select("example"), ("018-0001",))
+            self.assertEqual(reg.resolve("old-two"), "999-0002")
+            self.assertEqual(reg.select("example"), ("999-0001",))
             self.assertRaisesRegex(ValueError, "retired", plan, reg, tests=["two"])
             doc["tests"][0]["aliases"].append("old-two")
             dest.write_text(yaml.safe_dump(doc))
