@@ -1,0 +1,210 @@
+{
+  "sha256": {
+    "OFF": {
+      "SRCIT": "eb31289ff9241a0013c995ef0429a2b4abdb1bd21842c0333775dd07df84bbf3",
+      "OBJIT": "d76cc7c347cfa54cf4847ef9a71ffe23b2b39f205e9d1f33e5a38b775b2007bf",
+      "OBJID": "365e8cbab8e3bcc7356c68d72e5ee4991ef181c2fed8cb9449326319cb0a270f",
+      "SRCNT": "eb31289ff9241a0013c995ef0429a2b4abdb1bd21842c0333775dd07df84bbf3",
+      "OBJNT": "d76cc7c347cfa54cf4847ef9a71ffe23b2b39f205e9d1f33e5a38b775b2007bf",
+      "OBJND": "365e8cbab8e3bcc7356c68d72e5ee4991ef181c2fed8cb9449326319cb0a270f"
+    },
+    "P": {
+      "SRCIT": "558e75aa8acf959ac06ce4841864da7741792b49d34b8097a9bb90a2fb03376c",
+      "OBJIT": "e122fee82778751cf1592210232eeaa35c6e90f681af97311bd0e43ba75b0fd6",
+      "OBJID": "daf47ef7665044f53ef4211caee1aea8667d3ef7fdd2e6be4c2944e2bb0e8d15",
+      "SRCNT": "558e75aa8acf959ac06ce4841864da7741792b49d34b8097a9bb90a2fb03376c",
+      "OBJNT": "e122fee82778751cf1592210232eeaa35c6e90f681af97311bd0e43ba75b0fd6",
+      "OBJND": "daf47ef7665044f53ef4211caee1aea8667d3ef7fdd2e6be4c2944e2bb0e8d15"
+    },
+    "CP": {
+      "SRCIT": "131252e4365af2201462df5f02c608a3df093109f8f23aae90e8224c8d7b9df6",
+      "OBJIT": "7ecb8054b44c270eb7cdc2bd990e1cdb7898c1edbb1f6ebe7447e37339a61389",
+      "OBJID": "e6c8aab9dca468ee4cf79cd59e7b02136811ff9d6acbb50c373086551904ef94",
+      "SRCNT": "131252e4365af2201462df5f02c608a3df093109f8f23aae90e8224c8d7b9df6",
+      "OBJNT": "7ecb8054b44c270eb7cdc2bd990e1cdb7898c1edbb1f6ebe7447e37339a61389",
+      "OBJND": "e6c8aab9dca468ee4cf79cd59e7b02136811ff9d6acbb50c373086551904ef94"
+    }
+  },
+  "sites": [
+    {
+      "bal": 56,
+      "proc": "START",
+      "block": "entry",
+      "visits": 1
+    },
+    {
+      "bal": 224,
+      "proc": "NOTRIP",
+      "block": "entry",
+      "visits": 1
+    },
+    {
+      "bal": 244,
+      "proc": "NOTRIP",
+      "block": "body",
+      "visits": 0
+    },
+    {
+      "bal": 276,
+      "proc": "NOTRIP",
+      "block": "test",
+      "visits": 1
+    },
+    {
+      "bal": 292,
+      "proc": "NOTRIP",
+      "block": "exit",
+      "visits": 1
+    },
+    {
+      "bal": 312,
+      "proc": "NOTRIP",
+      "block": "return",
+      "visits": 1
+    },
+    {
+      "bal": 340,
+      "proc": "PARITY",
+      "block": "entry",
+      "visits": 1
+    },
+    {
+      "bal": 372,
+      "proc": "PARITY",
+      "block": "body",
+      "visits": 4
+    },
+    {
+      "bal": 408,
+      "proc": "PARITY",
+      "block": "even",
+      "visits": 2
+    },
+    {
+      "bal": 428,
+      "proc": "PARITY",
+      "block": "odd",
+      "visits": 2
+    },
+    {
+      "bal": 448,
+      "proc": "PARITY",
+      "block": "join",
+      "visits": 4
+    },
+    {
+      "bal": 468,
+      "proc": "PARITY",
+      "block": "test",
+      "visits": 5
+    },
+    {
+      "bal": 488,
+      "proc": "PARITY",
+      "block": "exit",
+      "visits": 1
+    },
+    {
+      "bal": 508,
+      "proc": "PARITY",
+      "block": "return",
+      "visits": 1
+    },
+    {
+      "bal": 536,
+      "proc": "NESTED",
+      "block": "entry",
+      "visits": 1
+    },
+    {
+      "bal": 568,
+      "proc": "NESTED",
+      "block": "outer-body",
+      "visits": 2
+    },
+    {
+      "bal": 608,
+      "proc": "NESTED",
+      "block": "inner-body",
+      "visits": 6
+    },
+    {
+      "bal": 640,
+      "proc": "NESTED",
+      "block": "inner-test",
+      "visits": 8
+    },
+    {
+      "bal": 660,
+      "proc": "NESTED",
+      "block": "inner-exit",
+      "visits": 2
+    },
+    {
+      "bal": 692,
+      "proc": "NESTED",
+      "block": "outer-test",
+      "visits": 3
+    },
+    {
+      "bal": 712,
+      "proc": "NESTED",
+      "block": "outer-exit",
+      "visits": 1
+    },
+    {
+      "bal": 732,
+      "proc": "NESTED",
+      "block": "return",
+      "visits": 1
+    },
+    {
+      "bal": 760,
+      "proc": "EARLY",
+      "block": "entry",
+      "visits": 1
+    },
+    {
+      "bal": 788,
+      "proc": "EARLY",
+      "block": "before-test",
+      "visits": 3
+    },
+    {
+      "bal": 820,
+      "proc": "EARLY",
+      "block": "break",
+      "visits": 1
+    },
+    {
+      "bal": 832,
+      "proc": "EARLY",
+      "block": "remainder",
+      "visits": 2
+    },
+    {
+      "bal": 864,
+      "proc": "EARLY",
+      "block": "loop-test",
+      "visits": 3
+    },
+    {
+      "bal": 884,
+      "proc": "EARLY",
+      "block": "exit",
+      "visits": 1
+    },
+    {
+      "bal": 904,
+      "proc": "EARLY",
+      "block": "return",
+      "visits": 1
+    },
+    {
+      "bal": 916,
+      "proc": "EARLY",
+      "block": "trailing-L10",
+      "visits": 0
+    }
+  ]
+}
