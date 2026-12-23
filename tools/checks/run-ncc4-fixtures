@@ -22,8 +22,13 @@ FIXTURES = [("EM", "NCCEMPTY", N["FIX"] / "empty.bcpl", "NCC1 EMPTY TABLE PASS")
             ("FL", "NC2FLOAT", NCC2 / "float.bcpl", "NC2 FLOAT PASS")]
 
 
+LOADCMP = {"KLSD": True, "KL12": True, "KLDD": True, "KLTD": False}   # True: owner-approved IDR time only
+# who, compiler load module, stage digit, paths compiled
+COMPILERS = (("A", "L1T", "3", "TD"), ("B", "L2T", "4", "TD"), ("C", "L1D", "5", "D"), ("D", "L2D", "6", "D"))
+
+
 def labels():
-    return [f"{who}{k}{path}" for who in "AB" for k, *_ in FIXTURES for path in "TD"]
+    return [f"{who}{k}{path}" for who, _, _, paths in COMPILERS for k, *_ in FIXTURES for path in paths]
 
 
 def compare_load(label, first, second):
@@ -34,29 +39,31 @@ def compare_load(label, first, second):
 
 
 def extra(config, g1, g2):
-    """CBRCOMP2 from G2 text objects, load module compares, then the fixtures run twice:
-    compiled by CBRCOMP1 (A labels) and by CBRCOMP2 (B labels)."""
-    text, apps = P["marker"]("LINK2") + G["link"](config, "2T", g2["T"]), []
-    text += P["marker"]("LOAD")
-    text += compare_load("KLSD", "LCOMP", "L1T") + compare_load("KL12", "L1T", "L2T")
-    text += compare_load("KLTD", "L1T", "L1D")
-    for who, program, stage in (("A", "L1T", "3"), ("B", "L2T", "4")):
+    """CBRCOMP2 from G2 objects on both paths. Every compiler (seed-built CBRCOMP1 and
+    CBRCOMP2, text-linked and direct-linked) compiles and runs the fixtures. The load
+    module compares come last so that a difference cannot stop the applications."""
+    text = P["marker"]("LINK2") + G["link"](config, "2T", g2["T"]) + G["link"](config, "2D", g2["D"])
+    apps = []
+    for who, program, stage, paths in COMPILERS:
         for key, section, path, marker in FIXTURES:
             source = N["read"](path, 80)
             require(f'SECTION "{section}"\n' in source, f"{section} section differs")
-            for path_id in "TD":
+            for path_id in paths:
                 more, obj = G["native"](config, stage, section, source, path_id == "D", program,
                                         key=key, application=True)
                 label = f"{who}{key}{path_id}"
                 text += more + P["marker"](label)
                 text += N["link"](config, label, section, [obj, "TEMPTY", "LIB"] + R["SHARED"][1:])
                 apps.append(dict(label=label, section=section, marker=marker, by=program))
+    text += P["marker"]("LOAD")
+    text += (compare_load("KLSD", "LCOMP", "L1T") + compare_load("KL12", "L1T", "L2T")
+             + compare_load("KLDD", "L1D", "L2D") + compare_load("KLTD", "L1T", "L1D"))
     return text, apps
 
 
 def tasks(config, image):
     return G["tasks"](config, image, job=JOB, application=True, extra=extra,
-                      marks=["LINK2", "LOAD"] + labels())
+                      marks=["LINK2"] + labels() + ["LOAD"], loadcmp=LOADCMP)
 
 
 def judge(name, plan, report, receipt, folder):

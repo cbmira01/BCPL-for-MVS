@@ -128,5 +128,73 @@ class DecodePath(unittest.TestCase):
         self.assertIn("BLOCKING", out)
 
 
+# Text copied from the saved JOB 693 report (KLSD, then the start of KLTD).
+KLSD = """
+                                               COMPARE UTILITY                                   PAGE 0001
+
+
+ COMPARE TYPORG=PO
+IEB221I    RECORDS ARE NOT EQUAL
+    DDNAME = SYSUT1    MEMBER NAME = CBRCOMP
+    PHYSICAL RECORD NUMBER = 00000008  LOGICAL RECORD NUMBER WITHIN PHYSICAL RECORD = 00000001
+801502F5F7F5F2E2C3F1F0F440030826357F0211103F
+    DDNAME = SYSUT2    MEMBER NAME = CBRCOMP
+    PHYSICAL RECORD NUMBER = 00000008  LOGICAL RECORD NUMBER WITHIN PHYSICAL RECORD = 00000001
+801502F5F7F5F2E2C3F1F0F440030826357F0211109F
+    END OF JOB-TOTAL NUMBER OF RECORDS COMPARED = 00000032
+"""
+KLTD = """
+                                               COMPARE UTILITY                                   PAGE 0001
+
+
+ COMPARE TYPORG=PO
+IEB255I CORRESPONDING RECORD LENGTH ARE NOT EQUAL
+    DDNAME = SYSUT1    MEMBER NAME = CBRCOMP
+    PHYSICAL RECORD NUMBER = 00000009  LOGICAL RECORD NUMBER WITHIN PHYSICAL RECORD = 00000001
+804E8400010003000400050006000700080009000A000B000C000D001000140002003D804800F5F7F4F1E2C3F1F0F340020126357F004A004C004000
+41805100F5F7F4F1E2C3F1F0F340020126351F
+    DDNAME = SYSUT2    MEMBER NAME = CBRCOMP
+    PHYSICAL RECORD NUMBER = 00000009  LOGICAL RECORD NUMBER WITHIN PHYSICAL RECORD = 00000001
+803884000D001000140002003D804800F5F7F4F1E2C3F1F0F340020126357F004A004C00400041805100F5F7F4F1E2C3F1F0F340020126351F
+IEB221I    RECORDS ARE NOT EQUAL
+    DDNAME = SYSUT1    MEMBER NAME = CBRCOMP
+    PHYSICAL RECORD NUMBER = 00000011  LOGICAL RECORD NUMBER WITHIN PHYSICAL RECORD = 00000001
+90ECD00C584F000C07F41B7800017D280B4040F2F3
+    DDNAME = SYSUT2    MEMBER NAME = CBRCOMP
+    PHYSICAL RECORD NUMBER = 00000011  LOGICAL RECORD NUMBER WITHIN PHYSICAL RECORD = 00000001
+90ECD00C584F000C07F41B7800017D280B4040F2F4
+    END OF JOB-TOTAL NUMBER OF RECORDS COMPARED = 00000032
+"""
+
+
+class LoadCompare(unittest.TestCase):
+    """Parsing of the real JOB 693 compare output and the owner-approved IDR time exception."""
+
+    def test_klsd_is_only_the_link_time(self):
+        (block,) = R["compare_blocks"](KLSD)
+        self.assertEqual(block["total"], 32)
+        self.assertEqual(len(block["diffs"]), 1)
+        self.assertTrue(R["only_link_time"](block))
+
+    def test_klsd_with_another_changed_byte_fails(self):
+        (block,) = R["compare_blocks"](KLSD.replace("0826357F0211109F", "0826357E0211109F"))
+        self.assertFalse(R["only_link_time"](block))
+
+    def test_text_difference_is_not_excused(self):
+        (block,) = R["compare_blocks"](KLTD)
+        self.assertEqual([d["kind"] for d in block["diffs"]], ["IEB255I", "IEB221I"])
+        self.assertFalse(R["only_link_time"](block))
+
+    def test_two_unequal_records_fail_even_if_both_are_idr(self):
+        two = KLSD.replace("END OF JOB", KLSD.split("COMPARE TYPORG=PO", 1)[1].split("END OF JOB")[0] + "END OF JOB", 1)
+        (block,) = R["compare_blocks"](two)
+        self.assertEqual(len(block["diffs"]), 2)
+        self.assertFalse(R["only_link_time"](block))
+
+    def test_blocks_split_per_step(self):
+        blocks = R["compare_blocks"](KLSD + KLSD + KLTD)
+        self.assertEqual(len(blocks), 3)
+
+
 if __name__ == "__main__":
     unittest.main()
