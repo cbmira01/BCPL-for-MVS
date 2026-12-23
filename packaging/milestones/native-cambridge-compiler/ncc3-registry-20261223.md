@@ -66,7 +66,32 @@ Suite 014 passed 30 (12 existing and 18 added), 018 passed 13 and
 and its linked suite directories. Numeric JES receipts are absent
 from the progress transcript. NCC.3 remains open.
 
+## Batch G review
+
+The operator read the three suite summaries at 559dbaf0 with RC=0.
+The execution revision remains 8f9f6869. Under `workarea/promoted-suites/<suite>/`
+the following directories account for 15 distinct jobs in execution order.
+
+| Suite | Directory | JOBs | Names in receipt order |
+| --- | --- | --- | --- |
+| 014 | 20261223T172328Z-s9ge9ovu | 676–678 | CBR7NAT, NC3FRMD, NC3FRMT |
+| 018 | 20261223T172423Z-3xrwvka0 | 679–686 | NC3S4018, NC3S4094, NC3S4095, NC3S4096, NC3S4202, NC3DEPS, NC3STAT, NC3NAME |
+| 019 | 20261223T172652Z-7y34y771 | 687–690 | NC3DEBUG, NC3FULL, NC1BOUND, NC3STATD |
+
+The [opening ledger](ncc3-opening-20261223.md) stands after Batch F.
+CBR.9 rows 1 and 2 are resolved for controlled native execution only.
+Automatic ABEND dispatch remains unverified. Rows 4 and 10 retain NCC.2
+acceptance. Rows 5, 7, 13 and 15 stay closed. Retain rows 3, 6 (TRIMINPUT
+only), 8, 9, 11, 12, 14 and 16 as permanent qualifications or notes.
+
+Preserve the CODE exceptions at NC2FLOAT 122, LEX 2066 and CGD 2005,
+the reconstructed equality semantics, rejected-entry count visibility,
+coroutine checking/counting limits and historical JOB 2518. No further
+JES campaign is indicated for the approved scope. Recommend qualified
+closure subject to owner direction. Compiler convergence remains in NCC.4.
+
 ## Revision notes
 
 - 2026-12-23 — ChatGPT Codex (GPT-6) implemented approved registration.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded Batch F results.
+- 2026-12-23 — ChatGPT Codex (GPT-6) reconciled Batch F receipts and qualifications.
