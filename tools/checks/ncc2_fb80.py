@@ -4,7 +4,7 @@ from hashlib import sha256
 from pathlib import Path
 import runpy
 
-from ncc2_compare import Section, Relocation, differences, LA_SITES, la_encodings
+from ncc2_compare import Section, Relocation, differences, la_sites, la_encodings
 
 OBJ = runpy.run_path(str(Path(__file__).with_name("run-cbr5-object")))
 number, require = OBJ["number"], OBJ["require"]
@@ -78,16 +78,16 @@ def empty(raw, direct):
     return section
 
 
-def compare(a, b, cross, *, unit=None):
+def compare(a, b, cross, *, unit=None, repaired=False):
     key = unit or a.name
     require(a.name == ("BLIB" if key == "COMPBLIB" else key), "wrong comparison unit")
     rows = differences(a, b, {a.name: 0x10000, "BCPLMAIN": 0x20000})
     allowed = [(a.name, kind, i, old, new) for kind in ("TXT", "relocated")
                for i, old, new in ((5, 0x4f, 0x40), (6, 0, 0xf0))]
-    if cross and key in LA_SITES:
+    if cross and la_sites(key, repaired):
         # Require each differing instruction in full, with no relocation
         # touching it. Check both original and relocated bytes below.
-        for pos, pair in LA_SITES[key].items():
+        for pos, pair in la_sites(key, repaired).items():
             before, after = la_encodings(pair)
             span = range(pos, pos+4)
             if (all(a.data.get(i) == before[i-pos] and b.data.get(i) == after[i-pos] for i in span)
@@ -95,6 +95,8 @@ def compare(a, b, cross, *, unit=None):
                                 for sec in (a, b) for r in sec.relocations)):
                 allowed.extend((a.name, kind, pos+i, before[i], after[i])
                                for kind in ("TXT", "relocated") for i in (1, 2))
+            elif repaired and key in ("BLIB", "COMPBLIB"):
+                raise ValueError(f"{key} missing or relocated LA +{pos:04X}")
         allowed.sort(key=lambda row: (row[1], row[2]))
     require(not rows or (cross and rows == allowed), f"unexplained differences: {rows}")
     return rows

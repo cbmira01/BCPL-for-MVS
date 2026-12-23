@@ -66,7 +66,7 @@ def tasks(config, image, jobs):
     return {job: build(config, image, job, inputs) for job in jobs}
 
 
-def verify(unit, files, parts, prefix, *, stack=16448, profile=None):
+def verify(unit, files, parts, prefix, *, stack=16448, profile=None, repaired=False):
     name = "BLIB" if unit == "COMPBLIB" else unit
     if profile is None:
         witnesses = {3, 76} if unit == "BLIB" else C["WITNESS"][name]
@@ -106,7 +106,7 @@ def verify(unit, files, parts, prefix, *, stack=16448, profile=None):
     for pair in PAIRS:
         a, b = pair.split("-")
         require(slots[a] == slots[b], f"{pair} export mismatch")
-        print(unit, pair, "section differences", compare(sections[a], sections[b], a[0] == b[0], unit=unit))
+        print(unit, pair, "section differences", compare(sections[a], sections[b], a[0] == b[0], unit=unit, repaired=repaired))
     note = check_code(name, files)
     if note:
         print("QUALIFIED", note)
@@ -118,7 +118,7 @@ def verify(unit, files, parts, prefix, *, stack=16448, profile=None):
     return slots["IT"]
 
 
-def judge(name, plan, report, receipt, folder):
+def judge(name, plan, report, receipt, folder, *, repaired=False):
     require(name in JOBS and "JOB RESULT: SUCCESS" in receipt
             and B["RC"].findall(receipt) == [(s, "0000") for s in plan["steps"]], "step failures")
     for label in ("Statements flagged", "Highest severity"):
@@ -140,10 +140,10 @@ def judge(name, plan, report, receipt, folder):
                 files[key] = data
                 print(unit, key, len(data), A["R"]["digest"](data))
         print("Review", unit)
-        errors = report_differences(unit, files, dest)
+        errors = report_differences(unit, files, dest, repaired=repaired)
         failures.extend(unit+" "+msg for msg in errors)
         try:
-            results[unit] = verify(unit, files, parts, prefix,
+            results[unit] = verify(unit, files, parts, prefix, repaired=repaired,
                                    stack=32832 if name in LARGE_STACK else 16448)
         except ValueError as error:
             failures.append(f"{unit}: {error}")
@@ -164,6 +164,7 @@ def inventory(results):
 
 
 RETAINED = {
+    "627": ("NC2LIB", "378cfc4d62bdfeb64aa9907333c6065e0b29ce78"),
     "618": ("NC2LIB", "c77b566841ce4582208d02c1ec570ac19f4585e9"),
     "614": ("NC2FRONT", "ba88b93929164c29e8821905d60a76d1d36cca94"),
     "617": ("NC2GEN", "602c904fd8a02e7bfb4f27879f3617a8f9e5cb66"),
@@ -196,13 +197,17 @@ def replay_saved(number, root, deck, plan):
     job, revision = RETAINED[number]
     source = root / job
     require((root/"revision.txt").read_text().strip() == revision, f"wrong JOB {number} revision")
-    verify_generation_plan(source, deck, plan)
+    if number == "627":
+        # No substitution of historical SYSIN cards for the repaired job.
+        B["verify_saved_plan"](source, deck, plan)
+    else:
+        verify_generation_plan(source, deck, plan)
     receipt = (source/"jes.summary").read_text()
     require((source/"job.txt").is_file() and B["recorded_job"](source) == number
             and re.search(rf"(?m)^JOB +{number} +{job} *$", receipt), f"wrong JOB {number} identity")
     dest = Path(tempfile.mkdtemp(prefix=f"ncc2-review{number}-", dir=N["ROOT"]/"workarea"))
     print(f"JOB {number} offline review:", dest, flush=True)
-    result = judge(job, plan, (source/"jes.report").read_text(), receipt, dest)
+    result = judge(job, plan, (source/"jes.report").read_text(), receipt, dest, repaired=number == "627")
     for unit in JOBS[job]:
         for key in ("SRCIT", "SRCNT", "OBJIT", "OBJID", "OBJNT", "OBJND"):
             require((source/unit/key).read_bytes() == (dest/unit/key).read_bytes(),
@@ -215,13 +220,15 @@ def continuation(args):
     """Require the full successful prefix before selecting any new jobs."""
     numbers = {"--after-614": ("614",), "--after-616": ("614", "616"),
                "--after-617": ("614", "616", "617"),
+               "--replay-627": ("614", "616", "617", "627"),
                "--replay-618": ("614", "616", "617", "618")}[args[0]]
     stop = 1 + len(numbers)
-    require((args[0] != "--replay-618" or len(args) == stop)
+    require((not args[0].startswith("--replay-") or len(args) == stop)
             and len(args) >= stop and args[stop:] in ([], ["--run"])
             and all(not a.startswith("--") for a in args[1:stop]),
             "usage: --after-614 DIR614 [--run] or --after-616 DIR614 DIR616 [--run]"
-            " or --after-617 DIR614 DIR616 DIR617 [--run] or --replay-618 DIR614 DIR616 DIR617 DIR618")
+            " or --after-617 DIR614 DIR616 DIR617 [--run] or --replay-618 DIR614 DIR616 DIR617 DIR618"
+            " or --replay-627 DIR614 DIR616 DIR617 DIR627")
     config = N["CORE"]["load_config"]()
     image = A["candidate"](A["IMAGE"])
     remaining, saved = list(JOBS), {}
@@ -237,7 +244,7 @@ if __name__ == "__main__":
     try:
         jobs = list(JOBS)
         saved = {}
-        if len(sys.argv) > 1 and sys.argv[1] in ("--after-614", "--after-616", "--after-617", "--replay-618"):
+        if len(sys.argv) > 1 and sys.argv[1] in ("--after-614", "--after-616", "--after-617", "--replay-618", "--replay-627"):
             jobs, saved, sys.argv[1:] = continuation(sys.argv[1:])
         elif len(sys.argv) > 1 and sys.argv[1] in JOBS:
             jobs = [sys.argv.pop(1)]
@@ -252,7 +259,7 @@ if __name__ == "__main__":
             completed = dict(saved)
 
             def collect(name, plan, report, receipt, folder):
-                completed.update(judge(name, plan, report, receipt, folder))
+                completed.update(judge(name, plan, report, receipt, folder, repaired=True))
                 if (saved or len(jobs) == len(JOBS)) and name == jobs[-1]:
                     inventory(completed)
 

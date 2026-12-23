@@ -129,3 +129,54 @@ class Compiler(unittest.TestCase):
                 for field in (f"Stacksize = {stack}", f"workspace size = {workspace}", "Parm = /CLN/"):
                     with self.subTest(job=name, field=field), self.assertRaises(ValueError):
                         R["judge"](name, plan, report.replace(field, field+"9", 1), receipt, Path(tmp))
+
+
+class LibraryReplay(unittest.TestCase):
+    def test_layouts(self):
+        from ncc2_compare import Section, Relocation
+        from ncc2_fb80 import compare
+
+        for unit, first, old, new in (("BLIB", 0x4B0, 0xC8C, 0xC9E),
+                                      ("COMPBLIB", 0x4CE, 0xCD2, 0xCE4)):
+            for repaired, second in ((False, old), (True, new)):
+                sections, cards = [], []
+                for load, la in (("584F000C", "41720710"), ("5840F00C", "41702710")):
+                    data = {}
+                    raw = b""
+                    for pos, code in ((4, load), (first, la), (second, la)):
+                        body = bytes.fromhex(code)
+                        data.update(enumerate(body, pos))
+                        raw += card("TXT", body[:2], 1, pos) + card("TXT", body[2:], 1, pos+2)
+                    sections.append(Section("BLIB", 7200, data, ()))
+                    cards.append(raw)
+                counts = review(unit, *cards, True, repaired=repaired)[1]
+                self.assertEqual(counts[f"LA +{second:04X}"], 2)
+                self.assertTrue(review(unit, *cards, True, repaired=not repaired)[2])
+                self.assertEqual(len(compare(*sections, True, unit=unit, repaired=repaired)), 12)
+                with self.assertRaises(ValueError):
+                    compare(*sections, True, unit=unit, repaired=not repaired)
+                with self.assertRaises(ValueError):
+                    compare(*sections[::-1], True, unit=unit, repaired=repaired)
+                for sec in sections:
+                    sec.relocations = (Relocation(second+3, "BLIB", 1, 1),)
+                with self.assertRaises(ValueError):
+                    compare(*sections, True, unit=unit, repaired=repaired)
+                for sec, code in zip(sections, ("41720710", "41702710")):
+                    sec.relocations = ()
+                    sec.data.update(enumerate(bytes.fromhex(code), old if repaired else new))
+                with self.assertRaises(ValueError):
+                    compare(*sections, True, unit=unit, repaired=repaired)
+
+    def test_offline_only(self):
+        fn = R["continuation"]
+        for number in ("618", "627"):
+            args = ["--replay-"+number, "a", "b", "c", "d"]
+            with self.assertRaisesRegex(ValueError, "usage"):
+                fn(args + ["--run"])
+            with self.assertRaisesRegex(ValueError, "usage"):
+                fn(args[:-1])
+            with patch.dict(R["A"], candidate=lambda _: "Z\n"), patch.dict(
+                    fn.__globals__, replay_saved=lambda n, *_: {n: True}):
+                remaining, saved, flags = fn(args)
+            self.assertEqual((remaining, flags), ([], []))
+            self.assertEqual(list(saved), ["614", "616", "617", number])

@@ -4,7 +4,7 @@ import json
 import re
 
 from ncc2_fb80 import OBJ, number
-from ncc2_compare import LA_SITES, la_encodings
+from ncc2_compare import LA_SITES, la_encodings, la_sites
 
 PAIRS = ("IT-NT", "ID-ND", "IT-ID", "NT-ND")
 
@@ -91,7 +91,7 @@ def packed_tail(section, left, right):
     return i*80
 
 
-def library_labels(unit, left, right):
+def library_labels(unit, left, right, *, repaired=False):
     # COMPBLIB +04CE spans TXT records 23 and 24. Match complete
     # instructions by section address, retaining the original card columns.
     cells, labels = {}, {}
@@ -109,7 +109,7 @@ def library_labels(unit, left, right):
             if pos in cells:
                 raise ValueError("duplicate library TXT address")
             cells[pos] = (i+16+j, a[16+j], b[16+j])
-    for pos, pair in LA_SITES[unit].items():
+    for pos, pair in la_sites(unit, repaired).items():
         span = [cells.get(pos+j) for j in range(4)]
         if all(span) and tuple(bytes(c[k] for c in span) for k in (1, 2)) == la_encodings(pair):
             for j in (1, 2):
@@ -117,9 +117,9 @@ def library_labels(unit, left, right):
     return labels
 
 
-def review(section, left, right, cross):
+def review(section, left, right, cross, *, repaired=False):
     library = section in ("BLIB", "COMPBLIB")
-    sites = library_labels(section, left, right) if cross and library else {}
+    sites = library_labels(section, left, right, repaired=repaired) if cross and library else {}
     if library:
         section = "BLIB"
     raw, unknown, counts = [], [], Counter()
@@ -149,12 +149,12 @@ def review(section, left, right, cross):
     return raw, dict(counts), unknown
 
 
-def report_differences(section, files, folder):
+def report_differences(section, files, folder, *, repaired=False):
     failures, results = [], {}
     for pair in PAIRS:
         a, b = pair.split("-")
         x, y = files["OBJ"+a], files["OBJ"+b]
-        raw, counts, unknown = review(section, x, y, a[0] == b[0])
+        raw, counts, unknown = review(section, x, y, a[0] == b[0], repaired=repaired)
         (folder / f"{pair}.json").write_text(json.dumps(raw, indent=2))
         results[pair] = raw
         print(pair, "raw bytes differing", len(raw), counts, "unexplained", len(unknown))

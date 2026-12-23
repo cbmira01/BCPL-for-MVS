@@ -10,11 +10,19 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.2 compiler and library generation | — | Replay JOBs 614, 616 and 617 and verify repaired BLIB and COMPBLIB with one authorized NC2LIB |
+| ChatGPT Codex | main | NCC.2 compiler and library generation | — | Offline replay of JOBs 618 and 627 with the retained prefix, then owner review |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-22 — NCC.2 NC2LIB offline replay
+
+Owner reported [JOB 627](../milestones/native-cambridge-compiler/ncc2-compiler-20261221.md)
+on 378cfc4d. All 86 steps passed. Two shifted LA sites caused panel RC=1.
+Owner authorized comparator and replay changes. Agent verified the supplied
+TXT pairs, 81 offline tests and four templates. Retained evidence review
+and owner acceptance remain pending. No new submission.
 
 ### 2026-12-22 — NCC.2 NC2RUN accepted
 
@@ -1250,3 +1258,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded execution preparation.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 625 and MAPSTORE verification preparation.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded owner acceptance of JOB 626 and targeted NC2LIB follow-up.
+- 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 627 and prepared offline replay.

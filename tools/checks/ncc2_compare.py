@@ -72,6 +72,19 @@ LA_SITES = {
 }
 
 
+# Only the second LA moved after the MAPSTORE module-prefix repair.
+REPAIRED_LIBRARY_SITES = {
+    "COMPBLIB": {pos: ("41720710", "41702710") for pos in (0x4CE, 0xCE4)},
+    "BLIB": {pos: ("41720710", "41702710") for pos in (0x4B0, 0xC9E)},
+}
+
+
+def la_sites(unit, repaired):
+    if repaired and unit in REPAIRED_LIBRARY_SITES:
+        return REPAIRED_LIBRARY_SITES[unit]
+    return LA_SITES.get(unit, {})
+
+
 def la_encodings(pair):
     return bytes.fromhex(pair[0]), bytes.fromhex(pair[1])
 

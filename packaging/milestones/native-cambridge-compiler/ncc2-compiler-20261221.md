@@ -1,6 +1,6 @@
 # NCC.2 — Compiler and library generation
 
-**Status** — Lexer repair accepted. JOBs 614, 616 and 617 replayed. JOB 618 MVS execution passed. Owner accepted generation and aggregate inventory on 22 December 2026. Post-repair NC2LIB verification pending. NCC.2 remains open.
+**Status** — Lexer repair accepted. JOBs 614, 616 and 617 replayed. JOB 618 MVS execution passed. Owner accepted generation and aggregate inventory on 22 December 2026. JOB 627 target generation passed. Offline comparison and owner acceptance pending. NCC.2 remains open.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-21, owner direction recorded below
 
 The owner directed continuation and authorized commit and push on
@@ -486,6 +486,33 @@ including G!112 versus G!3. Preserve the existing LA guards. If layout
 changes, inspect the retained artifacts before changing any expectation
 or considering a retry. Generation alone cannot establish convergence.
 
+## NC2LIB JOB 627 — 22 December 2026 EST
+
+Operator output on 378cfc4d shows 79 offline tests passed, JOBs 614,
+616 and 617 replayed with 54 artifacts, and all 86 NC2LIB steps returned
+0000 with no assembler diagnostics. Preserve `workarea/ncc2-compiler-wstyf727`.
+CGE passed. The panel returned 1 before the aggregate export check.
+
+In both IT-ID and NT-ND the second LA moved by 18 bytes. The owner
+approved a separate comparison for the repaired source and offline replay.
+
+| Unit | First LA | JOB 618 second LA | JOB 627 second LA | JOB 627 TXT record and columns |
+| --- | --- | --- | --- | --- |
+| COMPBLIB | +04CE | +0CD2 | +0CE4 | 60, 70–71 |
+| BLIB | +04B0 | +0C8C | +0C9E | 59, 56–57 |
+
+The agent checked all four supplied TXT pairs. IFOX 41720710 and direct
+41702710 both compute R7 from R2 plus X'710'. Repaired comparisons require
+both exact instructions without overlapping relocation and check every
+original and relocated difference. JOB 618 retains its own offsets.
+
+Run `tools/checks/run-ncc2-compiler --replay-627 DIR614 DIR616 DIR617 DIR627`
+without submission. Require the exact repaired plan, job identity, report,
+18 retained artifacts and aggregate inventory after the three prefix jobs.
+Keep JOB 618 separate. Both replay selectors reject --run. Agent passed 81
+offline NCC.2 tests and four compiler templates. Full operator replay remains
+pending. No additional JES job is required.
+
 ## Revision notes
 
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded JOB 612 and the approved repair.
@@ -496,3 +523,4 @@ or considering a retry. Generation alone cannot establish convergence.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 618 and offline replay.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded accepted aggregate replay.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded owner acceptance of JOB 626 and targeted NC2LIB follow-up.
+- 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 627 and prepared offline replay.

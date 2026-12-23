@@ -104,7 +104,8 @@ class Front(unittest.TestCase):
                                "NC2FRONT/jes.summary": "JOB 614  NC2FRONT\n"}.items():
                 (root/key).write_text(value)
 
-            def fake(name, plan, report, receipt, folder):
+            def fake(name, plan, report, receipt, folder, *, repaired=False):
+                self.assertEqual(repaired, name == "NC2LIB")
                 for unit in R["JOBS"][name]:
                     (folder/unit).mkdir()
                     for key in ("SRCIT", "SRCNT", "OBJIT", "OBJID", "OBJNT", "OBJND"):
@@ -121,6 +122,21 @@ class Front(unittest.TestCase):
                 (src/"job.txt").write_text("612")
                 with self.assertRaises(ValueError):
                     R["replay_saved"]("614", root, "deck", {})
+
+                lib = root/"NC2LIB"
+                lib.mkdir()
+                (root/"revision.txt").write_text(R["RETAINED"]["627"][1])
+                for key, value in {"review.jcl": "repaired", "plan.json": "{}",
+                                   "job.txt": "627", "printer.cursor": "",
+                                   "submission.log": "JOB 627", "jes.report": "",
+                                   "jes.summary": "JOB 627  NC2LIB\n"}.items():
+                    (lib/key).write_text(value)
+                fake("NC2LIB", {}, "", "", lib, repaired=True)
+                R["replay_saved"]("627", root, "repaired", {})
+                with self.assertRaisesRegex(ValueError, "saved redacted JCL"):
+                    R["replay_saved"]("627", root, "old", {})
+                with self.assertRaisesRegex(ValueError, "revision"):
+                    R["replay_saved"]("618", root, "repaired", {})
 
     def test_continuation(self):
         calls = []
