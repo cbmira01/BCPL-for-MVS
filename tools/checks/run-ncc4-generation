@@ -24,23 +24,27 @@ GLOBWORD = bytes.fromhex("C7D3F000")   # BCPL source: GLOBWORD=#XC7D3F000 (D6)
 MARKS = ["LINK", "G1", "LINK1", "G2", "DUMPS", "CMP"]
 
 
-def native(config, stage, unit, source, direct, program):
-    """One native compile. Text path adds the IFOX00 assembly, direct writes SYSGO."""
-    key, tag = KEY[unit], stage + ("D" if direct else "T") + KEY[unit]
+def native(config, stage, unit, source, direct, program, *, key=None, application=False):
+    """One native compile. Text path adds the IFOX00 assembly, direct writes SYSGO.
+    application=True compiles an ordinary program: ordinary library parms, no headers."""
+    key = key or KEY[unit]
+    tag = stage + ("D" if direct else "T") + key
     step = "G" + tag
     parm = ("/C/" if direct else "/CLN/")
-    if unit not in SMALL_STACK:
+    if application:
+        parm = "/" if direct else "/LN/"
+    elif unit not in SMALL_STACK:
         parm = "$128S$" + parm
     deck = (f"//{step:<8} EXEC PGM=*.{program}.SYSLMOD,REGION=1024K,TIME=(,10),\n"
             f"//             PARM='{parm}',COND=(0,NE)\n"
             "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
             "//SYSUDUMP DD SYSOUT=*\n" + E["A"]["inline"]("SYSIN", source)
             + "//LIBHDR   DD DSN=&&HDR,DISP=(OLD,PASS)\n")
-    if unit == "BLIB":
+    if unit == "BLIB" and not application:
         deck += "//         DD DATA,DLM=Z9\nGLOBAL $( ABORT:112 $)\nZ9\n"
-    deck += ("//HEADERS  DD DSN=&&HDRLIB,DISP=(OLD,PASS),\n"
-             "//             DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=80)\n"
-             ).replace("DSORG=PS", "DSORG=PO")
+    if not application:
+        deck += ("//HEADERS  DD DSN=&&HDRLIB,DISP=(OLD,PASS),\n"
+                 "//             DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)\n")
     if direct:
         return deck + B["MAP"]["object_dd"](step + "O"), step + "O"
     asm = "H" + tag
@@ -73,10 +77,10 @@ def compare(label, first, second):
             "//SYSIN    DD *\n COMPARE TYPORG=PS\n/*\n")
 
 
-def build(config, image, sources):
-    text = F["build"](config, JOB, application=False).replace("NCC1 PRIVATE", "NCC4 PRIVATE", 1)
+def build(config, image, sources, *, job=JOB, application=False, extra=None):
+    text = F["build"](config, job, application=application).replace("NCC1 PRIVATE", "NCC4 PRIVATE", 1)
     ref = f"//INTIN    DD DSN={N['dsn'](config, 'CAMB_INTCODE')}(RSTCOMP),DISP=SHR\n"
-    require(text.count(ref) == len(UNITS), "compiler selection drift")
+    require(text.count(ref) == len(UNITS) + (1 if application else 0), "compiler selection drift")
     text = text.replace(ref, "//INTIN    DD DSN=&&INNEW,DISP=(OLD,PASS)\n")
     stage = E["A"]["stage_step"]("NEW", image).replace("COND=((0,NE,ASM),(0,NE,LKED))", "COND=(0,NE)")
     text = A["R"]["C"]["edit"](text, "//ASAPT ", stage + "//ASAPT ")
@@ -100,21 +104,34 @@ def build(config, image, sources):
         k = KEY[u]
         text += compare("K0T" + k, a, b) + compare("K1T" + k, b, c) + compare("K1D" + k, *d)
         checks += ["K0T" + k, "K1T" + k, "K1D" + k]
+    apps = []
+    if extra is not None:
+        more, apps = extra(config, g1, g2)
+        text += more
     text += "//\n"
-    return text, dict(dumps=dumps, checks=checks, g1=g1, g2=g2)
+    return text, dict(dumps=dumps, checks=checks, g1=g1, g2=g2, apps=apps)
 
 
-def audit(deck, meta):
+def audit(deck, meta, *, application=False):
     steps = B["STEP"].findall(deck)
     programs = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", deck, re.M)
     n = len(UNITS)
     native_progs = [p for p in programs if p.startswith("*.")]
     require(len(steps) == len(set(steps)) == len(programs) and len(steps) <= 255,
             "duplicate or excessive steps")
-    require(programs.count("IEBCOMPR") == 3 * n and programs.count("ICINT20G") == n
+    apps = len(meta["apps"])
+    stage1 = sum(a["by"] == "L1T" for a in meta["apps"])
+    stage2 = sum(a["by"] == "L2T" for a in meta["apps"])
+    extra_links = 1 if apps else 0          # CBRCOMP2 (L2T) in round B
+    loadcmp = 3 if apps else 0              # LCOMP/L1T, L1T/L2T, L1T/L1D
+    require(programs.count("IEBCOMPR") == 3 * n + loadcmp
+            and programs.count("ICINT20G") == n + (1 if application else 0)
             and native_progs.count("*.LCOMP.SYSLMOD") == 2 * n
-            and native_progs.count("*.L1T.SYSLMOD") == 2 * n
-            and programs.count("IEWL") == 4 and programs.count("*.HEXLINK.SYSLMOD") == 2 * n,
+            and native_progs.count("*.L1T.SYSLMOD") == 2 * n + stage1
+            and native_progs.count("*.L2T.SYSLMOD") == stage2
+            and programs.count("IEWL") == 4 + extra_links + apps
+            and programs.count("*.HEXLINK.SYSLMOD") == 2 * n
+            and sum(p.startswith(("*.LA", "*.LB")) for p in native_progs) == apps,
             "unexpected program inventory")
     require(deck.count("PASSWORD=REDACTED") == 1 and deck.isascii()
             and all(len(row) <= (71 if row.startswith("//") else 80) for row in deck.splitlines())
@@ -125,23 +142,35 @@ def audit(deck, meta):
     return steps
 
 
-def tasks(config, image):
+def tasks(config, image, *, job=JOB, application=False, extra=None, marks=()):
     sources = C["inputs"]()
-    deck, meta = build(config, image, sources)
-    steps = audit(deck, meta)
-    plan = dict(steps=steps, marks=MARKS, dumps=meta["dumps"], checks=meta["checks"],
+    deck, meta = build(config, image, sources, job=job, application=application, extra=extra)
+    steps = audit(deck, meta, application=application)
+    plan = dict(steps=steps, marks=MARKS + list(marks), dumps=meta["dumps"], checks=meta["checks"],
+                apps=meta["apps"], interp=len(UNITS) + (1 if application else 0),
                 oracle=[0, None], sha256=hashlib.sha256(deck.encode("ascii")).hexdigest())
-    return {JOB: (deck, plan)}
+    return {job: (deck, plan)}
+
+
+def image_of(section):
+    """Flat byte image of a decoded section (Section.data maps offset to byte)."""
+    return bytes(section.data.get(i, 0) for i in range(section.length))
+
+
+def globword_hits(raw):
+    image = image_of(decode(raw)[0])
+    return [i for i in range(len(image) - 3) if image[i:i + 4] == GLOBWORD]
 
 
 def judge(name, plan, report, receipt, folder):
-    require(name == JOB and "JOB RESULT: SUCCESS" in receipt and
+    require(name in (JOB, "NC4FIX") and "JOB RESULT: SUCCESS" in receipt and
             B["RC"].findall(receipt) == [(s, "0000") for s in plan["steps"]],
             "step failures or omissions (IEBCOMPR RC 0 means identical objects)")
     for label in ("Statements flagged", "Highest severity"):
         require(re.findall(rf"(?m)^ *{label}: +(\d+) *$", receipt) == ["0"], label)
     require(B["MARK"].findall(report) == plan["marks"], "markers differ")
-    require(B["CODE"].findall(report) == ["0"] * len(UNITS), "interpreted compile failed")
+    require(B["CODE"].findall(report) == ["0"] * plan.get("interp", len(UNITS)),
+            "interpreted compile failed")
     parts = E["A"]["segments"](report)
     R["link_map"](parts["LINK"], {})
     print("G1 objects equal G2 and equal G0 per IEBCOMPR RC 0 for", len(plan["checks"]), "comparisons")
@@ -150,9 +179,9 @@ def judge(name, plan, report, receipt, folder):
         data = b"".join(B["OBJ"]["cards_from_report"](parts["DUMPS"], arm))
         (folder / dataset).write_bytes(data)
         section, refs = decode(data)
-        require(refs == ["BCPLMAIN"] and len(section.data) == section.length, f"{dataset} structure")
+        require(refs == ["BCPLMAIN"] and len(section.data) <= section.length, f"{dataset} structure")
         if dataset.startswith("H2TBC") or dataset.startswith("G2DBC"):
-            hits = [i for i in range(len(section.data)) if section.data[i:i + 4] == GLOBWORD]
+            hits = globword_hits(data)
             print(dataset, "GLOBWORD C7D3F000 at", [hex(i) for i in hits])
             found += len(hits)
         print(dataset, len(data), hashlib.sha256(data).hexdigest())
@@ -162,7 +191,9 @@ def judge(name, plan, report, receipt, folder):
 
 def inspect(folder, old):
     """Decode the G2 dumps of a saved report and compare them with NCC.2 decks.
-    Informational only: no verdict, works on a failed job, never submits."""
+    Works on any saved report. Returns the number of blocking findings: a missing,
+    undecodable or empty deck, or a direct-path deck that differs from NCC.2.
+    Text-path differences are informational (assembler date fields)."""
     folder, old = Path(folder), Path(old)
     plan = tasks(N["CORE"]["load_config"](), "Z\n")[JOB][1]
     report = (folder / "jes.report").read_text()
@@ -174,34 +205,52 @@ def inspect(folder, old):
              "CE": ("NC2LIB", "CGE"), "BL": ("NC2LIB", "COMPBLIB")}
     out = folder / "decoded"
     out.mkdir(exist_ok=True)
-    glob = 0
+    blocking, decks, glob = 0, 0, {}
     for arm, _, dataset in plan["dumps"]:
         data = b"".join(B["OBJ"]["cards_from_report"](parts["DUMPS"], arm))
         (out / dataset).write_bytes(data)
+        direct = dataset[2] == "D"
         job, unit = where[dataset[3:5]]
-        ref = old / job / unit / ("OBJND" if dataset[1] == "2" and dataset[2] == "D" else "OBJNT")
+        ref = old / job / unit / ("OBJND" if direct else "OBJNT")
+        try:
+            section, refs = decode(data)
+            image = image_of(section)
+        except ValueError as error:
+            print(f"XCHECK {dataset} UNDECODABLE: {error}")
+            blocking += 1
+            continue
         mine = [data[i:i + 80] for i in range(0, len(data), 80)]
+        decks += 1
+        if not mine:
+            blocking += 1
         if not ref.is_file():
-            print(f"XCHECK {dataset} no NCC.2 deck at {ref}")
+            print(f"XCHECK {dataset} {unit:8} {len(mine):4} records, NO NCC.2 deck at {ref}")
+            blocking += 1
             continue
         raw = ref.read_bytes()
         theirs = [raw[i:i + 80] for i in range(0, len(raw), 80)]
         diff = [i for i in range(min(len(mine), len(theirs))) if mine[i] != theirs[i]]
-        state = "identical" if mine == theirs else \
+        same = mine == theirs
+        state = "identical" if same else \
             f"DIFFERENT records {len(mine)} vs {len(theirs)}, {len(diff)} differ, first {diff[:1]}"
-        print(f"XCHECK {dataset} {unit:8} {len(mine):4} records {state}")
-        if dataset in ("H2TBCO", "G2DBCO"):
-            sec, _ = decode(data)
-            hits = [hex(i) for i in range(len(sec.data)) if sec.data[i:i + 4] == GLOBWORD]
-            print(f"XCHECK D6 GLOBWORD C7D3F000 in {dataset}: {hits}")
-            glob += len(hits)
-    print("XCHECK done; decoded decks in", out)
+        print(f"XCHECK {dataset} {unit:8} {len(mine):4} records, section {section.length} bytes: {state}"
+              + ("" if same or not direct else "  <-- BLOCKING"))
+        if direct and not same:
+            blocking += 1
+        if unit == "BCPL":
+            glob[dataset] = [hex(i) for i in range(len(image) - 3) if image[i:i + 4] == GLOBWORD]
+    for dataset, hits in glob.items():
+        print(f"XCHECK D6 GLOBWORD C7D3F000 in {dataset}: {hits if hits else 'NOT FOUND as a whole word'}")
+    print(f"XCHECK decks decoded {decks} of {len(plan['dumps'])}, blocking findings {blocking}")
+    if decks != len(plan["dumps"]):
+        blocking += 1
+    return blocking
 
 
 if __name__ == "__main__":
     try:
         if len(sys.argv) == 4 and sys.argv[1] == "--inspect":
-            inspect(sys.argv[2], sys.argv[3])
+            raise SystemExit(1 if inspect(sys.argv[2], sys.argv[3]) else 0)
         elif len(sys.argv) == 1:
             for job, (_, spec) in tasks(N["CORE"]["load_config"](), "Z\n").items():
                 print("PASS", job, len(spec["steps"]), "steps, placeholder INTIN, no submission")
