@@ -45,6 +45,8 @@ class DispatchTests(unittest.TestCase):
                 if adapter in self.promoted["IDS"]:
                     actual = self.promoted["selection"](adapter, command[command.index("--run")+2::2])
                     self.assertEqual(list(actual), expected)
+                elif adapter == "native-compiler-equivalence":
+                    self.assertEqual(command[command.index("--run")+2::2], expected)
                 elif adapter == "mr10":
                     self.assertEqual(command[-2:], ["--test", row["test_name"]])
                 elif adapter != "icint20g":
@@ -107,10 +109,29 @@ class DispatchTests(unittest.TestCase):
             return 1
         report = self.invoke(["--test", "009-0014"], runner, 1)
         self.assertEqual(report["owner_counts"], {"009": {"PASS": 3}, "016": {"FAIL": 1, "PASS": 4}})
-        entry = report["suites"][-1]
+        entry = next(s for s in report["suites"] if s["name"] == "native-runtime-candidate")
         self.assertEqual(entry["status"], "FAIL")
         self.assertEqual([r["identity"] for r in entry["registry_cases"] if r["requested"]], ["009-0014"])
         self.assertEqual(entry["registry_cases"][0]["status"], "FAIL")
+
+    def test_ncc_shared_failure(self):
+        def runner(command, suite, log, env, progress, displays):
+            self.assertEqual(suite, "native-compiler-equivalence")
+            ids = command[command.index("--run")+2::2]
+            self.assertEqual(ids, ["NC2VISIT-OFF", "NC2VISIT-P", "NC2VISIT-CP"])
+            folder = self.mod["ROOT"]/"workarea"/suite/"fixture"
+            jobs = {"NC2CGB":"11", "NC2SITES":"12", "NC2RUN":"13"}
+            for job, number in jobs.items():
+                (folder/job).mkdir(parents=True)
+                (folder/job/"job.txt").write_text(number)
+            rows = [dict(id=i, status="FAIL" if i.endswith("-CP") else "PASS") for i in ids]
+            (folder/"summary.json").write_text(json.dumps(
+                dict(schema=1, suite=suite, status="FAIL", cases=rows, jobs=jobs)))
+            log.write_text(f"NCC EVIDENCE: {folder}\n")
+            return 1
+        report = self.invoke(["--test", "017-0017"], runner, 1)
+        self.assertEqual(report["owner_counts"], {"017":{"PASS":2, "FAIL":1}})
+        self.assertEqual(report["status"], "FAIL")
 
     def test_device_block_and_skip(self):
         def runner(command, suite, log, env, progress, displays):

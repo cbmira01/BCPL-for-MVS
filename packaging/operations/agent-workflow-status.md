@@ -10,11 +10,18 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.2 acceptance review | — | Review the matrix and propose permanent RTR ownership for owner decision |
+| ChatGPT Codex | main | NCC.2 suite 017 | — | Operator preflight and separately authorized private verification |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-22 — NCC.2 permanent registration
+
+Owner approved [suite 017](../milestones/native-cambridge-compiler/ncc2-registry-20261222.md).
+Agent added 18 identities, two shared units, a private adapter and coordinator
+support on the JOB 627 acceptance baseline 19ad7364. Host checks passed.
+No JES job submitted. Target verification and owner review remain open.
 
 ### 2026-12-22 — NCC.2 NC2LIB acceptance
 
@@ -1267,3 +1274,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded owner acceptance of JOB 626 and targeted NC2LIB follow-up.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 627 and prepared offline replay.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded owner acceptance of JOB 627 and both NC2LIB replays.
+- 2026-12-22 — ChatGPT Codex (GPT-6) recorded suite 017 registration.

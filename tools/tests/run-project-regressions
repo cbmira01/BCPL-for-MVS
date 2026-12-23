@@ -23,6 +23,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     import yaml
+    import ncc_equivalence as ncc
     from registry import Registry, adapter_rows
     from registry_plan import batches, plan
     from registry_adapters import adapters, sources
@@ -34,7 +35,7 @@ NATIVE_SUITES = ("bootstrap", "runtime-extensions", "bcpltime", "bcplqsam", "cor
 PROMOTED_SUITES = ("icint20-interp", "native-float", "native-checking", "native-compiler-build",
                    "native-runtime-candidate")
 SUITES = ("mr10", "mr10-coroutines-supported", "mr10-coroutines", "mr10-probes", *NATIVE_SUITES,
-          "coroutine-contract", "icint20g", *PROMOTED_SUITES)
+          "coroutine-contract", "icint20g", *PROMOTED_SUITES, ncc.NAME)
 PROMOTED_RUNNER = ROOT / "tools/tests/run-promoted-suite"
 PROMOTED_LABELS = {
     "icint20-interp": "interpreter fixtures (ICINT20)",
@@ -222,7 +223,11 @@ def adapter_inventory(reg=None) -> dict[str, list[str]]:
             "MR10 accepted probe identities changed; review before updating coordinator")
     require(all(item in accepted for item in MR10_COROUTINE_PROBES),
             "MR10 coroutine suite contains unaccepted probe identities")
-    selected = {"mr10": mr10_cases(),
+    check = subprocess.run([sys.executable, "-B", str(ncc.RUNNER), "--check"],
+                           cwd=ROOT, capture_output=True, text=True, check=False)
+    require(check.returncode == 0, "NCC preflight failed: " +
+            ((check.stdout or "") + getattr(check, "stderr", "")).strip())
+    selected = {ncc.NAME: list(ncc.IDS), "mr10": mr10_cases(),
                 "mr10-coroutines-supported": supported_coroutine_cases(),
                 "mr10-coroutines": list(MR10_COROUTINE_PROBES),
                 "mr10-probes": accepted,
@@ -524,13 +529,15 @@ def progress_case(suite: str, line: str) -> str | None:
         match = PROGRESS_CO6.match(line)
     elif suite == "icint20g":
         match = PROGRESS_IG.match(line)
+    elif suite == ncc.NAME:
+        match = re.match(r"^(PASS|FAIL) (NC[A-Z0-9-]+):", line)
     elif suite in PROMOTED_SUITES:
         match = PROGRESS_PROMOTED.match(line)
     else:
         match = PROGRESS_NATIVE.match(line)
     if match is None:
         return None
-    if suite in ("mr10", "mr10-probes", "mr10-coroutines", "mr10-coroutines-supported", "coroutine-contract", "icint20g", *PROMOTED_SUITES):
+    if suite in ("mr10", "mr10-probes", "mr10-coroutines", "mr10-coroutines-supported", "coroutine-contract", "icint20g", *PROMOTED_SUITES, ncc.NAME):
         return f"{match.group(1):<7} {match.group(2)}"
     return f"{match.group(1):<7} {match.group(2)}  {match.group(3)}"
 
@@ -552,6 +559,8 @@ def suite_command(suite: str, cases: dict[str, list[str]],
         return [sys.executable, "-B", str(COROUTINE_CONTRACT), "--run"]
     if suite == "icint20g":
         return [sys.executable, "-B", str(ICINT20G_RUNNER), "--run"]
+    if suite == ncc.NAME:
+        return [sys.executable, "-B", str(ncc.RUNNER), "--run"]
     if suite in PROMOTED_SUITES:
         return [sys.executable, "-B", str(PROMOTED_RUNNER), suite, "--run"]
     command = [str(NATIVE), suite, "--run", "--profile", profile]
@@ -700,6 +709,8 @@ def execute(args, cases, reg, campaigns) -> int:
                        if suite == "coroutine-contract" else
                        parse_icint20g(log, cases[suite], rc)
                        if suite == "icint20g" else
+                       ncc.parse(log, cases[suite], rc, ROOT)
+                       if suite == ncc.NAME else
                        parse_promoted(log, suite, cases[suite], rc)
                        if suite in PROMOTED_SUITES else
                        parse_native(log, suite, args.profile, cases[suite], rc))

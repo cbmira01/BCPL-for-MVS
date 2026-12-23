@@ -1,6 +1,7 @@
 """Host checks shared by runtime dispatch and the independent parity audit."""
 import csv
 import runpy
+import ncc_equivalence as ncc
 
 from registry import ROOT, path, require, adapter_rows, panel_text
 
@@ -13,6 +14,7 @@ def rows(file):
 # Independent adapter contracts. No paths or expectations come from the coordinator.
 MR10_ROOT = ROOT / "mr10-kit-compiler/tests"
 RUNNERS = {
+    "NCC": ncc.RUNNER,
     "MR10": ROOT / "tools/mr10/run-regression-panel",
     "MR10_SUPPORTED": ROOT / "tools/mr10/run-supported-coroutines.py",
     "MR10_PROBES": ROOT / "tools/mr10/run-dev-probes",
@@ -28,6 +30,7 @@ def adapters(reg):
     cases = native["validate"](ROOT)
     # Non-native profile labels describe fixed contexts, never new CLI flags.
     contracts = {
+        ncc.NAME: ("NCC", "native-cambridge-compiler", "native", "job-private", ncc.REQUIRES),
         "mr10": ("MR10", "mr10-kit", "mr10", "mr10-kit", "mr10-kit"),
         "mr10-coroutines-supported": ("MR10_SUPPORTED", "mr10-kit", "mr10", "mr10-kit", "mr10-kit"),
         "mr10-coroutines": ("MR10_PROBES", "mr10-kit", "mr10", "mr10-kit", "mr10-kit"),
@@ -112,6 +115,10 @@ def sources(reg):
     for r in manifest:
         check(r["case_id"], r["runner"])
         path(r["oracle"])
+    check_order(reg, ncc.NAME, list(ncc.IDS))
+    for row in adapter_rows(ncc.NAME, reg):
+        key = row["case_id"]
+        require(reg.tests[reg.resolve(key)]["fixture"] == ncc.FILES[key], f"{key}: fixture mismatch")
     promoted = runpy.run_path(str(RUNNERS["PROMOTED_RUNNER"]))
     # A runner must never launch a larger job than the registry advertises.
     shared = {"icint20g": "ICINT20G", "native-float": "native-float",
@@ -121,7 +128,9 @@ def sources(reg):
         legacy = test["legacy_id"]
         adapter = reg.execution(identity)["adapter"]
         expected = shared.get(adapter, legacy)
-        if adapter == "native-compiler-build":
+        if adapter == ncc.NAME:
+            expected = ncc.unit(legacy)
+        elif adapter == "native-compiler-build":
             expected = "CBR5OBJ" if legacy.startswith("ncb-object-") else "CBR8RDC"
         elif legacy in integration:
             expected = "run-cbr4-integration"

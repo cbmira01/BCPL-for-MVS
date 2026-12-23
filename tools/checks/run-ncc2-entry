@@ -55,7 +55,7 @@ def build(config, out):
     return deck, plan(deck, ["C07CMP", "C07CG", "SVCGB", "SBCGB", "SUCGB", "SECGB"])
 
 
-def image_from(report):
+def image_from(report, *, allow_current=False):
     def extract(index):
         text = D["MR10"]["extract_saved_stream"](report, "intcode", index)
         return D["clean_intcode"](text)
@@ -64,7 +64,7 @@ def image_from(report):
     require(D["LIT"]["WRAPPER"] in old and len(list(C["modules"](new))) == 1,
             "missing restored wrapper or unexpected CGB modules")
     result = C["replace_sections"](old, {"CGB": new}, "nc2entry")
-    require(result != old, "CGB unchanged")
+    require(allow_current or result != old, "CGB unchanged")
     return result
 
 
@@ -80,7 +80,7 @@ def trial(config, image, *, job=TEST, **fixture):
     return deck, dict(original, **plan(deck, ["STGNEW", *original["steps"]]))
 
 
-def check_build(name, spec, report, receipt, folder):
+def check_build(name, spec, report, receipt, folder, *, allow_current=False):
     require(name == BUILD and "JOB RESULT: SUCCESS" in receipt and
             B["RC"].findall(receipt) == [(s, "0000") for s in spec["steps"]], "CGB JES steps differ")
     codes = D["MR10"]["interpreted_execution_codes"](report)
@@ -89,7 +89,7 @@ def check_build(name, spec, report, receipt, folder):
         if start >= 0:
             print(report[start:].split("@@BCPL-INTCODE-07-BEGIN@@")[0][:6000])
         raise ValueError(f"ICINT19 C07CMP/C07CG codes {codes}, expected [0, 0]")
-    image = image_from(report)
+    image = image_from(report, allow_current=allow_current)
     (folder / "candidate.intcode").write_text(image, encoding="ascii")
     print("PASS private CGB replacement, image SHA256", digest(image.encode("ascii")))
 

@@ -20,11 +20,14 @@ class PlanTests(unittest.TestCase):
 
     def test_all_historical_references(self):
         actual = [(c.selectors[0], i) for c in plan(self.reg) for i in c.requested]
-        self.assertEqual(actual, [(r["selector"], r["identity"]) for r in frozen("selections")])
+        original = [(r["selector"], r["identity"]) for r in frozen("selections")]
+        self.assertEqual(actual, original + [("native-compiler-equivalence", f"017-{i:04}")
+                                              for i in range(1, 19)])
 
     def test_all_owners_once(self):
         c, = plan(self.reg, suites=list(self.reg.owned))
-        self.assertEqual(list(c.requested), [r["identity"] for r in frozen("inventory")])
+        self.assertEqual(list(c.requested), [r["identity"] for r in frozen("inventory")] +
+                         [f"017-{i:04}" for i in range(1, 19)])
         self.assertCountEqual([i for call in c.invocations for i in call.outcomes], c.requested)
 
     def test_named_campaigns_stay_separate(self):

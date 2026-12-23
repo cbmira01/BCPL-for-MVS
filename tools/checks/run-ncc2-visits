@@ -146,7 +146,7 @@ def observations(app, mode, sec):
                 headings=headings)
 
 
-def judge(name, plan, report, receipt, folder):
+def judge(name, plan, report, receipt, folder, *, objects=None, outcomes=None):
     require(name==JOB and "JOB RESULT: SUCCESS" in receipt and B["RC"].findall(receipt)==
             [(s,"0000") for s in plan["steps"]], "step results")
     for label in ("Statements flagged", "Highest severity"):
@@ -158,7 +158,10 @@ def judge(name, plan, report, receipt, folder):
         try:
             data = b"".join(B["OBJ"]["cards_from_report"](parts["DUMPS"], arm))
             (folder/(mode+"-"+key+".obj")).write_bytes(data)
-            require(A["R"]["digest"](data)==FROZEN["sha256"][mode]["OBJ"+key], "JOB 624 object differs")
+            if objects is None:
+                require(A["R"]["digest"](data)==FROZEN["sha256"][mode]["OBJ"+key], "JOB 624 object differs")
+            else:
+                require(data == objects[arm], "fresh NC2SITES object differs")
             sec,_ = G["decode"](data)
             app = parts["APP"+arm]
             mapped, symbols, _ = B["MAP"]["parse_map"](app)
@@ -169,10 +172,14 @@ def judge(name, plan, report, receipt, folder):
                     and all(symbols.values()) and "$UNRESOLVED" not in app, "link map")
             result = observations(app,mode,sec)
             (folder/(mode+"-"+key+".json")).write_text(json.dumps(result,indent=2)+"\n")
-            print("PASS", mode, key, "JOB 624 identity, values, MAPSTORE, raw words",
+            print("PASS", mode, key, "object identity, values, MAPSTORE, raw words",
                   len(result["raw"]), "section headings", result["headings"])
         except ValueError as error:
             errors.append(f"{mode} {key}: {error}")
+    if outcomes is not None:
+        for mode in MODES:
+            outcomes["NC2VISIT-"+mode] = "FAIL" if any(
+                msg.startswith(mode+" ") for msg in errors) else "PASS"
     require(not errors, "\n".join(errors))
 
 

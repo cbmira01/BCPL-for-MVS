@@ -164,7 +164,7 @@ class Coordinator(unittest.TestCase):
     COORD = runpy.run_path(str(ROOT / "tools/tests/run-project-regressions"))
 
     def test_registered_with_the_runner_identities(self):
-        self.assertEqual(self.COORD["SUITES"][-5:], tuple(RUN["IDS"]))
+        self.assertEqual(self.COORD["SUITES"][-6:-1], tuple(RUN["IDS"]))
         for suite, ids in RUN["IDS"].items():
             self.assertEqual(self.COORD["promoted_cases"](suite), list(ids))
             self.assertEqual(self.COORD["suite_command"](suite, {}, None, False)[-3:],

@@ -11,6 +11,12 @@ and 329 ordered references. Judge each invocation separately. The
 [RTR.3 evidence](../packaging/milestones/regression-test-registry/rtr3-closure-20261216.md)
 records both expected exceptions and actual failures.
 
+Suite [017](registry/017-native-compiler-equivalence.yaml) adds 18
+Native Cambridge Compiler equivalence tests. The live registry now has
+17 suites in six families, 338 identities and 347 ordered references.
+The [operator guide](../tools/tests/README.md#native-cambridge-compiler-equivalence)
+describes shared invocations and private construction.
+
 ## Numbered native suites
 
 Stage 2B established ownership of the original **177** native cases (00–176).

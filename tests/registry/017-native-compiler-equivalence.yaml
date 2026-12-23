@@ -1,0 +1,145 @@
+tests:
+- test_no: "0001"
+  test_name: nccempty
+  legacy_id: NCCEMPTY
+  unit: NCCEMPTY
+  fixture: "native-cambridge-compiler/tests/ncc1/empty.bcpl"
+  requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "START listing and four independent application links"
+- test_no: "0002"
+  test_name: nc2words
+  legacy_id: NC2WORDS
+  unit: NC2WORDS
+  fixture: "native-cambridge-compiler/tests/ncc2/words.bcpl"
+  requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "packed EBCDIC, integers and recursion"
+- test_no: "0003"
+  test_name: nc2float
+  legacy_id: NC2FLOAT
+  unit: NC2FLOAT
+  fixture: "native-cambridge-compiler/tests/ncc2/float.bcpl"
+  requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "hexadecimal floating point, FLOAT and FIX"
+- test_no: "0004"
+  test_name: nc2store
+  legacy_id: NC2STORE
+  unit: NC2STORE
+  fixture: "native-cambridge-compiler/tests/ncc2/store.bcpl"
+  requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "global, static and indirect access"
+- test_no: "0005"
+  test_name: nc2sects
+  legacy_id: NC2SECTS
+  unit: NC2SECTS
+  fixture: ["native-cambridge-compiler/tests/ncc2/caller.bcpl", "native-cambridge-compiler/tests/ncc2/math.bcpl"]
+  requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "NEEDS and linked caller/helper"
+- test_no: "0006"
+  test_name: nc2chars
+  legacy_id: NC2CHARS
+  unit: NC2CHARS
+  fixture: "native-cambridge-compiler/tests/ncc2/chars.bcpl"
+  requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "lexer aliases and character translation"
+- test_no: "0007"
+  test_name: nc2front
+  legacy_id: NC2FRONT
+  unit: NC2COMPILER
+  fixture: ["native-cambridge-compiler/source/bcpl", "native-cambridge-compiler/source/syn"]
+  requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "BCPL, SYN, LEX"
+- test_no: "0008"
+  test_name: nc2trans
+  legacy_id: NC2TRANS
+  unit: NC2COMPILER
+  fixture: ["native-cambridge-compiler/source/trn", "native-cambridge-compiler/source/cg"]
+  requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "TRNA, TRNB, CGA"
+- test_no: "0009"
+  test_name: nc2gen
+  legacy_id: NC2GEN
+  unit: NC2COMPILER
+  fixture: "native-cambridge-compiler/source/cg"
+  requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "CGB, CGC, CGD"
+- test_no: "0010"
+  test_name: nc2lib
+  legacy_id: NC2LIB
+  unit: NC2COMPILER
+  fixture: ["native-cambridge-compiler/source/cg", "core-runtime/source/blib"]
+  requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "CGE, COMPBLIB, BLIB and aggregate export inventory"
+- test_no: "0011"
+  test_name: nc2chk
+  legacy_id: NC2CHK
+  unit: NC2CHK
+  fixture: "native-cambridge-compiler/tests/ncc2/entries.bcpl"
+  requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "C frame layout"
+- test_no: "0012"
+  test_name: nc2count
+  legacy_id: NC2COUNT
+  unit: NC2COUNT
+  fixture: "native-cambridge-compiler/tests/ncc2/entries.bcpl"
+  requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "K procedure entries"
+- test_no: "0013"
+  test_name: nc2both
+  legacy_id: NC2BOTH
+  unit: NC2BOTH
+  fixture: "native-cambridge-compiler/tests/ncc2/entries.bcpl"
+  requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "CK frames and entries"
+- test_no: "0014"
+  test_name: nc2ovc
+  legacy_id: NC2OVC
+  unit: NC2OVC
+  fixture: ["native-cambridge-compiler/tests/ncc2/overflow.bcpl", "native-cambridge-compiler/tests/ncc2/overflow.asm"]
+  requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "C overflow rejection"
+- test_no: "0015"
+  test_name: nc2ovck
+  legacy_id: NC2OVCK
+  unit: NC2OVCK
+  fixture: ["native-cambridge-compiler/tests/ncc2/overflow.bcpl", "native-cambridge-compiler/tests/ncc2/overflow.asm"]
+  requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "CK rejected-entry count"
+- test_no: "0016"
+  test_name: nc2visit-off
+  legacy_id: NC2VISIT-OFF
+  unit: NC2VISITS
+  fixture: ["native-cambridge-compiler/tests/ncc2/visits.bcpl", "native-cambridge-compiler/tests/ncc2/visit-raw.asm", "native-cambridge-compiler/tests/ncc2/visit-copy.asm", "native-cambridge-compiler/tests/ncc2/visits-624.json"]
+  requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "functional baseline without instrumentation"
+- test_no: "0017"
+  test_name: nc2visit-p
+  legacy_id: NC2VISIT-P
+  unit: NC2VISITS
+  fixture: ["native-cambridge-compiler/tests/ncc2/visits.bcpl", "native-cambridge-compiler/tests/ncc2/visit-raw.asm", "native-cambridge-compiler/tests/ncc2/visit-copy.asm", "native-cambridge-compiler/tests/ncc2/visits-624.json"]
+  requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "P frozen sites, raw and MAPSTORE"
+- test_no: "0018"
+  test_name: nc2visit-cp
+  legacy_id: NC2VISIT-CP
+  unit: NC2VISITS
+  fixture: ["native-cambridge-compiler/tests/ncc2/visits.bcpl", "native-cambridge-compiler/tests/ncc2/visit-raw.asm", "native-cambridge-compiler/tests/ncc2/visit-copy.asm", "native-cambridge-compiler/tests/ncc2/visits-624.json"]
+  requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "CP frozen sites, raw and MAPSTORE"

@@ -99,5 +99,11 @@ records separately from changes to executable content.
 No NCC.2 target evidence or acceptance is claimed at opening.
 
 
+## Permanent coverage
+
+The owner approved [suite 017](ncc2-registry-20261222.md) and its
+18 identities on 22 December. Target verification remains pending.
+
 ## Revision notes
 - 2026-12-22 — ChatGPT Codex (GPT-6) corrected transposed C and K labels against the [approved interface](ncc0-compiler-interface-20261218.md) and both BCPL drivers. No option semantics changed.
+- 2026-12-22 — ChatGPT Codex (GPT-6) linked the permanent suite record.

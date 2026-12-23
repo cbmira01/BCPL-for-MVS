@@ -1,6 +1,6 @@
 # Running project regressions
 
-Start with the [coordinator](#project-coordinator) for all five families.
+Start with the [coordinator](#project-coordinator) for all six families.
 Use the [registry guide](../../tests/registry/README.md) to add a test.
 The examples assume the repository root, Python 3, PyYAML and Git.
 
@@ -87,7 +87,7 @@ tools/tests/run-project-regressions --run --suite bcplqsam --profile installed-r
 ```
 
 Execution requires explicit suite, test or family selectors.
-Selected native suites require a common explicit profile:
+Selected numbered native suites require a common explicit profile:
 `production` or `installed-r5-t1`.
 
 The coordinator reads YAML. The MR10 panel export supports distribution
@@ -195,6 +195,39 @@ python3 -B -m unittest discover -s tools/checks -p 'test_stage3_coordinator.py' 
 python3 -B -m unittest discover -s tools/checks -p 'test_stage2b_suite.py' -v
 python3 -B -m unittest discover -s tools/checks -p 'test_qsam_punch_writer_guard.py' -v
 ```
+
+## Native Cambridge Compiler equivalence
+
+Suite `017` (`native-compiler-equivalence`) owns 18 tests in the
+`native-cambridge-compiler` family. It compares restored and native
+compilation through IFOX00 and direct object generation. See the
+[registration record](../../packaging/milestones/native-cambridge-compiler/ncc2-registry-20261222.md)
+for scope and evidence boundaries.
+
+These checks are offline. They need no previous campaign directory.
+
+```sh
+tools/tests/run-project-regressions --check --suite 017 --verbose
+tools/tests/run-project-regressions --list --test 017-0017 --verbose
+tools/tests/run-native-compiler-equivalence --check
+```
+
+The adapter prepares templates with placeholder INTIN and transfer data.
+It requires a clean tracked checkout for execution, an idle JES, the MR10
+build inputs, BOOT_INTCODE, ICINT20G, RSTCOMP and BOOT_OBJ. Use the coordinator
+for individual selections. Selecting any compiler group runs all four groups
+for the export inventory. Selecting any visit mode runs all three modes.
+A full selection submits up to 18 private jobs. An individual application
+uses two jobs, a compiler selection uses five and a visit selection uses
+three. Multiple selections share NC2CGB. No profile or device flag applies.
+
+Only after explicit operator authorization for the full campaign, use
+`tools/tests/run-project-regressions --run --suite 017 --progress`.
+Inspect the coordinator summary, including additional outcomes, and
+`workarea/native-compiler-equivalence/run-*/` for redacted plans, the
+candidate image, JES receipts, reports, raw decks, maps and verdicts.
+Preserve incomplete evidence and investigate an unconfirmed submission
+before any retry. The adapter stops at the first failed job.
 
 ## Read-only JES overhead timing trial (10 November 2026)
 

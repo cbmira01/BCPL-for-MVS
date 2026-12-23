@@ -156,6 +156,15 @@ class Visits(unittest.TestCase):
             folder = Path(tmp)
             R["judge"]("NC2RUN",self.plan,report,receipt,folder)
             self.assertEqual(len(list(folder.glob("*.json"))),12)
+            objects = {arm: (folder/(mode+"-"+k+".obj")).read_bytes()
+                       for arm, (mode, k) in R["ARMS"].items()}
+            outcomes = {}
+            objects["I"] = b"wrong"
+            with self.assertRaisesRegex(ValueError, "CP IT: fresh NC2SITES object differs"):
+                R["judge"]("NC2RUN", self.plan, report, receipt, folder,
+                           objects=objects, outcomes=outcomes)
+            self.assertEqual(outcomes, {"NC2VISIT-OFF": "PASS", "NC2VISIT-P": "PASS",
+                                        "NC2VISIT-CP": "FAIL"})
             pins["P"]["OBJIT"] = "wrong"
             with self.assertRaisesRegex(ValueError,"P IT: JOB 624 object differs"):
                 R["judge"]("NC2RUN",self.plan,report,receipt,folder)

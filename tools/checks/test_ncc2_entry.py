@@ -53,6 +53,12 @@ class Repair(unittest.TestCase):
     def test_replace_one_module(self):
         self.assertEqual(R["image_from"](REPORT), NEW + TAIL)
 
+    def test_already_rebuilt(self):
+        report = saved(7, NEW) + saved(27, NEW + TAIL)
+        with self.assertRaisesRegex(ValueError, "unchanged"):
+            R["image_from"](report)
+        self.assertEqual(R["image_from"](report, allow_current=True), NEW + TAIL)
+
     def test_reject_bad_candidate(self):
         for text in (NEW.replace("622", "620"), OLD, NEW + NEW):
             with self.subTest(text=text), self.assertRaises(ValueError):

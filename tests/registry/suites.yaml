@@ -132,6 +132,15 @@ suites:
   engine: native
   profiles:
   - job-private
+- suite_no: "017"
+  suite_name: native-compiler-equivalence
+  label: Restored and native Cambridge compilers, IFOX and direct objects
+  family: native-cambridge-compiler
+  tests: 017-native-compiler-equivalence.yaml
+  runner: tools/tests/run-native-compiler-equivalence
+  engine: native
+  profiles:
+  - job-private
 selections:
   mr10: owned
   mr10-coroutines-supported: owned
@@ -195,7 +204,20 @@ selections:
   - 016-0012
   - 016-0013
   - 016-0014
+  native-compiler-equivalence: owned
 units:
+  NC2COMPILER:
+    adapter: native-compiler-equivalence
+    runner: tools/tests/run-native-compiler-equivalence
+    engine: native
+    profiles: [job-private]
+    requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
+  NC2VISITS:
+    adapter: native-compiler-equivalence
+    runner: tools/tests/run-native-compiler-equivalence
+    engine: native
+    profiles: [job-private]
+    requires: [compiler-sources, mr10-kit, boot-intcode, rstcomp, icint20g, boot-obj]
   run-cbr4-integration:
     adapter: native-runtime-candidate
     runner: tools/tests/run-promoted-suite

@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Private NCC.2 adapter. Only --run submits. Never read another run's workarea."""
+import argparse
+from functools import lru_cache, partial
+import json
+import os
+from pathlib import Path
+import runpy
+import sys
+import tempfile
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT/"tools/tests"))
+try:
+    import ncc_equivalence as contract
+    from registry import require
+finally:
+    sys.path.pop(0)
+
+
+@lru_cache(None)
+def driver(label):
+    sys.path.insert(0, str(ROOT/"tools/checks"))
+    try:
+        return runpy.run_path(str(ROOT/"tools/checks"/("run-ncc2-"+label)))
+    finally:
+        sys.path.pop(0)
+
+
+V = driver("visits")
+S, G, A, B, N = (V[k] for k in ("S", "G", "A", "B", "N"))
+R = A["R"]
+
+
+def build_image(config):
+    with tempfile.TemporaryDirectory() as tmp:
+        return R["build"](config, Path(tmp))
+
+
+def fresh_objects(folder):
+    # S.judge has already compared all four decks, including the IFOX END
+    # identification/date. Freeze CODE and direct bytes independently of that
+    # date. Transfer all twelve actual decks unchanged and check them on MVS.
+    for mode in V["MODES"]:
+        V["verify_sites"](mode, json.loads((folder/mode/"sites.json").read_text()))
+        for key in ("SRCIT", "SRCNT", "OBJID", "OBJND"):
+            data = (folder/mode/key).read_bytes()
+            require(R["digest"](data) == V["FROZEN"]["sha256"][mode][key],
+                    f"{mode} {key} differs from the approved site fixture")
+    return {arm: (folder/mode/("OBJ"+key)).read_bytes()
+            for arm, (mode, key) in V["ARMS"].items()}
+
+
+def prepare(config, image, ids):
+    tasks = {}
+    if "NCCEMPTY" in ids:
+        tasks[R["TEST"]] = (R["trial"](config, image), R["check_trial"])
+    for label, names in (("apps", A["CASES"]), ("store", ("NC2STORE",)),
+                         ("sections", ("NC2SECTS",)), ("chars", ("NC2CHARS",)),
+                         ("entries", ("NC2CHK", "NC2COUNT", "NC2BOTH")),
+                         ("overflow", ("NC2OVC", "NC2OVCK"))):
+        if set(names).intersection(ids):
+            runner = A if label == "apps" else driver(label)
+            for name, task in runner["tasks"](config, image).items():
+                if name in ids:
+                    tasks[name] = task, runner["judge"]
+    if contract.COMPILER[0] in ids:
+        for name, task in G["tasks"](config, image, contract.COMPILER).items():
+            tasks[name] = task, partial(G["judge"], repaired=True)
+    if contract.VISITS[0] in ids:
+        tasks[S["JOB"]] = S["tasks"](config, image)[S["JOB"]], S["judge"]
+    require(set(tasks) == set(contract.jobs(ids)) - {"NC2CGB", "NC2RUN"}, "wrong NCC job set")
+    return tasks
+
+
+def preflight(config, ids):
+    tasks = prepare(config, "Z\n", ids)
+    plans = {"NC2CGB": build_image(config), **{k: v[0] for k, v in tasks.items()}}
+    if "NC2SITES" in tasks:
+        dummy = {a: bytes(1360 if m == "OFF" else 1680) for a, (m, _) in V["ARMS"].items()}
+        plans.update(V["build"](config, "Z\n", dummy))
+    require(set(plans) == set(contract.jobs(ids)), "missing NCC deck")
+    for job in contract.jobs(ids):
+        deck, spec = plans[job]
+        require(deck.startswith("//"+job+" ") and deck.count("PASSWORD=REDACTED") == 1
+                and B["STEP"].findall(deck) == spec["steps"], f"{job}: wrong deck or steps")
+        print("CHECK", job, len(spec["steps"]), "steps")
+    print("PASS", len(plans), "private deck templates, no submission")
+
+
+def campaign(config, ids, out, states, numbers):
+    def collect(name, task, judge):
+        folder = out/name
+        deck, plan = task
+        result = []
+
+        def check(*args):
+            result.append(judge(*args))
+
+        try:
+            B["collect"](name, deck, plan, config, folder, judge=check, limit=0)
+            require(len(result) == 1, f"{name}: missing judgment")
+            return result[0]
+        finally:
+            if (folder/"job.txt").exists():
+                numbers[name] = (folder/"job.txt").read_text().strip()
+
+    # Both the old installation and one rebuilt with the approved CGB
+    # repair must yield exactly the pinned private image.
+    collect("NC2CGB", build_image(config), partial(R["check_build"], allow_current=True))
+    image = A["candidate"](out/"NC2CGB/candidate.intcode")
+    tasks = prepare(config, image, ids)
+    exports = {}
+    for job in contract.jobs(ids)[1:]:
+        case = "NCCEMPTY" if job == "NC2ENTRY" else job
+        try:
+            if job == "NC2RUN":
+                objects = fresh_objects(out/"NC2SITES")
+                task = V["build"](config, image, objects)[job]
+                collect(job, task, partial(V["judge"], objects=objects, outcomes=states))
+                require(all(states[k] == "PASS" for k in contract.VISITS), "missing mode verdict")
+                continue
+            value = collect(job, *tasks[job])
+            if job in contract.COMPILER:
+                exports.update(value)
+                if job == "NC2LIB":
+                    G["inventory"](exports)
+            if job != "NC2SITES":
+                states[case] = "PASS"
+        except Exception:
+            if job in ("NC2SITES", "NC2RUN"):
+                for mode in contract.VISITS:
+                    if states[mode] == "NOT_RUN":
+                        states[mode] = "FAIL"
+            else:
+                states[case] = "FAIL"
+            raise
+
+
+def execute(config, ids):
+    clean = B["execute"](["git", "status", "--porcelain", "--untracked-files=no"])
+    require(clean.returncode == 0 and not clean.stdout.strip(), "dirty tracked checkout")
+    head = B["execute"](["git", "rev-parse", "HEAD"])
+    require(head.returncode == 0 and head.stdout.strip(), "missing revision")
+    parent = ROOT/"workarea"/contract.NAME
+    parent.mkdir(parents=True, exist_ok=True)
+    out = Path(tempfile.mkdtemp(dir=parent, prefix="run-"))
+    print("NCC EVIDENCE:", out, flush=True)
+    (out/"revision.txt").write_text(head.stdout)
+    states = dict.fromkeys(ids, "NOT_RUN")
+    result = dict(schema=1, suite=contract.NAME, revision=head.stdout.strip(), jobs={})
+    try:
+        idle = B["execute"](["tools/reconstruction/jes-idle", "--live"])
+        (out/"idle.log").write_text(idle.stdout+idle.stderr)
+        require(idle.returncode == 0, "JES idle preflight failed")
+        campaign(config, ids, out, states, result["jobs"])
+        require(list(result["jobs"]) == contract.jobs(ids) and set(states.values()) == {"PASS"},
+                "incomplete job or verdict inventory")
+        result["status"] = "PASS"
+    except Exception as exc:
+        result.update(status="FAIL", error=str(exc))
+        print("NCC failure:", exc, file=sys.stderr)
+    result["cases"] = [dict(id=k, status=v) for k, v in states.items()]
+    (out/"summary.json").write_text(json.dumps(result, indent=2)+"\n")
+    for key, status in states.items():
+        print(f"{status} {key}: {contract.unit(key)}")
+    return int(result["status"] != "PASS")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--run", action="store_true")
+    parser.add_argument("--case", action="append", choices=contract.IDS)
+    args = parser.parse_args()
+    os.chdir(ROOT)
+    os.umask(0o077)
+    ids = contract.selection(args.case)
+    config = N["CORE"]["load_config"]()
+    preflight(config, ids)
+    return execute(config, ids) if args.run else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, RuntimeError) as error:
+        sys.exit(f"NCC adapter: {error}")
