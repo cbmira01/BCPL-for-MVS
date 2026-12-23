@@ -144,7 +144,7 @@ def print_diagnostics(report):
             print(line.strip())
 
 
-def run_job(out, job_name, deck, expected, verify, *, prepare_only):
+def run_job(out, job_name, deck, expected, verify, *, prepare_only, max_rc=8):
     job = None
     try:
         steps = tuple(re.findall(r"^//(\w+) +EXEC ", deck, re.M))
@@ -159,7 +159,7 @@ def run_job(out, job_name, deck, expected, verify, *, prepare_only):
         job = CBR3["submit"](jcl, job_name)
         report = CBR3["ic"]["wait_for_job_report"](job, 180, 0.25)
         (out / "jes.report").write_text(report)
-        summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "8", str(job)],
+        summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", str(max_rc), str(job)],
                                  capture_output=True, text=True)
         receipt = summary.stdout + summary.stderr
         (out / "jes.summary").write_text(receipt)

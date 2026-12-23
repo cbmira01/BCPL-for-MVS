@@ -10,11 +10,17 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.3 retained checks, registry, diagnostics and records | — | Replay JOB 653 then NC3NAME |
+| ChatGPT Codex | main | NCC.3 retained checks, registry, diagnostics and records | — | Batch C frames and wrap |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-23 — NCC.3 Batch B target probes passed
+
+Operator reported [653 replay and 654](../milestones/native-cambridge-compiler/ncc3-static-20261223.md)
+RC0 at 7a131c75. Agent prepared [Batch C](../milestones/native-cambridge-compiler/ncc3-frames-20261223.md)
+and checked synthetic reports and simulated decks. Target preflight pending.
 
 ### 2026-12-23 — NC3STAT verifier correction
 
@@ -1330,3 +1336,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded boundary acceptance and NC3DEPS preparation.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded JOB 652 and static preparation.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded the static verifier correction.
+- 2026-12-23 — ChatGPT Codex (GPT-6) recorded Batch B results and Batch C preparation.

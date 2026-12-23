@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""NCC.3 Round B on the shared Core Runtime. Only --run submits."""
+import argparse
+import os
+from pathlib import Path
+import re
+import runpy
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+JOBS = ("NC3FRMD", "NC3FRMT")
+COMMON = ("ASAPT", "ASIO", "ASMAIN", "ASSEC", "ASLEV", "ASEMPTY", "CBLIB")
+
+
+def plan(b, name):
+    rows = b["build_cases"]()
+    steps = dict.fromkeys(COMMON, "0000")
+    for step, *_ in rows:
+        steps[step] = "0000"
+        if name == "NC3FRMT":
+            steps["A" + step] = "0000"
+        steps["L" + step] = "0000"
+    for step, _, _, _, rc, *_ in rows:
+        steps["R" + step] = rc
+    return steps
+
+
+def render(n, b, config, name):
+    text = name == "NC3FRMT"
+    deck = "\n".join(n["CORE"]["authenticated_job_card"](config, name, "NCC3 FRAMES", False)) + "\n"
+    deck += n["common"]() + n["assembly"]("ASEMPTY", "TEMPTY", n["table"](()))
+    deck += n["compile_bcpl"](config, "CBLIB", "LIB", n["read"](n["LIB"], 80))
+    runs = []
+    for step, fixture, markers, opts, *_ in b["build_cases"]():
+        src = b["source"](fixture, markers).rstrip() + "\n"
+        entry = "CBR7WRP" if fixture == "wrap.bcpl" else "CBR7FRM"
+        obj = "O" + step
+        dest = "T" + step if text else obj
+        parm = "/" + opts + ("LN/" if text else "/")
+        cards = n["compile_bcpl"](config, step, dest, src)
+        cards = cards.replace("PARM='/'", f"PARM='{parm}'")
+        if text:
+            cards = cards.replace("//SYSGO    DD", "//CODE     DD")
+            cards += b["CBR5"]["app_assembly"](step="A" + step, compile_step=step,
+                                                source_ds=dest, object_ds=obj, listing="light")
+        deck += cards
+        inputs = [obj, "TEMPTY", "LIB", "APT", "IO", "MAIN", "SEC", "LEV"]
+        deck += n["link"](config, step, entry, inputs, run=False)
+        # Finish every link before execution. A prior intended RC36 must not
+        # suppress another test. Require each run's own link to have succeeded.
+        runs.append(f"//R{step:<7} EXEC PGM=*.L{step}.SYSLMOD,REGION=512K,TIME=(,1),\n"
+                    f"//             COND=(0,NE,L{step})\n"
+                    "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n"
+                    "//SYSUDUMP DD SYSOUT=*\n")
+    if (deck.count("(RSTCOMP)") != 19 or deck.count("//CODE ") != (18 if text else 0)
+            or deck.count("PGM=IFOX00") != (24 if text else 6)):
+        raise ValueError("unexpected generation path")
+    return deck + "".join(runs) + "//\n"
+
+
+def verify(b, name, job, report, receipt):
+    steps = re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M)
+    expected = plan(b, name)
+    if (not re.search(rf"(?m)^JOB +{job} +{name}\s*$", receipt)
+            or "JOB RESULT: SUCCESS" not in receipt or re.search(r"ABEND:\s+detected", receipt)
+            or steps != list(expected.items())):
+        raise ValueError(f"{name} unexpected receipt, expected {len(expected)} steps: {steps}")
+    problems = b["analyze"](report, dict(steps))
+    for tag, lim, w, frame in b["BEGIN"].findall(report):
+        if tag.startswith("B2.") and frame != tag.split(".")[-1]:
+            problems.append(f"{tag}: wrong huge word {frame}")
+    if problems:
+        raise ValueError("\n".join(problems))
+    print(f"PASS {name} 18 builds: wrap 2, huge 4, boundary 6, malformed 6")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--run", action="store_true")
+    mode.add_argument("--replay", type=Path)
+    parser.add_argument("--job", choices=JOBS)
+    args = parser.parse_args()
+    os.chdir(ROOT)
+    os.umask(0o077)
+    b = runpy.run_path(str(HERE / "run-cbr7-round-b"))
+    n = runpy.run_path(str(HERE / "prepare-ncc1-startup.py"))
+    lib = runpy.run_path(str(HERE / "run-cbr5-limits"))
+    out = args.replay or Path(tempfile.mkdtemp(prefix="ncc3-frames-", dir="workarea"))
+    print("Reports:", out, flush=True)
+    tasks = []
+    for name in ((args.job,) if args.job else JOBS):
+        folder = out / name
+
+        def judge(job, report, receipt, dest, case=name):
+            verify(b, case, job, report, receipt)
+
+        if args.replay:
+            if not lib["replay_job"](folder, name, judge):
+                return 1
+            continue
+        folder.mkdir()
+        deck = render(n, b, lib["COMPILER"].core.load_config(), name)
+        task = (folder, name, deck, tuple(plan(b, name)), judge)
+        if not lib["run_job"](*task, prepare_only=True):
+            return 1
+        tasks.append(task)
+    if args.run:
+        for task in tasks:
+            if not lib["run_job"](*task, prepare_only=False, max_rc=36):
+                return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
