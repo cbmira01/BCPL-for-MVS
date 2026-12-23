@@ -2,6 +2,7 @@ from pathlib import Path
 import re
 import runpy
 import unittest
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 S = runpy.run_path(str(HERE / "run-ncc3-static"))
@@ -39,3 +40,21 @@ class Static(unittest.TestCase):
                     check("A0\nB1", receipt, "IEW0132")
                 with self.assertRaises(ValueError):
                     check("A0\nB1", receipt.replace("0004", "0000"))
+
+    def test_shared_inspector_step_lists(self):
+        static = runpy.run_path(str(HERE / "run-cbr5-static"))
+        inspect = static["inspect"]
+
+        def reached_capture(*args):
+            raise StopIteration("object capture")
+
+        with patch.dict(inspect.__globals__, capture=reached_capture):
+            for steps, options in ((static["STEPS"], {}),
+                                   (S["STEPS"]["NC3STAT"], {"expected_steps": S["STEPS"]["NC3STAT"]})):
+                receipt = "JOB RESULT: SUCCESS\n" + "".join(
+                    f"{step} TEST RC=000{4 if step in ('LINKDECL', 'LINKMISS') else 0}\n"
+                    for step in steps)
+                with self.assertRaisesRegex(StopIteration, "object capture"):
+                    inspect(653, "", receipt, None, **options)
+                with self.assertRaisesRegex(ValueError, "unexpected positive step RCs"):
+                    inspect(653, "", receipt.replace("RC=0000", "RC=0008", 1), None, **options)
