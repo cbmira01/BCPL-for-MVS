@@ -106,7 +106,7 @@ def build(config, image, sources, *, job=JOB, application=False, extra=None):
         checks += ["K0T" + k, "K1T" + k, "K1D" + k]
     apps = []
     if extra is not None:
-        more, apps = extra(config)
+        more, apps = extra(config, g1, g2)
         text += more
     text += "//\n"
     return text, dict(dumps=dumps, checks=checks, g1=g1, g2=g2, apps=apps)
@@ -120,13 +120,18 @@ def audit(deck, meta, *, application=False):
     require(len(steps) == len(set(steps)) == len(programs) and len(steps) <= 255,
             "duplicate or excessive steps")
     apps = len(meta["apps"])
-    require(programs.count("IEBCOMPR") == 3 * n
+    stage1 = sum(a["by"] == "L1T" for a in meta["apps"])
+    stage2 = sum(a["by"] == "L2T" for a in meta["apps"])
+    extra_links = 1 if apps else 0          # CBRCOMP2 (L2T) in round B
+    loadcmp = 3 if apps else 0              # LCOMP/L1T, L1T/L2T, L1T/L1D
+    require(programs.count("IEBCOMPR") == 3 * n + loadcmp
             and programs.count("ICINT20G") == n + (1 if application else 0)
             and native_progs.count("*.LCOMP.SYSLMOD") == 2 * n
-            and native_progs.count("*.L1T.SYSLMOD") == 2 * n + apps
-            and programs.count("IEWL") == 4 + apps
+            and native_progs.count("*.L1T.SYSLMOD") == 2 * n + stage1
+            and native_progs.count("*.L2T.SYSLMOD") == stage2
+            and programs.count("IEWL") == 4 + extra_links + apps
             and programs.count("*.HEXLINK.SYSLMOD") == 2 * n
-            and sum(p.startswith("*.LA") for p in native_progs) == apps,
+            and sum(p.startswith(("*.LA", "*.LB")) for p in native_progs) == apps,
             "unexpected program inventory")
     require(deck.count("PASSWORD=REDACTED") == 1 and deck.isascii()
             and all(len(row) <= (71 if row.startswith("//") else 80) for row in deck.splitlines())

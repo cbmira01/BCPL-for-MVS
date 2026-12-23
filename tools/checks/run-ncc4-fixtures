@@ -23,26 +23,40 @@ FIXTURES = [("EM", "NCCEMPTY", N["FIX"] / "empty.bcpl", "NCC1 EMPTY TABLE PASS")
 
 
 def labels():
-    return [f"A{k}{path}" for k, *_ in FIXTURES for path in "TD"]
+    return [f"{who}{k}{path}" for who in "AB" for k, *_ in FIXTURES for path in "TD"]
 
 
-def extra(config):
-    text, apps = "", []
-    for key, section, path, marker in FIXTURES:
-        source = N["read"](path, 80)
-        require(f'SECTION "{section}"\n' in source, f"{section} section differs")
-        for path_id in "TD":
-            more, obj = G["native"](config, "3", section, source, path_id == "D", "L1T",
-                                    key=key, application=True)
-            label = f"A{key}{path_id}"
-            text += more + P["marker"](label)
-            text += N["link"](config, label, section, [obj, "TEMPTY", "LIB"] + R["SHARED"][1:])
-            apps.append(dict(label=label, section=section, marker=marker))
+def compare_load(label, first, second):
+    return (f"//{label:<8} EXEC PGM=IEBCOMPR\n//SYSPRINT DD SYSOUT=*\n"
+            f"//SYSUT1   DD DSN=&&{first},DISP=(OLD,PASS)\n"
+            f"//SYSUT2   DD DSN=&&{second},DISP=(OLD,PASS)\n"
+            "//SYSIN    DD *\n COMPARE TYPORG=PO\n/*\n")
+
+
+def extra(config, g1, g2):
+    """CBRCOMP2 from G2 text objects, load module compares, then the fixtures run twice:
+    compiled by CBRCOMP1 (A labels) and by CBRCOMP2 (B labels)."""
+    text, apps = P["marker"]("LINK2") + G["link"](config, "2T", g2["T"]), []
+    text += P["marker"]("LOAD")
+    text += compare_load("KLSD", "LCOMP", "L1T") + compare_load("KL12", "L1T", "L2T")
+    text += compare_load("KLTD", "L1T", "L1D")
+    for who, program, stage in (("A", "L1T", "3"), ("B", "L2T", "4")):
+        for key, section, path, marker in FIXTURES:
+            source = N["read"](path, 80)
+            require(f'SECTION "{section}"\n' in source, f"{section} section differs")
+            for path_id in "TD":
+                more, obj = G["native"](config, stage, section, source, path_id == "D", program,
+                                        key=key, application=True)
+                label = f"{who}{key}{path_id}"
+                text += more + P["marker"](label)
+                text += N["link"](config, label, section, [obj, "TEMPTY", "LIB"] + R["SHARED"][1:])
+                apps.append(dict(label=label, section=section, marker=marker, by=program))
     return text, apps
 
 
 def tasks(config, image):
-    return G["tasks"](config, image, job=JOB, application=True, extra=extra, marks=labels())
+    return G["tasks"](config, image, job=JOB, application=True, extra=extra,
+                      marks=["LINK2", "LOAD"] + labels())
 
 
 def judge(name, plan, report, receipt, folder):
@@ -53,7 +67,7 @@ def judge(name, plan, report, receipt, folder):
         require(len(re.findall(rf"(?m)^ *{re.escape(app['marker'])} *$", out)) == 1,
                 f"{app['label']}: expected output {app['marker']!r} not found exactly once")
         print("PASS", app["label"], app["section"], app["marker"])
-    print("PASS NC4FIX round B: fixed point and applications run by CBRCOMP1")
+    print("PASS NC4FIX round B: CBRCOMP2 linked, load modules compared, applications run by CBRCOMP1 and CBRCOMP2")
 
 
 if __name__ == "__main__":
