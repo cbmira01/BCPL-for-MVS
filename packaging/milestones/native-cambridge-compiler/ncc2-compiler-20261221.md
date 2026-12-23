@@ -1,6 +1,6 @@
 # NCC.2 — Compiler and library generation
 
-**Status** — Lexer repair accepted. JOBs 614, 616 and 617 replayed. JOB 618 MVS execution passed. Owner accepted generation and aggregate inventory on 22 December 2026. NCC.2 remains open.
+**Status** — Lexer repair accepted. JOBs 614, 616 and 617 replayed. JOB 618 MVS execution passed. Owner accepted generation and aggregate inventory on 22 December 2026. Post-repair NC2LIB verification pending. NCC.2 remains open.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-21, owner direction recorded below
 
 The owner directed continuation and authorized commit and push on
@@ -471,6 +471,21 @@ exports G!3 and COMPBLIB (7080 bytes) exports G!112 instead. All other
 export slots agree. This accepts generation only. Rebuilt compiler
 execution and convergence remain unproven.
 
+## Post-repair NC2LIB verification — 22 December 2026
+
+The owner approved targeted verification after [JOB 626](ncc2-visits-20261222.md).
+Keep JOB 618 as the pre-repair baseline. Use the existing `--after-617`
+selection with the original JOB 614, 616 and 617 directories in order.
+The agent checked selection with simulated replay. Operator replay must
+verify all 54 artifacts and the JOB 606 image. The template uses placeholder
+INTIN. Only an explicitly authorized `--run` may submit one new NC2LIB.
+
+Generate CGE, COMPBLIB and BLIB through IT, ID, NT and ND. Review CODE,
+all raw differences, relocations, relocated bytes and aggregate exports
+including G!112 versus G!3. Preserve the existing LA guards. If layout
+changes, inspect the retained artifacts before changing any expectation
+or considering a retry. Generation alone cannot establish convergence.
+
 ## Revision notes
 
 - 2026-12-21 — ChatGPT Codex (GPT-6) recorded JOB 612 and the approved repair.
@@ -480,3 +495,4 @@ execution and convergence remain unproven.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 617 review and three-job replay support.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 618 and offline replay.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded accepted aggregate replay.
+- 2026-12-22 — ChatGPT Codex (GPT-6) recorded owner acceptance of JOB 626 and targeted NC2LIB follow-up.

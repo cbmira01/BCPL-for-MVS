@@ -10,11 +10,18 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.2 P/CP under tools/checks and native-cambridge-compiler/tests | — | Operator NC2RUN preflight and authorized verification of repaired BLIB |
+| ChatGPT Codex | main | NCC.2 compiler and library generation | — | Replay JOBs 614, 616 and 617 and verify repaired BLIB and COMPBLIB with one authorized NC2LIB |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-22 — NCC.2 NC2RUN accepted
+
+Owner reported and accepted [JOB 626](../milestones/native-cambridge-compiler/ncc2-visits-20261222.md)
+on 63c5220a. All twelve headings and 240 raw counts passed. Agent checked
+the existing NC2LIB selection with simulated replay and checked shell syntax.
+Targeted generation, qualification review and permanent registration remain open.
 
 ### 2026-12-22 — NCC.2 MAPSTORE heading repair
 
@@ -1242,3 +1249,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded site acceptance.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded execution preparation.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded JOB 625 and MAPSTORE verification preparation.
+- 2026-12-22 — ChatGPT Codex (GPT-6) recorded owner acceptance of JOB 626 and targeted NC2LIB follow-up.
