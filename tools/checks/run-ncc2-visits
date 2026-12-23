@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Execute the frozen JOB 624 OFF/P/CP objects. Only --run submits NC2RUN."""
+from pathlib import Path
+import json
+import tempfile
+from contextlib import redirect_stdout
+import re
+import runpy
+import sys
+
+S = runpy.run_path(str(Path(__file__).with_name("run-ncc2-sites")))
+A, E, N, P, B, G, require = (S[k] for k in ("A", "E", "N", "P", "B", "G", "require"))
+FIX = A["ROOT"] / "native-cambridge-compiler/tests/ncc2"
+OLD = A["ROOT"] / "workarea/ncc2-sites-yk1z7yz_"
+REV = "9475262611b9eb3144e96d886a86a6abf97161fd"
+FROZEN = json.loads((FIX/"visits-624.json").read_text())
+SITES = FROZEN["sites"]
+MODES = ("OFF", "P", "CP")
+ARMS = dict(zip("ABCDEFGHIJKL", ((m,k) for m in MODES for k in E["KEYS"]), strict=True))
+JOB = "NC2RUN"
+
+
+def retained(config, image, root):
+    folder = root/"NC2SITES"
+    require((root/"revision.txt").read_text().strip() == REV and
+            (folder/"job.txt").is_file() and B["recorded_job"](folder) == "624", "wrong site revision or job")
+    deck, plan = S["tasks"](config, image)["NC2SITES"]
+    B["verify_saved_plan"](folder, deck, plan)
+    report = (folder/"jes.report").read_text()
+    receipt = (folder/"jes.summary").read_text()
+    require(re.search(r"(?m)^JOB +624 +NC2SITES *$", receipt), "wrong site receipt")
+    with tempfile.TemporaryDirectory() as temp:
+        with (Path(temp)/"replay.log").open("w") as log, redirect_stdout(log):
+            S["judge"]("NC2SITES", plan, report, receipt, Path(temp))
+        objects = {}
+        for mode in MODES:
+            for key, digest in FROZEN["sha256"][mode].items():
+                data = (folder/mode/key).read_bytes()
+                require(A["R"]["digest"](data) == digest and data == (Path(temp)/mode/key).read_bytes(),
+                        f"JOB 624 {mode} {key} differs")
+                objects[mode, key] = data
+            rows = json.loads((Path(temp)/mode/"sites.json").read_text())
+            verify_sites(mode, rows)
+    print("PASS JOB 624 replay, 18 artifacts and frozen sites")
+    return {arm: objects[m,"OBJ"+k] for arm,(m,k) in ARMS.items()}
+
+
+def verify_sites(mode, rows):
+    require(len(SITES) == 30 and sum(s["visits"] for s in SITES) == 61, "invalid prediction file")
+    want = [(s["bal"], s["bal"]+4, s["proc"], "entry" if s["block"] == "entry" else "site")
+            for s in SITES] if mode != "OFF" else []
+    require([(s["bal"],s["counter"],s["proc"],s["kind"]) for s in rows] == want,
+            f"{mode} site map drift")
+
+
+def copier(objects):
+    select, cards = [], []
+    for arm, (mode, _) in ARMS.items():
+        data = objects[arm]
+        require(len(data) == (1360 if mode == "OFF" else 1680), "unexpected FB80 extent")
+        select.extend([f"         L     5,=A(OBJ{arm})", f"         LA    6,{len(data)//80}",
+                       f"         CLI   2(2),C'{arm}'", "         BE    WRITE"])
+        cards.append(f"OBJ{arm}     DS    0C")
+        cards.extend(f"         DC    X'{data[i:i+20].hex().upper()}'" for i in range(0,len(data),20))
+    return N["read"](FIX/"visit-copy.asm").replace("@SELECT@", "\n".join(select)).replace(
+        "@CARDS@", "\n".join(cards))
+
+
+def build(config, image, objects):
+    deck = N["start"](config, JOB).replace("NCC1 PRIVATE","NCC2 PRIVATE",1)
+    deck += E["A"]["stage_step"]("NEW", image).replace("COND=((0,NE,ASM),(0,NE,LKED))", "COND=(0,NE)")
+    deck += N["common"]()+N["assembly"]("ASEMPTY","TEMPTY",N["table"](()))
+    lib = N["compile_bcpl"](config, "CBLIB", "LIB", N["read"](N["LIB"],80))
+    deck += re.sub(r"(?m)^//INTIN +DD .*", "//INTIN    DD DSN=&&INNEW,DISP=(OLD,PASS)", lib)
+    offsets = "\n".join(f"         DC    H'{s['bal']+4}'" for s in SITES)
+    reader = N["read"](FIX/"visit-raw.asm").replace("@OFFSETS@", offsets)
+    deck += N["assembly"]("ASREAD","READER", reader)
+    deck += N["assembly"]("ASCOPY","COPY", copier(objects))
+    copy = N["link"](config, "COPY", "NC2COPY", ["COPY"], run=False)
+    deck += re.sub(r"(?m)^ INCLUDE OBJ\(\w+\)\n", "", copy)
+    dumps = []
+    for arm in ARMS:
+        deck += (f"//PUT{arm}     EXEC PGM=*.LCOPY.SYSLMOD,PARM='{arm}',COND=(0,NE)\n"
+                 "//SYSUDUMP DD SYSOUT=*\n")
+        deck += B["OBJ"]["CBR3"]["dd"]("CARDS", "OBJ"+arm, new=True)
+        dumps.append((arm, "PUT"+arm, "OBJ"+arm))
+    deck += P["marker"]("DUMPS")+B["dump_steps"](dumps)
+    marks = ["DUMPS"]
+    for arm, (mode, _) in ARMS.items():
+        label = "APP"+arm
+        marks.append(label)
+        deck += P["marker"](label)
+        objs = ["OBJ"+arm,"TEMPTY","LIB"] + E["R"]["SHARED"][1:]
+        if mode != "OFF":
+            objs.append("READER")
+        link = N["link"](config, label, "NC2VISIT", objs)
+        if mode != "OFF":
+            link = link.replace(" ENTRY NC2VISIT\n", " ENTRY NC2READ\n")
+            link += "//RAWOUT   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n"
+        deck += link
+    deck += "//\n"
+    steps = B["STEP"].findall(deck)
+    require(len(steps) == len(set(steps)) == 74 and deck.count(" ENTRY NC2READ\n") == 8
+            and deck.count(" ENTRY NC2VISIT\n") == 4 and deck.count("PGM=ICINT20G") == 1
+            and "(RSTCOMP)" not in deck and "PGM=*.LCOMP" not in deck, "execution layout")
+    return {JOB: (deck, dict(A["R"]["plan"](deck, steps), marks=marks, oracle=[0,None]))}
+
+
+def prepare(config):
+    image = A["candidate"](A["IMAGE"])
+    return build(config, image, retained(config, image, OLD))
+
+
+def observations(app, mode, sec):
+    values = re.findall(r"(?m)^ *NC2 VALUES (.*)$", app)
+    require(len(values)==1 and values[0].split()==["7","1422","1226","132"]
+            and len(re.findall(r"(?m)^ *NC2 VISITS DONE *$", app)) == 1, "functional output")
+    headers = list(re.finditer(r"MAP AND COUNTS FROM +(\d+) *\(([0-9A-F]+)\) +TO +(\d+)", app))
+    require(len(headers)==1 and app.index("NC2 VALUES") < headers[0].start() < app.index("NC2 VISITS DONE"),
+            "MAPSTORE header or order")
+    h, = headers
+    origin = int(h[1])
+    data = bytes(sec.data[i] for i in range(sec.length))
+    require(origin*4 == int(h[2],16) and (int(h[3])-origin)*4 == int.from_bytes(data[10:12],"big"),
+            "MAPSTORE extent")
+    body = app[h.end():app.index("NC2 VISITS DONE")]
+    named = re.findall(r"(\d+)/([A-Z]+) *(?:: *(-?\d+))?", body)
+    actual = [(4*(int(addr)-origin),name,int(n) if n else None) for addr,name,n in named]
+    expected = []
+    for name in S["PROCS"]:
+        tag = bytes([7])+name.ljust(7).encode("cp037")
+        require(data.count(tag)==1, f"{name} tag")
+        expected.append((data.index(tag)+8,name,None if mode=="OFF" else 1))
+    require(actual==sorted(expected), f"MAPSTORE entries {actual}")
+    counts = [(4*(int(addr)-origin),int(n)) for addr,n in re.findall(r"(\d+): *(-?\d+)", body)]
+    wanted = [(s["bal"],s["visits"]) for s in SITES if s["block"]!="entry"] if mode!="OFF" else []
+    require(counts==wanted, f"MAPSTORE sites {counts}")
+    raw = [line.strip() for line in app.splitlines() if line.strip().startswith("NC2RAW")]
+    want = [f"NC2RAW {s['visits']:08X}" for s in SITES] if mode!="OFF" else []
+    require(raw==want, f"raw word mismatch at indices {[i for i in range(max(len(raw),len(want))) if raw[i:i+1]!=want[i:i+1]]}")
+    headings = re.findall(r"SECTION +([A-Z0-9]+)", body)
+    return dict(entries=actual, sites=counts, raw=[int(v.split()[1],16) for v in raw],
+                headings=headings)
+
+
+def judge(name, plan, report, receipt, folder):
+    require(name==JOB and "JOB RESULT: SUCCESS" in receipt and B["RC"].findall(receipt)==
+            [(s,"0000") for s in plan["steps"]], "step results")
+    for label in ("Statements flagged", "Highest severity"):
+        require(re.findall(rf"(?m)^ *{label}: +(\d+) *$", receipt)==["0"], label)
+    require(B["MARK"].findall(report)==plan["marks"] and B["CODE"].findall(report)==["0"], "markers or BLIB")
+    parts = E["A"]["segments"](report)
+    errors = []
+    for arm,(mode,key) in ARMS.items():
+        try:
+            data = b"".join(B["OBJ"]["cards_from_report"](parts["DUMPS"], arm))
+            (folder/(mode+"-"+key+".obj")).write_bytes(data)
+            require(A["R"]["digest"](data)==FROZEN["sha256"][mode]["OBJ"+key], "JOB 624 object differs")
+            sec,_ = G["decode"](data)
+            app = parts["APP"+arm]
+            mapped, symbols, _ = B["MAP"]["parse_map"](app)
+            entry = "NC2VISIT" if mode=="OFF" else "NC2READ"
+            addr = re.search(r"(?m)^ *ENTRY +ADDRESS +([0-9A-F]+)\b",app)
+            require({"NC2VISIT","BLIB","BCPLMAIN",entry} <= mapped.keys() and addr
+                    and int(addr[1],16)==int(mapped[entry][0],16) and mapped["NC2VISIT"][1]==sec.length
+                    and all(symbols.values()) and "$UNRESOLVED" not in app, "link map")
+            result = observations(app,mode,sec)
+            (folder/(mode+"-"+key+".json")).write_text(json.dumps(result,indent=2)+"\n")
+            print("PASS", mode, key, "JOB 624 identity, values, MAPSTORE, raw words",
+                  len(result["raw"]), "section headings", result["headings"])
+        except ValueError as error:
+            errors.append(f"{mode} {key}: {error}")
+    require(not errors, "\n".join(errors))
+
+
+if __name__ == "__main__":
+    try:
+        if sys.argv[1:] in ([], ["--check"]):
+            config = N["CORE"]["load_config"]()
+            templates = {a: bytes(1360 if m=="OFF" else 1680) for a,(m,k) in ARMS.items()}
+            jobs = prepare(config) if sys.argv[1:] else build(config,"Z\n",templates)
+            _, plan = jobs[JOB]
+            print("PASS",JOB,len(plan["steps"]),"steps",plan["sha256"],"no submission")
+        else:
+            P["panel"](prepare,judge,"visits","ncc2-visits-",__doc__,march="NCC.2")
+    except (ValueError, OSError, RuntimeError) as error:
+        raise SystemExit(f"FAIL NCC.2 visits: {error}")

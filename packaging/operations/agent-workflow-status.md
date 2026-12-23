@@ -10,11 +10,17 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| ChatGPT Codex | main | NCC.2 P/CP under tools/checks and native-cambridge-compiler/tests | — | Prepare execution using retained JOB 624 objects and frozen visits |
+| ChatGPT Codex | main | NCC.2 P/CP under tools/checks and native-cambridge-compiler/tests | — | Operator NC2RUN preflight and authorized execution, then review all twelve results |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-22 — NCC.2 NC2RUN prepared
+
+After 0efc4db9 froze the site predictions, prepared [NC2RUN](../milestones/native-cambridge-compiler/ncc2-visits-20261222.md).
+Agent passed 77 offline tests and a 74-step template. Operator preflight
+and all OFF, P and CP executions remain pending.
 
 ### 2026-12-22 — NCC.2 site inventory accepted
 
@@ -1227,3 +1233,4 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded overflow acceptance.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded P and CP inventory preparation.
 - 2026-12-22 — ChatGPT Codex (GPT-6) recorded site acceptance.
+- 2026-12-22 — ChatGPT Codex (GPT-6) recorded execution preparation.
