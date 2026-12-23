@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""NCC.3 section size calibration with installed ICINT20G/RSTCOMP."""
+import argparse
+import os
+from pathlib import Path
+import re
+import runpy
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+TARGETS = (4018, 4094, 4095, 4096, 4202)
+
+
+def source(size, generator):
+    """Keep call count fixed. Remove whole packed words from distinct literals."""
+    if size not in TARGETS:
+        raise ValueError(size)
+    count = 195 if size == 4018 else 204
+    program = generator("NC3S" + str(size), count)
+    remaining = 0 if count == 195 else 4202 - size
+    for i in range(9):
+        words = min(12, remaining)
+        old = f"{i:03d}".ljust(60, "X")
+        if program.count(old) != 1:
+            raise ValueError("historical literal changed")
+        program = program.replace(old, old[:60 - 4 * words])
+        remaining -= words
+    literals = re.findall(r'WRITES\("([^"]+)"\)', program)
+    if (remaining or len(set(literals)) != count or len(literals) != count
+            or max(map(len, program.splitlines())) > 80):
+        raise ValueError("unexpected source shape")
+    return program
+
+
+def plan(size):
+    return (("COMP", "0000"), ("ASAPP", "0000")) if size <= 4095 else (("COMP", "0008"),)
+
+
+def verify(size, job, report, receipt):
+    steps = tuple(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", receipt, re.M))
+    lengths = re.findall(r"(?m)^ *Length = (\d+) words\s*$", report)
+    errors = re.findall(r"(?m)^ *CG error .*", report)
+    if (steps != plan(size) or "JOB RESULT: SUCCESS" not in receipt
+            or not re.search(rf"(?m)^JOB +{job} +NC3S{size}\s*$", receipt)
+            or lengths != [str(size)]):
+        raise ValueError(f"wanted {size} words {plan(size)}, got {lengths} {steps}")
+    if len(errors) != int(size > 4095) or any(
+            not re.fullmatch(r" *CG error 317 at address \d+: *Code exceeds 4K words\s*", e)
+            for e in errors):
+        raise ValueError(f"unexpected CG diagnostics {errors}")
+
+
+def render(lib, config, folder, size):
+    name = f"NC3S{size}"
+    path = folder / (name + ".bcpl")
+    path.write_text(source(size, lib["size_source"]), "ascii")
+    compiler = lib["COMPILER"]
+    template = compiler.build_deck(config, path, name, False, compiler_image="RSTCOMP",
+                                   host=compiler.HOST_ICINT20G)
+    deck = template[:template.index("//CODE ")]
+    deck = re.sub(r"(?m)^// +PARM=.*$", "//             PARM='/LN/'", deck)
+    deck = deck.replace("TIME=(,30)", "TIME=(1,0)") + lib["size_output"]()
+    deck += "//SYSGO    DD DUMMY\n//SYSUDUMP DD SYSOUT=*\n"
+    if size <= 4095:
+        deck += lib["OBJECT"]["app_assembly"](compile_step="COMP", source_ds="SMALCODE",
+                                              listing="light")
+    if (deck.count("PGM=ICINT20G") != 1 or deck.count("PARM='/LN/'") != 1
+            or not re.search(r"(?m)^//INTIN .*\(RSTCOMP\),DISP=SHR$", deck)):
+        raise ValueError("unexpected compiler selection")
+    return deck + "//\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--run", action="store_true")
+    mode.add_argument("--replay", type=Path)
+    args = parser.parse_args()
+    os.chdir(ROOT)
+    os.umask(0o077)
+    lib = runpy.run_path(str(ROOT / "tools/checks/run-cbr5-limits"))
+    if args.replay:
+        out = args.replay
+    else:
+        config = lib["COMPILER"].core.load_config()
+        out = Path(tempfile.mkdtemp(prefix="ncc3-size-", dir="workarea"))
+    print("Reports:", out, flush=True)
+    batch = []
+    for size in TARGETS:
+        name = f"NC3S{size}"
+        folder = out / name
+
+        def check(job, report, receipt, unused, target=size):
+            verify(target, job, report, receipt)
+
+        if args.replay:
+            batch.append((folder, name, check))
+            continue
+        folder.mkdir()
+        deck = render(lib, config, folder, size)
+        steps = tuple(step for step, rc in plan(size))
+        task = (folder, name, deck, steps, check)
+        if not lib["run_job"](*task, prepare_only=True):
+            return 1
+        batch.append(task)
+    if args.check:
+        print("PASS five prepared decks. No submission.")
+        return 0
+    if args.replay:
+        return int(not all([lib["replay_job"](*task) for task in batch]))
+    for task in batch:
+        if not lib["run_job"](*task, prepare_only=False):
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
