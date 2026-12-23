@@ -1,6 +1,6 @@
 # NCC.2 — Equivalence with the restored compiler
 
-**Status** — OPEN by owner direction, 20 December 2026 EST.
+**Status** — Opened 20 December 2026 EST. [CLOSED (qualified)](ncc2-closure-20261223.md) on 23 December 2026 EST.
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-20, owner approval recorded below
 
 The owner approved the recommendations below and authorized committing and pushing records.
@@ -102,8 +102,9 @@ No NCC.2 target evidence or acceptance is claimed at opening.
 ## Permanent coverage
 
 The owner approved [suite 017](ncc2-registry-20261222.md) and its
-18 identities on 22 December. Target verification remains pending.
+18 identities on 22 December. The owner accepted all 18 outcomes on 23 December.
 
 ## Revision notes
 - 2026-12-22 — ChatGPT Codex (GPT-6) corrected transposed C and K labels against the [approved interface](ncc0-compiler-interface-20261218.md) and both BCPL drivers. No option semantics changed.
 - 2026-12-22 — ChatGPT Codex (GPT-6) linked the permanent suite record.
+- 2026-12-23 — ChatGPT Codex (GPT-6) recorded suite 017 acceptance and NCC.2 closure.

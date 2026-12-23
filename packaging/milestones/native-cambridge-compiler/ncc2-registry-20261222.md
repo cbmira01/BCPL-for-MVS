@@ -1,6 +1,6 @@
 # NCC.2 — Permanent regression registration
 
-**Status** — Registered. Host checks passed. Target verification pending. NCC.2 remains open.
+**Status** — Registered. Host checks passed. Target PASS. [NCC.2 closed with qualifications](ncc2-closure-20261223.md).
 **Prepared by** — ChatGPT Codex (GPT-6), 2026-12-22 EST. Owner approval recorded below.
 
 On 22 December the owner approved one suite, 18 identities, a dedicated
@@ -66,5 +66,8 @@ history checks passed across 17 suites, 338 owners and 347 references.
 The agent checked all paths on the host with synthetic reports and
 intercepted submission where applicable. See the [operator guide](../../../tools/tests/README.md#native-cambridge-compiler-equivalence).
 No JES submission or installation was authorized by registration.
-Retain the first full suite report before reviewing CBR.9 rows 4 and 10
-and seeking an NCC.2 closure decision.
+The operator subsequently authorized the full suite. JOBs 628–645 passed.
+See the [closure record](ncc2-closure-20261223.md) for receipts and dispositions.
+
+## Revision notes
+- 2026-12-23 — ChatGPT Codex (GPT-6) recorded suite 017 acceptance and NCC.2 closure.

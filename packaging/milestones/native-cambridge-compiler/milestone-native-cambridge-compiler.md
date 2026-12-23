@@ -1,6 +1,6 @@
 # Milestone Native Cambridge Compiler
 
-**Status** — OPEN since 17 December 2026 EST. [NCC.0 closed](ncc0-closure-20261219.md) on 19 December with the [execution contract and acceptance matrix](ncc0-execution-contract-20261218.md) approved. [NCC.1 — First native run](ncc1-closure-20261220.md) closed by owner direction on 20 December 2026 EST. [NCC.2 — Equivalence with the restored compiler](ncc2-opening-20261220.md) **OPEN** by owner direction on 20 December 2026 EST. The [readiness review](ncc1-readiness-20261220.md) follows 68 owner-reported passing jobs. [JOB 599](ncc1-first-20261220.md) passed native /LN/ compilation and application execution. JOB 600 passed direct SYSGO execution. The owner accepted functional equivalence for NCCEMPTY. [Native interface cases](ncc1-interface-20261220.md) passed in JOB 601. [Native handler verification](ncc1-handlers-20261220.md) passed in JOB 602. [Workspace boundary checks](ncc1-workspace-20261220.md) passed in JOB 603. The approved contract governs the original proposal below.
+**Status** — OPEN since 17 December 2026 EST. [NCC.0 closed](ncc0-closure-20261219.md) on 19 December with the [execution contract and acceptance matrix](ncc0-execution-contract-20261218.md) approved. [NCC.1 — First native run](ncc1-closure-20261220.md) closed by owner direction on 20 December 2026 EST. [NCC.2 — Equivalence with the restored compiler](ncc2-closure-20261223.md) **CLOSED (qualified)** by owner direction on 23 December 2026 EST. The [readiness review](ncc1-readiness-20261220.md) follows 68 owner-reported passing jobs. [JOB 599](ncc1-first-20261220.md) passed native /LN/ compilation and application execution. JOB 600 passed direct SYSGO execution. The owner accepted functional equivalence for NCCEMPTY. [Native interface cases](ncc1-interface-20261220.md) passed in JOB 601. [Native handler verification](ncc1-handlers-20261220.md) passed in JOB 602. [Workspace boundary checks](ncc1-workspace-20261220.md) passed in JOB 603. The approved contract governs the original proposal below.
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-14; drafted at the owner's request on 14 December 2026. Owner approval: none yet.
 
@@ -140,3 +140,4 @@ The owner approved this order on 19 December 2026. Each opening requires separat
 
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded owner closure of NCC.1.
 - 2026-12-20 — ChatGPT Codex (GPT-6) recorded owner opening of NCC.2.
+- 2026-12-23 — ChatGPT Codex (GPT-6) recorded suite 017 acceptance and NCC.2 closure.
