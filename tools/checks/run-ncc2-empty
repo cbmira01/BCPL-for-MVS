@@ -17,7 +17,7 @@ MARKS = ["LINK", *KEYS, "DUMPS", *("APP" + k for k in KEYS)]
 
 
 def generator_parm(options, direct):
-    require(options in ("", "C", "K", "CK"), "unexpected entry options")
+    require(options in ("", "C", "K", "CK", "P", "CP"), "unexpected entry options")
     if direct:
         return f"/{options}/" if options else "/"
     return f"/{options}LN/"

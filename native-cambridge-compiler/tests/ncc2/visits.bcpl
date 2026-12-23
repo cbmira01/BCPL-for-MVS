@@ -1,0 +1,52 @@
+SECTION "NC2VISIT"
+GET "LIBHDR"
+
+LET START() BE
+$( LET A = NOTRIP(0)
+   LET B = PARITY(4)
+   LET C = NESTED(2, 3)
+   LET D = EARLY(3)
+   WRITEF("NC2 VALUES %N %N %N %N*N", A, B, C, D)
+   MAPSTORE()
+   WRITES("NC2 VISITS DONE*N")
+   FINISH
+$)
+
+AND NOTRIP(N) = VALOF
+$( LET S = 0
+   WHILE N>0 DO
+   $( S := S+100
+      N := N-1
+   $)
+   RESULTIS S+7
+$)
+
+AND PARITY(N) = VALOF
+$( LET S = 0
+   FOR I = 1 TO N DO
+   $( S := S+100
+      TEST (I & 1)=0 THEN S := S+10
+                       OR S := S+1
+   $)
+   RESULTIS S+1000
+$)
+
+AND NESTED(N, M) = VALOF
+$( LET S = 0
+   FOR I = 1 TO N DO
+   $( S := S+100
+      FOR J = 1 TO M DO S := S+1
+      S := S+10
+   $)
+   RESULTIS S+1000
+$)
+
+AND EARLY(N) = VALOF
+$( LET S = 0
+   FOR I = 1 TO 5 DO
+   $( S := S+10
+      IF I=N DO BREAK
+      S := S+1
+   $)
+   RESULTIS S+100
+$)

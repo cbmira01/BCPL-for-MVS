@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Generate and map three NC2VISIT variants. No application link or execution."""
+from pathlib import Path
+import json
+import re
+import runpy
+import sys
+
+G = runpy.run_path(str(Path(__file__).with_name("run-ncc2-compiler")))
+A, E, N, B, P, require = (G[k] for k in ("A", "E", "N", "B", "P", "require"))
+JOB = "NC2SITES"
+MODES = {"A": "", "B": "P", "C": "CP"}
+PROCS = ("START", "NOTRIP", "PARITY", "NESTED", "EARLY")
+
+
+def tasks(config, image):
+    source = N["read"](A["ROOT"] / "native-cambridge-compiler/tests/ncc2/visits.bcpl", 80)
+    text = G["F"]["build"](config, JOB, application=False).replace("NCC1 PRIVATE", "NCC2 PRIVATE", 1)
+    marks, dumps = ["LINK"], []
+    arms = iter("ABCDEFGHIJKLMNOPQR")
+    for prefix, mode in MODES.items():
+        more, cases = E["generation"](config, source, prefix, arms=arms, options=mode)
+        text += more
+        marks.extend(prefix+k for k in E["KEYS"])
+        dumps.extend(cases)
+    require(text.count(source) == 12 and "PGM=*.LAPP" not in text
+            and " ENTRY NC2VISIT" not in text, "unexpected fixture or execution")
+    return {JOB: G["finish"](config, image, JOB, text, marks, dumps, visits=True)}
+
+
+def prepare(config):
+    return tasks(config, A["candidate"](A["IMAGE"]))
+
+
+def scan(sec, lines, mode):
+    """Match ordered assembler BAL records to aligned, unrelocated object words."""
+    image = bytes(sec.data[i] for i in range(sec.length))
+    entries = {}
+    for name in PROCS:
+        tag = bytes([7])+name.ljust(7).encode("cp037")
+        matches = [i+8 for i in range(0, len(image)-7, 4) if image[i:i+8] == tag]
+        require(len(matches) == 1, f"{name} missing or duplicate header")
+        pos, = matches
+        require(int.from_bytes(image[pos:pos+4], "big") & 0xfff0ffff == 0x9040f000,
+                f"{name} missing entry STM")
+        entries[pos+4] = name
+    expected = []
+    names = []
+    for i, line in enumerate(lines):
+        if " ENTRY TO " in line:
+            names.append(line.split()[-1])
+        m = re.fullmatch(r"BAL 14,(20|80)\(11\)", line)
+        if m:
+            require(names and lines[i+1:i+2] == ["DC F'0'"], "missing inline count")
+            expected.append((i+1, names[-1], int(m[1])))
+    require(tuple(names) == tuple(entries[p] for p in sorted(entries)), "entry order differs")
+    sites = []
+    for pos in range(0, len(image)-3, 4):
+        inst = image[pos:pos+4]
+        if inst not in (bytes.fromhex("45eb0014"), bytes.fromhex("45eb0050")):
+            continue
+        entry = pos in entries
+        size = 12 if entry and mode == "CP" else 8
+        require(inst[-1] == (80 if size == 12 else 20) and image[pos+4:pos+8] == bytes(4)
+                and pos+size <= len(image) and not any(r.offset < pos+size and r.offset+r.width > pos
+                                                      for r in sec.relocations), f"invalid site +{pos:04X}")
+        if size == 12:
+            frame = int.from_bytes(image[pos+8:pos+12], "big")
+            require(0 < frame <= 65536 and frame % 4 == 0, "invalid CP frame")
+        require(len(sites) < len(expected), "unlisted count service")
+        rec, name, service = expected[len(sites)]
+        proc = max((p for p in entries if p <= pos), default=None)
+        require(entries.get(proc) == name and service == inst[-1], "listing/object mismatch")
+        sites.append(dict(record=rec, proc=name, kind="entry" if entry else "site",
+                          bal=pos, counter=pos+4))
+    require(len(sites) == len(expected), "missing object count service")
+    require(({s["bal"] for s in sites if s["kind"] == "entry"} == set(entries)
+             and any(s["kind"] == "site" for s in sites)) if mode else not sites,
+            "wrong instrumentation coverage")
+    return sites
+
+
+def map_unit(mode, files, dest):
+    lines = [files["SRCIT"][i:i+80].decode("cp037").strip()
+             for i in range(0, len(files["SRCIT"]), 80)]
+    maps = {k: scan(G["decode"](files["OBJ"+k])[0], lines, mode) for k in E["KEYS"]}
+    require(all(m == maps["IT"] for m in maps.values()), "site locations differ")
+    sites = maps["IT"]
+    (dest/"sites.json").write_text(json.dumps(sites, indent=2)+"\n")
+    index = {s["record"]: s for s in sites}
+    listing = []
+    for i, line in enumerate(lines, 1):
+        site = index.get(i)
+        note = " +{bal:04X} {proc} {kind}".format(**site) if site else ""
+        listing.append(f"{i:04} {line}{note}")
+    (dest/"listing.txt").write_text("\n".join(listing)+"\n")
+    print(mode or "OFF", len(sites), "counter words")
+    if mode:
+        for row in listing:
+            if re.match(r"^\d+ (BAL |BC |L\d+ EQU [*])", row):
+                print(row)
+
+
+def judge(name, plan, report, receipt, folder):
+    require(name == JOB and "JOB RESULT: SUCCESS" in receipt and
+            B["RC"].findall(receipt) == [(s, "0000") for s in plan["steps"]], "step failures")
+    for label in ("Statements flagged", "Highest severity"):
+        require(re.findall(rf"(?m)^ *{label}: +(\d+) *$", receipt) == ["0"], label)
+    require(B["MARK"].findall(report) == plan["marks"] and B["CODE"].findall(report) == ["0"]*17,
+            "markers or ICINT codes differ")
+    parts = E["A"]["segments"](report)
+    E["R"]["link_map"](parts["LINK"], {})
+    failures = []
+    for prefix, mode in MODES.items():
+        label = mode or "OFF"
+        dest = folder/label
+        dest.mkdir(exist_ok=True)
+        files = {}
+        for arm, _, dataset in plan["dumps"]:
+            if dataset[3] == prefix:
+                key = dataset[:3]+dataset[4:]
+                data = b"".join(B["OBJ"]["cards_from_report"](parts["DUMPS"], arm))
+                (dest/key).write_bytes(data)
+                files[key] = data
+                print(label, key, len(data), A["R"]["digest"](data))
+        try:
+            failures.extend(label+" "+err for err in G["report_differences"]("NC2VISIT", files, dest))
+            G["verify"]("NC2VISIT", files, parts, prefix, profile=mode)
+            map_unit(mode, files, dest)
+        except ValueError as error:
+            failures.append(f"{label}: {error}")
+    require(not failures, "\n".join(failures))
+    print("PASS generation and site inventory only. Review visits before execution.")
+
+
+if __name__ == "__main__":
+    try:
+        if sys.argv[1:] in ([], ["--check"]):
+            image = A["candidate"](A["IMAGE"]) if sys.argv[1:] else "Z\n"
+            _, spec = tasks(N["CORE"]["load_config"](), image)[JOB]
+            print("PASS", JOB, len(spec["steps"]), "steps,", spec["sha256"], "no submission")
+        else:
+            P["panel"](prepare, judge, "sites", "ncc2-sites-", __doc__, march="NCC.2")
+    except (RuntimeError, OSError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.2 sites: {error}")

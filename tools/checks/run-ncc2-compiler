@@ -34,6 +34,10 @@ def build(config, image, job, inputs):
         text += more
         marks.extend(prefix+k for k in KEYS)
         dumps.extend(cases)
+    return finish(config, image, job, text, marks, dumps)
+
+
+def finish(config, image, job, text, marks, dumps, *, visits=False):
     text += P["marker"]("DUMPS") + B["dump_steps"](dumps) + "//\n"
     ref = f"//INTIN    DD DSN={N['dsn'](config, 'CAMB_INTCODE')}(RSTCOMP),DISP=SHR\n"
     require(text.count(ref) == 17, "compiler selection drift")
@@ -48,7 +52,7 @@ def build(config, image, job, inputs):
             and [c for c in calls if c.startswith("*")] ==
             ["*.LCOMP.SYSLMOD"]*6 + ["*.HEXLINK.SYSLMOD"]*18
             and text.count("GLOBAL $( ABORT:112 $)") == (5 if job == "NC2LIB" else 1)
-            and text.count("//HEADERS  DD DSN=&&HDRLIB,") == 23
+            and text.count("//HEADERS  DD DSN=&&HDRLIB,") == (11 if visits else 23)
             and "(RSTCOMP)" not in text and text.count(" ENTRY BCPL\n NAME CBRCOMP(R)") == 1,
             f"{job}: compiler layout differs ({len(steps)} steps)")
     return text, dict(A["R"]["plan"](text, steps), marks=marks+["DUMPS"],
@@ -62,15 +66,21 @@ def tasks(config, image, jobs):
     return {job: build(config, image, job, inputs) for job in jobs}
 
 
-def verify(unit, files, parts, prefix, *, stack=16448):
+def verify(unit, files, parts, prefix, *, stack=16448, profile=None):
     name = "BLIB" if unit == "COMPBLIB" else unit
-    witnesses = {3, 76} if unit == "BLIB" else C["WITNESS"][name]
+    if profile is None:
+        witnesses = {3, 76} if unit == "BLIB" else C["WITNESS"][name]
+    else:
+        require(unit == "NC2VISIT" and profile in ("", "P", "CP"), "unexpected profile")
+        witnesses = {1}
     sections, slots = {}, {}
     for k in KEYS:
         native, direct = k.startswith("N"), k.endswith("D")
         output = parts[prefix+k]
         if native:
             parm = ("/" if direct else "/LN/") if unit == "BLIB" else ("/C/" if direct else "/CLN/")
+            if profile is not None:
+                parm = E["generator_parm"](profile, direct)
             require(re.findall(r"BCPL 5th Mar 81 +Stacksize = +(\d+) +Parm = +(\S+) *$",
                                output, re.M) == [(str(stack), parm)]
                     and re.findall(r"(?m)^ *COMPILATION (\w+) *$", output) == ["SUCCESSFUL"]
@@ -89,7 +99,7 @@ def verify(unit, files, parts, prefix, *, stack=16448):
                 [Relocation(12, "BCPLMAIN", 4, 1)], f"{k} inventory")
         cards = [raw[i:i+80] for i in range(0, len(raw), 80)]
         _, _, exports = B["object_section"](cards, name, compiler=True, direct=direct)
-        require(witnesses <= set(exports) and
+        require((profile is None or exports == [1]) and witnesses <= set(exports) and
                 (unit != "BLIB" or 112 not in exports) and
                 (unit != "COMPBLIB" or 3 not in exports), f"{k} wrong {unit} exports")
         sections[k], slots[k] = sec, exports
