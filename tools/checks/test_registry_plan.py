@@ -26,7 +26,8 @@ class PlanTests(unittest.TestCase):
         original[pos:pos] = extra
         for suite, no, count in (("native-compiler-equivalence", 17, 18),
                                  ("native-section-contract", 18, 13),
-                                 ("core-runtime-diagnostics", 19, 4)):
+                                 ("core-runtime-diagnostics", 19, 4),
+                                 ("native-self-compilation", 20, 2)):
             original.extend((suite, f"{no:03}-{i:04}") for i in range(1, count + 1))
         self.assertEqual(actual, original)
 
@@ -34,7 +35,7 @@ class PlanTests(unittest.TestCase):
         c, = plan(self.reg, suites=list(self.reg.owned))
         owners = [r["identity"] for r in frozen("inventory")]
         owners.extend(f"014-{i:04}" for i in range(13, 31))
-        for no, count in ((17, 18), (18, 13), (19, 4)):
+        for no, count in ((17, 18), (18, 13), (19, 4), (20, 2)):
             owners.extend(f"{no:03}-{i:04}" for i in range(1, count + 1))
         self.assertEqual(list(c.requested), sorted(owners))
         self.assertCountEqual([i for call in c.invocations for i in call.outcomes], c.requested)

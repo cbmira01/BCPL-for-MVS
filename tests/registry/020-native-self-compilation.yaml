@@ -1,0 +1,17 @@
+tests:
+- test_no: "0001"
+  test_name: nc4-fixed-point
+  legacy_id: nc4-fixed-point
+  unit: NC4FIX
+  fixture: tools/checks/run-ncc4-generation
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "G0=G1=G2 objects on both paths, CBRCOMP1 and CBRCOMP2 differing only in the link time stamp"
+- test_no: "0002"
+  test_name: nc4-applications
+  legacy_id: nc4-applications
+  unit: NC4FIX
+  fixture: tools/checks/run-ncc4-fixtures
+  requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  policy: standard
+  check: "Three fixtures compiled by four compiler load modules and run to their markers"

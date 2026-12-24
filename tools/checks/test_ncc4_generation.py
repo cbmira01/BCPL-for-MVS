@@ -202,6 +202,21 @@ class LoadCompare(unittest.TestCase):
         self.assertIn("IDR time bytes only", text)
         self.assertIn("LOADDIFF KLTD record 9 IEB255I: lengths", text)
 
+    def test_xb_swap_classifies_same_address_register_roles(self):
+        # L 4,12(15) with B2=15 versus X2=15 (JOB 694 KLTD), LA 7,7(2) and LA 7,0(2)(7)
+        for before, after in (("584F000C", "5840F00C"), ("41720710", "41702710"), ("41710000", "41701000")):
+            diff, swaps, loose = R["classify"](before, after)
+            self.assertEqual((len(diff), swaps, loose), (2, [1], []))
+        for before, after in (("584F000C", "5841F00C"), ("584F000C", "5840F00D"), ("584F000C", "4840F00C"),
+                              ("584F000C", "584000FC"), ("1F4F000C", "1F40F00C")):
+            self.assertEqual(R["classify"](before, after)[1], [], (before, after))
+
+    def test_block_labels_follow_the_number_of_compares(self):
+        self.assertEqual(R["block_labels"](3), ("KLSD", "KL12", "KLTD"))
+        self.assertEqual(R["block_labels"](4)[2], "KLDD")
+        with self.assertRaises(ValueError):
+            R["block_labels"](2)
+
     def test_blocks_split_per_step(self):
         blocks = R["compare_blocks"](KLSD + KLSD + KLTD)
         self.assertEqual(len(blocks), 3)

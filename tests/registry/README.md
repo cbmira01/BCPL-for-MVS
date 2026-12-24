@@ -145,10 +145,20 @@ scoped in `registry_history.py`. Review unfamiliar citation formats separately.
 
 ## NCC.3 ownership
 
-The registry contains 19 suites, 373 owned identities and 382 ordered
+The registry contains 20 suites, 375 owned identities and 384 ordered
 references. Suite 014 retains its first twelve cases and adds an 18-case
 shared unit requiring direct and IFOX00 execution. Suite 018 owns 13
 section checks. Suite 019 owns four maintained diagnostic and binding
 checks. Both use the promoted runner under the native-cambridge-compiler
 family. The historical 016 candidate and 017 caller/helper retain their
 existing owners. See the [operator instructions](../../tools/tests/README.md#ncc3-carried-checks).
+
+## NCC.4 ownership
+
+Suite 020 `native-self-compilation` owns two identities that share one job,
+NC4FIX, under the native-cambridge-compiler family (job-private, no `--profile`).
+020-0001 is the fixed point: the seed, CBRCOMP1 and CBRCOMP2 produce identical
+objects on both paths and the load modules differ only in the linkage editor
+time stamp. 020-0002 is the three fixtures compiled by the four compiler load
+modules and run to their markers. Like 018 and 019 the suite stays outside the
+promoted-bench gate and is selected by suite name.

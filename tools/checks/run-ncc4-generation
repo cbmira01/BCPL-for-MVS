@@ -10,6 +10,7 @@ import re
 import runpy
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ncc2_fb80 import decode
 
 A = runpy.run_path(str(Path(__file__).with_name("run-ncc2-apps")))
@@ -194,23 +195,88 @@ def compare_blocks(segment):
     return blocks
 
 
+RX_OPCODES = range(0x40, 0x80)
+
+
+def xb_swap(a, b, i):
+    """True when bytes i, i+1 of two equal-length records are an RX index/base swap:
+    same R1 and displacement, X2 and B2 exchanged with the other one zero, after an RX opcode."""
+    if i < 1 or i + 1 >= len(a) or a[i - 1] != b[i - 1] or a[i - 1] not in RX_OPCODES:
+        return False
+    (x1, x2), (y1, y2) = divmod(a[i], 16), divmod(b[i], 16)
+    (b1, d1), (c1, d2) = divmod(a[i + 1], 16), divmod(b[i + 1], 16)
+    return (x1 == y1 and d1 == d2 and (x2, b1) == (c1, y2) and 0 in (x2, b1) and x2 != b1
+            and (i + 2 >= len(a) or a[i + 2] == b[i + 2]))
+
+
+def classify(a_hex, b_hex):
+    """Split the differing bytes of two equal-length records into X/B swaps and the rest."""
+    a, b = bytes.fromhex(a_hex), bytes.fromhex(b_hex)
+    diff = [i for i in range(len(a)) if a[i] != b[i]]
+    swaps, loose, seen = [], [], set()
+    for i in diff:
+        if i in seen:
+            continue
+        if i + 1 in diff and xb_swap(a, b, i):
+            swaps.append(i)
+            seen.update((i, i + 1))
+        else:
+            loose.append(i)
+    return diff, swaps, loose
+
+
+def block_labels(count):
+    """Step names of the load compares: JOB 693 had three (KLSD KL12 KLTD), later jobs four."""
+    require(count in (3, 4), f"{count} load compare outputs")
+    return ("KLSD", "KL12", "KLDD", "KLTD") if count == 4 else ("KLSD", "KL12", "KLTD")
+
+
 def loaddiff(folder):
     """Offline listing of every unequal load module record in a saved report.
-    Prints, per compare step, each unequal record with its differing byte offsets."""
+    Prints, per compare step, each unequal record with its differing byte offsets, and
+    classifies RX index/base swaps (same address, other register role)."""
     report = (Path(folder) / "jes.report").read_text()
     segment = report[report.index("@@STEP LOAD@@"):]
-    for step, block in zip(("KLSD", "KL12", "KLDD", "KLTD"), compare_blocks(segment)):
+    blocks = compare_blocks(segment)
+    totals = {}
+    for step, block in zip(block_labels(len(blocks)), blocks):
         print(f"LOADDIFF {step}: {block['total']} records compared, {len(block['diffs'])} unequal listed")
+        swapped = other = 0
         for d in block["diffs"]:
             a, b = d["a"], d["b"]
             if len(a) != len(b):
                 print(f"LOADDIFF {step} record {d['rec']} {d['kind']}: lengths {len(a)//2} vs {len(b)//2} bytes,"
                       f" starts {a[:24]} / {b[:24]}")
+                other += 1
                 continue
-            at = sorted({i // 2 for i, (x, y) in enumerate(zip(a, b)) if x != y})
-            show = [f"{i}:{a[2*i:2*i+2]}>{b[2*i:2*i+2]}" for i in at[:12]]
-            print(f"LOADDIFF {step} record {d['rec']} {d['kind']}: {len(a)//2} bytes, {len(at)} differ at {show}"
-                  f"{' (IDR time bytes only)' if d['a'].startswith(IDR_PREFIX) and set(at) <= set(IDR_TIME_BYTES) else ''}")
+            diff, swaps, loose = classify(a, b)
+            show = [f"{i}:{a[2*i:2*i+2]}>{b[2*i:2*i+2]}" for i in diff[:12]]
+            time_only = a.startswith(IDR_PREFIX) and set(diff) <= set(IDR_TIME_BYTES)
+            print(f"LOADDIFF {step} record {d['rec']} {d['kind']}: {len(a)//2} bytes, {len(diff)} differ at {show}"
+                  f"{' (IDR time bytes only)' if time_only else ''}"
+                  f"{f'; {len(swaps)} X/B swaps, {len(loose)} other bytes' if swaps or loose else ''}")
+            swapped += 2 * len(swaps)
+            other += len(loose) if not time_only else 0
+        totals[step] = (swapped, other)
+        print(f"LOADDIFF {step} summary: {swapped} bytes in X/B swaps, {other} other differing bytes or records")
+    return totals
+
+
+def deckdiff(old):
+    """Bytes that differ between the NCC.2 G1 text and direct decks, per unit. Cross-check
+    for the cross-path load difference: every swapped pair here should be one site there."""
+    old = Path(old)
+    total = 0
+    for job, unit in (("NC2FRONT", "BCPL"), ("NC2FRONT", "SYN"), ("NC2FRONT", "LEX"), ("NC2TRANS", "TRNA"),
+                      ("NC2TRANS", "TRNB"), ("NC2TRANS", "CGA"), ("NC2GEN", "CGB"), ("NC2GEN", "CGC"),
+                      ("NC2GEN", "CGD"), ("NC2LIB", "CGE"), ("NC2LIB", "COMPBLIB")):
+        t, d = ((old / job / unit / n).read_bytes() for n in ("OBJNT", "OBJND"))
+        text, direct = image_of(decode(t)[0]), image_of(decode(d)[0])
+        n = sum(x != y for x, y in zip(text, direct)) + abs(len(text) - len(direct))
+        print(f"DECKDIFF {unit:8} text vs direct section images: {len(text)} vs {len(direct)} bytes, {n} differ")
+        total += n
+    print(f"DECKDIFF total differing section-image bytes {total}")
+    return total
 
 
 def only_link_time(block):
@@ -332,6 +398,8 @@ if __name__ == "__main__":
     try:
         if len(sys.argv) == 3 and sys.argv[1] == "--loadcmp":
             loaddiff(sys.argv[2])
+        elif len(sys.argv) == 3 and sys.argv[1] == "--deckdiff":
+            deckdiff(sys.argv[2])
         elif len(sys.argv) == 4 and sys.argv[1] == "--inspect":
             raise SystemExit(1 if inspect(sys.argv[2], sys.argv[3]) else 0)
         elif len(sys.argv) == 1:

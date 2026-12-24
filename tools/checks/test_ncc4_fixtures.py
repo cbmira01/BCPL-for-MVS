@@ -4,6 +4,8 @@ import re
 import runpy
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from unittest.mock import patch
 
 from test_ncc4_generation import KLSD, KLTD, planted
@@ -98,7 +100,8 @@ class Judge(unittest.TestCase):
                 patch.dict(R["E"]["A"], {"segments": lambda report: parts}), \
                 patch.dict(G["R"], {"link_map": lambda *a: None}), \
                 patch.dict(B["OBJ"], {"cards_from_report": lambda r, arm: [decks[arm][i:i + 80] for i in range(0, len(decks[arm]), 80)]}):
-            R["judge"]("NC4FIX", plan, "", receipt, Path(tmp))
+            with redirect_stdout(StringIO()):
+                R["judge"]("NC4FIX", plan, "", receipt, Path(tmp))
 
     def test_accepts_link_time_only_and_informational_text_difference(self):
         self.run_judge()
