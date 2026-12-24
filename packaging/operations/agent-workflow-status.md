@@ -10,11 +10,17 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/ncc5-suite021-d8` | NCC.5 suite 021 `native-build-cycle` and Guide Step 10 (restore the native compiler after a clean rebuild) | PR pending | Owner reviews and merges PR; then the closing-gate script |
+| Claude Code | `claude/ncc5-closing-gate` | NCC.5 closing-gate bench script `tools/checks/run-ncc5-closing-gate` (D6) | PR pending | Owner merges, then gives a separate Y for the clean rebuild and for the full regression |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-24 — NCC.5 suite 021 and Guide Step 10 merged (PR 130); closing-gate script drafted
+
+`tools/checks/run-ncc5-closing-gate` (drafted, not run): offline checks, evidence step, clean rebuild with `--unattended` after one Y,
+then the full regression (production selection, then promoted and NCC selections) after a separate Y, then the final evidence step.
+Logs go to `mvs-state/ncc5-closing-gate/` because the rebuild deletes `workarea/`. `--regression-only` reruns only the regression.
 
 ### 2026-12-24 — NCC.5 evidence selection merged; suite 021 and Guide Step 10 drafted
 
