@@ -7,6 +7,8 @@ from registry import ROOT, require
 SECTIONS = "native-section-contract"
 DIAGNOSTICS = "core-runtime-diagnostics"
 SELFCOMP = "native-self-compilation"
+BUILD = "native-build-cycle"
+BUILD_JOBS = ("NCCRT", "NCCAPP", "NCCREB", "NCCMOD")
 FRAMES = tuple(f"nk-rb-{group}{i}" for group, count in zip("whbf", (2, 4, 6, 6))
                for i in range(1, count+1))
 SIZES = tuple("NC3S" + str(n) for n in (4018, 4094, 4095, 4096, 4202))
@@ -14,9 +16,13 @@ DEPS = ("ns-names", "ns-repeat", "ns-distinct")
 STATIC = ("ns-multi", "ns-bridge", "ns-decl", "ns-missing")
 IDS = {SECTIONS: (*SIZES, *DEPS, *STATIC, "NC3NAME"),
        DIAGNOSTICS: ("NC3DEBUG", "NC3FULL", "NC1BOUND", "NC3STATD"),
-       SELFCOMP: ("nc4-fixed-point", "nc4-applications")}
-GROUPS = {"NC3FRAMES": FRAMES, "NC3DEPS": DEPS, "NC3STAT": STATIC, "NC4FIX": IDS[SELFCOMP]}
+       SELFCOMP: ("nc4-fixed-point", "nc4-applications"),
+       BUILD: ("nc5-library", "nc5-applications", "nc5-rebuild", "nc5-source-change")}
+GROUPS = {"NC3FRAMES": FRAMES, "NC3DEPS": DEPS, "NC3STAT": STATIC, "NC4FIX": IDS[SELFCOMP],
+          **{job: (key,) for job, key in zip(BUILD_JOBS, IDS[BUILD])}}
 REQUIRES = "compiler-sources rstcomp icint20g boot-obj"
+# Suite 021 runs on the installed native compiler only: no ICINT20G or RSTCOMP prerequisite.
+BUILD_REQUIRES = "cbrcomp camb-populated boot-obj"
 
 
 def unit(key):
@@ -61,6 +67,14 @@ def verdict(check, *args):
         return "PASS", ""
     except (ValueError, RuntimeError, IndexError, KeyError) as error:
         return "FAIL", str(error)[:500]
+
+
+def _ncc5(J, name, receipt, report, plan):
+    try:
+        J["judge"](name, receipt, report, plan["body"])
+    except J["Fail"] as error:
+        return "FAIL", str(error)[:500]
+    return "PASS", ""
 
 
 def frame_case(b, row, report, codes):
@@ -134,6 +148,11 @@ def decks(config, out, ids):
             static = load("run-ncc3-static")
             yield (name, static["render"](n, lib["STATIC"], config, name),
                    dict.fromkeys(static["STEPS"][name]), 4 if name == "NC3STAT" else 0)
+        elif name in BUILD_JOBS:
+            body = load("prepare-ncc5.py")["build_jobs"]()[name]
+            card = "\n".join(n["CORE"]["authenticated_job_card"](config, name, "NCC5 SUITE", True)) + "\n"
+            steps = re.findall(r"(?m)^//(\w+)\s+EXEC\b", body)
+            yield name, card + body, {"steps": steps, "body": body}, 4 if name == "NCCRT" else 0
         elif name == "NC4FIX":
             fix, apps = load("run-ncc4-fixtures"), load("run-ncc2-apps")
             deck, spec = fix["tasks"](config, apps["candidate"](apps["IMAGE"]))["NC4FIX"]
@@ -191,6 +210,11 @@ def judge(name, plan, report, receipt, folder):
         import io
         with contextlib.redirect_stdout(io.StringIO()):
             return {IDS[SELFCOMP][0]: verdict(fixed_point), IDS[SELFCOMP][1]: verdict(applications)}
+    elif name in BUILD_JOBS:
+        # The same mechanical judge the owner-bench script used: step RCs, library section, fixture outputs,
+        # eleven record comparisons and the predicted probe text.
+        J = load("judge-ncc5")
+        return {GROUPS[name][0]: _ncc5(J, name, receipt, report, plan)}
     elif name == "NC3NAME":
         static = load("run-cbr5-static")
         load("run-ncc3-static")["validate"](job, name, report, receipt, static["unresolved"])

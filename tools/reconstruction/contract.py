@@ -70,6 +70,10 @@ OPERATIONS = (
     Operation('9', 'Install BCPLTIME', (DSPAL, 'submit', 'BOOT_JCL', 'BCPLTIME'), 'bcpltime', ('MVS:EXT_OBJ(BCPLTIME)',)),
     Operation('9', 'Install BCPLQSAM', (DSPAL, 'submit', 'BOOT_JCL', 'BCPLQSAM'), 'bcplqsam', ('MVS:EXT_OBJ(BCPLQSAM)',)),
     Operation('9', 'Verify System Extensions', (DSPAL, 'ls', 'EXT_OBJ'), 'extensions-members'),
+    Operation('10', 'Restore the native Cambridge compiler', ('tools/reconstruction/restore-native-compiler',), 'native-restore', ('MVS:CAMB_LOAD(CBRCOMP), CAMB_OBJ(NCC runtime members, NCCLIB)', 'host:workarea/ncc5-restore-*')),
+    Operation('10', 'Verify native compiler load library', (DSPAL, 'ls', 'CAMB_LOAD'), 'native-load-members'),
+    Operation('10', 'Verify native compiler objects', (DSPAL, 'ls', 'CAMB_OBJ'), 'native-obj-members'),
+    Operation('10', 'Verify native build procedures', (DSPAL, 'ls', 'CAMB_JCL'), 'native-jcl-members'),
 )
 
 

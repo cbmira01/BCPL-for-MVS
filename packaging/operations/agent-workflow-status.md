@@ -10,11 +10,17 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/ncc5-evidence` | NCC.5 evidence selection script before the clean rebuild (D6 preparation) | PR pending | Owner reviews and merges PR, then runs the script |
+| Claude Code | `claude/ncc5-suite021-d8` | NCC.5 suite 021 `native-build-cycle` and Guide Step 10 (restore the native compiler after a clean rebuild) | PR pending | Owner reviews and merges PR; then the closing-gate script |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-24 — NCC.5 evidence selection merged; suite 021 and Guide Step 10 drafted
+
+PRs 124 to 129 merged: the evidence selection tool, its two widened passes and the rule that the clean rebuild deletes everything
+in `workarea/`. Drafted offline, not run: suite 021 and Step 10 of the rebuild, in the
+[record](../milestones/native-cambridge-compiler/ncc5-suite-and-restore-20261224.md).
 
 ### 2026-12-24 — NCC.5 round B resume run, tooling corrections drafted
 

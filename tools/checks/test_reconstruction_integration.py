@@ -179,6 +179,11 @@ class ReconstructionIntegration(unittest.TestCase):
                 return 0, ('INSTALLED COROUTINES PASS: compiler JOB 5991, '
                            'native JOB 5992; IFOX/IEWL/GO all RC=0000\n'
                            f'Installed coroutine evidence: {rel}\n')
+        if cmd[0] == 'tools/reconstruction/restore-native-compiler':
+            self.native_restored = True
+            return 0, ('NCCINST RC=0\nNCCRT: JOB 750, dspal submit RC=0, report RC=0\n'
+                       'PASS NCCRT: 18 steps, all RC 0000 (LIBCHK RC 0004 expected)\n'
+                       'PASS NCC.5 native compiler restored: CAMB_LOAD(CBRCOMP), CAMB_OBJ runtime members and NCCLIB\n')
         if cmd[1:4] == ['put', 'BOOT_ASM', 'COROUTIN']:
             return 0, (f'put completed as JOB 5990: {cmd[-1]} -> '
                        f'{inv["BOOT_ASM"]}(COROUTIN)\n')
@@ -216,6 +221,12 @@ class ReconstructionIntegration(unittest.TestCase):
                 members = tuple(sorted(verify.CAMB_UNITS | {'TRNILRG'})) if self.built_camb else ('TRNILRG',)
             elif logical == 'CAMB_LOAD':
                 members = ('ICINT20G',) if getattr(self, 'built_restored', False) else ()
+                if getattr(self, 'native_restored', False):
+                    members = tuple(sorted(verify.NATIVE_LOAD_MEMBERS))
+            elif logical == 'CAMB_OBJ':
+                members = tuple(sorted(verify.NATIVE_OBJ_MEMBERS)) if getattr(self, 'native_restored', False) else ()
+            elif logical == 'CAMB_JCL':
+                members = tuple(sorted(verify.NATIVE_JCL_MEMBERS)) if getattr(self, 'native_restored', False) else ()
             elif logical == 'CAMB_INTCODE':
                 members = ('RSTCOMP',) if getattr(self, 'built_restored', False) else ()
             elif logical == 'BOOT_OBJ':

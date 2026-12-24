@@ -212,6 +212,9 @@ class Runner:
                             if spec.get('populate', False))
             if not re.search(rf'populate completed:\s*{generated}\s+ready member\(s\) written', output):
                 raise ReconstructionError('generated-only population count not verified')
+        elif op.check == 'native-restore':
+            if output.count('PASS NCC.5 native compiler restored') != 1 or re.search(r'^(FAIL|BLOCKED|STOPPED)', output, re.M):
+                raise ReconstructionError('native compiler restoration evidence missing or failed')
         elif op.check == 'restored-compiler':
             for needle in ('== CBR.3 record', 'PASS CBR9BLD JOB', 'PASS CBR9INST JOB',
                            'reads back identical to the built image',
@@ -223,6 +226,7 @@ class Runner:
         elif op.check in ('icint-members', 'trni-members', 'cambridge-members',
                           'restored-load-members', 'restored-intcode-members',
                           'runtime-members', 'extensions-members',
+                          'native-load-members', 'native-obj-members', 'native-jcl-members',
                           'devobj-empty', 'extension-empty'):
             logical = op.command[-1]
             dsn = dict(self.grant.managed_dsns)[logical]
@@ -232,6 +236,9 @@ class Runner:
                    'cambridge-members': 'BOOT_INTCODE_COMPLETE',
                    'restored-load-members': 'CAMB_LOAD_RESTORED',
                    'restored-intcode-members': 'CAMB_INTCODE_RESTORED',
+                   'native-load-members': 'CAMB_LOAD_NATIVE',
+                   'native-obj-members': 'CAMB_OBJ_NATIVE',
+                   'native-jcl-members': 'CAMB_JCL_NATIVE',
                    'runtime-members': 'BOOT_OBJ',
                    'extensions-members': 'EXT_OBJ',
                    'devobj-empty': 'BOOT_DEVOBJ',
@@ -408,7 +415,7 @@ def main():
     if options.list:
         for op in OPERATIONS:
             print(f'Guide {op.guide}: {op.name}: {" ".join(op.command)}')
-        print('No regressions, native Cambridge compiler, tags, releases, or resume.')
+        print('No regressions, tags, releases, or resume.')
         return 0
     if options.check_live_guard:
         return check_live_guard(ROOT)

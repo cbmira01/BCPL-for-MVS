@@ -165,6 +165,14 @@ suites:
   runner: tools/tests/run-promoted-suite
   engine: native
   profiles: [job-private]
+- suite_no: "021"
+  suite_name: native-build-cycle
+  label: Native build cycle on MVS, installed compiler only
+  family: native-cambridge-compiler
+  tests: 021-native-build-cycle.yaml
+  runner: tools/tests/run-promoted-suite
+  engine: native
+  profiles: [job-private]
 selections:
   mr10: owned
   mr10-coroutines-supported: owned
@@ -232,6 +240,7 @@ selections:
   native-section-contract: owned
   core-runtime-diagnostics: owned
   native-self-compilation: owned
+  native-build-cycle: owned
 units:
   NC3FRAMES:
     adapter: native-checking
@@ -245,6 +254,30 @@ units:
     engine: native
     profiles: [job-private]
     requires: [compiler-sources, rstcomp, icint20g, boot-obj]
+  NCCRT:
+    adapter: native-build-cycle
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [cbrcomp, camb-populated, boot-obj]
+  NCCAPP:
+    adapter: native-build-cycle
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [cbrcomp, camb-populated, boot-obj]
+  NCCREB:
+    adapter: native-build-cycle
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [cbrcomp, camb-populated, boot-obj]
+  NCCMOD:
+    adapter: native-build-cycle
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [cbrcomp, camb-populated, boot-obj]
   NC3DEPS:
     adapter: native-section-contract
     runner: tools/tests/run-promoted-suite

@@ -207,6 +207,19 @@ step9() {
     run tools/datasets/dspal ls EXT_OBJ || return $?
 }
 
+step10() {
+    # NCC.5 (D8): restore the native Cambridge compiler that the purge removed. It needs the
+    # runtime objects of Steps 7 and 8, so it runs last. CAMB_LIBRARY, CAMB_ASM and CAMB_JCL
+    # were already populated from Git in Step 2.
+    run tools/reconstruction/restore-native-compiler || return $?
+    run tools/datasets/dspal ls CAMB_LOAD || return $?
+    run tools/datasets/dspal ls CAMB_OBJ || return $?
+    run tools/datasets/dspal ls CAMB_JCL || return $?
+    require_member CAMB_LOAD CBRCOMP || return $?
+    require_member CAMB_OBJ NCCLIB || return $?
+    require_member CAMB_JCL NCCREB || return $?
+}
+
 main() {
     local arg
     for arg in "$@"; do
@@ -251,7 +264,7 @@ main() {
         printf 'Existing tools will ask for DELETE and YES where appropriate.\n'
     fi
     local id rc step_start
-    for id in 0 1 2 3 5 6 7 8 9; do
+    for id in 0 1 2 3 5 6 7 8 9 10; do
         confirm "Guide Step $id — begin?" || {
             printf 'STOPPED before Guide Step %s.\n' "$id"
             return 3
