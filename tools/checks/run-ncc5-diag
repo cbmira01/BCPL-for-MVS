@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# NCC.5 diagnostic for the NCCREB PROBE failure (RC 16): populates CAMB_JCL(NCCDBG) and submits it once.
+# Drafted by an agent, run by the owner. No fail-fast options and no top-level exit. Writes only a
+# JCL member and job-private temporary datasets. Evidence goes to workarea/ncc5-diag-<stamp>/.
+#   usage: run-ncc5-diag [CHECKOUT]
+
+say() { printf '\n== %s\n' "$*"; }
+
+ask() {
+    local answer
+    printf '%s [Y to proceed, anything else skips]: ' "$1"
+    read -r answer
+    [ "$answer" = "Y" ]
+}
+
+main() {
+    local root=${1:-$HOME/Source/Repos/BCPL-for-MVS} branch out stamp log num rc
+    cd "$root" 2>/dev/null || { echo "BLOCKED: no checkout at $root"; return 2; }
+    branch=$(git rev-parse --abbrev-ref HEAD)
+    [ "$branch" = "main" ] || { echo "BLOCKED: on $branch, not main"; return 2; }
+    git fetch -q origin main || { echo "BLOCKED: cannot fetch origin"; return 2; }
+    [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "BLOCKED: main differs from origin/main"; return 2; }
+    [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "BLOCKED: tracked files modified"; return 2; }
+    [ -f native-cambridge-compiler/jcl/nccdbg.jcl ] || { echo "BLOCKED: nccdbg.jcl is not on main"; return 2; }
+    say "Offline check (read-only)"
+    python3 -B tools/checks/prepare-ncc5.py --check | tail -2 || return 2
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    out="workarea/ncc5-diag-$stamp"
+    mkdir -p "$out" || return 2
+    say "Populate CAMB_JCL (adds member NCCDBG) and submit it once; modifies MVS"
+    ask "Populate CAMB_JCL and submit NCCDBG now?" || { echo "skipped"; return 0; }
+    tools/datasets/dspal populate CAMB_JCL 2>&1 | tee "$out/populate.log"
+    [ "${PIPESTATUS[0]}" -eq 0 ] || { echo "populate failed; nothing submitted"; return 1; }
+    log="$out/NCCDBG.submit"
+    tools/datasets/dspal submit CAMB_JCL NCCDBG 2>&1 | tee "$log"
+    num=$(LC_ALL=C sed -n 's/^Payload: *JOB *\([0-9][0-9]*\).*/\1/p' "$log" | head -1)
+    [ -n "$num" ] || { echo "no payload job number; inspect JES before any retry"; return 2; }
+    tools/mvs/dump-report-for-job "$num" > "$out/NCCDBG.report" 2> "$out/NCCDBG.report.err"
+    echo "report RC=$?"
+    tools/mvs/job-summary --verbose --max-rc 8 "$num" > "$out/NCCDBG.summary" 2>&1
+    echo "job-summary RC=$? (nonzero is expected when a probe fails)"
+    say "Step results"
+    LC_ALL=C grep -a -E "^(G1|T1|H1|L|P|MKP)[A-Z0-9]* +[A-Z0-9*.=]+ +RC=" "$out/NCCDBG.summary" | grep -a -v -E "^(G1|T1|H1)[A-Z]+ .*RC=0000" 
+    say "Each probe's own output (marker line plus up to 14 lines)"
+    for p in PA PB PC PD PE PF; do
+        echo "---- probe $p"
+        LC_ALL=C awk -v m="@@STEP $p@@" '{line[NR]=$0} index($0, m) {f=NR} END {if (f) for (i=f; i<f+15 && i<=NR; i++) if (line[i] !~ /^[[:space:]]*$/) print line[i]}' "$out/NCCDBG.report"
+    done
+    say "Probe step lines from the job log"
+    LC_ALL=C grep -a -E "NCCDBG +(PA|PB|PC|PD|PE|PF) |LNK1|LNKT" "$out/NCCDBG.report" | head -20
+    echo "Evidence: $out"
+    echo "Paste everything above to the agent."
+}
+
+main "$@"

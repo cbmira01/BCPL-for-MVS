@@ -368,6 +368,7 @@ datasets:
       NCCAPP: native-cambridge-compiler/jcl/nccapp.jcl
       NCCREB: native-cambridge-compiler/jcl/nccreb.jcl
       NCCMOD: native-cambridge-compiler/jcl/nccmod.jcl
+      NCCDBG: native-cambridge-compiler/jcl/nccdbg.jcl
 
   CAMB_LIBRARY:
     dsn: BCPL.CAMBRIDG.LIBRARY
