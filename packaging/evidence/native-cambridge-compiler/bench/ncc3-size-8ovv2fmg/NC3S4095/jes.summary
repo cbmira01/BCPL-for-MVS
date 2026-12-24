@@ -1,0 +1,19 @@
+JOB 648  NC3S4095
+CAMBRIDGE COMPILE
+23 DEC 26  14.49.19 - 14.49.43
+
+STEP       PROGRAM      RESULT
+COMP       ICINT20G     RC=0008
+
+JOB RESULT: FAILURE
+HIGHEST RC: 0008
+BYPASSED:   one or more steps
+
+Resources:
+  CPU:       23.29 sec
+  SRB:       0.02 sec
+  Cards:     288
+  SYSOUT:    126 records
+
+Diagnostics:
+  IEF272I NC3S4095 ASAPP - STEP WAS NOT EXECUTED.

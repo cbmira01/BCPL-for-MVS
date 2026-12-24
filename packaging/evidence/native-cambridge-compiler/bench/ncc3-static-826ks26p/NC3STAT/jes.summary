@@ -1,0 +1,35 @@
+JOB 653  NC3STAT
+NCC3 STATIC
+23 DEC 26  15.38.31 - 15.38.35
+
+STEP       PROGRAM      RESULT
+ASAPT      IFOX00       RC=0000
+ASIO       IFOX00       RC=0000
+ASMAIN     IFOX00       RC=0000
+ASSEC      IFOX00       RC=0000
+ASLEV      IFOX00       RC=0000
+ASEMPTY    IFOX00       RC=0000
+CBLIB      ICINT20G     RC=0000
+MULTI      ICINT20G     RC=0000
+SINGLE     ICINT20G     RC=0000
+DECL       ICINT20G     RC=0000
+ASBRIDGE   IFOX00       RC=0000
+HEXASM     IFOX00       RC=0000
+HEXLINK    IEWL         RC=0000
+HEXM       PGM=*.DD     RC=0000
+HEXS       PGM=*.DD     RC=0000
+HEXU       PGM=*.DD     RC=0000
+HEXB       PGM=*.DD     RC=0000
+LINKA      IEWL         RC=0000
+LINKB      IEWL         RC=0000
+RUNA       PGM=*.DD     RC=0000
+RUNB       PGM=*.DD     RC=0000
+LINKDECL   IEWL         RC=0004
+LINKMISS   IEWL         RC=0004
+
+JOB RESULT: SUCCESS
+HIGHEST RC: 0004
+
+Assembler:
+  Statements flagged: 0
+  Highest severity:   0

@@ -1,0 +1,25 @@
+Submitted HERC02.BCPL.CAMBRIDG.JCL(NCCAPP)
+Launcher: JOB 733
+Payload:  JOB 734
+
+JOB 734  NCCAPP
+BCPL NCCAPP
+24 DEC 26  04.21.41 - ?
+
+STEP       PROGRAM      RESULT
+HDR0       IEBGENER     RC=0000
+HDR1       IEBGENER     RC=0000
+HDR2       IEBGENER     RC=0000
+HDR3       IEBGENER     RC=0000
+CTYT       CBRCOMP      RC=0000
+HTYT       IFOX00       RC=0000
+LTYT       IEWL         RC=0004
+
+JOB RESULT: FAILURE
+HIGHEST RC: 0004
+JCL ERROR:  detected
+BYPASSED:   one or more steps
+
+Resources:
+  Cards:     405
+  SYSOUT:    721 records

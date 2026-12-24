@@ -1,0 +1,16 @@
+JOB 646  NC3S4018
+CAMBRIDGE COMPILE
+23 DEC 26  14.48.28 - 14.48.51
+
+STEP       PROGRAM      RESULT
+COMP       ICINT20G     RC=0000
+ASAPP      IFOX00       RC=0000
+
+JOB RESULT: SUCCESS
+HIGHEST RC: 0000
+
+Resources:
+  CPU:       22.25 sec
+  SRB:       0.04 sec
+  Cards:     277
+  SYSOUT:    157 records

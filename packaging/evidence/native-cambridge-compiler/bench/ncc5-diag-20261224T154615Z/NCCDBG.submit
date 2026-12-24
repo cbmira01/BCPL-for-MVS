@@ -1,0 +1,47 @@
+Submitted HERC02.BCPL.CAMBRIDG.JCL(NCCDBG)
+Launcher: JOB 769
+Payload:  JOB 770
+
+JOB 770  NCCDBG
+BCPL NCCDBG
+24 DEC 26  16.46.36 - 16.46.40
+
+STEP       PROGRAM      RESULT
+HDR0       IEBGENER     RC=0000
+HDR1       IEBGENER     RC=0000
+HDR2       IEBGENER     RC=0000
+HDR3       IEBGENER     RC=0000
+G1BC       CBRCOMP      RC=0000
+G1SY       CBRCOMP      RC=0000
+G1LX       CBRCOMP      RC=0000
+G1TA       CBRCOMP      RC=0000
+G1TB       CBRCOMP      RC=0000
+G1CA       CBRCOMP      RC=0000
+G1CB       CBRCOMP      RC=0000
+G1CC       CBRCOMP      RC=0000
+G1CD       CBRCOMP      RC=0000
+G1CE       CBRCOMP      RC=0000
+G1BL       CBRCOMP      RC=0000
+TTB        IFOX00       RC=0000
+TAP        IFOX00       RC=0000
+TIO        IFOX00       RC=0000
+TMA        IFOX00       RC=0000
+TSE        IFOX00       RC=0000
+TLV        IFOX00       RC=0000
+LNK1       IEWL         RC=0000
+LNK2       IEWL         RC=0000
+LNK3       IEWL         RC=0000
+MKPA       IEBGENER     RC=0000
+PA         CBRCOMP      RC=0000
+MKPB       IEBGENER     RC=0000
+PB         PGM=*.DD     RC=0016
+MKPC       IEBGENER     RC=0000
+PC         PGM=*.DD     RC=0016
+MKPD       IEBGENER     RC=0000
+PD         PGM=*.DD     RC=0016
+
+JOB RESULT: FAILURE
+HIGHEST RC: 0016
+
+Resources:
+  Cards:     434
