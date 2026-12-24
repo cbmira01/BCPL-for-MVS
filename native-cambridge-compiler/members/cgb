@@ -1,0 +1,472 @@
+SECTION "CGB"
+GET "LIBHDR"
+GET "HEADERS(CGHDR)"
+
+STATIC $( SWR=0; SWD=0 $)
+
+LET CGSWITCH(V, N2) BE
+      $(1 LET N = N2/2
+          LET A = V
+          AND B = V + N
+          SWD := READL()
+
+          CASEK, CASEL := A, B
+
+          FOR I = 1 TO N DO
+                 $( LET A = READN()
+                    LET L = READL()
+                    LET J = I-1
+                    UNTIL J=0 DO
+                           $( IF A>CASEK!J BREAK
+                              CASEK!(J+1) := CASEK!J
+                              CASEL!(J+1) := CASEL!J
+                              J := J - 1  $)
+                    CASEK!(J+1), CASEL!(J+1) := A, L  $)
+
+          STORE(0, SSP-2)
+          SWR := MOVETOANYR(ARG1)
+          INITSTACK(SSP-1)
+
+          IF 8+CASEK!N/2-CASEK!1/2 < 3*N DO  || Compare approx sizes
+                $( LABVECSWITCH(1, N)
+                   RETURN  $)
+
+          BINTREESWITCH(1, N)
+          JUMP(SWD)   $)1
+
+AND LABVECSWITCH(P, Q) BE
+    $( LET MIN, MAX = CASEK!P, CASEK!Q
+       AND OFFSET, S = 0, 0
+
+       IF MIN=1 DO MIN := 0
+
+       GENRHFK(F.SR, SWR, MIN)
+       CONDJUMP(M.LS, SWD)
+       GENRHFK(F.CR, SWR, MAX-MIN)
+       CONDJUMP(M.GR, SWD)
+
+       GENRR(F.AR, SWR, SWR)
+       OFFSET := 8 + TXTP - BASEADDR
+       TEST OFFSET<4096
+           THEN S := R.B
+             OR $( GENRR(F.AR, SWR, R.B); OFFSET := OFFSET + 2 $)
+       GENRXA(F.LH, SWR, SWR, S, OFFSET)
+       GENRXA(F.BC, M.ALL, R.B, SWR, 0)
+
+       FOR K = MIN TO MAX TEST CASEK!P=K
+           THEN $( GENDCAL2(CASEL!P); P := P+1  $)
+             OR    GENDCAL2(SWD)
+    $)
+
+
+AND BINTREESWITCH(P, Q) BE TEST Q-P > 6
+
+    THEN $( LET M = NEXTPARAM()
+            AND T = (P+Q)/2
+
+            GENRHFK(F.CR, SWR, CASEK!T)
+            CONDJUMP(M.GR, M)
+            CONDJUMP(M.EQ, CASEL!T)
+
+            BINTREESWITCH(P, T-1)
+
+            UNLESS CASEK!T=CASEK!(T-1)+1 DO JUMP(SWD)
+
+            GENLAB(M, 0)
+
+            BINTREESWITCH(T+1, Q)  $)
+
+      OR FOR I = P TO Q DO
+         $( GENRHFK(F.CR, SWR, CASEK!I)
+            CONDJUMP(M.EQ, CASEL!I)  $)
+
+AND CGENTRY(N, M) BE
+$(  LET V = VEC 50
+    LET P = 0
+    FOR I = 1 TO N DO V!I := READN()
+    FOR I = N+1 TO 7 DO V!I := 64  || EBCDIC space
+    V!0 := 7
+    CNOP(0, 4)
+    TEST NAMING THEN
+    $(  P := PROCLABEL; PROCLABEL := NEXTPARAM()
+        GENDCA(PROCLABEL, 0)
+    $)
+    OR GENDCF(-1)
+    GENDCX(V!0<<24|V!1<<16|V!2<<8|V!3)
+    GENDCX(V!4<<24|V!5<<16|V!6<<8|V!7)
+    GENLAB(M, " ENTRY TO ")
+    IF LISTING DO
+        $( FOR I = 1 TO N DO WRCH(V!I)
+           NEWLINE()  $)
+
+    BASE!0, BASE!1 := BASELAB, BASEADDR
+    IF STKCKING DO BASE!2, BASE!3, BASE!4 :=
+                      BASEFRMLAB, BASEFRMADDR, BASEFRMSIZE
+    BASE, BASELAB, BASEADDR := BASE+5, M, TXTP
+    IF BASE >= BASEOVRFLW DO $( CGREPORT(298); STOP(8) $)
+    DISCARDREGS()
+    INCODE := TRUE
+    IF NAMING THEN
+    $(  LET N, B = NAMEL, BLOCKLABEL
+        NAMEL, BLOCKLABEL := NAMET, -1
+        OP := READOP()
+        SCAN()
+        NAMET := NAMEL
+        NAMEL, BLOCKLABEL, PROCLABEL := N, B, P
+    $)
+$)
+
+AND CGSAVE(N) BE
+    $( LET A = R.A1 + N - 4
+       IF A > R.A4 DO A := R.A4
+       GENRS(F.STM, R.B, A, R.W, 0)
+
+       TEST STKCKING
+
+        THEN $( TEST CALLCOUNTING
+                   THEN $( GENRXA(F.BAL, R.A, R.S, 0, S.STKCKCOUNT)
+                           GENDCF(0)  $)
+                     OR GENRXA(F.BAL, R.A, R.S, 0, S.STKCK)
+                BASEFRMLAB := NEXTPARAM()
+                BASEFRMADDR := TP
+                BASEFRMSIZE := 0
+                GENSTKCK1()
+             $)
+
+          OR $( IF CALLCOUNTING
+                   THEN $( GENRXA(F.BAL, R.A, R.S, 0, S.COUNT)
+                           GENDCF(0)  $)
+                GENRR(F.LR, R.P, R.W)  $)
+
+       INITSTACK(N)
+       FOR R = R.A1 TO A DO MOVESTOR(R, LOC, 3-R.A1+R)
+    $)
+
+AND CGENDPROC() BE
+$(  BASE := BASE - 5
+    BASELAB, BASEADDR := BASE!0, BASE!1
+    IF STKCKING DO
+    $(  GENSTKCK2()
+        BASEFRMLAB, BASEFRMADDR, BASEFRMSIZE := BASE!2, BASE!3, BASE!4
+    $)
+    IF NAMING THEN WRITENAMES()
+$)
+
+AND CGAPPLY(OP, K) BE
+$(1 LET RMIN = R.A1 + H5!TEMPV - K - 3
+    AND RMAX = R.A1 + H5!ARG2  - K - 3
+    IF RMIN<R.A1 DO RMIN := R.A1
+    IF RMAX>R.A4 DO RMAX := R.A4
+
+    STORE(K+7, SSP-2) || Store args 5,6,... into stack
+
+    FOR T = TEMPV TO ARG2 BY 5 DO || Deal with non arg items
+             $( LET S = H5!T
+             IF S>K BREAK
+             IF H1!T=REG | H1!T=FREG DO STORET(T)  $)
+
+    IF H1!ARG1=REG & H3!ARG1<=RMAX DO MOVETOR(R.L, ARG1)
+
+    FOR T = ARG2 TO TEMPV BY -5 DO
+        $( LET R = R.A1 + H5!T - K - 3
+           IF R<RMIN BREAK
+           IF R<=RMAX DO $( MOVETOR(R, T)
+                            LOCK(R)  $)
+        $)
+
+    FREEREG(R.W)
+    TEST 0<=K<K4 THEN GENRXA(F.LA, R.W, R.P, 0, 4*K)
+                 OR $( GENRR(F.LR, R.W, R.P)
+                       GENRHFK(F.AR, R.W, 4*K)  $)
+    MOVETOR(R.B, ARG1)
+
+ IF H5!TEMPV > K+3 DO
+     $( LET R = R.A1 + H5!TEMPV - K - 3
+        IF R>R.A4 DO R := R.A4
+        TEST R=R.A1 THEN GENRXA(F.L, R.A1, R.W, 0, 12)
+                      OR GENRS(F.LM, R.A1, R, R.W, 12)   $)
+
+    GENRR(F.BALR, R.L, R.B)
+    DISCARDREGS()
+    STACK(K)
+    IF STKCKING DO
+    $(  // CORRECT FRAM FOR STORE MULTIPLE OF UP TO 4 ARGS
+        // IN CALLED ROUTINE
+        LET SAFEFRAME = K+7
+        IF BASEFRMSIZE<SAFEFRAME DO BASEFRMSIZE:=SAFEFRAME
+    $)
+    IF OP=C.FNAP DO LOAD(REG, R.A1)  $)1
+
+AND WRITENAMES() BE
+
+$(  MANIFEST $( TYPEBITS=#X07000000; STATICTYPE=#X03000000 $)
+    LET I, IC = NAMEL, INCODE
+    LET NAMEQ = 0
+    LET SLAB = NEXTPARAM()
+    INCODE := TRUE
+    CNOP(0, 4)
+    GENLAB(PROCLABEL, 0)
+    WHILE I<NAMET DO
+    $(  LET N = !I
+        AND ENDBLOCK = NEXTPARAM()
+        GENLAB(N, 0)
+        GENDCA(ENDBLOCK, 0)
+        GENDCA(1!I, 0); GENDCA(2!I, 0)
+        I := I + 3
+        UNTIL !I<0 DO
+        $(  LET Q = 1!I
+            LET P = Q & TYPEBITS
+            Q := Q & NOT TYPEBITS
+            GENDCA(SLAB, 4*NAMEQ)
+            TEST P=STATICTYPE THEN GENDCA(Q, P)
+              OR GENDCF(P + 4*Q)
+            $(  LET K = !I
+                I := I+2
+                $(  NAMEL!NAMEQ := !I
+                    I := I+1; NAMEQ := NAMEQ+1
+                $) REPEATUNTIL I=K
+            $)
+        $)
+    GENLAB(ENDBLOCK, 0)
+        GENDCF(-1); N := 1!I
+        I := I+2
+        TEST N<0 THEN $( GENDCF(-1); BREAK $)
+            OR GENDCA(N, 0)
+    $)
+    GENLAB(SLAB, '*SNAMES*N')
+    FOR I = 0 TO NAMEQ-1 DO GENDCX(NAMEL!I)
+    INCODE := IC
+$)
+
+LET CGSTRING(N) BE
+      $(1 LET V = VEC 3
+          LET I = 1
+          V!0, V!1, V!2, V!3 := N, 0, 0, 0
+
+          LOAD(LVLAB, SLAB)
+          H4!ARG1 := STRINGADDR
+
+          $( IF I=4 LOGOR N=0 DO
+                 $( SDATA(V!0<<24|V!1<<16|V!2<<8|V!3)
+                    STRINGADDR := STRINGADDR + 1
+                    IF N=0 BREAK
+                    I, V!1, V!2, V!3 := 0, 0, 0, 0  $)
+             V!I := READN()
+             I, N := I+1, N-1   $) REPEAT   $)1
+
+
+AND CGGLOBAL(N) BE
+    $(1 INCODE := TRUE
+        CNOP(0, 4)
+
+        MAP2(GENDATA, DATALIST)
+
+        UNLESS SDATALIST=0 DO
+          $( GENLAB(SLAB, " STRINGS*N")
+             MAP1(GENDCX, SDATALIST)  $)
+
+        UNLESS FDATALIST=0 DO
+          $( GENLAB(FLAB, " FULL WORD CONSTANTS*N")
+             MAP1(GENDCF, FDATALIST)  $)
+
+        IF FIXL>0 THEN
+            $(  CNOP(0, 8); GENLAB(FIXL, 0)
+                GENDCX(#X4F080000); GENDCX(0)
+            $)
+
+        UNLESS HDATALIST=0 DO
+          $( GENLAB(HLAB, " HALF WORD CONSTANTS*N")
+             MAP1(GENDCH, HDATALIST)  $)
+
+        CNOP(0, 8)
+        GENDCF(4*MAXGN)
+        GENDCF(0)
+        FOR I = 1 TO N DO
+             $( GENDCF(4*READN())
+                GENDCA(READL(), 0)  $)
+
+        GENLAB(ENDLAB, 0)  $)1
+
+
+
+AND GENDATA(K, A) BE SWITCHON K INTO
+    $( CASE C.DATALAB: GENLAB(A, 0); RETURN
+       CASE C.ITEMN:   GENDCF(A);    RETURN
+       CASE C.ITEML:   GENDCA(A, 0);    RETURN  $)
+
+
+AND DATA(K, N) BE $( DP := DP - 3
+                     DP!0, DP!1, DP!2 := 0, K, N
+                     DATAP!0 := DP
+                     DATAP := DP  $)
+
+AND SDATA(A) BE $( DP := DP - 2
+                   DP!0, DP!1 := 0, A
+                   SDATAP!0 := DP
+                   SDATAP := DP  $)
+
+AND FDATA(N) = VALOF
+    $( LET A = 0
+       AND P = FDATALIST
+
+       UNTIL P=0 DO $( IF N=P!1 RESULTIS A
+                       A, P := A+4, P!0  $)
+
+       DP := DP - 2
+       DP!0, DP!1 := 0, N
+       FDATAP!0 := DP
+       FDATAP := DP
+       RESULTIS A  $)
+
+AND HDATA(N) = VALOF
+    $( LET A = 0
+       AND P = HDATALIST
+
+       UNTIL P=0 TEST N=P!1 THEN RESULTIS A
+                              OR A, P := A+2, P!0
+
+       DP := DP - 2
+       DP!0, DP!1 := 0, N
+       HDATAP!0 := DP
+       HDATAP := DP
+       RESULTIS A  $)
+
+AND FREF(A, L) BE $( DP := DP - 3
+                     DP!0, DP!1, DP!2 := 0, A, L
+                     FREFP!0 := DP
+                     FREFP := DP  $)
+
+AND HREF(A, L) BE $( DP := DP - 3
+                     DP!0, DP!1, DP!2 := 0, A, L
+                     HREFP!0 := DP
+                     HREFP := DP  $)
+
+AND XREF(A, B, C) BE
+
+$(  LET P = NEEDSLIST
+    UNTIL P=0 DO
+    $(  IF B=1!P & C=2!P THEN
+        $(  DP := DP-3
+            !DP, 1!DP, 2!DP := 0, A, P
+            !XREFP := DP
+            XREFP := DP
+            RETURN
+        $)
+        P := !P
+    $)
+    CGREPORT(320)
+$)
+
+AND CGNEEDS(V) BE
+
+$(  LET B, C = CW(V), CW(V+4)
+
+    IF LISTING THEN
+    $(  WRITES("*SEXTRN*S")
+        FOR I = 1 TO 8 DO WRCH(V!I)
+        NEWLINE()
+    $)
+
+    DP := DP - 3
+    !DP, 1!DP, 2!DP := 0, B, C
+    !NEEDSP := DP
+    NEEDSP := DP
+$)
+
+AND INITDATALISTS() BE
+    $( DATAP, DATALIST := @DATALIST, 0
+       SDATAP, SDATALIST := @SDATALIST, 0
+       STRINGADDR := 0
+        XREFP, XREFLIST := @XREFLIST, 0
+        NEEDSP, NEEDSLIST := @NEEDSLIST, 0
+       FDATAP, FDATALIST := @FDATALIST, 0
+       HDATAP, HDATALIST := @HDATALIST, 0
+       FREFP, FREFLIST := @FREFLIST, 0
+       HREFP, HREFLIST := @HREFLIST, 0  $)
+
+AND MAP1(F, L) BE $( IF L=0 RETURN
+                     F(L!1)
+                     L := L!0  $) REPEAT
+
+AND MAP2(F, L) BE $( IF L=0 RETURN
+                     F(L!1, L!2)
+                     L := L!0  $) REPEAT
+
+
+LET CGSTART(V) BE
+
+$(  LET WORK = VEC 100
+
+    LET RWD(N, W) BE
+    $(  FOR I = 1 TO N DO W!I := READN()
+        FOR I = N+1 TO 8 DO W!I := '*S'
+    $)
+
+
+    LET N = 0
+
+    IF OP=C.SECTION DO N := READN()
+
+    RWD(N, V)
+    IF N>8 DO N := 8
+    V!0 := 8
+    CSECTFLAG := N NE 0
+    CSECTN1, CSECTN2 := CW(V), CW(V+4)
+    IF LISTING THEN
+    $(  FOR I = 1 TO N DO WRCH(V!I)
+        WRITES("*SCSECT*N")
+    $)
+    UNPACKSTRING("BCPLMAIN", WORK)
+    CGNEEDS(WORK)
+
+    IF OP=C.SECTION THEN OP := READOP()
+
+    WHILE OP=C.NEEDS DO
+    $(  RWD(READN(), WORK); CGNEEDS(WORK)
+        OP := READOP()
+    $)
+
+    IF LISTING THEN WRITES("*SUSING*S4096,1,2,3*N")
+
+    LEFTHW := TRUE
+    TXTP := 0
+$)
+
+AND CGEND() BE
+       $( IF LISTING DO
+                 $( WRITES('*SEND*N')  $)
+
+          IF BINING DO
+             $( MAP2(FNHREF, HREFLIST)
+                MAP2(FNFREF, FREFLIST)
+                DECKOUT()  $)
+
+          SELECTOUTPUT(SYSOPT)
+          UNLESS QUIET DO WRITEF("Length = %N words*N", TXTP/4)
+          IF TXTP>4*4095 DO CGREPORT(317)
+          SELECTOUTPUT(CODESTREAM)  $)
+
+AND FNHREF(T, L) BE
+    $(1 LET A = LABV!L
+        AND P = (T>>2) + TXTV
+
+        TEST (T&2)=0
+          THEN !P := !P + (A<<16)
+          OR $( LET W = !P
+                LET Q = W & HWBITS
+                !P := W - Q + (Q+A & HWBITS)  $)  $)1
+
+AND FNFREF(T, L) BE
+    $( LET P = (T>>2) + TXTV
+       !P := !P + LABV!L  $)
+
+AND PUTHW(X) BE TEST LEFTHW
+           THEN !TP, LEFTHW := X<<16, FALSE
+           OR $( !TP := !TP | X & HWBITS
+                 TP, LEFTHW := TP+1, TRUE
+                 IF TP>DP DO $( CGREPORT(317); STOP(8) $) $)
+
+AND PUTFW(X) BE $( !TP, TP := X, TP+1
+                   IF TP>DP DO $( CGREPORT(317); STOP(8)  $)  $)
+
+AND CW(V) = CARDWORD(1!V, 2!V, 3!V, 4!V)

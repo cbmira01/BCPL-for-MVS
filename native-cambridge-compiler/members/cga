@@ -1,0 +1,532 @@
+SECTION "CGA"
+
+GET "LIBHDR"
+GET "HEADERS(CGHDR)"
+
+LET CODEGEN() BE
+
+$(  OBUFB := 0
+    READOP, READN := GETBYTES, GETBYTES
+    CG370()
+$)
+
+AND GETBYTES() = VALOF
+
+$(  LET B = GETBYTE(WORKBASE, OBUFB)
+    OBUFB := OBUFB+1
+    TEST B<128 THEN RESULTIS B
+    OR  RESULTIS (GETBYTES() << 7) + B - 128
+$)
+
+AND READGN() = VALOF
+     $( LET GN = READN()
+        IF GN>MAXGN DO MAXGN := GN
+        RESULTIS GN  $)
+
+
+AND READL() = VALOF
+$(  LET L = READN()
+    IF L > MAXL DO
+    $(  MAXL := L
+        IF MAXL >= PARAMNUMBER DO CGREPORT(297)
+    $)
+    RESULTIS L
+$)
+LET CG370() BE
+$(1 LET V = VEC 500
+    TEMPV, TEMPT := V, V+500
+ $( LET V = VEC 100
+    BASE, BASELAB, BASEADDR, BASEOVRFLW := V, 0, 0, V+100
+$(  LET V = VEC 100
+    REGLIST := V
+    TXTV, TP, DP := CGWORKVEC, CGWORKVEC, WORKTOP-1001
+    LABV, PARAMNUMBER, MAXL := WORKTOP-1000, 1000, 0
+
+    OP := READOP()
+
+    INITSTACK(3)
+
+    BASELAB := NEXTPARAM()
+    ENDLAB := NEXTPARAM()
+    HLAB := NEXTPARAM()
+    FLAB := NEXTPARAM()
+    SLAB := NEXTPARAM()
+    FIXL, FLOATL := -1, -1
+    BLOCKLABEL := -1
+
+    INITDATALISTS()
+
+    MAXGN := 100
+    COUNTFLAG := FALSE
+    $(  LET T = TABLE
+            'B', 'C', 'P', 'L', 'M', 'A', 'I', 'N'
+        LET D = DATE()
+
+        LET W = VEC 256
+        AND N = VEC 2
+
+        CGSTART(W)
+        GENLAB(BASELAB, 0)
+        INCODE := TRUE
+        GENRS(F.STM, 14, 12, 13, 12)
+        GENRXA(F.L, R.B, 0, 15, 12)
+        GENRR(F.BCR, 15, R.B)
+        GENDCAL2(ENDLAB)
+        GENDCAX(T-1)
+        FOR I = 0 TO 2 DO GENDCX(I!D)
+        PACKSTRING(W, N)
+        FOR I = 0 TO 2 DO GENDCX(I!N)
+    $)
+
+    INCODE := FALSE
+    SCAN()
+    CGEND()
+$)1
+
+AND NEXTPARAM() = VALOF
+          $( PARAMNUMBER := PARAMNUMBER - 1
+             IF PARAMNUMBER <= MAXL DO CGREPORT(296)
+             RESULTIS PARAMNUMBER  $)
+
+AND INITSTACK(S) BE
+       $( ARG2, ARG1 := TEMPV, TEMPV + 5
+          SSP := S
+          IF STKCKING & SSP>BASEFRMSIZE DO BASEFRMSIZE := SSP
+          H1!ARG2,H2!ARG2,H3!ARG2 := LOC,-1,SSP-2
+          H4!ARG2,H5!ARG2 := 0,SSP-2
+          H1!ARG1,H2!ARG1,H3!ARG1 := LOC,-1,SSP-1
+          H4!ARG1,H5!ARG1 := 0,SSP-1  $)
+
+AND CGERRWRITE(N, A) BE
+          $( WRITEF("*NCG error %N at address %N: ", N, TXTP/4)
+             WRITEF(CGMESSAGE(N), A)
+                     WRITES("*NCOMPILATION ABORTED*N") $)
+
+AND CGREPORT(N, A) BE
+    $( REPORTCOUNT := REPORTCOUNT + 1
+
+       SELECTOUTPUT(SYSOPT)
+        IF QUIET & NOT PRSOURCE & REPORTCOUNT=1 &
+               GETBYTE(SECTIONNAME, 0) ~= 0 DO
+            WRITEF("Section *"%S*"*N", SECTIONNAME)
+       CGERRWRITE(N, A)
+       SELECTOUTPUT(CODESTREAM)
+
+       STOP(8)     $)
+
+AND CGMESSAGE(N) = VALOF SWITCHON N INTO
+    $( CASE 300: RESULTIS "Compiler error in %S*N"
+       CASE 314: RESULTIS "Compiler error, OP = %N*N"
+       CASE 317: RESULTIS "Code exceeds 4K words - section must be split*N"
+       CASE 298: RESULTIS "Procedure definitions too deeply nested*N"
+       CASE 296:
+       CASE 297: RESULTIS "Too many generated labels - section must be split*N"
+       DEFAULT: RESULTIS ""  $)
+
+AND LOAD(A, B) BE
+$(  ARG2 := ARG1
+    ARG1 := ARG1 + 5
+    H1!ARG1, H2!ARG1 := A, -1
+    H3!ARG1 := B
+    H4!ARG1 := 0
+    H5!ARG1 := SSP
+    SSP := SSP+1
+    IF STKCKING & SSP>BASEFRMSIZE DO BASEFRMSIZE := SSP
+$)
+
+AND STACK(N) BE
+      $(1 IF N GE SSP+4 DO
+                 $( STORE(0, SSP)
+                    INITSTACK(N)
+                    RETURN  $)
+
+          WHILE N > SSP DO LOAD(LOC, SSP)
+
+       L: IF N=SSP RETURN
+
+          UNLESS ARG2=TEMPV DO $( ARG1 := ARG2
+                                  ARG2 := ARG1 - 5
+                                  SSP := SSP - 1
+                                  GOTO L  $)
+
+          IF N=SSP-1 DO
+                 $( FOR H = H1 TO H5 DO H!ARG1 := H!ARG2
+                    SSP := N
+                    H1!ARG2, H2!ARG2, H3!ARG2 := LOC, -1, SSP-2
+                    H4!ARG2 := 0
+                    H5!ARG2 := SSP-2
+                    RETURN  $)
+
+          INITSTACK(N)   $)1
+
+
+AND STORE(P, R) BE FOR T = TEMPV TO ARG1 BY 5 DO
+                        $( LET S = H5!T
+                           IF S>R RETURN
+                           IF S>=P DO STORET(T)  $)
+
+
+AND STORET(X) BE
+$(  LET H5X = H5!X
+    UNLESS H1!X=LOC & H2!X<0 & H4!X=0 & H3!X=H5X THEN
+        $(  TEST H1!X=FREG THEN
+            $(  GENRXA(F.STE, MOVETOANYFR(X), R.P, 0, 4*H5X)
+                DISCARDADDRESS(LOC, H5X)
+            $)
+            OR  $(  LET N = MOVETOANYCR(X)
+                    GENRXA(F.ST, N, R.P, 0, 4*H5X)
+                    STORER(N, LOC, H5X)
+                $)
+             H1!X, H2!X, H3!X, H4!X := LOC, -1, H5X, 0 $)
+$)
+
+AND USING(R) = VALOF
+    $( FOR T = TEMPV TO ARG1 BY 5 IF H1!T=REG &H3!T=R RESULTIS T
+       RESULTIS 0  $)
+
+AND NEXTR() = VALOF
+$(  STATIC  $( RR = 0 $)
+
+    LET F(R) = VALOF
+    $(  LET X = REGLIST+5*R
+        IF USING(R)=0 THEN
+        $(  IF LOCKED(R) THEN RESULTIS FALSE
+            IF RR<0 THEN RR := R
+            IF H1!X=0 & H4!X=0 THEN RESULTIS TRUE
+        $)
+        RESULTIS FALSE
+    $)
+
+    RR := -1
+    IF F(R.A1) THEN RESULTIS R.A1
+    IF F(R.A2) THEN RESULTIS R.A2
+    IF F(R.A3) THEN RESULTIS R.A3
+    IF F(R.A4) THEN RESULTIS R.A4
+    IF F(R.L)  THEN RESULTIS R.L
+    // NEXTR MUST NEVER ALLOCATE REG R.W (USED IN CGAPPLY)
+
+    IF RR>=0 THEN $( DISCARDREG(RR); RESULTIS RR $)
+    FOR T = TEMPV TO ARG1 BY 5 IF H1!T=REG DO
+              $( LET R = H3!T
+                 STORET(T)
+                 RESULTIS R  $)
+
+    CGREPORT(300, "NEXTR")      $)
+
+AND LOSE(R) BE
+$(  SSP := SSP - 1
+    TEST ARG2=TEMPV
+    THEN $( H1!ARG2, H2!ARG2 := LOC, -1
+        H4!ARG2 := 0
+        H3!ARG2, H5!ARG2 := SSP-2, SSP-2   $)
+    OR ARG1, ARG2 := ARG2, ARG2 - 5
+    H1!ARG1, H2!ARG1, H3!ARG1, H4!ARG1 := REG, -1, R, 0
+    H5!ARG1 := SSP - 1
+    DISCARDREG(R)
+$)
+
+LET SCAN() BE
+$(1 LET L, BLOCKSTART = BLOCKLABEL, 0
+    IF NAMING THEN
+    $(  BLOCKLABEL := NEXTPARAM()
+        BLOCKSTART := NEXTPARAM()
+        GENLAB(BLOCKSTART, 0)
+    $)
+    GOTO SW
+
+  NEXT: OP := READOP()
+
+     SW: IF CGTRACE DO WRITEF("*NOP = %N  ", OP)
+
+        SWITCHON OP INTO
+       $( DEFAULT:    CGREPORT(314, OP)
+                      GOTO NEXT
+
+        CASE C.DEBUG:
+        DEBUG()
+            GOTO NEXT
+
+        CASE C.END: RETURN
+
+        CASE C.LG: LOAD(GLOB, READGN()); GOTO NEXT
+        CASE C.LP: LOAD(LOC, READN()); GOTO NEXT
+        CASE C.LL: LOAD(LAB, READL()); GOTO NEXT
+
+        CASE C.LN: LOAD(NUMBER, READN()); GOTO NEXT
+
+        CASE C.LSTR: CGSTRING(READN()); GOTO NEXT
+
+        CASE C.TRUE: LOAD(NUMBER, TRUE); GOTO NEXT
+        CASE C.FALSE: LOAD(NUMBER, FALSE); GOTO NEXT
+
+        CASE C.LLP: LOAD(LVLOC, READN()); GOTO NEXT
+        CASE C.LLG: LOAD(LVGLOB,READGN()); GOTO NEXT
+        CASE C.LLL: LOAD(LVLAB, READL()); GOTO NEXT
+
+        CASE C.SL:
+                GENSTORE(R.B, READL(), 0)
+                GOTO NEXT
+
+        CASE C.SG:
+                GENSTORE(R.G, 0, READGN())
+                GOTO NEXT
+
+        CASE C.SP:
+                GENSTORE(R.P, 0, READN())
+                GOTO NEXT
+
+        CASE C.STIND: CGSTIND(); GOTO NEXT
+
+        CASE C.MOD:
+            CGASSOP(); GOTO NEXT
+
+        CASE C.MULT: CGMULT(); GOTO NEXT
+
+        CASE C.REM:
+        CASE C.DIV:
+            MOVETOR(R.L, ARG2)
+            IF H1!ARG1=REG & H3!ARG1=R.A1 THEN MOVETOR(R.W, ARG1)
+            FREEREG(R.A1); DISCARDREG(R.L); LOCK(R.A1)
+            GENRXA(F.SRDA, R.L, 0, 0, 32)
+            GENRF(F.DR, R.L, ARG1)
+            TEST OP=C.REM THEN $( LOSE(R.L); UNLOCK(R.A1) $)
+                            OR LOSE(R.A1)
+            GOTO NEXT
+
+        CASE C.MINUS: TEST H1!ARG1=NUMBER & H2!ARG1<0
+                           THEN $( H3!ARG1 := -(H3!ARG1 + H4!ARG1)
+                                   H4!ARG1 := 0
+                                $)
+                             OR $( LET R = MOVETOANYR(ARG2)
+                                    GENRHF(F.SR, R, ARG1)
+                                    LOSE(R)
+                                    GOTO NEXT
+                                $)
+        CASE C.PLUS:  CGPLUS(); GOTO NEXT
+
+        CASE C.FEQ:CASE C.FNE:
+        CASE C.FLS:CASE C.FGR:CASE C.FLE:CASE C.FGE:
+        CASE C.EQ:CASE C.NE:
+        CASE C.LS:CASE C.GR:CASE C.LE:CASE C.GE:
+            CGRELOP(OP); GOTO SW
+
+
+        CASE C.LSHIFT: CGSHIFT(F.SLL); GOTO NEXT
+        CASE C.RSHIFT: CGSHIFT(F.SRL); GOTO NEXT
+
+        CASE C.LOGAND: CGLOGOP(OP, F.NR); GOTO NEXT
+        CASE C.LOGOR:  CGLOGOP(OP, F.OR); GOTO NEXT
+        CASE C.EQV:
+        CASE C.NEQV:   CGLOGOP(OP, F.XR); GOTO NEXT
+
+        CASE C.NOT:CASE C.NEG:CASE C.ABS:
+            $(  LET N = MOVETOANYR(ARG1)
+                TEST OP=C.NOT
+                    THEN GENRXL(F.X, N, R.B, FLAB, FDATA(-1))
+                      OR GENRR((OP=C.NEG -> F.LCR, F.LPR), N, N)
+                DISCARDREG(N)
+                GOTO NEXT       $)
+
+        CASE C.SLCTAP:
+            IF H2!ARG1>=0 THEN MOVETOANYR(ARG1)
+        $(  LET SIZE=READN()
+            LET SHIFT=READN()
+            IF  (SHIFT~=0) & (SIZE=0)  DO SIZE := MCWD-SHIFT
+            H4!ARG1 := H4!ARG1 + READN()
+            H2!ARG1 := 32*SIZE+SHIFT
+            GOTO NEXT
+        $)
+
+        CASE C.SLCTST:
+            CGSLCTST(); GOTO NEXT
+
+        CASE C.FIX:
+                CGFIX(); GOTO NEXT
+
+        CASE C.FLOAT:
+                CGFLOAT(); GOTO NEXT
+
+        CASE C.FDIV:
+                CGFASYM(F.DER); GOTO NEXT
+
+        CASE C.FMULT:
+                CGFSYM(F.MER); GOTO NEXT
+
+        CASE C.FPLUS:
+                CGFSYM(F.AER); GOTO NEXT
+
+        CASE C.FMINUS:
+                CGFASYM(F.SER); GOTO NEXT
+
+        CASE C.FNEG:CASE C.FABS:
+            $(  LET N = MOVETOANYFR(ARG1)
+                GENRR((OP=C.FNEG -> F.LCER, F.LPER), N, N)
+                GOTO NEXT
+            $)
+
+        CASE C.RV:
+            IF H2!ARG1>=0 THEN MOVETOANYR(ARG1)
+            H2!ARG1 := 0
+            GOTO NEXT
+
+        CASE C.JUMP: STORE(0,SSP)
+                       JUMP(READL())
+                       INCODE := FALSE
+                       GOTO NEXT
+
+        CASE C.JT:
+        CASE C.JF: STORE(0, SSP-2)
+                     GENRHF(F.CR, 0, ARG1)
+                     CONDJUMP((OP=C.JF->M.EQ,M.NE), READL())
+                     INITSTACK(SSP-1)
+                     COUNTFLAG := COUNTING
+                     GOTO NEXT
+
+        CASE C.GOTO: STORE(0, SSP-2)
+                       GENRR(F.BCR, M.ALL, MOVETOANYR(ARG1))
+                       INITSTACK(SSP-1)
+                       INCODE := FALSE
+                       GOTO NEXT
+
+        CASE C.LAB: STORE(0, SSP)
+                    DISCARDREGS()
+                    INITSTACK(SSP)
+                    INCODE := TRUE
+                    GENLAB(READL(), 0)
+                    COUNTFLAG := COUNTING
+                    GOTO NEXT
+
+        CASE C.STACK: STACK(READN())
+                        GOTO NEXT
+
+        CASE C.STORE: STORE(0, SSP)
+                        INITSTACK(SSP)
+                        GOTO NEXT
+
+        CASE C.ENTRY:
+            $(  LET N = READN()
+                LET M=READL()
+                INCODE := TRUE
+                CGENTRY(N,M)
+                GOTO NEXT
+            $)
+
+        CASE C.SAVE:
+            CGSAVE(READN())
+            GOTO NEXT
+
+        CASE C.FNAP:
+        CASE C.RTAP: CGAPPLY(OP, READN())
+                       GOTO NEXT
+
+        CASE C.FNRN: MOVETOR(R.A1, ARG1)
+                       SSP := SSP - 1
+
+        CASE C.RTRN: GENRR(F.BCR, M.ALL, R.S)
+                       INITSTACK(SSP)
+                       INCODE := FALSE
+                       GOTO NEXT
+
+        CASE C.STARTBLOCK:
+            IF NAMING THEN
+            $(  OP := READOP()
+                SCAN()  $)
+            GOTO NEXT
+
+        CASE C.ENDBLOCK:
+            TEST NAMING THEN
+            $(  READNAMES(BLOCKSTART, L)
+                BLOCKLABEL := L
+                RETURN
+            $)
+            OR IGNORENAMES()
+            GOTO NEXT
+
+        CASE C.ENDPROC:
+            TEST NAMING THEN READNAMES(BLOCKSTART, L)
+            OR IGNORENAMES()
+            CGENDPROC()
+            TEST NAMING THEN RETURN
+                OR GOTO NEXT
+
+        CASE C.RES: STORE(0, SSP-2)
+                      MOVETOR(R.A1, ARG1)
+                      JUMP(READL())
+                      INITSTACK(SSP-1)
+                      INCODE := FALSE
+                      GOTO NEXT
+
+        CASE C.RSTACK: STACK(READN())
+                         LOAD(REG, R.A1)
+                         GOTO NEXT
+
+        CASE C.FINISH: GENRXA(F.BC, M.ALL, R.S, 0, S.FIN)
+                         INCODE := FALSE
+                         GOTO NEXT
+
+        CASE C.SWITCHON: APTOVEC(CGSWITCH, 2*READN()); GOTO NEXT
+
+        CASE C.GETBYTE: CASE C.PUTBYTE:
+                       CGBYTEAP(OP); GOTO NEXT
+        CASE C.GLOBAL: CGGLOBAL(READN())
+                         RETURN  //GLOBAL IS THE LAST STATEMENT
+
+        CASE C.DATALAB: DATA(C.DATALAB, READL()); GOTO NEXT
+        CASE C.ITEMN:   DATA(C.ITEMN, READN());   GOTO NEXT
+        CASE C.ITEML:   DATA(C.ITEML, READL());   GOTO NEXT
+
+$)1
+
+AND GENSTORE(R, X, N) BE
+
+$(  LET S, T = 0, H1!ARG1
+    AND F, G = F.ST, MOVETOANYCR
+    AND GENAORL = GENRXA
+    IF T=FREG THEN
+        F, G := F.STE, MOVETOANYFR
+    S := G(ARG1)
+    IF R=R.B THEN GENAORL := GENRXL
+    GENAORL(F, S, R, X, 4*N)
+    $(  LET T = R=R.P -> LOC,
+                R=R.G -> GLOB,
+                         LAB
+
+        IF T=LAB THEN
+            TEST N=0 THEN N := X
+            OR GOTO L
+        TEST F=F.STE THEN DISCARDADDRESS(T, N)
+            OR STORER(S, T, N)
+    $)
+L:    STACK(SSP-1)
+$)
+
+AND IGNORENAMES() BE
+
+$(  LET I = READN()
+    FOR J = 1 TO I DO
+    $(  LET K = READN()
+        FOR L = 1 TO K+2 DO READN()
+    $)
+$)
+
+AND READNAMES(X, L) BE
+
+$(  LET V = VEC 256
+    LET P = NEXTPARAM()
+    AND K = READN()
+    GENLAB(P, 0)
+    !NAMET, 1!NAMET, 2!NAMET := BLOCKLABEL, X, P
+    NAMET := NAMET + 3
+    FOR J = 1 TO K DO
+    $(  LET M, L, N = 0, 0, READN()
+        LET OLDNAMET = NAMET
+        FOR I = 1 TO N DO V!I := READN()
+        V!0 := N
+        L := PACKSTRING(V, NAMET+2)
+        M := READN(); N := READN()
+        NAMET := NAMET+L+3
+        !OLDNAMET, 1!OLDNAMET := NAMET, M<<24|N
+    $)
+    !NAMET, 1!NAMET := -1, L
+    NAMET := NAMET + 2
+$)

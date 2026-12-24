@@ -15,6 +15,14 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 ## Completed work log
 
+### 2026-12-24 — NCC.5 opened, round A prepared (offline)
+
+Owner directed NCC.4 closure (PR 112, merged), opened NCC.5 and approved D1-D8 ([PR 113](https://github.com/cbmira01/BCPL-for-MVS/pull/113), merged). Round A in PR 114:
+[design](../milestones/native-cambridge-compiler/ncc5-design-20261224.md),
+[record](../milestones/native-cambridge-compiler/ncc5-round-a-20261224.md).
+Agent-checked: 14 new tests, `prepare-ncc5.py --check`, `dspal populate all --dry-run`. Nothing ran on the bench.
+Open: D8 seed-image regeneration after workarea cleanup; suite 021 waits for round B.
+
 ### 2026-12-24 — NCC.4 KLTD classified, suite 020 passed on the bench
 
 PR 111 merged (`29d96b54`). Owner-reported: suite 020 PASS 2 of 2; KLTD is 18 RX index/base swaps (36 bytes)

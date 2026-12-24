@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""NCC.5 NCCINST: build the seed CBRCOMP and install it as CAMB_LOAD(CBRCOMP).
+
+This is the one setup job that may use the bootstrap (ICINT20G and the NCC.2 interpreted
+compiler image, digest checked). It is the NCC.4 seed build with one change: the linkage
+editor writes the load module into the existing CAMB_LOAD library instead of a job-private
+dataset. Offline use prints the plan and audits the deck. --run submits and needs the
+owner's separate approval. --run refuses to start unless CAMB_LOAD holds ICINT20G and no
+CBRCOMP, so it is additive. Rollback: tools/datasets/dspal rm CAMB_LOAD CBRCOMP
+Nothing else is written to a permanent dataset."""
+from pathlib import Path
+import hashlib
+import re
+import runpy
+import subprocess
+import sys
+
+G = runpy.run_path(str(Path(__file__).with_name("run-ncc4-generation")))
+E, N, P, B, F, A = (G[k] for k in ("E", "N", "P", "B", "F", "A"))
+require = G["require"]
+JOB = "NCCINST"
+MEMBER = "CBRCOMP"
+SYSLMOD = ("//SYSLMOD  DD DSN=&&LCOMP(CBRCOMP),UNIT=SYSDA,\n"
+           "//             SPACE=(1024,(300,80,1)),DISP=(NEW,PASS)\n")
+
+
+def prepare(config, image):
+    text = F["build"](config, JOB, application=False).replace("NCC1 PRIVATE", "NCC5 INSTALL", 1)
+    ref = f"//INTIN    DD DSN={N['dsn'](config, 'CAMB_INTCODE')}(RSTCOMP),DISP=SHR\n"
+    require(text.count(ref) == len(G["UNITS"]), "compiler selection drift")
+    text = text.replace(ref, "//INTIN    DD DSN=&&INNEW,DISP=(OLD,PASS)\n")
+    stage = E["A"]["stage_step"]("NEW", image).replace("COND=((0,NE,ASM),(0,NE,LKED))", "COND=(0,NE)")
+    text = A["R"]["C"]["edit"](text, "//ASAPT ", stage + "//ASAPT ")
+    require(text.count(SYSLMOD) == 1, "seed link layout drift")
+    target = N["dsn"](config, "CAMB_LOAD")
+    text = text.replace(SYSLMOD, f"//SYSLMOD  DD DSN={target}({MEMBER}),DISP=SHR\n") + "//\n"
+    return {JOB: (text, plan(text, config))}
+
+
+def plan(deck, config):
+    steps = B["STEP"].findall(deck)
+    programs = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", deck, re.M)
+    require(len(steps) == len(set(steps)) <= 255 and programs.count("IEWL") == 1
+            and programs.count("ICINT20G") == len(G["UNITS"]), "unexpected seed build inventory")
+    writes = [row for row in deck.splitlines() if row.startswith("//") and "DSN=" in row
+              and "&&" not in row and "DISP=SHR" not in row]
+    require(not writes, f"unexpected permanent writes {writes}")
+    perm = [row for row in deck.splitlines() if row.startswith("//SYSLMOD") and "CAMB" in row]
+    require(len(perm) == 1 and f"({MEMBER})" in perm[0], "install target is not exactly CAMB_LOAD(CBRCOMP)")
+    require(deck.count("PASSWORD=REDACTED") == 1 and deck.isascii()
+            and all(len(row) <= (71 if row.startswith("//") else 80) for row in deck.splitlines()),
+            "invalid card or credentials")
+    return dict(steps=steps, marks=[], dumps=[], checks=[], apps=[], interp=len(G["UNITS"]), loadcmp={},
+                oracle=[0, None], sha256=hashlib.sha256(deck.encode("ascii")).hexdigest())
+
+
+def members(config):
+    """CAMB_LOAD members through the same parser the clean-room rebuild uses."""
+    verify = runpy.run_path(str(Path(__file__).resolve().parents[1] / "reconstruction/verify.py"))
+    out = subprocess.run(["tools/datasets/dspal", "ls", "CAMB_LOAD"], capture_output=True, text=True)
+    require(out.returncode == 0, "cannot list CAMB_LOAD")
+    dsn = N["dsn"](config, "CAMB_LOAD")
+    return set(verify["inventory_members"](out.stdout, dsn))
+
+
+def guard():
+    found = members(N["CORE"]["load_config"]())
+    require("ICINT20G" in found, "CAMB_LOAD lacks ICINT20G: wrong environment")
+    require(MEMBER not in found, f"CAMB_LOAD({MEMBER}) already exists: install is additive, remove it first "
+            "with tools/datasets/dspal rm CAMB_LOAD CBRCOMP")
+    print("PASS CAMB_LOAD guard:", sorted(found), "-> CBRCOMP will be added")
+
+
+def judge(name, plan_, report, receipt, folder):
+    seen = B["RC"].findall(receipt)
+    require(name == JOB and "ABEND:" not in receipt and len(seen) == len(plan_["steps"])
+            and all(a == (b, "0000") for a, b in zip(seen, plan_["steps"])),
+            "step failures or omissions")
+    for label in ("Statements flagged", "Highest severity"):
+        require(re.findall(rf"(?m)^ *{label}: +(\d+) *$", receipt) == ["0"], label)
+    require(B["CODE"].findall(report) == ["0"] * plan_["interp"], "interpreted compile failed")
+    require("IEW0461" not in report and "$UNRESOLVED" not in report, "unresolved link")
+    print(f"PASS {JOB}: CAMB_LOAD({MEMBER}) installed. Rollback: tools/datasets/dspal rm CAMB_LOAD {MEMBER}")
+
+
+if __name__ == "__main__":
+    try:
+        if len(sys.argv) == 1:
+            for job, (_, spec) in prepare(N["CORE"]["load_config"](), "Z\n").items():
+                print("PASS", job, len(spec["steps"]), "steps, placeholder INTIN, no submission")
+        else:
+            P["panel"](lambda config: prepare(config, A["candidate"](A["IMAGE"])), judge,
+                       "seed install", "ncc5-install-", __doc__, march="NCC.5", before_run=guard)
+    except (RuntimeError, OSError, ValueError) as error:
+        raise SystemExit(f"FAIL NCC.5 install: {error}")

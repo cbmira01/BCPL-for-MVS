@@ -1,0 +1,441 @@
+SECTION "CGC"
+GET "LIBHDR"
+GET "HEADERS(CGHDR)"
+
+
+LET CGBYTEAP(OP) BE
+$(  LET A, S, X = 0, 0, 0
+
+    LET R = MOVETOANYR(ARG2)
+    GENRXA(F.SLL, R, 0, 0, 2)
+    DISCARDREG(R)
+
+    TEST H1!ARG1=NUMBER & H2!ARG1<0 DO
+    $(  LET N = H3!ARG1+H4!ARG1
+
+        TEST 0 <= N <= 4095 DO
+            A := N
+        OR
+            X := MOVETOANYR(ARG1)
+    $)
+    OR
+
+        X := MOVETOANYR(ARG1)
+
+    TEST OP = C.PUTBYTE DO
+    $(  LET ARG3 = ARG2-5
+
+        TEST ARG3<TEMPV DO
+        $(  S := NEXTR()
+            GENRXA(F.L, S, R.P, 0, 4*SSP-12)
+            DISCARDREG(S)
+        $)
+
+        OR  S := MOVETOANYR(ARG3)
+
+        GENRXA(F.STC, S, X, R, A)
+
+        DISCARDREGS()
+        STACK(SSP-3)
+    $)
+    OR
+    $(  S := NEXTR()
+        GENRR(F.XR, S, S)
+        GENRXA(F.IC, S, X, R, A)
+        DISCARDREG(S)
+        LOSE(S)
+    $)
+$)
+
+
+
+LET CGSTIND() BE F(-1, H1!ARG2=FREG -> MOVETOANYFR(ARG2),
+                                       MOVETOANYCR(ARG2))
+
+AND CGASSOP() BE
+
+$(  LET X = 0
+    OP := READOP()
+    SWITCHON OP INTO
+
+    $(  CASE C.FMINUS:CASE C.FDIV:
+            F(F.LE, NEXTFR())
+            ENDCASE
+
+        CASE C.FMULT:
+            X := F.ME
+            GOTO L
+
+        CASE C.FPLUS:
+            X := F.AE
+        L:  F(X, MOVETOANYFR(ARG2))
+            ENDCASE
+
+        CASE C.PLUS:
+            X := MOVETOANYR(ARG2)
+            F(F.A, X)
+            ENDCASE
+
+        CASE C.MINUS:
+            F(F.L, -1)
+            ENDCASE
+
+        CASE C.LOGOR: CASE C.LOGAND: CASE C.EQV: CASE C.NEQV:
+            X := MOVETOANYR(ARG2)
+            F(((OP-C.LOGAND)!TABLE
+                F.N, F.O, F.X, F.X),
+                X)
+            ENDCASE
+
+        CASE C.MULT:
+            MOVETOR(R.A1, ARG2)
+            FREEREG(R.L)
+            LOCK(R.A1)
+            F(F.M, R.L)
+            ENDCASE
+
+        CASE C.DIV: CASE C.REM:
+            FREEREG(R.L); FREEREG(R.A1)
+            LOCK(R.A1)
+            F(F.L, R.L)
+            ENDCASE
+
+        DEFAULT:
+            CGREPORT(320, OP)
+    $)
+$)
+
+AND F(X ,R) BE
+
+$(  LET GENAORL, S, M, A = GENRXA, 0, 0, 0
+    AND H1A, H2A, H3A, H4A = H1!ARG1, H2!ARG1, H3!ARG1, 4*H4!ARG1
+    AND TF = FALSE
+
+    TEST H1!ARG2=FREG THEN TF := TRUE
+                      OR IF R>0 DO LOCK(R)
+
+    TEST (LVLOC<=H1A<=LVLAB)& H2A<0
+    THEN TEST H1A=LVLAB THEN
+                GENAORL, S, M, A := GENRXL, R.B, H3A, H4A
+        OR  A, S := 4*H3A+H4A, H1A=LVLOC -> R.P, R.G
+
+    OR $( TEST H2A<0 THEN $( A := H4A; H4!ARG1 := 0 $)
+                       OR MOVETOANYR(ARG1)
+          S := LOADADDRESS(A, @M, ARG1)
+       $)
+    IF R<0 THEN R := NEXTR()
+    UNLESS X<0 THEN
+    $(  GENAORL(X, R, S, M, A)
+        SWITCHON OP INTO
+        $(  CASE C.EQV:
+                GENRXL(F.X, R, R.B, FLAB, FDATA(-1))
+                ENDCASE
+
+            CASE C.MINUS:
+                GENRHF(F.SR, R, ARG2)
+            ENDCASE
+
+            CASE C.FMINUS:
+                X := F.SER; GOTO L
+            CASE C.FDIV:
+                X := F.DER
+            L:  TF := TRUE
+                GENFRHF(X, R, ARG2)
+            ENDCASE
+
+            CASE C.MULT:
+                R := R.A1
+                ENDCASE
+
+            CASE C.DIV: CASE C.REM:
+                GENRXA(F.SRDA, R, 0, 0, 32)
+                GENRF(F.DR, R, ARG2)
+                IF OP=C.DIV THEN R := R.A1
+                ENDCASE
+
+            DEFAULT:
+        $)
+    $)
+    GENAORL((TF -> F.STE, F.ST), R, S, M, A)
+    DISCARDREGS()
+    STACK(SSP-2)
+$)
+
+AND CGMULT() BE
+    $(1 LET K, A, B = 0, 0, 0
+
+        IF H1!ARG1=NUMBER & H2!ARG1<0 DO
+        $( A, B := ARG1, ARG2
+           GOTO CON  $)
+
+        IF H1!ARG2=NUMBER & H2!ARG2<0 DO
+        $( A, B := ARG2, ARG1
+           GOTO CON  $)
+
+        GOTO GENCASE
+
+   CON: K := H3!A + H4!A
+        IF -K32 <= K < K32 DO
+          $( LET R = MOVETOANYR(B)
+             TEST K=2 | K=4
+                THEN TEST K=2
+                        THEN GENRR(F.AR, R, R)
+                          OR GENRXA(F.SLL, R, 0, 0, 2)
+                  OR GENRXL(F.MH, R, R.B, HLAB, HDATA(K))
+             LOSE(R)
+             RETURN  $)
+
+GENCASE:TEST H1!ARG1=REG & H3!ARG1=R.A1
+             THEN A, B := ARG1, ARG2
+               OR A, B := ARG2, ARG1
+
+     $( LET UL = USING(R.L)
+        MOVETOR(R.A1, A)
+        UNLESS UL=0 | UL=B DO STORET(UL)
+        GENRF(F.MR, R.L, B)
+        DISCARDREG(R.L)
+        LOSE(R.A1)  $)  $)1
+
+AND CGPLUS() BE
+$(1 IF H1!ARG2=NUMBER & H2!ARG2<0 DO
+      $( LET K2 = H3!ARG2 + H4!ARG2
+         AND T, IND, N, K = H1!ARG1, H2!ARG1, H3!ARG1, H4!ARG1
+         H1!ARG2, H2!ARG2, H3!ARG2, H4!ARG2 := T, IND, N, K
+         IF T=LOC & N=SSP-1 DO MOVETOANYR(ARG2)
+         H1!ARG1, H2!ARG1, H3!ARG1, H4!ARG1 := NUMBER, -1, K2, 0 $)
+
+    IF H1!ARG1=NUMBER & H2!ARG1<0 DO
+      $( LET K = H3!ARG1 + H4!ARG1
+         UNLESS K=0 DO
+            $( IF H2!ARG2>=0 DO MOVETOANYR(ARG2)
+               H4!ARG2 := H4!ARG2 + K  $)
+         STACK(SSP-1)
+         RETURN  $)
+
+ $( LET X, Y = ARG1, ARG2
+
+    IF CLASS(ARG1) < CLASS(ARG2) DO X, Y := ARG2, ARG1
+
+ $( LET R = MOVETOANYR(Y)
+    GENRHF(F.AR, R, X)
+    LOSE(R)  $)  $)  $)1
+
+AND CGRELOP(RELOP) BE
+$(1 OP := READOP()
+
+    TEST OP=C.JT | OP=C.JF
+
+    THEN $( STORE(0, SSP-3)
+            CONDJUMP(CONDITION(RELOP, OP=C.JT), READL())
+            COUNTFLAG := COUNTING
+            OP := READOP()
+            RETURN  $)
+
+      OR $( LET L = NEXTPARAM()
+            LET MASK = CONDITION(RELOP, FALSE)
+            LET R = NEXTR()
+            GENRR(F.LR, R, 0)
+            CONDJUMP(MASK, L)
+            GENRXL(F.LH, R, R.B, HLAB, HDATA(-1))
+            GENLAB(L, 0)
+            LOAD(REG, R)  $)  $)1
+
+
+AND CONDITION(RELOP, B) = VALOF
+$(1 LET X, Y = ARG1, ARG2
+    AND FLOP = RELOP>256
+    RELOP := RELOP&255
+
+    IF CLASS(ARG1) < CLASS(ARG2)
+    $(  X, Y := ARG2, ARG1              || reverse operands
+        RELOP := REVERSE(RELOP)
+    $)
+
+    TEST FLOP
+    THEN GENFRHF(F.CER, MOVETOANYFR(Y), X)
+      OR
+    $(  LET IND = H2!X
+        IF IND>0 THEN
+        $(  IF H1!Y=NUMBER & (RELOP=C.EQ | RELOP=C.NE) THEN
+            $(  LET SIZE = IND/32
+                AND SHIFT = IND REM 32
+                LET SHB = SHIFT REM 8
+                IF SHB<=(8-SIZE) THEN      || object lies within a byte
+                $(  LET MASK = (1<<SIZE) - 1
+                    AND T, N = H1!X, H3!Y
+                    IF (N=0 | N=MASK) & (T NE LVLAB) THEN
+                    $(  LET B, A = 0, 4*H4!X
+                        MASK := MASK<<SHB
+                        SWITCHON T INTO
+                        $(  CASE LVLOC: B := R.P; GOTO LX
+                            CASE LVGLOB: B := R.G
+                            LX: A := A+4*H3!X
+                                UNLESS 0<=A<K4 THEN
+                                $(  LET R = ADJUSTADDR(@A)
+                                    GENRXA(F.LA, R.A, B, R, 0)
+                                    B := R.A
+                                $)
+                            ENDCASE
+
+                            DEFAULT:
+                                TEST 0<=A<K4 THEN H4!X := 0
+                                               OR A := 0
+                                H2!X := -1         || hide the selection
+                                B := LOADADDRESS(K4, 0, X)
+                        $)
+                        GENSIA(F.TM, MASK, B, A+(32-SHIFT-SIZE)/8)
+                        UNLESS N=0 THEN RELOP := RELOP+6
+                        GOTO L
+                    $)
+                $)
+            $)
+            $(  LET TEMP = X
+                X := Y; Y := TEMP
+            $)
+            RELOP := REVERSE(RELOP)
+        $)
+        GENRHF(F.CR, MOVETOANYCR(Y), X)
+    $)
+
+L:  STACK(SSP-2)
+
+    SWITCHON RELOP INTO
+    $(  CASE C.NE: B := NOT B
+        CASE C.EQ: RESULTIS B -> M.EQ, M.NE
+
+        CASE C.LS: B := NOT B
+        CASE C.GE: RESULTIS B -> M.GE, M.LS
+
+        CASE C.GR: B := NOT B
+        CASE C.LE: RESULTIS B -> M.LE, M.GR
+
+        CASE C.NE+6: B := NOT B
+        CASE C.EQ+6: RESULTIS B -> 1, 12
+    $)
+$)1
+
+AND REVERSE(RELOP) = VALOF SWITCHON RELOP INTO
+$(  CASE C.LS: RESULTIS C.GR
+    CASE C.GR: RESULTIS C.LS
+    CASE C.LE: RESULTIS C.GE
+    CASE C.GE: RESULTIS C.LE
+    DEFAULT: RESULTIS RELOP
+$)
+
+AND CGSHIFT(F) BE
+       $( LET N = MOVETOANYR(ARG2)
+          TEST H1!ARG1=NUMBER & H2!ARG1<0
+               THEN GENRXA(F, N, 0, 0, H3!ARG1+H4!ARG1)
+                 OR GENRXA(F, N, 0, MOVETOANYR(ARG1), 0)
+          LOSE( N)   $)
+
+AND CGLOGOP(OP, F) BE
+      $(1 LET X, Y = ARG1, ARG2
+          IF CLASS(ARG1) < CLASS(ARG2) DO X, Y := ARG2, ARG1
+       $( LET N = MOVETOANYR(Y)
+          GENRF(F, N, X)
+          IF OP=C.EQV DO GENRXL(F.X, N, R.B, FLAB, FDATA(-1))
+          LOSE(N)  $)  $)1
+
+
+LET CGSLCTST() BE
+
+$(  LET SIZE = READN()
+    LET SHIFT = READN()
+    LET OFFSET = READN()
+
+    IF  (SHIFT~=0) & (SIZE=0)  DO SIZE := MCWD-SHIFT
+
+    IF H2!ARG1>=0 THEN MOVETOANYR(ARG1)
+    IF SIZE=0 THEN                              || just ordinary indirection
+    $(  H4!ARG1 := H4!ARG1 + OFFSET
+        CGSTIND()
+        RETURN
+    $)
+    $(  LET B, M = 0, 0
+        AND N, T, K = H3!ARG1, H1!ARG1, H4!ARG1
+        AND GENAORL = GENRXA
+        LET A = 4*(K+OFFSET)
+
+        SWITCHON T INTO
+        $(  CASE LVLOC: B, A := R.P, 4*(N+K); ENDCASE
+            CASE LVGLOB: B, A := R.G, 4*(N+K); ENDCASE
+            CASE LVLAB: B, M, A, GENAORL := R.B, N, 4*K, GENRXL
+                        ENDCASE
+            DEFAULT:
+                H4!ARG1 := 0
+                B := LOADADDRESS(A, @M, ARG1)
+        $)
+
+        TEST (SIZE=16 & SHIFT REM 16 = 0)|(SIZE=8 & SHIFT REM 8 = 0)
+        THEN GENAORL((SIZE=16 -> F.STH, F.STC), MOVETOANYCR(ARG2),
+                      B, M, A+(32-SHIFT-SIZE)/8)
+
+        OR  $(  LET MASK = (-1>>(MCWD-SIZE))<<SHIFT
+                TEST H1!ARG2 = NUMBER THEN
+                $(  LET R, N = NEXTR(), (H3!ARG2)<<SHIFT
+                    GENAORL(F.L, R, B, M, A)
+                    UNLESS N=MASK THEN GENRXL(F.N, R, R.B, FLAB,
+                                             FDATA(NOT MASK))
+                    UNLESS N=0 THEN GENRXL(F.O, R, R.B, FLAB,
+                                             FDATA(N&MASK))
+                    GENAORL(F.ST, R, B, M, A)
+                $)
+                OR
+                $(  LET R = MOVETOANYR(ARG2)
+                    UNLESS SHIFT=0 THEN GENRXA(F.SLL, R, 0, 0, SHIFT)
+                    GENAORL(F.X, R, B, M, A)
+                    GENRXL(F.N, R, R.B, FLAB, FDATA(MASK))
+                    GENAORL(F.X, R, B, M, A)
+                    GENAORL(F.ST, R, B, M, A)
+               $)
+            $)
+        DISCARDREGS()
+        STACK(SSP-2)
+    $)
+$)
+
+AND GENRHFK(F, R, K) BE TEST -K32 <= K < K32
+
+    THEN $( IF K=0 DO $( GENRR(F, R, 0); RETURN  $)
+            IF K=K4 DO $( GENRR(F, R, R.K4); RETURN  $)
+            IF K=K8 DO $( GENRR(F, R, R.K8); RETURN  $)
+            IF K=K12 DO $( GENRR(F, R, R.K12); RETURN  $)
+
+            GENRXL(F+#60, R, R.B, HLAB, HDATA(K)) $)
+
+      OR GENRXL(F+#100, R, R.B, FLAB, FDATA(K))
+
+AND GENRHF(F, R, X) BE
+   $( LOCK(R)
+      SWITCHON CLASS(X) INTO
+      $( CASE RTYPE: GENRR(F, R, MOVETOANYR(X)); ENDCASE
+         CASE KTYPE: GENRHFK(F, R, H3!X+H4!X); ENDCASE
+         CASE FRTYPE: STORET(X)
+         CASE ATYPE: COMPILE(F+#X40, R, X)
+      $)
+      UNLOCK(R)
+   $)
+
+AND GENRF(F, R, X) BE
+   $( LOCK(R)
+      SWITCHON CLASS(X) INTO
+      $( CASE RTYPE: GENRR(F, R, MOVETOANYR(X)); ENDCASE
+         CASE FRTYPE: STORET(X)
+         DEFAULT:    COMPILE(F+#X40, R, X)
+      $)
+      UNLOCK(R)
+   $)
+
+AND SETRTOK(R,K) BE
+$(  DISCARDREG(R)
+       TEST 0 <= K < K12+K12+K4
+
+           THEN TEST K=0
+                  THEN GENRR(F.XR, R, R)
+                    OR $( LET M = 0
+                          IF K>=K12 DO M, K := R.K12, K-K12
+                          GENRXA(F.LA, R, M, 0, K)  $)
+
+             OR GENRHFK(F.LR, R, K)
+$)
