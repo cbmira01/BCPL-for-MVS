@@ -237,6 +237,7 @@ main() {
     fi
     printf 'CLEAN-ROOM REBUILD: always starts at Step 0; rerun means another full purge/rebuild.\n'
     printf 'No resume, script-wide approval, JES console probe, or regression suites.\n'
+    printf 'By design this deletes EVERYTHING in workarea/ except .gitignore; keep what is worth keeping under packaging/ first.\n'
     if [ "$BATCH_POPULATE" -eq 1 ]; then
         printf 'POPULATION MODE: bounded per-PDS IEBGENER batching (opt-in).\n'
         printf 'This option does not authorize a rebuild, certify release, or change regressions.\n'

@@ -42,6 +42,8 @@ def main(argv=None, *, read_line=input, interactive=None):
     print(f'About to permanently delete {len(top)} top-level item(s) beneath {work}:')
     for name in top:
         print('  ' + repr(name))
+    print('By design the clean-room rebuild deletes EVERYTHING in workarea/ except .gitignore: build output,')
+    print('test evidence and anything not committed. Keep what is worth keeping under packaging/ first.')
     print('workarea/.gitignore will be preserved.')
     if args.yes:
         print('Workarea deletion explicitly authorized by --yes.')
