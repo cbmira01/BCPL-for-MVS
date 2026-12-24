@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Read-only: compare the NC2SITES artifacts of the newest suite 017 run with the frozen JOB 624 digests.
+
+usage: show-ncc017-sources [RUN_FOLDER]
+Prints, for OFF/P/CP and each artifact, the actual and frozen SHA-256 and whether they match, whether
+SRCIT equals SRCNT (same source, same compiler), and the decoded OFF/P/CP SRCIT text (also written to
+RUN_FOLDER/sources-review/ inside workarea/, untracked). Submits nothing and changes nothing tracked."""
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+FROZEN = json.loads((ROOT/"native-cambridge-compiler/tests/ncc2/visits-624.json").read_text())["sha256"]
+KEYS = ("SRCIT", "SRCNT", "OBJIT", "OBJNT", "OBJID", "OBJND")
+
+
+def newest():
+    runs = sorted((ROOT/"workarea/native-compiler-equivalence").glob("run-*"), key=lambda p: p.stat().st_mtime)
+    return runs[-1] if runs else None
+
+
+def text(data):
+    return [data[i:i+80].decode("cp037", "replace").rstrip() for i in range(0, len(data), 80)]
+
+
+def main(argv):
+    run = Path(argv[1]) if len(argv) > 1 else newest()
+    if run is None or not (run/"NC2SITES").is_dir():
+        print("no suite 017 run folder with NC2SITES found")
+        return 1
+    print("== run folder:", run)
+    review = run/"sources-review"
+    review.mkdir(exist_ok=True)
+    for mode in ("OFF", "P", "CP"):
+        print(f"== {mode}: artifact digests (match = equals frozen JOB 624)")
+        files = {}
+        for key in KEYS:
+            path = run/"NC2SITES"/mode/key
+            if not path.is_file():
+                print(f"  {key:6} missing")
+                continue
+            data = path.read_bytes()
+            files[key] = data
+            got = hashlib.sha256(data).hexdigest()
+            print(f"  {key:6} {len(data):6} bytes  {'match' if got == FROZEN[mode][key] else 'DIFFERS'}  {got[:16]}  frozen {FROZEN[mode][key][:16]}")
+        if "SRCIT" in files and "SRCNT" in files:
+            print("  SRCIT == SRCNT:", files["SRCIT"] == files["SRCNT"])
+        if "SRCIT" in files:
+            lines = text(files["SRCIT"])
+            (review/(mode+"-SRCIT.txt")).write_text("\n".join(lines)+"\n")
+            print(f"  SRCIT: {len(lines)} records, written to {review/(mode+'-SRCIT.txt')}")
+    print("== OFF SRCIT, first 25 and last 15 records")
+    off = (review/"OFF-SRCIT.txt").read_text().splitlines() if (review/"OFF-SRCIT.txt").exists() else []
+    for row in off[:25]:
+        print("  |", row)
+    print("  | ...")
+    for row in off[-15:]:
+        print("  |", row)
+    return 0
+
+
+sys.exit(main(sys.argv))

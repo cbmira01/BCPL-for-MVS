@@ -42,6 +42,10 @@ A clean rebuild deletes `workarea/`, so any suite that reads an input from a nam
 
 If 017 to 021 pass in a `--ncc-only` run, the gate result is the combination of: the clean rebuild (8m 49s, RC 0, main e6bbb7b6), the production and promoted 011 to 016 results of the run at main 8bcb0640, and the 017 to 021 run. That is **not one uninterrupted campaign**, and the closure must say so.
 
+## Suite 017 failure, owner extract at main 1b68136f
+
+`show-ncc017-failure` (run folder `run-58rewr3e`, revision 8bcb0640) gave the error `OFF SRCIT differs from the approved site fixture`. NC2SITES (JOB 1862) returned RC 0000 in every step with only normal linkage-editor lines, and NC2RUN was never submitted. The failing check is the digest of the freshly generated `SRCIT` against `visits-624.json`. The missing `workarea/ncc2-sites-yk1z7yz_` is **not** read by suite 017 (it is the old input of the standalone `run-ncc2-visits` tool), so this is not that exposure. The same check passed on 23 December (JOB 644, 12f3d03), and JOB 624 on 22 December matched it, so a date in the text is unlikely. The compiler image passed its pinned-image check in this run, so the difference comes from something else in the run. `tools/checks/show-ncc017-sources` (read-only) prints actual against frozen digests for all twelve artifacts and the generated text, to show whether the source text, the objects or both differ. The fixture is not to be refreshed to make the case pass.
+
 ## Revision notes
 - 2026-12-24 — Claude Code (Claude Sonnet 5.5): second attempt, input exposure and run combination.
 - 2026-12-24 — Claude Code (Claude Sonnet 5.5): record created.
