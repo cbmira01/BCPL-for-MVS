@@ -1,6 +1,6 @@
 # NCC.4 — Self-compilation fixed point
 
-**Status** — OPENED by owner direction on 23 December 2026 EST. Planning only.
+**Status** — OPENED by owner direction on 23 December 2026 EST. CLOSED (qualified) on 24 December 2026, see the [closure](ncc4-closure-20261224.md).
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-23; owner direction recorded below
 
 On 23 December 2026 the owner replied "Let's open NCC4 as you recommend" to the
@@ -100,3 +100,4 @@ This record does not open NCC.5.
 ## Revision notes
 
 - 2026-12-23 — Claude Code (Claude Sonnet 5.5): recorded approval of D1 to D6 and the D1 clarification.
+- 2026-12-24 — Claude Code (Claude Sonnet 5.5): status line points to the closure record.

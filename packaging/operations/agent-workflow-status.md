@@ -10,11 +10,21 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/ncc4-evidence-suite` | NCC.4 JOB 694 evidence, KLTD classifier, suite 020 registration, closure proposal | PR pending | Owner reviews and merges PR |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-24 — NCC.4 KLTD classified, suite 020 passed on the bench
+
+PR 111 merged (`29d96b54`). Owner-reported: suite 020 PASS 2 of 2; KLTD is 18 RX index/base swaps (36 bytes)
+plus translator IDR record 9, with the same 36-byte total as the NCC.2 deck difference. NCC.4 is not closed;
+the closure proposal awaits the owner's decision.
+
+### 2026-12-24 — NCC.4 closed (qualified)
+
+The owner directed [NCC.4 closure](../milestones/native-cambridge-compiler/ncc4-closure-20261224.md) with the nine
+qualifications. The milestone remains open. NCC.5 is not opened by this record.
 
 ### 2026-12-23 — NCC.4 round B passed (JOB 694), suite 020 and closure proposal drafted
 
