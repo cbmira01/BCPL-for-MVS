@@ -8,7 +8,7 @@ The rebuild creates the `ICINT19` interpreter, the interpreter-hosted Cambridge 
 
 **Warning: This procedure deletes data.** It clears the managed `workarea/` contents and deletes and recreates the BCPL MVS datasets selected by the effective `dspal` configuration, including installed object libraries. It does not recreate TK5 itself or erase the MVS system datasets.
 
-Save any needed output first. Make sure no other user or job is working in the managed BCPL datasets. Check the Git working tree and the exact target datasets:
+**By design, this rebuild deletes everything in `workarea/` except `.gitignore`: build output, test reports and any evidence that is not committed.** Nothing there is protected, and the cleanup prompt lists every top-level item before it asks for `DELETE`. Anything worth keeping, such as bench job summaries or evidence a record cites, must be committed under `packaging/` first (for the native Cambridge Compiler work, `tools/checks/run-ncc5-keep-evidence` selects the small text files and hashes the rest). Save any needed output first. Make sure no other user or job is working in the managed BCPL datasets. Check the Git working tree and the exact target datasets:
 
 ```sh
 git status --short
