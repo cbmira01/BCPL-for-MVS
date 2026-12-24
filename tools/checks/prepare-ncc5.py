@@ -296,30 +296,46 @@ def probe(step, program, parm, *, steplib=False):
     return text + sysgo("&&O" + step)
 
 
+def asm_temp(step, member, temp):
+    """Assemble one CAMB_ASM member into a job-private temporary object (what NCCINST and NCC.4 did)."""
+    return (card(step, "IFOX00", "REGION=4000K", "PARM='OBJECT,NODECK,NOLIST,NOXREF'")
+            + "//SYSLIB   DD DSN=SYS1.MACLIB,DISP=SHR\n"
+            "//SYSUT1   DD UNIT=SYSDA,SPACE=(1700,(2000,500))\n"
+            "//SYSUT2   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n"
+            "//SYSUT3   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n"
+            "//SYSPRINT DD SYSOUT=*\n//SYSPUNCH DD DUMMY\n"
+            f"//SYSGO    DD DSN={temp},UNIT=SYSDA,SPACE=(TRK,(10,5)),\n"
+            "//             DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=800),\n"
+            "//             DISP=(NEW,PASS)\n"
+            f"//SYSIN    DD DSN={ASM}({member}),DISP=SHR\n")
+
+
 def job_nccdbg():
-    """Diagnostic for the NCCREB PROBE failure (RC 16): the rebuilt compiler, linked from direct and from
-    text-path objects, run on the same fixture with and without STEPLIB and a stack prefix, beside the
-    installed compiler as control. Nothing permanent is written."""
+    """Diagnostic for the NCCREB PROBE failure (RC 16). The rebuilt compiler fails whether its sections
+    are linked from direct or text-path objects, while the installed compiler works. Both were linked
+    with runtime objects read from CAMB_OBJ members, where the installed one used job-private objects.
+    This links the same generation 1 sections three ways and probes each: as NCCREB did, with only the
+    section table object assembled in the job, and with the whole runtime assembled in the job."""
     text = banner("NCCDBG", ["WHY DOES THE REBUILT COMPILER END RC 16 ON NCCEMPTY (NCCREB PROBE)?",
-                             "EVERY PROBE RUNS WHATEVER THE OTHERS DO. NO PERMANENT DATASET IS WRITTEN."])
+                             "SAME SECTIONS, THREE RUNTIME PROVENANCES. EVERY PROBE RUNS REGARDLESS.",
+                             "NO PERMANENT DATASET IS WRITTEN."])
     text += stage_headers()
-    direct, texts = [], []
+    direct = []
     for unit in (*UNITS, "BLIB"):
         obj = "&&G1" + KEYS[unit]
         text += native("G1" + KEYS[unit], member_dd(unit), obj=obj, direct=True, unit=unit, trailer=unit == "BLIB")
         direct.append(obj)
+    pairs = [("NCCTABLE", "&&TB"), ("NCCAPT", "&&AP"), ("NCCIO", "&&IO"), ("NCCMAIN", "&&MA"),
+             ("NCCSEC", "&&SE"), ("NCCLEV", "&&LV")]
+    for member, temp in pairs:
+        text += asm_temp("T" + temp[2:], member, temp)
     text += link("LNK1", direct, "BCPL", "CBRCOMPN", ("NCCTABLE", *SHARED))
-    for unit in (*UNITS, "BLIB"):
-        obj = "&&T1" + KEYS[unit]
-        text += native("T1" + KEYS[unit], member_dd(unit), obj=obj, direct=False, unit=unit, trailer=unit == "BLIB")
-        texts.append(obj)
-    text += link("LNKT", texts, "BCPL", "CBRCOMPT", ("NCCTABLE", *SHARED))
+    text += link("LNK2", [*direct, "&&TB"], "BCPL", "CBRCOMPM", SHARED)
+    text += link("LNK3", [*direct, *(t for _, t in pairs)], "BCPL", "CBRCOMPQ", ())
     text += probe("PA", "CBRCOMP", "/", steplib=True)
     text += probe("PB", "*.LNK1.SYSLMOD", "/")
-    text += probe("PC", "*.LNK1.SYSLMOD", "/", steplib=True)
-    text += probe("PD", "*.LNK1.SYSLMOD", "$128S$/")
-    text += probe("PE", "*.LNKT.SYSLMOD", "/")
-    text += probe("PF", "*.LNKT.SYSLMOD", "$128S$/")
+    text += probe("PC", "*.LNK2.SYSLMOD", "/")
+    text += probe("PD", "*.LNK3.SYSLMOD", "/")
     return text + "//\n"
 
 
