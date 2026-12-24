@@ -3,6 +3,9 @@
 # No fail-fast options and no top-level exit: every step reports its return code and a failed
 # gate skips what depends on it. Each MVS-changing stage needs an upper-case Y.
 #
+#   usage: run-ncc5-round-b [--resume] [CHECKOUT]
+#   --resume  CBRCOMP is already installed (stage 1 done): skip stage 1, repopulate only
+#             CAMB_JCL (job bodies changed), then run the four jobs again from NCCRT.
 #   Offline checks (read-only) ........ always
 #   Stage 1  NCCINST  installs CAMB_LOAD(CBRCOMP) (additive)       Y required
 #   Stage 2  dspal populate CAMB_LIBRARY, CAMB_ASM, CAMB_JCL        Y required
@@ -56,6 +59,13 @@ offline() {
     return $rc
 }
 
+diagnose() {
+    local job=$1 out=$2 report="$out/$1.report"
+    echo "---- diagnostics for $job (read-only extract of $report)"
+    grep -n -E "IEF212I|IEF202I|IEF453I|IEW[0-9]{4}[A-Z]? +[A-Z]|DOES NOT EXIST|UNRESOLVED" "$report" | head -40
+    awk '/CROSS REFERENCE TABLE/{f=1} /DIAGNOSTIC MESSAGE DIRECTORY/{f=0} f' "$report" | grep -v -E "^[[:space:]]*$" | head -80
+}
+
 submit_job() {
     local job=$1 out=$2 log num rc
     log="$out/$job.submit"
@@ -68,11 +78,16 @@ submit_job() {
     tools/mvs/job-summary --verbose --max-rc 8 "$num" > "$out/$job.summary" 2>&1
     echo "$job: job-summary RC=$?"
     echo "$num" > "$out/$job.job"
-    tools/checks/judge-ncc5 "$out" "$job"
+    tools/checks/judge-ncc5 "$out" "$job" || { diagnose "$job" "$out"; return 1; }
+}
+
+installed() {
+    tools/datasets/dspal ls CAMB_LOAD 2>/dev/null | grep -q -E "^    CBRCOMP$"
 }
 
 main() {
-    local out stamp rc r1=skipped r2=skipped r3=skipped job
+    local out stamp rc r1=skipped r2=skipped r3=skipped job resume=0 datasets="CAMB_LIBRARY CAMB_ASM CAMB_JCL"
+    if [ "$1" = "--resume" ]; then resume=1; shift; datasets="CAMB_JCL"; fi
     gates "$@" || return $?
     say "Offline checks (read-only)"
     offline; rc=$?
@@ -83,19 +98,24 @@ main() {
     mkdir -p "$out" || return 2
     git rev-parse HEAD > "$out/revision.txt"
 
+    if [ "$resume" -eq 1 ]; then
+        say "Resume: stage 1 skipped. Checking that CAMB_LOAD(CBRCOMP) is installed (read-only)"
+        if installed; then r1=0; echo "CBRCOMP present"; else r1=2; echo "BLOCKED: CBRCOMP not installed; run without --resume"; fi
+    else
     say "Stage 1: NCCINST installs CAMB_LOAD(CBRCOMP), additive; modifies MVS"
     echo "Uses the bootstrap once (setup). Refuses if CBRCOMP already exists. Rollback: tools/datasets/dspal rm CAMB_LOAD CBRCOMP"
     if ask "Submit NCCINST now?"; then
         tools/checks/run-ncc5-install --run 2>&1 | tee "$out/nccinst.log"
         r1=${PIPESTATUS[0]}; echo "NCCINST RC=$r1"
     fi
+    fi
     if [ "$r1" != 0 ]; then
         echo "Stage 1 did not pass (RC=$r1 or skipped): stages 2 and 3 are skipped."
     else
-        say "Stage 2: populate CAMB_LIBRARY, CAMB_ASM, CAMB_JCL from Git; modifies MVS"
-        if ask "Populate the three datasets now?"; then
+        say "Stage 2: populate $datasets from Git; modifies MVS"
+        if ask "Populate $datasets now?"; then
             r2=0
-            for ds in CAMB_LIBRARY CAMB_ASM CAMB_JCL; do
+            for ds in $datasets; do
                 tools/datasets/dspal populate $ds 2>&1 | tee -a "$out/populate.log"
                 [ "${PIPESTATUS[0]}" -eq 0 ] || r2=1
             done

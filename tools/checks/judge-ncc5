@@ -17,6 +17,10 @@ MARK = re.compile(r"^@@STEP (\w+)@@\s*$", re.M)
 STEP = re.compile(r"^//(\w+)\s+EXEC\b", re.M)
 FIX = (("NCCEMPTY", "NCC1 EMPTY TABLE PASS"), ("NC2WORDS", "NC2 WORDS AB3ZD"), ("NC2FLOAT", "NC2 FLOAT PASS"))
 JOBS = ("NCCRT", "NCCAPP", "NCCREB", "NCCMOD")
+# LIBCHK links NCCLIB alone: its only unresolved reference is BCPLMAIN, which IEWL reports as RC 4.
+ALLOWED = {("NCCRT", "LIBCHK"): {"0000", "0004"}}
+SECTION = re.compile(r"(?m)^\s+BLIB\s+[0-9A-F]+\s+[0-9A-F]+\s*$")
+UNRESOLVED = re.compile(r"(?m)^IEW0461\s+(\w+)\s*$")
 
 
 class Fail(Exception):
@@ -47,11 +51,18 @@ def judge(job, summary, report, body):
     seen = RC.findall(summary)
     require([s for s, _ in seen] == steps,
             f"{job}: summary steps differ from the job body ({len(seen)} seen, {len(steps)} expected)")
-    bad = [(s, rc) for s, rc in seen if rc != "0000"]
+    bad = [(s, rc) for s, rc in seen if rc not in ALLOWED.get((job, s), {"0000"})]
     require(not bad, f"{job}: nonzero step RC {bad[:5]}")
     require("ABEND" not in summary and "ABEND:" not in report, f"{job}: abend reported")
     parts = segments(report)
-    if job == "NCCAPP":
+    if job == "NCCRT":
+        for label in ("LIBDMP", "LIBCHK", "CHKEND"):
+            require(label in parts, f"{job}: marker {label} missing")
+        check = parts["LIBCHK"]
+        require(SECTION.search(check), f"{job}: NCCLIB defines no control section BLIB")
+        extra = set(UNRESOLVED.findall(check)) - {"BCPLMAIN"}
+        require(not extra, f"{job}: NCCLIB has unexpected unresolved references {sorted(extra)}")
+    elif job == "NCCAPP":
         for member, text in FIX:
             for path in "TD":
                 tag = member[-2:] + path
