@@ -1,6 +1,6 @@
 # NCC.5 — Integration and acceptance (MVS-only reconstruction and use)
 
-**Status** — OPENED by owner direction on 24 December 2026. Planning only. Decisions D1 to D7 below await owner approval.
+**Status** — OPENED by owner direction on 24 December 2026. Planning only. Decisions D1 to D8 below await owner approval.
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-24; owner direction recorded below
 
 On 24 December 2026 the owner wrote "Please do close NCC4 and PR its records as needed; then proceed NCC5".
@@ -41,6 +41,8 @@ two differ, the contract governs (D3 of the contract). The extra items are carri
 | D5 | **Controlled source modification.** A copy of one compiler section (not the repository source) gets a small, observable change (a diagnostic text or banner marker). Rebuild the compiler from the copy on MVS, then show the rebuilt compiler's output changes as predicted. Also rebuild unmodified and require the NCC.4 fixed point result again. | Accept. Marker chosen and predicted before the run. |
 | D6 | **Closing gate.** Documentation of the MVS-only workflow, one clean rebuild and one full regression with the native compiler installed, each only after separate authorization. | One clean rebuild and one full regression at the end, not per round. Existing accepted panels are not rerun without cause. |
 | D7 | **Permanent regression.** One new suite (021) for the MVS-only workflow, YAML registry, one owner per identity, no profile change. | Accept. |
+
+| D8 | **Clean-rebuild interaction.** `dspal purgebcpl` purges every managed dataset, including all nine `CAMB_*` and `CAMB_JCL`. `tools/reconstruction/verify.py` accepts exactly `ICINT20G` in `CAMB_LOAD` and `RSTCOMP` in `CAMB_INTCODE` (`CAMB_LOAD_RESTORED`, `CAMB_INTCODE_RESTORED`). A rebuild would therefore delete the D1 member and the D3 procedures, and an extra installed member would fail the member check. | Extend the clean-rebuild contract (`tools/reconstruction/contract.py`, `rebuild-from-source`, `verify.py`) with stages that restore the native compiler member and the procedures, and widen the member check to the new expected set. Change it in round A, with offline tests, before any rebuild is authorized. The closing gate rebuild must end with the native compiler present. |
 
 ## Planned rounds
 
