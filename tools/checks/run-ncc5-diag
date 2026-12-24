@@ -40,14 +40,14 @@ main() {
     tools/mvs/job-summary --verbose --max-rc 8 "$num" > "$out/NCCDBG.summary" 2>&1
     echo "job-summary RC=$? (nonzero is expected when a probe fails)"
     say "Step results"
-    LC_ALL=C grep -a -E "^(G1|T1|H1|L|P|MKP)[A-Z0-9]* +[A-Z0-9*.=]+ +RC=" "$out/NCCDBG.summary" | grep -a -v -E "^(G1|T1|H1)[A-Z]+ .*RC=0000" 
+    LC_ALL=C grep -a -E "^(LNK|P[A-D] )|RC=0*[1-9]" "$out/NCCDBG.summary"
     say "Each probe's own output (marker line plus up to 14 lines)"
-    for p in PA PB PC PD PE PF; do
+    for p in PA PB PC PD; do
         echo "---- probe $p"
         LC_ALL=C awk -v m="@@STEP $p@@" '{line[NR]=$0} index($0, m) {f=NR} END {if (f) for (i=f; i<f+15 && i<=NR; i++) if (line[i] !~ /^[[:space:]]*$/) print line[i]}' "$out/NCCDBG.report"
     done
     say "Probe step lines from the job log"
-    LC_ALL=C grep -a -E "NCCDBG +(PA|PB|PC|PD|PE|PF) |LNK1|LNKT" "$out/NCCDBG.report" | head -20
+    LC_ALL=C grep -a -E "NCCDBG +(PA|PB|PC|PD) |LNK[123]" "$out/NCCDBG.report" | head -20
     echo "Evidence: $out"
     echo "Paste everything above to the agent."
 }
