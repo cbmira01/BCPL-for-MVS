@@ -43,7 +43,8 @@ class KeepEvidence(unittest.TestCase):
             self.assertTrue((Path(out) / "ncc5-round-b-1/NCCREB.summary").is_file())
             self.assertFalse((Path(out) / "ncc5-round-b-1/NCCREB.report").exists())
             manifest = (Path(out) / "manifest.sha256").read_text()
-            self.assertEqual(manifest.count("\n"), 7)
+            self.assertEqual(manifest.count("\n"), 8)
+            self.assertIn("hash-only  unrelated-dir/f", manifest)
             self.assertIn("hash-only  ncc5-round-b-1/NCCREB.report", manifest)
 
 
