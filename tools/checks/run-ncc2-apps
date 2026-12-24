@@ -7,7 +7,10 @@ import sys
 HERE = Path(__file__).resolve().parent
 R = runpy.run_path(str(HERE / "run-ncc2-entry"))
 E, N, ROOT, require = (R[k] for k in ("E", "N", "ROOT", "require"))
-IMAGE = ROOT / "workarea/ncc2-entry-z6_ra7fk/NC2CGB/candidate.intcode"
+# The JOB 606 image. The NCC.2 workarea copy is deleted by a clean rebuild, so the copy committed with the owner's approval in
+# NCC.5 (same digest, checked by candidate()) is preferred; the workarea path remains the fallback for an older checkout.
+SEED = ROOT / "native-cambridge-compiler/seed/ncc2-job606.intcode"
+IMAGE = SEED if SEED.is_file() else ROOT / "workarea/ncc2-entry-z6_ra7fk/NC2CGB/candidate.intcode"
 SHA = "dd52dd2756102730a3f80f927e9f02d5fdc632933fc35b0ccb132865a2cf2a83"
 CASES = {"NC2WORDS": ("words", "NC2 WORDS AB3ZD"), "NC2FLOAT": ("float", "NC2 FLOAT PASS")}
 

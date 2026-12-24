@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/ncc5-gate-fix` | NCC.5 closing gate: coordinator `parse_icint20g` crash fix, device-case prompt, FETCH_HEAD probe | PR pending | Owner merges, then runs `run-ncc5-closing-gate --regression-only` with a separate Y |
+| Claude Code | `claude/ncc5-017` | NCC.5 closing gate: JOB 606 image from the committed seed, `--ncc-only`, 017 diagnostic script | PR pending | Owner merges, runs `show-ncc017-failure`, then `run-ncc5-closing-gate --ncc-only` with a separate Y |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
