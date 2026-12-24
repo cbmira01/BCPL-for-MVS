@@ -10,11 +10,18 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/ncc5-round-b2` | NCC.5 round B correction: NCCLIB copy and proof, resume, diagnostics | PR pending | Owner reviews and merges PR, then runs the script |
+| Claude Code | `claude/ncc5-round-b3` | NCC.5 round B tooling corrections (marker COND, report decoding) | PR pending | Owner reviews and merges PR, then runs the script |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-24 — NCC.5 round B resume run, tooling corrections drafted
+
+Owner-reported (main 3f707081): `NCCRT` JOB 742 proved `NCCLIB` defines `BLIB`; two tooling faults (marker COND after the
+expected RC 4, strict UTF-8 read of a report holding raw bytes) stopped the round. Corrected in the
+[round B record](../milestones/native-cambridge-compiler/ncc5-round-b-20261224.md); 20 NCC.5 tests pass.
+`NCCAPP`, `NCCREB`, `NCCMOD` have not run.
 
 ### 2026-12-24 — NCC.5 round B first run, correction drafted
 

@@ -62,8 +62,8 @@ offline() {
 diagnose() {
     local job=$1 out=$2 report="$out/$1.report"
     echo "---- diagnostics for $job (read-only extract of $report)"
-    grep -n -E "IEF212I|IEF202I|IEF453I|IEW[0-9]{4}[A-Z]? +[A-Z]|DOES NOT EXIST|UNRESOLVED" "$report" | head -40
-    awk '/CROSS REFERENCE TABLE/{f=1} /DIAGNOSTIC MESSAGE DIRECTORY/{f=0} f' "$report" | grep -v -E "^[[:space:]]*$" | head -80
+    LC_ALL=C grep -a -n -E "IEF212I|IEF202I|IEF453I|IEW[0-9]{4}[A-Z]? +[A-Z]|DOES NOT EXIST|UNRESOLVED" "$report" | head -40
+    LC_ALL=C awk '/CROSS REFERENCE TABLE/{f=1} /DIAGNOSTIC MESSAGE DIRECTORY/{f=0} f' "$report" | LC_ALL=C grep -a -v -E "^[[:space:]]*$" | head -80
 }
 
 submit_job() {
@@ -71,7 +71,7 @@ submit_job() {
     log="$out/$job.submit"
     tools/datasets/dspal submit CAMB_JCL "$job" 2>&1 | tee "$log"
     rc=${PIPESTATUS[0]}
-    num=$(sed -n 's/^Payload: *JOB *\([0-9][0-9]*\).*/\1/p' "$log" | head -1)
+    num=$(LC_ALL=C sed -n 's/^Payload: *JOB *\([0-9][0-9]*\).*/\1/p' "$log" | head -1)
     if [ -z "$num" ]; then echo "$job: no payload job number; inspect JES before any retry"; return 2; fi
     tools/mvs/dump-report-for-job "$num" > "$out/$job.report" 2> "$out/$job.report.err"
     echo "$job: JOB $num, dspal submit RC=$rc, report RC=$?"

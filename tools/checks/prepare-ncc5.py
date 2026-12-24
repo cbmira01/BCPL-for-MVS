@@ -175,9 +175,10 @@ def banner(name, lines):
     return "".join(f"//* {row}\n" for row in [f"{name} - NCC.5 MVS-ONLY JOB BODY - DSPAL SUBMIT CAMB_JCL {name}", *lines])
 
 
-def marker(label):
-    """A step whose SYSOUT is one @@STEP label@@ line, so a report can be cut into segments."""
-    return (f"//MK{label:<6} EXEC PGM=IEBGENER,COND=(0,NE)\n//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
+def marker(label, cond="(0,NE)"):
+    """A step whose SYSOUT is one @@STEP label@@ line, so a report can be cut into segments.
+    cond (4,LT) lets a marker follow a step that is expected to end RC 4 (LIBCHK)."""
+    return (f"//MK{label:<6} EXEC PGM=IEBGENER,COND={cond}\n//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
             f"//SYSUT1   DD DATA,DLM=Z8\n@@STEP {label}@@\nZ8\n"
             "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n")
 
@@ -228,7 +229,7 @@ def job_nccrt():
              " ENTRY BLIB\n NAME LIBCHK(R)\n/*\n"
              "//SYSLMOD  DD DSN=&&LCHK(LIBCHK),UNIT=SYSDA,\n//             SPACE=(1024,(100,20,1)),DISP=(NEW,PASS)\n"
              "//SYSUT1   DD UNIT=SYSDA,SPACE=(1024,(300,80))\n//SYSPRINT DD SYSOUT=*\n")
-    text += marker("CHKEND")
+    text += marker("CHKEND", "(4,LT)")
     return text
 
 

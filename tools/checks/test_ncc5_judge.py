@@ -64,5 +64,32 @@ class Judge(unittest.TestCase):
             J.judge("NCCREB", summary("NCCREB"), "", body("NCCREB"))
 
 
+class Robustness(unittest.TestCase):
+    def test_non_utf8_report_is_judged_not_crashed(self):
+        import tempfile
+        with tempfile.TemporaryDirectory(dir=ROOT / "tools/checks") as d:
+            folder = Path(d)
+            (folder / "NCCRT.summary").write_text(summary("NCCRT"))
+            (folder / "NCCRT.report").write_bytes(report("NCCRT").encode() + b"\xbd\xc2raw object bytes\xff\n")
+            self.assertEqual(J.main(["judge", str(folder), "NCCRT"]), 0)
+
+    def test_job_742_layout_fails_cleanly(self):
+        # JOB 742 ran 17 of 18 steps because MKCHKEND was bypassed on LIBCHK's RC 4.
+        rows = summary("NCCRT").splitlines()
+        short = "\n".join(r for r in rows if not r.startswith("MKCHKEND")) + "\n"
+        with self.assertRaises(J.Fail) as caught:
+            J.judge("NCCRT", short, report("NCCRT"), body("NCCRT"))
+        self.assertIn("summary steps differ", str(caught.exception))
+
+    def test_marker_after_an_expected_rc4_step_is_not_bypassed_by_it(self):
+        text = body("NCCRT")
+        self.assertIn("//MKCHKEND EXEC PGM=IEBGENER,COND=(4,LT)", text)
+        for label in ("MKLIBDMP", "MKLIBCHK"):
+            self.assertIn(f"//{label} EXEC PGM=IEBGENER,COND=(0,NE)", text)
+
+    def test_only_libchk_may_end_rc4(self):
+        self.assertEqual(J.ALLOWED, {("NCCRT", "LIBCHK"): {"0000", "0004"}})
+
+
 if __name__ == "__main__":
     unittest.main()
