@@ -10,7 +10,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/ncc5-blib-trailer` | NCC.5 BLIB trailer placement (NCCREB PROBE RC 16 cause) | PR pending | Owner reviews and merges PR, then runs the script |
+| Claude Code | `claude/ncc5-evidence` | NCC.5 evidence selection script before the clean rebuild (D6 preparation) | PR pending | Owner reviews and merges PR, then runs the script |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 

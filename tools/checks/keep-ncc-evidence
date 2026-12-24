@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Select the NCC bench evidence worth tracking before a clean rebuild empties workarea/.
+
+Read-only on workarea/. --plan lists what would be kept and what would be lost. --collect copies only small
+text files (job summaries, submit logs, revision stamps) into packaging/evidence/native-cambridge-compiler/
+and writes manifest.sha256 with size and SHA-256 of EVERY file in the selected run folders, so the large
+reports and any object or load-module content stay out of Git (public repository, redistribution rights
+unresolved) but remain identifiable. Nothing here deletes anything.
+
+  usage: keep-ncc-evidence [--plan | --collect] [--workarea DIR] [--dest DIR]
+"""
+import argparse
+import hashlib
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+PREFIXES = ("ncc2", "ncc3", "ncc4", "ncc5")
+KEEP_SUFFIX = (".summary", ".submit", ".job")
+KEEP_NAME = ("revision.txt",)
+MAX_BYTES = 64 * 1024
+
+
+def run_folders(work):
+    return sorted(p for p in work.iterdir() if p.is_dir() and p.name.startswith(PREFIXES))
+
+
+def files_of(folder):
+    return sorted(p for p in folder.rglob("*") if p.is_file())
+
+
+def is_text(path):
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return False
+    return len(data) <= MAX_BYTES and b"\0" not in data and data.isascii()
+
+
+def keep(path):
+    return (path.suffix in KEEP_SUFFIX or path.name in KEEP_NAME) and is_text(path)
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def size_of(path):
+    return sum(f.stat().st_size for f in path.rglob("*") if f.is_file()) if path.is_dir() else path.stat().st_size
+
+
+def plan(work):
+    kept, rest = [], []
+    selected = set(run_folders(work))
+    for folder in selected:
+        for f in files_of(folder):
+            (kept if keep(f) else rest).append(f)
+    lost = sorted(p for p in work.iterdir() if p.name != ".gitignore" and p not in selected)
+    return kept, rest, lost, sorted(selected)
+
+
+def collect(work, dest):
+    kept, rest, lost, selected = plan(work)
+    dest.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for folder in selected:
+        for f in files_of(folder):
+            rel = f.relative_to(work)
+            rows.append(f"{digest(f)}  {f.stat().st_size:>10}  {'copied' if f in kept else 'hash-only'}  {rel}")
+    for f in kept:
+        out = dest / f.relative_to(work)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(f.read_bytes())
+    (dest / "manifest.sha256").write_text("\n".join(rows) + "\n", encoding="ascii")
+    return kept, rest
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--plan", action="store_true")
+    mode.add_argument("--collect", action="store_true")
+    parser.add_argument("--workarea", type=Path, default=ROOT / "workarea")
+    parser.add_argument("--dest", type=Path, default=ROOT / "packaging/evidence/native-cambridge-compiler/bench")
+    args = parser.parse_args(argv[1:])
+    if not args.workarea.is_dir():
+        print(f"BLOCKED: no workarea at {args.workarea}")
+        return 2
+    kept, rest, lost, selected = plan(args.workarea)
+    print(f"run folders selected: {len(selected)}")
+    print(f"small text files to copy into Git: {len(kept)}")
+    print(f"files hashed only (reports, objects, larger files; stay out of Git): {len(rest)}")
+    print("entries that disappear at the clean rebuild and are not selected:")
+    for p in lost:
+        print(f"  {size_of(p):>12}  {p.name}")
+    if args.collect:
+        collect(args.workarea, args.dest)
+        print(f"copied and hashed into {args.dest}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
