@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Read-only proof: do the frozen JOB 624 digests hold once only the job's own DATE stamp is replaced?
+
+usage: prove-ncc017-date [RUN_FOLDER]    (default: newest workarea/native-compiler-equivalence/run-*)
+Exit 0 only when all 18 artifacts (OFF, P, CP times SRCIT, SRCNT, OBJIT, OBJNT, OBJID, OBJND) equal the frozen
+digests after that one replacement. Submits nothing and changes nothing."""
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT/"tools/tests"))
+import ncc_equivalence as C   # noqa: E402
+
+FROZEN = json.loads((ROOT/"native-cambridge-compiler/tests/ncc2/visits-624.json").read_text())["sha256"]
+KEYS = ("SRCIT", "SRCNT", "OBJIT", "OBJNT", "OBJID", "OBJND")
+
+
+def main(argv):
+    runs = sorted((ROOT/"workarea/native-compiler-equivalence").glob("run-*"), key=lambda p: p.stat().st_mtime)
+    run = Path(argv[1]) if len(argv) > 1 else (runs[-1] if runs else None)
+    if run is None or not (run/"NC2SITES/jes.summary").is_file():
+        print("no suite 017 run folder with an NC2SITES receipt found")
+        return 1
+    live = C.job_date((run/"NC2SITES/jes.summary").read_text())
+    print("== run folder:", run)
+    print(f"== job date {live.strip()!r}; frozen JOB 624 date {C.FROZEN_DATE.strip()!r}")
+    good = 0
+    for mode in ("OFF", "P", "CP"):
+        for key in KEYS:
+            data = (run/"NC2SITES"/mode/key).read_bytes()
+            try:
+                fix = (C.retime_source if key.startswith("SRC") else C.retime_object)
+                got = hashlib.sha256(fix(data, live)).hexdigest()
+                note = "match" if got == FROZEN[mode][key] else "DIFFERS"
+            except ValueError as error:
+                got, note = "-", f"REFUSED: {error}"
+            good += note == "match"
+            print(f"  {mode:3} {key:6} {note:8} {got[:16]}  frozen {FROZEN[mode][key][:16]}")
+    print("PASS all 18 match" if good == 18 else f"FAIL {good} of 18 match")
+    if good != 18:
+        end = (run/"NC2SITES/OFF/OBJIT").read_bytes()
+        print("== last two OFF OBJIT records (hex), for review")
+        for i in range(len(end)-160, len(end), 80):
+            print("  ", end[i:i+80].hex().upper())
+    return int(good != 18)
+
+
+sys.exit(main(sys.argv))

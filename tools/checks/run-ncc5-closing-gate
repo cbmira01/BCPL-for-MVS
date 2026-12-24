@@ -126,7 +126,11 @@ main() {
             echo "Promoted and NCC selection: $PROMOTED"
         fi
         if [ "$ncc" -eq 1 ]; then
-            if ask "Run suites 017 to 021 now (no device cases involved)?"; then r2=0; fi
+            echo "Read-only proof first: do the frozen JOB 624 digests hold after replacing only the job DATE stamp?"
+            python3 tools/checks/prove-ncc017-date; rp=$?
+            if [ "$rp" -ne 0 ]; then
+                echo "The date proof FAILED (RC=$rp); suites 017 to 021 are not offered."
+            elif ask "Run suites 017 to 021 now (no device cases involved)?"; then r2=0; fi
         else
             echo "The two BCPLQSAM printer and punch cases (175, 176) are BLOCKED without --allow-device, and a regression"
             echo "with BLOCKED cases cannot pass the gate. Y below therefore includes the JES output-device cases."

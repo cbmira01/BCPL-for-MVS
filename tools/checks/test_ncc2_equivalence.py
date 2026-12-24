@@ -69,8 +69,11 @@ class Equivalence(unittest.TestCase):
             inventory.assert_called_once_with({k: [] for k in C.COMPILER})
 
     def test_fresh_site_objects(self):
+        live, frozen = "  24 DEC 26", C.FROZEN_DATE
+        stamp = lambda d: b"\x0b" + d.encode("cp037")
         with TemporaryDirectory() as tmp, patch.dict(R["V"]["FROZEN"], sha256={}):
             root = Path(tmp)
+            (root/"jes.summary").write_text("JOB 1862  NC2SITES\nNCC2 PRIVATE\n24 DEC 26  23.09.58 - 23.10.56\n")
             for mode in R["V"]["MODES"]:
                 folder = root/mode
                 folder.mkdir()
@@ -81,14 +84,23 @@ class Equivalence(unittest.TestCase):
                 (folder/"sites.json").write_text(json.dumps(sites))
                 pins = R["V"]["FROZEN"]["sha256"][mode] = {}
                 for key in ("SRCIT", "SRCNT", "OBJIT", "OBJID", "OBJNT", "OBJND"):
-                    raw = (mode+key).encode()
+                    body = (mode+key).encode()
+                    if key.startswith("SRC"):
+                        card = lambda d: ("".join(f" DC X'{c}'".ljust(80) for c in
+                                                  [(stamp(d).hex().upper())[i:i+8] for i in range(0, 24, 8)])).encode("cp037")
+                        raw, pinned = card(live), card(frozen)
+                        raw, pinned = raw, pinned
+                    else:
+                        raw, pinned = body + stamp(live), body + stamp(frozen)
                     (folder/key).write_bytes(raw)
-                    pins[key] = R["R"]["digest"](raw)
+                    pins[key] = R["R"]["digest"](pinned)
             objects = R["fresh_objects"](root)
             self.assertEqual(len(objects), 12)
-            self.assertEqual(objects["L"], b"CPOBJND")
-            (root/"CP/OBJND").write_bytes(b"changed")
+            self.assertEqual(objects["L"], b"CPOBJND" + stamp(live))   # transferred unchanged, not retimed
+            (root/"CP/OBJND").write_bytes(b"changed" + stamp(live))
             self.assertRaisesRegex(ValueError, "CP OBJND", R["fresh_objects"], root)
+            (root/"CP/OBJND").write_bytes(b"CPOBJND" + stamp("  25 DEC 26"))
+            self.assertRaisesRegex(ValueError, "section stamp", R["fresh_objects"], root)
 
     def test_failed_prerequisite_stops_submission(self):
         with TemporaryDirectory() as tmp, patch.dict(R["B"], collect=Mock(side_effect=ValueError("stop"))):

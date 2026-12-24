@@ -40,13 +40,15 @@ def build_image(config):
 
 
 def fresh_objects(folder):
-    # S.judge has already compared all four decks, including the IFOX END
-    # identification/date. Freeze CODE and direct bytes independently of that
-    # date. Transfer all twelve actual decks unchanged and check them on MVS.
+    # S.judge has already compared all four decks to each other. Each carries the job's own DATE stamp, so
+    # the digests frozen from JOB 624 are compared after replacing only that verified stamp. Transfer all
+    # twelve actual decks unchanged and check them on MVS.
+    live = contract.job_date((folder/"jes.summary").read_text())
     for mode in V["MODES"]:
         V["verify_sites"](mode, json.loads((folder/mode/"sites.json").read_text()))
-        for key in ("SRCIT", "SRCNT", "OBJID", "OBJND"):
+        for key in ("SRCIT", "SRCNT", "OBJIT", "OBJNT", "OBJID", "OBJND"):
             data = (folder/mode/key).read_bytes()
+            data = (contract.retime_source if key.startswith("SRC") else contract.retime_object)(data, live)
             require(R["digest"](data) == V["FROZEN"]["sha256"][mode][key],
                     f"{mode} {key} differs from the approved site fixture")
     return {arm: (folder/mode/("OBJ"+key)).read_bytes()
