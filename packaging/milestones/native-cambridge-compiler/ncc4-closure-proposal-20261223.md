@@ -1,6 +1,6 @@
 # NCC.4 — Closure proposal (draft for the owner)
 
-**Status** — PROPOSED. All suggested evidence is now in. Not closed. Closure, and any qualification below, is the owner's decision.
+**Status** — ACCEPTED by the owner on 24 December 2026: see the [closure](ncc4-closure-20261224.md). Closure, and any qualification below, is the owner's decision.
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-23; owner direction recorded in the [opening](ncc4-opening-20261223.md)
 
 This proposal states what NCC.4 showed, what it did not show, and the qualifications the author
@@ -72,3 +72,4 @@ not captured in the pasted summary.
 
 - 2026-12-23 — Claude Code (Claude Sonnet 5.5): initial draft.
 - 2026-12-24 — Claude Code (Claude Sonnet 5.5): KLTD classified and suite 020 run (owner-reported); qualification 3 and the suite section updated.
+- 2026-12-24 — Claude Code (Claude Sonnet 5.5): status line points to the closure record.
