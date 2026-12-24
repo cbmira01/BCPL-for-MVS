@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Judge saved NCC.5 round B job reports offline.
+
+usage: judge-ncc5 FOLDER [JOB ...]
+FOLDER holds JOB.summary (job-summary --verbose output) and JOB.report (full report) for
+NCCRT, NCCAPP, NCCREB, NCCMOD. Predictions are in the round A record. A job passes when every
+step in its job body ran with RC 0000 and its marker output appears exactly as predicted."""
+from pathlib import Path
+import re
+import runpy
+import sys
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+RC = re.compile(r"^\s*(\w+) +\S+ +RC=(\d{4})$", re.M)
+MARK = re.compile(r"^@@STEP (\w+)@@\s*$", re.M)
+STEP = re.compile(r"^//(\w+)\s+EXEC\b", re.M)
+FIX = (("NCCEMPTY", "NCC1 EMPTY TABLE PASS"), ("NC2WORDS", "NC2 WORDS AB3ZD"), ("NC2FLOAT", "NC2 FLOAT PASS"))
+JOBS = ("NCCRT", "NCCAPP", "NCCREB", "NCCMOD")
+
+
+class Fail(Exception):
+    pass
+
+
+def require(ok, message):
+    if not ok:
+        raise Fail(message)
+
+
+def segments(report):
+    marks = list(MARK.finditer(report))
+    out = {}
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(report)
+        require(m[1] not in out, f"duplicate marker {m[1]}")
+        out[m[1]] = report[m.end():end]
+    return out
+
+
+def lines(text, wanted):
+    return len(re.findall(rf"(?m)^[ \t]*{re.escape(wanted)}[ \t]*$", text))
+
+
+def judge(job, summary, report, body):
+    steps = STEP.findall(body)
+    seen = RC.findall(summary)
+    require([s for s, _ in seen] == steps,
+            f"{job}: summary steps differ from the job body ({len(seen)} seen, {len(steps)} expected)")
+    bad = [(s, rc) for s, rc in seen if rc != "0000"]
+    require(not bad, f"{job}: nonzero step RC {bad[:5]}")
+    require("ABEND" not in summary and "ABEND:" not in report, f"{job}: abend reported")
+    parts = segments(report)
+    if job == "NCCAPP":
+        for member, text in FIX:
+            for path in "TD":
+                tag = member[-2:] + path
+                require(f"R{tag}" in parts and f"E{tag}" in parts, f"{job}: marker R{tag} missing")
+                require(lines(parts[f"R{tag}"], text) == 1, f"{job}: {tag} output {text!r} not exactly once")
+    elif job in ("NCCREB", "NCCMOD"):
+        want = "COMPILATION SUCCESSFUL NCC5MOD" if job == "NCCMOD" else "COMPILATION SUCCESSFUL"
+        other = "COMPILATION SUCCESSFUL" if job == "NCCMOD" else "COMPILATION SUCCESSFUL NCC5MOD"
+        require("PROBE" in parts, f"{job}: PROBE marker missing")
+        require(lines(parts["PROBE"], want) == 1 and lines(parts["PROBE"], other) == 0,
+                f"{job}: probe diagnostic is not exactly {want!r}")
+        require(sum(1 for s in steps if s.startswith("K")) == 11, f"{job}: compare steps")
+    return f"PASS {job}: {len(steps)} steps all RC 0000"
+
+
+def main(argv):
+    if len(argv) < 2:
+        raise SystemExit(__doc__)
+    folder = Path(argv[1])
+    jobs = argv[2:] or [j for j in JOBS if (folder / f"{j}.summary").is_file()]
+    require(jobs, "no job summaries in folder")
+    for job in jobs:
+        body = (ROOT / f"native-cambridge-compiler/jcl/{job.lower()}.jcl").read_text("ascii")
+        print(judge(job, (folder / f"{job}.summary").read_text(), (folder / f"{job}.report").read_text(), body))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main(sys.argv))
+    except (Fail, OSError) as error:
+        raise SystemExit(f"FAIL NCC.5 judge: {error}")

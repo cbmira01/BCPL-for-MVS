@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# NCC.5 round B: one consolidated owner-bench script. Drafted by an agent, run by the owner.
+# No fail-fast options and no top-level exit: every step reports its return code and a failed
+# gate skips what depends on it. Each MVS-changing stage needs an upper-case Y.
+#
+#   Offline checks (read-only) ........ always
+#   Stage 1  NCCINST  installs CAMB_LOAD(CBRCOMP) (additive)       Y required
+#   Stage 2  dspal populate CAMB_LIBRARY, CAMB_ASM, CAMB_JCL        Y required
+#   Stage 3  jobs NCCRT, NCCAPP, NCCREB, NCCMOD, in that order      Y required
+# Evidence goes to workarea/ncc5-round-b-<stamp>/ (untracked). Rollback for stage 1:
+#   tools/datasets/dspal rm CAMB_LOAD CBRCOMP
+
+SEED=native-cambridge-compiler/seed/ncc2-job606.intcode
+SEED_SHA=dd52dd2756102730a3f80f927e9f02d5fdc632933fc35b0ccb132865a2cf2a83
+
+say() { printf '\n== %s\n' "$*"; }
+
+ask() {
+    local answer
+    printf '%s [Y to proceed, anything else skips]: ' "$1"
+    read -r answer
+    [ "$answer" = "Y" ]
+}
+
+gates() {
+    local root=${1:-$HOME/Source/Repos/BCPL-for-MVS} branch
+    cd "$root" 2>/dev/null || { echo "BLOCKED: no checkout at $root"; return 2; }
+    branch=$(git rev-parse --abbrev-ref HEAD)
+    if [ "$branch" != main ]; then
+        echo "BLOCKED: on branch '$branch'. Run: git switch main && git pull --ff-only origin main"
+        return 2
+    fi
+    git fetch -q origin main || { echo "BLOCKED: cannot fetch origin"; return 2; }
+    if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+        echo "BLOCKED: main is not at origin/main. Run: git pull --ff-only origin main"
+        return 2
+    fi
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        echo "BLOCKED: modified tracked files"; return 2
+    fi
+    if [ "$(git log -1 --format=%H origin/main -- $SEED)" = "" ]; then
+        echo "BLOCKED: seed image is not on main (merge the seed PR first)"; return 2
+    fi
+    if [ "$(sha256sum "$SEED" | cut -d' ' -f1)" != "$SEED_SHA" ]; then
+        echo "BLOCKED: seed image digest differs"; return 2
+    fi
+    echo "main at $(git rev-parse --short HEAD), clean, seed image digest verified"
+}
+
+offline() {
+    local rc=0
+    python3 -B tools/checks/prepare-ncc5.py --check || rc=1
+    ( cd tools/checks && python3 -B -m unittest test_ncc5_prepare test_ncc5_install test_ncc5_judge ) || rc=1
+    python3 -B tools/checks/run-ncc5-install || rc=1
+    tools/datasets/dspal populate all --dry-run 2>&1 | grep -E "^Dry run|CAMB_(LIBRARY|ASM|JCL)" | tail -3
+    return $rc
+}
+
+submit_job() {
+    local job=$1 out=$2 log num rc
+    log="$out/$job.submit"
+    tools/datasets/dspal submit CAMB_JCL "$job" 2>&1 | tee "$log"
+    rc=${PIPESTATUS[0]}
+    num=$(sed -n 's/^Payload: *JOB *\([0-9][0-9]*\).*/\1/p' "$log" | head -1)
+    if [ -z "$num" ]; then echo "$job: no payload job number; inspect JES before any retry"; return 2; fi
+    tools/mvs/dump-report-for-job "$num" > "$out/$job.report" 2> "$out/$job.report.err"
+    echo "$job: JOB $num, dspal submit RC=$rc, report RC=$?"
+    tools/mvs/job-summary --verbose --max-rc 8 "$num" > "$out/$job.summary" 2>&1
+    echo "$job: job-summary RC=$?"
+    echo "$num" > "$out/$job.job"
+    tools/checks/judge-ncc5 "$out" "$job"
+}
+
+main() {
+    local out stamp rc r1=skipped r2=skipped r3=skipped job
+    gates "$@" || return $?
+    say "Offline checks (read-only)"
+    offline; rc=$?
+    echo "offline checks RC=$rc"
+    [ "$rc" -eq 0 ] || { echo "STOPPED: offline checks failed; nothing was submitted."; return 1; }
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    out="workarea/ncc5-round-b-$stamp"
+    mkdir -p "$out" || return 2
+    git rev-parse HEAD > "$out/revision.txt"
+
+    say "Stage 1: NCCINST installs CAMB_LOAD(CBRCOMP), additive; modifies MVS"
+    echo "Uses the bootstrap once (setup). Refuses if CBRCOMP already exists. Rollback: tools/datasets/dspal rm CAMB_LOAD CBRCOMP"
+    if ask "Submit NCCINST now?"; then
+        tools/checks/run-ncc5-install --run 2>&1 | tee "$out/nccinst.log"
+        r1=${PIPESTATUS[0]}; echo "NCCINST RC=$r1"
+    fi
+    if [ "$r1" != 0 ]; then
+        echo "Stage 1 did not pass (RC=$r1 or skipped): stages 2 and 3 are skipped."
+    else
+        say "Stage 2: populate CAMB_LIBRARY, CAMB_ASM, CAMB_JCL from Git; modifies MVS"
+        if ask "Populate the three datasets now?"; then
+            r2=0
+            for ds in CAMB_LIBRARY CAMB_ASM CAMB_JCL; do
+                tools/datasets/dspal populate $ds 2>&1 | tee -a "$out/populate.log"
+                [ "${PIPESTATUS[0]}" -eq 0 ] || r2=1
+            done
+            echo "populate RC=$r2"
+        fi
+        if [ "$r2" != 0 ]; then
+            echo "Stage 2 did not pass or was skipped: stage 3 is skipped."
+        else
+            say "Stage 3: submit NCCRT, NCCAPP, NCCREB, NCCMOD; writes CAMB_OBJ members"
+            if ask "Submit the four jobs now (each waits for the previous one to pass)?"; then
+                r3=0
+                for job in NCCRT NCCAPP NCCREB NCCMOD; do
+                    submit_job "$job" "$out"; rc=$?
+                    echo "$job judge RC=$rc"
+                    if [ "$rc" -ne 0 ]; then r3=1; echo "STOPPED after $job; evidence kept in $out"; break; fi
+                done
+            fi
+        fi
+    fi
+    say "Summary"
+    echo "NCCINST=$r1 populate=$r2 jobs=$r3  (0 = passed, skipped = not run)"
+    echo "Evidence: $out"
+    echo "Paste the lines above and the contents of $out/*.summary to the agent."
+    git status -sb | head -2
+}
+
+main "$@"
