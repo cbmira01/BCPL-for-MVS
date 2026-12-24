@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Owner bench script: adopt the JOB 606 image into the repository on a claude/ branch.
+# Read-only checks first. Writes one file, commits and pushes the branch. No JES, no MVS.
+# No fail-fast options: report each return code and stop with a message.
+SHA=dd52dd2756102730a3f80f927e9f02d5fdc632933fc35b0ccb132865a2cf2a83
+main() {
+ROOT=${1:-$HOME/Source/Repos/BCPL-for-MVS}
+cd "$ROOT" || { echo "BLOCKED: no checkout at $ROOT"; return 2; }
+BR=claude/ncc5-seed
+echo "== state"; git fetch -q origin main; git status -sb | head -3
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then echo "BLOCKED: modified tracked files"; elif ! git diff --quiet origin/main -- native-cambridge-compiler/seed 2>/dev/null; then echo "BLOCKED: seed dir differs from main"; else
+IMG=$(ls workarea/ncc2-entry-*/NC2CGB/candidate.intcode 2>/dev/null | head -1)
+echo "image: ${IMG:-none}"
+if [ -z "$IMG" ]; then echo "BLOCKED: JOB 606 image not found under workarea/"; else
+GOT=$(sha256sum "$IMG" | cut -d' ' -f1); echo "sha256: $GOT"
+if [ "$GOT" != "$SHA" ]; then echo "BLOCKED: digest differs from the NCC.2 record"; else
+git checkout -q -B "$BR" origin/main && mkdir -p native-cambridge-compiler/seed &&
+cp "$IMG" native-cambridge-compiler/seed/ncc2-job606.intcode &&
+git add native-cambridge-compiler/seed/ncc2-job606.intcode &&
+git commit -q -m "NCC.5: add the digest-checked JOB 606 seed image (owner approved)
+
+Agent: Claude Code (Claude Sonnet 5.5) wrote this script; the owner ran it.
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017BUf1HZa8xbv6qN3h6Ugqz" &&
+git push -u origin "$BR"; echo "push RC=$?"; git log --oneline -1; git checkout -q main 2>/dev/null
+fi; fi; fi
+}
+main "$@"
