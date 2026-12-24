@@ -3,9 +3,11 @@
 # No fail-fast options and no top-level exit: every step reports its return code and a failed
 # gate skips what depends on it. Each MVS-changing stage needs an upper-case Y.
 #
-#   usage: run-ncc5-round-b [--resume] [CHECKOUT]
+#   usage: run-ncc5-round-b [--resume] [--from JOB] [CHECKOUT]
 #   --resume  CBRCOMP is already installed (stage 1 done): skip stage 1, repopulate only
 #             CAMB_JCL (job bodies changed), then run the four jobs again from NCCRT.
+#   --from J  implies --resume and starts stage 3 at job J (NCCRT NCCAPP NCCREB NCCMOD), skipping the
+#             jobs before it that already passed (their objects stay in CAMB_OBJ).
 #   Offline checks (read-only) ........ always
 #   Stage 1  NCCINST  installs CAMB_LOAD(CBRCOMP) (additive)       Y required
 #   Stage 2  dspal populate CAMB_LIBRARY, CAMB_ASM, CAMB_JCL        Y required
@@ -64,6 +66,9 @@ diagnose() {
     echo "---- diagnostics for $job (read-only extract of $report)"
     LC_ALL=C grep -a -n -E "IEF212I|IEF202I|IEF453I|IEW[0-9]{4}[A-Z]? +[A-Z]|DOES NOT EXIST|UNRESOLVED" "$report" | head -40
     LC_ALL=C awk '/CROSS REFERENCE TABLE/{f=1} /DIAGNOSTIC MESSAGE DIRECTORY/{f=0} f' "$report" | LC_ALL=C grep -a -v -E "^[[:space:]]*$" | head -80
+    echo "---- the failing step's own output (from the last @@STEP marker that ran, 70 lines)"
+    LC_ALL=C awk '/IEF202I/ && !stop {stop=NR} {line[NR]=$0} /@@STEP/ && !stop {mark=NR}
+        END {if (!mark) mark=1; for (i=mark; i<mark+70 && i<=NR; i++) if (line[i] !~ /^[[:space:]]*$/) print line[i]}' "$report"
 }
 
 submit_job() {
@@ -87,7 +92,13 @@ installed() {
 
 main() {
     local out stamp rc r1=skipped r2=skipped r3=skipped job resume=0 datasets="CAMB_LIBRARY CAMB_ASM CAMB_JCL"
-    if [ "$1" = "--resume" ]; then resume=1; shift; datasets="CAMB_JCL"; fi
+    local first=NCCRT started=0
+    while [ "$1" = "--resume" ] || [ "$1" = "--from" ]; do
+        resume=1; datasets="CAMB_JCL"
+        if [ "$1" = "--from" ]; then first=$2; shift; fi
+        shift
+    done
+    case $first in NCCRT|NCCAPP|NCCREB|NCCMOD) ;; *) echo "BLOCKED: --from needs NCCRT, NCCAPP, NCCREB or NCCMOD"; return 2 ;; esac
     gates "$@" || return $?
     say "Offline checks (read-only)"
     offline; rc=$?
@@ -128,6 +139,8 @@ main() {
             if ask "Submit the four jobs now (each waits for the previous one to pass)?"; then
                 r3=0
                 for job in NCCRT NCCAPP NCCREB NCCMOD; do
+                    [ "$job" = "$first" ] && started=1
+                    [ "$started" -eq 1 ] || { echo "$job: skipped (--from $first)"; continue; }
                     submit_job "$job" "$out"; rc=$?
                     echo "$job judge RC=$rc"
                     if [ "$rc" -ne 0 ]; then r3=1; echo "STOPPED after $job; evidence kept in $out"; break; fi
