@@ -158,6 +158,15 @@ EXTENSION_MEMBERS = frozenset(('BCPLDEMO', 'BCPLTIME', 'BCPLQSAM'))
 CAMB_UNITS = frozenset(('BCPL', 'SYN', 'LEX', 'TRNA', 'TRNB', 'CGA', 'CGB',
                         'CGC', 'CGD', 'CGE'))
 
+# NCC.5 (D8): member sets expected after the native compiler is restored. They are not used by
+# the current Guide steps. Step 6 still expects exactly ICINT20G, because CBRCOMP is installed
+# by a later step. The restoring step is not wired until the seed image can be regenerated after
+# the workarea cleanup (see the NCC.5 round A record).
+NATIVE_LOAD_MEMBERS = frozenset(('ICINT20G', 'CBRCOMP'))
+NATIVE_OBJ_MEMBERS = frozenset(('NCCAPT', 'NCCIO', 'NCCMAIN', 'NCCSEC', 'NCCLEV',
+                                'NCCTABLE', 'NCCTEMPT', 'NCCLIB'))
+
+
 def required_inventory(logical: str, members: frozenset[str]) -> None:
     required: Mapping[str, frozenset[str]] = {
         'MR10_LOAD': frozenset(('ICINT19',)),
@@ -166,6 +175,8 @@ def required_inventory(logical: str, members: frozenset[str]) -> None:
         'BOOT_INTCODE_COMPLETE': frozenset((*CAMB_UNITS, 'TRNILRG')),
         'CAMB_LOAD_RESTORED': frozenset(('ICINT20G',)),
         'CAMB_INTCODE_RESTORED': frozenset(('RSTCOMP',)),
+        'CAMB_LOAD_NATIVE': NATIVE_LOAD_MEMBERS,
+        'CAMB_OBJ_NATIVE': NATIVE_OBJ_MEMBERS,
         'BOOT_OBJ_CORE': RUNTIME_MEMBERS - {'BLIB', 'BCPLCO', 'COROUTIN'},
         'BOOT_OBJ': RUNTIME_MEMBERS,
         'BOOT_DEVOBJ': frozenset(),

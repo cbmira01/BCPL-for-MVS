@@ -1,0 +1,439 @@
+SECTION "CGE"
+
+GET "LIBHDR"
+GET "HEADERS(CGHDR)"
+
+LET MOVETOANYCR(X) = VALOF
+    $( IF H1!X=NUMBER & H2!X<0 DO
+          $( LET K, R = H3!X + H4!X, 0
+             IF K=0   RESULTIS 0
+             IF K=K4  RESULTIS R.K4
+             IF K=K8  RESULTIS R.K8
+             IF K=K12 RESULTIS R.K12
+             R := NEXTR()
+             SETRTOK(R, K)
+             H1!X, H2!X, H3!X, H4!X := REG, -1, R, 0
+             RESULTIS R  $)
+
+       RESULTIS G(X, FALSE)  $)
+
+AND MOVETOANYR(X) = G(X, TRUE)
+
+AND G(X, COPYLOCKED) = VALOF
+
+$(  LET T, N = H1!X, -1
+    TEST T=REG THEN N := H3!X
+    OR IF H2!X<0 THEN
+        $(  UNLESS T=NUMBER THEN N := LOOKFOR(X)
+            IF N>=0 THEN
+                TEST LOCKED(N) & (COPYLOCKED | H4!X~=0)
+                    THEN N := NEXTR()
+                      OR H1!X, H3!X := REG, N
+        $)
+    MOVETOR(N, X)
+    RESULTIS H3!X
+$)
+
+AND FREEREG(R) BE $( F(R); DISCARDREG(R) $)
+
+AND F(R) BE
+    FOR T = TEMPV TO ARG1 BY 5 DO
+        IF H1!T=REG & H3!T=R THEN $( STORET(T); RETURN $)
+
+
+AND MOVETOR(R, X) BE
+$(1  IF H1!X=FREG THEN STORET(X)
+    $(  LET T, IND, N, K = H1!X, H2!X, H3!X, H4!X
+        AND GENAORL, B, M = GENRXA, 0, 0
+        LET NX4 = 4*N
+
+        IF IND<0 THEN $( LET R = LOOKFOR(X)
+                         IF R>=0 THEN T, N := REG, R
+                      $)
+
+        IF R>0 DO UNLESS T=REG & N=R DO F(R)
+
+        IF IND>=0 DO $( R := COMPILE(F.L, R, X)
+                        GOTO L  $)
+
+        IF R<0 THEN R := NEXTR()
+
+        SWITCHON T INTO
+
+        $(  CASE REG:
+                TEST N=R THEN
+                    TEST K=0 THEN GOTO LX
+                        OR GENRHFK(F.AR, R, K)
+                OR  TEST K=0 THEN
+                    $(  GENRR(F.LR, R, N); MOVERTOR(N, R); GOTO LX  $)
+                    OR
+                    $(  SETRTOK(R, K); GENRR(F.AR, R, N)  $)
+                GOTO L
+
+            CASE NUMBER:
+                SETRTOK(R, N+K); GOTO L
+
+            CASE LAB:
+                GENAORL, B, M, NX4 := GENRXL, R.B, N, 0
+                GOTO LA
+
+            CASE GLOB:
+                B := R.G
+                GOTO LA
+
+            CASE LOC:
+                B := R.P
+            LA: TEST K=0 THEN
+                $( GENAORL(F.L, R, B, M, NX4)
+                    MOVESTOR(R, T, T=LAB -> M, N)
+                    GOTO LX
+                $)
+                OR
+                $(  SETRTOK(R, K)
+                    GENAORL(F.A, R, B, M, NX4)
+                    GOTO L
+                $)
+
+        CASE LVLOC:  GENRXA(F.LA, R, R.P, 0, NX4); GOTO S
+        CASE LVGLOB: GENRXA(F.LA, R, R.G, 0, NX4); GOTO S
+        CASE LVLAB:  TEST  (N=SLAB) & (0<=K<=STRINGADDR)
+                         THEN   $(  GENRXL(F.LA, R, R.B, N, K*4)
+                                    K := 0
+                                $)
+                         ELSE       GENRXL(F.LA, R, R.B, N, 0)
+
+        S:   GENRXA(F.SRL, R, 0, 0, 2)
+             UNLESS K=0 DO GENRHFK(F.AR, R, K)
+
+
+        L:  DISCARDREG(R)
+        LX: H1!X, H2!X, H3!X, H4!X := REG, -1, R, 0  $)         $)1
+
+AND CLASS(X) = VALOF
+    TEST H2!X>=0 THEN RESULTIS ATYPE
+              OR SWITCHON H1!X INTO
+                 $( CASE NUMBER: RESULTIS KTYPE
+
+                    CASE LOC:
+                    CASE GLOB:
+                    CASE LAB: IF H4!X=0 & LOOKFOR(X)<0 THEN RESULTIS ATYPE
+
+                    DEFAULT: RESULTIS RTYPE
+
+                    CASE FREG: RESULTIS FRTYPE
+                $)
+
+AND COMPILE(F, R, X) = VALOF
+$(1 LET T, IND, N, K = H1!X, H2!X, H3!X, H4!X
+
+    IF IND>=0 THEN
+    $(  LET B, M, A, GENAORL = 0, 0, 4*K, GENRXA
+
+        SWITCHON T INTO
+
+        $(  CASE LVLAB:
+                B, M, GENAORL := R.B, N, GENRXL
+                ENDCASE
+
+            CASE LVLOC: B, A := R.P, A+4*N; ENDCASE
+
+            CASE LVGLOB: B, A := R.G, A+4*N; ENDCASE
+
+            DEFAULT:
+                H2!X, H4!X := -1, 0
+                B := LOADADDRESS(A, @M, X)
+        $)
+
+            IF R<0 THEN R := NEXTR()
+            TEST IND=0 THEN GENAORL(F, R, B, M, A)
+            OR  $(  LET SIZE = IND/32
+                    AND MASK = 0
+                    AND SHIFT = IND REM 32
+                    AND S = F=F.L -> R, NEXTR()
+                    LET MASKED = (SIZE+SHIFT~=32)
+                    TEST ((SHIFT REM 8)=0 & (SIZE=8)) |
+                         ((SHIFT REM 16)=0 & (SIZE=16))
+                    THEN
+                        $(  LET F = F.LH
+                            MASK, N := #XFFFF, 32
+                            IF SIZE=8 THEN F, MASK := F.IC, #XFF
+                            GENAORL(F, S, B, M, A + (32-SHIFT-SIZE)/8)
+                            SHIFT, MASKED := 0, TRUE
+                        $)
+                    OR  $(  MASK := (-1>>(MCWD-SIZE))<<SHIFT
+                            GENAORL(F.L, S, B, M, A)
+                        $)
+                    IF MASKED DO GENRXL(F.N, S, R.B, FLAB, FDATA(MASK))
+                    UNLESS SHIFT=0 THEN GENRXA(F.SRL, S, 0, 0, SHIFT)
+                    UNLESS F=F.L THEN
+                    $(  GENRR(F-#100, R, S); DISCARDREG(R) $)
+                    DISCARDREG(S)
+                $)
+            RESULTIS R
+    $)
+
+    IF K=0 SWITCHON T INTO
+    $(  CASE LOC:
+            K := R.P; GOTO LL
+
+        CASE GLOB:
+            K := R.G
+        LL: GENRXA(F, R, K, 0, 4*N)
+        LM: UNLESS F=F.C THEN
+                TEST F=F.L THEN MOVESTOR(R, T, N)
+                           OR DISCARDREG(R)
+            RETURN
+
+        CASE LAB:
+            GENRXL(F, R, R.B, N, 0)
+            GOTO LM
+
+        DEFAULT:    $)
+
+    IF T=NUMBER DO $( GENRXL(F, R, R.B, FLAB, FDATA(N+K))
+                      RETURN  $)
+
+    STORET(X)
+    GENRXA(F, R, R.P, 0, 4*H5!X)  $)1
+
+
+
+LET GENSIA(F, I, B, N) BE
+    IF INCODE THEN
+    $(  IF COUNTFLAG THEN INSERTCOUNT()
+
+        IF LISTING THEN WRITEF("*S%S*S%N(%N),X'%X2'*N",
+                                    OPCODE(F), N, B, I)
+
+        IF BINING THEN  $( PUTHW(F<<8|I); PUTHW(B<<12|N)  $)
+
+        TXTP := TXTP+4
+    $)
+
+LET GENRXA(F,R1,R2,R3,A) BE IF INCODE DO
+    $( IF COUNTFLAG DO INSERTCOUNT()
+
+       UNLESS 0<=A<K4 DO
+             $( UNLESS R3=0 DO CGREPORT(300, "GENRXA")
+                R3 := ADJUSTADDR(@A)  $)
+
+       IF LISTING DO
+         $( WRITEF("*S%S*S%N,%N(", OPCODE(F), R1,A)
+            TEST R2=0 THEN WRITEF("%N)*N", R3)
+                      OR TEST R3=0
+                         THEN WRITEF("%N)*N", R2)
+                           OR WRITEF("%N,%N)*N", R2, R3)  $)
+
+       IF BINING DO
+           $( PUTHW(F<<8 | R1<<4 | R2)
+              PUTHW(R3<<12 | A)  $)
+
+       TXTP:= TXTP+4   $)
+
+AND ADJUSTADDR(A) = VALOF
+    $( LET N = !A
+
+       IF N<0 DO
+         $( !A := 0
+            GENRHFK(F.LR, R.A, N)
+            RESULTIS R.A  $)
+
+       !A := N REM K4
+       N := N / K4
+       IF N<4 RESULTIS N
+       SETRTOK(R.A, N*K4)
+       RESULTIS R.A  $)
+
+AND GENRXL(F, X, B, L, A) BE IF INCODE DO
+    $( IF COUNTFLAG DO INSERTCOUNT()
+
+       IF LISTING DO
+        WRITEF("*S%S*S%N,%N+L%N-L%N(%N)*N", OPCODE(F),X,A,L,BASELAB,B)
+
+       IF BINING DO $( PUTHW(F<<8 | X<<4 | B)
+                       HREF(TXTP+2, L)
+                       PUTHW(A-BASEADDR)  $)
+
+       TXTP := TXTP + 4  $)
+
+AND GENRS(F, R1, R2, R3, A) BE IF INCODE DO
+    $( IF COUNTFLAG DO INSERTCOUNT()
+
+       IF LISTING DO
+        WRITEF("*S%S*S%N,%N,%N(%N)*N", OPCODE(F), R1, R2, A, R3)
+
+       IF BINING DO $( PUTHW(F<<8 | R1<<4 | R2)
+                       PUTHW(R3<<12 | A)  $)
+
+       TXTP := TXTP + 4  $)
+
+AND GENRR(F,R1,R2) BE IF INCODE DO
+     $( IF COUNTFLAG DO INSERTCOUNT()
+
+        IF LISTING DO WRITEF("*S%S*S%N,%N*N", OPCODE(F), R1, R2)
+
+        IF BINING DO PUTHW(F<<8 | R1<<4 | R2)
+
+        TXTP:= TXTP+2   $)
+
+AND JUMP(L) BE GENRXL(F.BC, M.ALL, R.B, L, 0)
+
+AND CONDJUMP(M, L) BE GENRXL(F.BC, M, R.B, L, 0)
+
+AND GENLAB(N, S) BE
+    $( IF LISTING DO
+           $( WRITEF("L%N*SEQU*S**", N)
+              TEST S=0 THEN NEWLINE()
+                         OR WRITES(S)  $)
+
+        LABV!N:=TXTP  $)
+
+AND CNOP(I,J) BE
+         UNTIL TXTP REM J = I DO GENRR(F.BCR,0,0)
+
+AND INSERTCOUNT() BE
+    $( COUNTFLAG := FALSE
+       CNOP(0, 4)
+       GENRXA(F.BAL, R.A, R.S, 0, S.COUNT)
+       GENDCF(0)  $)
+
+
+
+AND OPCODE(F) = VALOF SWITCHON F INTO
+$(      DEFAULT: RESULTIS "ERROR"
+        CASE F.AH: RESULTIS "AH"
+        CASE F.LPR: RESULTIS "LPR"
+        CASE F.AR: RESULTIS "AR"
+        CASE F.A: RESULTIS "A "
+        CASE F.NR: RESULTIS "NR"
+        CASE F.N: RESULTIS "N "
+        CASE F.BALR: RESULTIS "BALR"
+        CASE F.BAL: RESULTIS "BAL"
+        CASE F.CH:  RESULTIS "CH"
+        CASE F.BCR: RESULTIS "BCR"
+        CASE F.CR: RESULTIS "CR"
+        CASE F.C: RESULTIS "C "
+        CASE F.BC: RESULTIS "BC"
+        CASE F.DR: RESULTIS "DR"
+        CASE F.D: RESULTIS "D "
+        CASE F.XR: RESULTIS "XR"
+        CASE F.X: RESULTIS "X "
+        CASE F.LH: RESULTIS "LH"
+        CASE F.LR: RESULTIS "LR"
+        CASE F.L: RESULTIS "L "
+        CASE F.LA: RESULTIS "LA"
+        CASE F.LCR: RESULTIS "LCR"
+        CASE F.LM: RESULTIS "LM"
+        CASE F.MH: RESULTIS "MH"
+        CASE F.MR: RESULTIS "MR"
+        CASE F.M: RESULTIS "M "
+        CASE F.OR: RESULTIS "OR"
+        CASE F.O: RESULTIS "O "
+        CASE F.SH:  RESULTIS "SH"
+        CASE F.SLL: RESULTIS "SLL"
+        CASE F.SRDA: RESULTIS "SRDA"
+        CASE F.SRL: RESULTIS "SRL"
+        CASE F.SR: RESULTIS "SR"
+        CASE F.ST:  RESULTIS "ST"
+        CASE F.STM: RESULTIS "STM"
+        CASE F.STH: RESULTIS "STH"
+        CASE F.S: RESULTIS "S "
+        CASE F.TM: RESULTIS "TM"
+        CASE F.OI: RESULTIS "OI"
+        CASE F.IC: RESULTIS "IC"
+        CASE F.STC: RESULTIS "STC"
+
+        CASE F.LTER: RESULTIS "LTER"
+        CASE F.LER: RESULTIS "LER"
+        CASE F.LE: RESULTIS "LE"
+        CASE F.CER: RESULTIS "CER"
+        CASE F.CE: RESULTIS "CE"
+        CASE F.AER: RESULTIS "AER"
+        CASE F.AE: RESULTIS "AE"
+        CASE F.SER: RESULTIS "SER"
+        CASE F.SE: RESULTIS "SE"
+        CASE F.MER: RESULTIS "MER"
+        CASE F.ME: RESULTIS "ME"
+        CASE F.DER: RESULTIS "DER"
+        CASE F.DE: RESULTIS "DE"
+        CASE F.STE: RESULTIS "STE"
+        CASE F.STD: RESULTIS "STD"
+        CASE F.LCER: RESULTIS "LCER"
+        CASE F.LPER: RESULTIS "LPER"
+
+        CASE F.AW: RESULTIS "AW"
+        CASE F.SDR: RESULTIS "SDR"
+        CASE F.AD: RESULTIS "AD"
+$)
+
+
+AND GENDCF(N) BE
+    $(  IF LISTING DO WRITEF("*SDC*SF'%N'*N", N)
+
+       IF BINING DO PUTFW(N)
+
+       TXTP:= TXTP+4  $)
+
+AND GENDCA(L, N) BE
+     $( IF LISTING DO WRITEF("*SDC*SA(%N+L%N)*N", N, L)
+
+        IF BINING DO $( FREF(TXTP, L)
+                        PUTFW(N)  $)
+
+        TXTP:= TXTP+4  $)
+
+AND GENDCH(N) BE
+    $( IF LISTING DO WRITEF("*SDC*SH'%N'*N", N)
+
+       IF BINING DO PUTHW(N)
+
+       TXTP := TXTP + 2  $)
+
+AND GENDCAL2(L) BE
+    $( IF LISTING DO WRITEF("*SDC*SAL2(L%N-L%N)*N", L, BASELAB)
+
+       IF BINING DO $( HREF(TXTP, L)
+                       PUTHW(-BASEADDR)  $)
+
+       TXTP := TXTP + 2  $)
+
+AND GENDCX(A) BE
+     $( IF LISTING DO WRITEF("*SDC*SX'%X8'*N", A)
+
+        IF BINING THEN PUTFW(A)
+
+        TXTP:= TXTP+4  $)
+
+AND GENDCAX(V) BE
+
+$(  IF LISTING THEN
+    $(  WRITES("*SDC*SA(")
+        FOR I = 1 TO 8 DO WRCH(V!I)
+        WRITES(")*N")
+    $)
+
+    IF BINING THEN
+    $(  XREF(TXTP, CW(V), CW(V+4))
+        PUTFW(0)
+    $)
+
+    TXTP := TXTP+4
+$)
+AND GENSTKCK1() BE
+$(
+    IF LISTING DO WRITEF("*SDC*SA(L%N) STACK FRAME SIZE*N", BASEFRMLAB)
+
+    IF BINING DO PUTFW(#XAAAAAAAA)  // THIS IS GARBAGE, BUT THE CORRECT
+                                    // VALUE IS NOT YET AVAILABLE
+
+    TXTP := TXTP+4
+$)
+
+AND GENSTKCK2() BE
+$(
+    IF LISTING DO WRITEF("L%N*SEQU*S%N STACK FRAME SIZE*N",
+                                 BASEFRMLAB, BASEFRMSIZE*4)
+
+    IF BINING DO !BASEFRMADDR := BASEFRMSIZE*4  // CAN'T CORRECT BINARY OUTPUT
+                                              // BUT THIS MAKES THE CODE RIGHT
+$)

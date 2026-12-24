@@ -1,0 +1,367 @@
+SECTION "CGD"
+
+GET "LIBHDR"
+GET "HEADERS(CGHDR)"
+
+LET WRCARD(V) BE
+    $(1 SEQNUMB := SEQNUMB + 1
+        V!18 := CSECTN1
+        V!19 := BINTOX(SEQNUMB, 4)
+        IF DECK DO
+               $( SELECTOUTPUT(SYSPCH)
+                  WRITEREC(V, 80)
+                  SELECTOUTPUT(CODESTREAM)  $)
+
+        IF LISTDECK DO
+               $( SELECTOUTPUT(SYSOPT)
+
+                  FOR I = 0 TO 10 BY 10 DO
+                     $( NEWLINE()
+                        FOR J = I TO I+9 DO
+                            $( WRITEX(V!J, 8)
+                               WRCH('*S')  $)
+                     $)
+
+                  WRITEF("  %I5*N", SEQNUMB)
+                  SELECTOUTPUT(CODESTREAM)  $)  $)1
+
+AND WRNAMECARD() BE
+$(  IF DECK DO
+    $(  SELECTOUTPUT(SYSPCH)
+        WRITEF(" NAME %S(R)*N", SECTIONNAME)
+        SELECTOUTPUT(CODESTREAM)
+    $)
+$)
+AND BINTOX(N, D) = VALOF
+      $( LET W = 0
+         IF D>1 DO W := BINTOX(N/10, D-1) << 8
+         RESULTIS W + N REM 10 + '0'  $)
+
+AND CARDWORD(A, B, C, D) = A<<24 | B<<16 | C<<8 | D
+
+AND DECKOUT() BE
+    $(1 LET V = VEC 19  || For card images
+        LET P, J, K = NEEDSLIST, 8, 1
+
+        AND BLANKS = CARDWORD('*S', '*S', '*S', '*S')
+
+        SEQNUMB := 0
+
+        V!0 := CARDWORD(2, 'E', 'S', 'D') || Make an ESD card
+        FOR I = 1 TO 19 DO V!I := BLANKS
+        IF CSECTFLAG THEN V!4, V!5 := CSECTN1, CSECTN2
+        V!6 := CARDWORD((CSECTFLAG -> 0, 4), 0, 0, 0)
+        V!7 := CARDWORD('*S',   0,  0, TXTP)
+
+        $(  UNTIL P=0 DO
+            $(  LET Q = !P
+                V!J, V!(J+1) := 1!P, 2!P
+                V!(J+2) := CARDWORD(2, 0, 0, 0)
+                V!(J+3) := CARDWORD('*S', 0, 0, 0)
+                J := J+4
+                !P := K + (J-8)/4
+                P := Q
+                IF J=16 THEN BREAK
+            $)
+
+            V!2 := CARDWORD('*S', '*S', 0, 4*(J-4))
+            V!3 := CARDWORD('*S', '*S', 0, K)
+            WRCARD(V)
+            FOR I = 1 TO 17 DO V!I := BLANKS
+            K := K + 3; J := 4
+        $) REPEATUNTIL P=0
+
+        V!0 := CARDWORD(2, 'T', 'X', 'T') || Make a TXT card
+        V!2 := CARDWORD('*S', '*S', 0, 56)
+        V!3 := CARDWORD('*S', '*S', 0, 1)
+
+        FOR I = TP TO TP+13 DO !I := BLANKS
+
+        FOR P = TXTV TO TP-1 BY 14 DO
+           $( V!1 := CARDWORD('*S', 0, 0, 4*(P-TXTV))
+
+              IF TP-P<14 DO V!2 := CARDWORD('*S', '*S', 0, 4*(TP-P))
+
+              FOR I = 0 TO 13 DO V!(I+4) := !(P+I)
+
+              WRCARD(V)  $)  || Write TXT cards
+
+        V!0 := CARDWORD(2, 'R', 'L', 'D') || make an RLD card
+        V!1 := BLANKS
+        V!2 := CARDWORD('*S', '*S', 0, 56)
+        V!3 := BLANKS
+
+     $( LET RPIDWORD = CARDWORD(0, 1, 0, 1)
+        AND FLAGS = CARDWORD(12, 0, 0, 0)
+                AND P, XDONE = FREFLIST, FALSE
+
+                UNTIL XDONE & P=0 DO
+                $(  LET BYTES, I = 0, 0
+                   UNTIL I>12 DO
+                    $(  TEST P=0 THEN
+                        $(  UNLESS XDONE THEN
+                            $(  XDONE := TRUE; P := XREFLIST
+                                LOOP
+                            $)
+
+                            V!(I+4), V!(I+5) := BLANKS, BLANKS
+                        $)
+                    OR  $(  V!(I+5) := 1!P + FLAGS
+                            V!(I+4) := XDONE -> CARDWORD(0, !(2!P), 0, 1),
+                                            RPIDWORD
+                            BYTES, P := BYTES+8, !P
+                        $)
+
+                        I := I + 2
+                    $)
+
+            V!2 := CARDWORD('*S', '*S', 0, BYTES)
+            WRCARD(V)  $)  || Write RLD cards
+
+        V!0 := CARDWORD(2, 'E', 'N', 'D')  || Make END card
+        FOR I = 1 TO 17 DO V!I := BLANKS
+        WRCARD(V)  || Write the END card
+
+        IF MEMBERNAMEING DO
+            UNLESS GETBYTE(SECTIONNAME, 0) = 0 DO
+                WRNAMECARD()
+
+        SELECTOUTPUT(CODESTREAM)   $)1
+
+
+LET USINGF(R)= VALOF
+$(  FOR T=TEMPV TO ARG1 BY 5 DO
+        IF H1!T=FREG & H3!T=R THEN RESULTIS T
+    RESULTIS 0
+$)
+
+AND NEXTFR() = VALOF
+
+$(  IF USINGF(FR.A)=0 THEN RESULTIS FR.A
+    IF USINGF(FR.B)=0 THEN RESULTIS FR.B
+    IF USINGF(FR.C)=0 THEN RESULTIS FR.C
+    IF USINGF(FR.D)=0 THEN RESULTIS FR.D
+
+    FOR T=TEMPV TO ARG1 BY 5 IF H1!T=FREG DO
+        $(  LET R=H3!T
+            STORET(T)
+            RESULTIS R
+        $)
+
+    CGREPORT(300, "NEXTFR")
+$)
+
+AND FREEFREG(R) BE
+
+    FOR T = TEMPV TO ARG1 BY 5 IF H1!T=FREG & H3!T=R DO
+        $(  STORET(T)
+            RETURN
+        $)
+
+AND MOVETOANYFR(X) = VALOF
+$(  LET T, R = H1!X, H3!X
+    TEST T=FREG THEN RESULTIS R
+    OR  $(  R:= NEXTFR()
+            MOVETOFR(R, X)
+            RESULTIS R
+        $)
+$)
+
+
+AND MOVETOFR(R, X) BE
+
+    $(  LET T, IND, N, K = H1!X, H2!X, H3!X, H4!X
+
+        UNLESS T=FREG & N=R THEN FREEFREG(R)
+
+        IF IND>=0 THEN
+            TEST IND=0 THEN $( COMPILE(F.LE, R, X); GOTO L $)
+                         OR $( MOVETOANYR(X); T := REG $)
+
+        SWITCHON T INTO
+
+        $(
+        CASE FREG:
+            UNLESS N=R THEN GENRR(F.LER, R, N); ENDCASE
+
+        CASE NUMBER:
+            GENRXL(F.LE, R, R.B, FLAB, FDATA(N+K)); ENDCASE
+
+        DEFAULT:
+            STORET(X); N := H3!X
+        CASE LOC:
+            GENRXA(F.LE, R, R.P, 0, 4*N); ENDCASE
+
+        CASE GLOB:
+            GENRXA(F.LE, R, R.G, 0, 4*N); ENDCASE
+
+        CASE LAB:
+            GENRXL(F.LE, R, R.B, N, 0)
+        $)
+
+    L: H1!X, H2!X, H3!X, H4!X := FREG, -1, R, 0
+    $)
+
+LET CGFSYM(F) BE
+
+$(  LET R, A, B = 0, 0, 0
+    TEST H1!ARG1=FREG
+        THEN A, B := ARG1, ARG2
+          OR A, B := ARG2, ARG1
+    R := MOVETOANYFR(A)
+    GENFRHF(F, R, B)
+    LOSEF(R)
+$)
+
+AND CGFASYM(F) BE
+
+$(  LET R = MOVETOANYFR(ARG2)
+    GENFRHF(F, R, ARG1)
+    LOSEF(R)
+$)
+
+AND GENFRHF(F, R, X) BE
+
+    SWITCHON CLASS(X) INTO
+    $(
+        CASE FRTYPE: GENRR(F, R, MOVETOANYFR(X)); RETURN
+        CASE RTYPE: STORET(X)
+        DEFAULT: COMPILE(F+#100, R, X)
+    $)
+
+AND LOSEF(R) BE
+
+$(  SSP := SSP-1
+    TEST ARG2=TEMPV
+        THEN  $(  H1!ARG2 , H2!ARG2 := LOC, -1
+                  H4!ARG2 := 0
+                  H3!ARG2, H5!ARG2 := SSP-2, SSP-2
+              $)
+          OR  ARG1, ARG2 := ARG2, ARG2-5
+
+    H1!ARG1, H2!ARG1, H3!ARG1, H4!ARG1 := FREG, -1, R, 0
+    H5!ARG1 := SSP-1
+$)
+
+AND CGFLOAT() BE
+
+$(  LET R = NEXTFR()
+    AND S = R.A3
+    IF H1!ARG1=REG & H2!ARG1<0 & R.L <= H3!ARG1 <= R.A3
+        THEN S := H3!ARG1
+    MOVETOR(S, ARG1); FREEREG(S+1)
+    GENRR(F.LPR, S+1, S)
+    GENRXL(F.N, S, R.B, FLAB, FDATA(#X80000000))
+    DISCARDREG(S)
+    GENRS(F.STM, S, S+1, 13, FWSP)
+    GENSIA(F.OI, #X4E, 13, FWSP)
+    GENRR(F.SDR, R, R)
+    GENRXA(F.AD, R, 13, 0, FWSP)
+    H1!ARG1, H3!ARG1 := FREG, R
+$)
+
+AND CGFIX() BE
+
+$(  LET R = NEXTR()
+    AND FR1 = MOVETOANYFR(ARG1)
+    LET FR = NEXTFR()
+    IF FIXL<0 THEN FIXL := NEXTPARAM()
+    GENRR(F.SDR, FR, FR)
+    GENRR(F.LER, FR, FR1)
+    GENRXL(F.AD, FR, R.B, FIXL, 0)
+    GENRXA(F.STD, FR, 13, 0, FWSP)
+    GENRXA(F.L, R, 13, 0, FWSP+4)
+    DISCARDREG(R)
+    H1!ARG1, H3!ARG1 := REG, R
+$)
+
+LET DISCARDREGS() BE
+    FOR I = R.L TO R.W DO DISCARDREG(I)
+
+AND DISCARDREG(R) BE
+$(  LET X = REGLIST+5*R
+    H1!X, H2!X, H4!X := 0, 0, 0
+$)
+
+AND LOADADDRESS(K, A, X) = VALOF
+$(  LET B, Y = LOOKFORADDR(X), 0
+    IF B=0 THEN B := MOVETOANYR(X)
+    Y := REGLIST+5*B
+    SWITCHON H2!Y INTO
+
+    $(  CASE 0:
+            TEST 0<=K<K4 THEN
+            $(  GENRR(F.AR, B, B); !A := B; H2!Y := 1  $)
+            OR $( GENRXA(F.SLL, B, 0, 0, 2); H2!Y := 2 $)
+            H4!Y := 0
+            ENDCASE
+
+        CASE 1:
+            TEST 0<=K<K4 THEN !A := B
+            OR $( GENRR(F.AR, B, B); H2!Y := 2 $)
+
+        CASE 2:
+    $)
+    RESULTIS B
+$)
+
+AND MOVESTOR(R, A, B) BE
+$(  LET X = REGLIST+5*R
+    H1!X, H2!X, H3!X, H4!X := A, 0, B, 0
+$)
+
+AND MOVERTOR(R, S) BE
+$(  LET X, Y = REGLIST+5*R , REGLIST+5*S
+    FOR I = H1 TO H5 DO Y!I := X!I
+$)
+
+AND STORER(R, A, B) BE
+$(  LET X = REGLIST+5*R
+    DISCARDADDRESS(A, B)
+    H4!X, H5!X := A, B
+    IF H1!X=0 THEN H1!X, H2!X, H3!X := A, 0, B
+$)
+
+AND DISCARDADDRESS(T, N) BE
+    FOR X = REGLIST+5*R.L TO REGLIST+5*R.W BY 5 DO
+    $(  IF H1!X=T & H3!X=N THEN H1!X := 0
+        IF H4!X=T & H5!X=N THEN H4!X := 0
+    $)
+
+AND PRINTREGLIST() BE
+    FOR X = REGLIST+5*R.L TO REGLIST+5*R.W BY 5 DO
+    $(  FOR I = H1 TO H5 DO WRITEF("*S%N", I!X)
+        NEWLINE()
+    $)
+
+AND LOOKFOR(X) = VALOF
+$(  LET T, N = H1!X, H3!X
+    FOR V = REGLIST+5*R.L TO REGLIST+5*R.W BY 5 DO
+    IF H2!V<=0 & ((T=H1!V & N=H3!V) | ( T=H4!V & N=H5!V)) THEN
+        RESULTIS (V-REGLIST)/5
+    RESULTIS -1
+$)
+
+AND LOOKFORADDR(X) = VALOF
+
+$(  LET T, N = H1!X, H3!X
+    FOR V = REGLIST+5*R.L TO REGLIST+5*R.W BY 5 DO
+    IF T=H1!V & N=H3!V & H2!V>0 THEN RESULTIS (V-REGLIST)/5
+    RESULTIS 0
+$)
+
+AND LOCK(R) BE REGLIST!(5*R) := -1
+
+AND UNLOCK(R) BE REGLIST!(5*R) := 0
+
+AND LOCKED(R) = REGLIST!(5*R)=-1
+
+AND DEBUG() BE
+
+$(  WRITEF("*NDEBUG %N*N", SSP)
+    FOR P = ARG1 TO TEMPV BY -5 DO
+    $(  FOR H = H1 TO H5 DO WRITEF("*S%I5", H!P)
+        NEWLINE()  $)
+    NEWLINE(); PRINTREGLIST()
+    NEWLINE()
+$)
