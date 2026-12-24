@@ -10,11 +10,17 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/ncc5-closing-gate` | NCC.5 closing-gate bench script `tools/checks/run-ncc5-closing-gate` (D6) | PR pending | Owner merges, then gives a separate Y for the clean rebuild and for the full regression |
+| Claude Code | `claude/ncc5-gate-fix` | NCC.5 closing gate: coordinator `parse_icint20g` crash fix, device-case prompt, FETCH_HEAD probe | PR pending | Owner merges, then runs `run-ncc5-closing-gate --regression-only` with a separate Y |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-24 — NCC.5 closing gate, first attempt (owner-reported, main e6bbb7b6)
+
+Clean rebuild RC 0 in 8m 49s including Guide Step 10; the full regression did not complete (bcplqsam device cases BLOCKED by the
+owner's answer; coordinator crash in `parse_icint20g`). Fix and rerun plan in the
+[record](../milestones/native-cambridge-compiler/ncc5-closing-gate-20261224.md).
 
 ### 2026-12-24 — NCC.5 suite 021 and Guide Step 10 merged (PR 130); closing-gate script drafted
 
