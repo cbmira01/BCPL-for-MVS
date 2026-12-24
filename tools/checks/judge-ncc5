@@ -32,6 +32,11 @@ def require(ok, message):
         raise Fail(message)
 
 
+def read(path):
+    """Reports can hold raw object bytes (IEBPTPCH output), so decode without failing."""
+    return path.read_bytes().decode("utf-8", errors="replace")
+
+
 def segments(report):
     marks = list(MARK.finditer(report))
     out = {}
@@ -86,7 +91,7 @@ def main(argv):
     require(jobs, "no job summaries in folder")
     for job in jobs:
         body = (ROOT / f"native-cambridge-compiler/jcl/{job.lower()}.jcl").read_text("ascii")
-        print(judge(job, (folder / f"{job}.summary").read_text(), (folder / f"{job}.report").read_text(), body))
+        print(judge(job, read(folder / f"{job}.summary"), read(folder / f"{job}.report"), body))
     return 0
 
 
