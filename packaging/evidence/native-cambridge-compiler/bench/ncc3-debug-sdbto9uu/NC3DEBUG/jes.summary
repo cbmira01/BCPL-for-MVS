@@ -1,0 +1,31 @@
+JOB 657  NC3DEBUG
+NCC1 PRIVATE
+23 DEC 26  16.58.26 - 16.58.30
+
+STEP       PROGRAM      RESULT
+ASAPT      IFOX00       RC=0000
+ASIO       IFOX00       RC=0000
+ASMAIN     IFOX00       RC=0000
+ASSEC      IFOX00       RC=0000
+ASLEV      IFOX00       RC=0000
+ASTABLE    IFOX00       RC=0000
+CAPPA      ICINT20G     RC=0000
+CLIBA      ICINT20G     RC=0000
+MKLINKA    IEBGENER     RC=0000
+LA         IEWL         RC=0000
+MKRUNA     IEBGENER     RC=0000
+RA         PGM=*.DD     RC=0000
+VASM       IFOX00       RC=0000
+VLINK      IEWL         RC=0000
+VCHK       PGM=*.DD     RC=0000
+
+JOB RESULT: SUCCESS
+HIGHEST RC: 0000
+
+Assembler:
+  Statements flagged: 0
+  Highest severity:   0
+
+Resources:
+  CPU:       3.47 sec
+  SRB:       0.07 sec
