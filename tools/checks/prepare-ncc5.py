@@ -208,7 +208,27 @@ def job_nccrt():
                  f"//SYSGO    DD DSN={OBJ}({member}),DISP=SHR\n"
                  f"//SYSIN    DD DSN={ASM}({member}),DISP=SHR\n")
     text += stage_headers()
-    text += native("CLIB", member_dd("BLIB"), obj=f"{OBJ}(NCCLIB)", direct=True, application=True)
+    # The object goes to a temporary dataset exactly as every NCC.4 direct compile did, then IEBGENER
+    # copies it into CAMB_OBJ. JOB 732 showed that CBRCOMP writing SYSGO straight into a PDS member
+    # left no usable object, so the library is proven below before anything links against it.
+    text += native("CLIB", member_dd("BLIB"), obj="&&LIBO", direct=True, application=True)
+    text += ("//CPLIB    EXEC PGM=IEBGENER,COND=(0,NE)\n//SYSPRINT DD SYSOUT=*\n//SYSIN    DD DUMMY\n"
+             "//SYSUT1   DD DSN=&&LIBO,DISP=(OLD,PASS)\n"
+             f"//SYSUT2   DD DSN={OBJ}(NCCLIB),DISP=SHR\n")
+    text += marker("LIBDMP")
+    text += ("//LIBDMP   EXEC PGM=IEBPTPCH,COND=(0,NE)\n//SYSPRINT DD SYSOUT=*\n"
+             f"//SYSUT1   DD DSN={OBJ},DISP=SHR\n//SYSUT2   DD SYSOUT=*\n//SYSIN    DD *\n"
+             " PRINT TYPORG=PO,MAXNAME=1,MAXFLDS=1,STOPAFT=6\n MEMBER NAME=NCCLIB\n"
+             " RECORD FIELD=(80)\n/*\n")
+    # Prove the library defines section BLIB: link it alone. RC 4 is expected, because without
+    # NCAL libraries its only unresolved reference is BCPLMAIN.
+    text += marker("LIBCHK")
+    text += (card("LIBCHK", "IEWL", "REGION=1024K", "COND=(0,NE)", "PARM='NCAL,LIST,XREF,MAP'")
+             + f"//OBJ      DD DSN={OBJ},DISP=SHR\n//SYSLIN   DD *\n INCLUDE OBJ(NCCLIB)\n"
+             " ENTRY BLIB\n NAME LIBCHK(R)\n/*\n"
+             "//SYSLMOD  DD DSN=&&LCHK(LIBCHK),UNIT=SYSDA,\n//             SPACE=(1024,(100,20,1)),DISP=(NEW,PASS)\n"
+             "//SYSUT1   DD UNIT=SYSDA,SPACE=(1024,(300,80))\n//SYSPRINT DD SYSOUT=*\n")
+    text += marker("CHKEND")
     return text
 
 
@@ -315,7 +335,7 @@ def lint(name, text):
     for match in re.finditer(r"DSN=(HERC02\.[A-Z0-9.]+)(?:\([A-Z0-9]+\))?,DISP=(\w+)", code):
         if match[1] in (BOOT_OBJ, LIBRARY, ASM, LOAD) and match[2] != "SHR":
             found.append(f"{name}: {match[1]} not read with DISP=SHR")
-    if name != "NCCRT" and re.search(r"(?m)^//SYSGO +DD DSN=HERC02", code):
+    if name != "NCCRT" and re.search(r"(?m)^//SYS(GO|UT2) +DD DSN=HERC02", code):
         found.append(f"{name}: writes a permanent object outside NCCRT")
     if re.search(r"(?m)^//SYSLMOD +DD DSN=HERC02", code):
         found.append(f"{name}: writes a permanent load module (install is NCCINST only)")

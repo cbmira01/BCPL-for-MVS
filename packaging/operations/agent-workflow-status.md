@@ -10,11 +10,18 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/ncc5-round-b` | NCC.5 round B script, judge, markers in job bodies, round B record | PR pending | Owner reviews and merges PR, then runs the script |
+| Claude Code | `claude/ncc5-round-b2` | NCC.5 round B correction: NCCLIB copy and proof, resume, diagnostics | PR pending | Owner reviews and merges PR, then runs the script |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-24 — NCC.5 round B first run, correction drafted
+
+Owner-reported: JOBs 697 (install), 699-730 (populate), 732 (`NCCRT`) passed; JOB 734 (`NCCAPP`) failed at the link
+(unresolved `BLIB`; `NCCLIB` contributed nothing). The JCL error followed from the condition-code bypass. Correction,
+proof of the library and `--resume` drafted in the [round B record](../milestones/native-cambridge-compiler/ncc5-round-b-20261224.md).
+Agent-checked: 16 NCC.5 tests. `NCCREB` and `NCCMOD` have not run.
 
 ### 2026-12-24 — NCC.5 round B drafted
 
