@@ -16,13 +16,16 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 PREFIXES = ("ncc2", "ncc3", "ncc4", "ncc5")
+# Folders the closure records cite by name: the NCC.2 adapter run (native-compiler-equivalence/run-5900rvco)
+# and the suite and regression coordinators. Selected whole: summaries copied, everything hashed.
+EXTRA = ("native-compiler-equivalence", "promoted-suites", "test-suites", "project-regressions", "native-regression")
 KEEP_SUFFIX = (".summary", ".submit", ".job")
-KEEP_NAME = ("revision.txt",)
+KEEP_NAME = ("revision.txt", "summary.json")
 MAX_BYTES = 64 * 1024
 
 
 def run_folders(work):
-    return sorted(p for p in work.iterdir() if p.is_dir() and p.name.startswith(PREFIXES))
+    return sorted(p for p in work.iterdir() if p.is_dir() and (p.name.startswith(PREFIXES) or p.name in EXTRA))
 
 
 def files_of(folder):

@@ -5,7 +5,7 @@
 #   usage: run-ncc5-keep-evidence [CHECKOUT]
 
 main() {
-    local root=${1:-$HOME/Source/Repos/BCPL-for-MVS} branch=claude/ncc5-bench-evidence dest answer rc
+    local root=${1:-$HOME/Source/Repos/BCPL-for-MVS} branch=claude/ncc5-bench-evidence-$(date -u +%Y%m%dT%H%M%S) dest answer rc
     cd "$root" 2>/dev/null || { echo "BLOCKED: no checkout at $root"; return 2; }
     [ "$(git rev-parse --abbrev-ref HEAD)" = "main" ] || { echo "BLOCKED: not on main"; return 2; }
     git fetch -q origin main || { echo "BLOCKED: cannot fetch origin"; return 2; }
