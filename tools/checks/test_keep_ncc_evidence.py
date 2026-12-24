@@ -15,6 +15,10 @@ class KeepEvidence(unittest.TestCase):
         (run / "NCCREB.report").write_bytes(b"x" * 100)
         (run / "big.summary").write_text("a" * (K["MAX_BYTES"] + 1))
         (run / "bin.job").write_bytes(b"\0\1\2")
+        extra = root / "native-compiler-equivalence" / "run-1"
+        extra.mkdir(parents=True)
+        (extra / "summary.json").write_text("{}\n")
+        (extra / "log.txt").write_text("not selected for copy\n")
         (root / "unrelated-dir").mkdir()
         (root / "unrelated-dir" / "f").write_text("z")
         (root / ".gitignore").write_text("*\n")
@@ -24,10 +28,10 @@ class KeepEvidence(unittest.TestCase):
             root = Path(d)
             self.build(root)
             kept, rest, lost, selected = K["plan"](root)
-            self.assertEqual(sorted(p.name for p in kept), ["NCCREB.summary", "revision.txt"])
-            self.assertEqual(sorted(p.name for p in rest), ["NCCREB.report", "big.summary", "bin.job"])
+            self.assertEqual(sorted(p.name for p in kept), ["NCCREB.summary", "revision.txt", "summary.json"])
+            self.assertEqual(sorted(p.name for p in rest), ["NCCREB.report", "big.summary", "bin.job", "log.txt"])
             self.assertEqual([p.name for p in lost], ["unrelated-dir"])
-            self.assertEqual([p.name for p in selected], ["ncc5-round-b-1"])
+            self.assertEqual([p.name for p in selected], ["native-compiler-equivalence", "ncc5-round-b-1"])
 
     def test_collect_copies_text_hashes_everything_and_deletes_nothing(self):
         with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as out:
@@ -39,7 +43,7 @@ class KeepEvidence(unittest.TestCase):
             self.assertTrue((Path(out) / "ncc5-round-b-1/NCCREB.summary").is_file())
             self.assertFalse((Path(out) / "ncc5-round-b-1/NCCREB.report").exists())
             manifest = (Path(out) / "manifest.sha256").read_text()
-            self.assertEqual(manifest.count("\n"), 5)
+            self.assertEqual(manifest.count("\n"), 7)
             self.assertIn("hash-only  ncc5-round-b-1/NCCREB.report", manifest)
 
 
