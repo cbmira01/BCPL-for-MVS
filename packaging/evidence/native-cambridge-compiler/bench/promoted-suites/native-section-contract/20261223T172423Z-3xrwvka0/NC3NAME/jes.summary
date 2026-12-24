@@ -1,0 +1,29 @@
+JOB 686  NC3NAME
+NCC3 STATIC
+23 DEC 26  18.26.46 - 18.26.51
+
+STEP       PROGRAM      RESULT
+ASAPT      IFOX00       RC=0000
+ASIO       IFOX00       RC=0000
+ASMAIN     IFOX00       RC=0000
+ASSEC      IFOX00       RC=0000
+ASLEV      IFOX00       RC=0000
+ASEMPTY    IFOX00       RC=0000
+CBLIB      ICINT20G     RC=0000
+NAMEA      ICINT20G     RC=0000
+NAMEB      ICINT20G     RC=0000
+HEXASM     IFOX00       RC=0000
+HEXLINK    IEWL         RC=0000
+HEXA       PGM=*.DD     RC=0000
+HEXB       PGM=*.DD     RC=0000
+LINKA      IEWL         RC=0000
+LINKB      IEWL         RC=0000
+RUNA       CBR5APP      RC=0000
+RUNB       CBR5TWO      RC=0000
+
+JOB RESULT: SUCCESS
+HIGHEST RC: 0000
+
+Assembler:
+  Statements flagged: 0
+  Highest severity:   0

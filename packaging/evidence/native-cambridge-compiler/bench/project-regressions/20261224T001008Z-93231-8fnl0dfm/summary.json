@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "git_head": "29d96b54edd27c04011ead4b8617546952e911f8",
+  "started_utc": "2026-12-24T00:10:08.372254+00:00",
+  "selected_suites": [
+    "native-self-compilation"
+  ],
+  "scope": "ownership",
+  "selectors": {
+    "suite": [
+      "020"
+    ],
+    "test": [],
+    "family": []
+  },
+  "native_profile": null,
+  "allow_device": false,
+  "progress": true,
+  "suites": [
+    {
+      "name": "mr10",
+      "status": "NOT_SELECTED",
+      "test_count": 12
+    },
+    {
+      "name": "mr10-coroutines-supported",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "mr10-coroutines",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "mr10-probes",
+      "status": "NOT_SELECTED",
+      "test_count": 11
+    },
+    {
+      "name": "bootstrap",
+      "status": "NOT_SELECTED",
+      "test_count": 150
+    },
+    {
+      "name": "runtime-extensions",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "bcpltime",
+      "status": "NOT_SELECTED",
+      "test_count": 4
+    },
+    {
+      "name": "bcplqsam",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "coroutines",
+      "status": "NOT_SELECTED",
+      "test_count": 13
+    },
+    {
+      "name": "coroutine-contract",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "icint20g",
+      "status": "NOT_SELECTED",
+      "test_count": 9
+    },
+    {
+      "name": "icint20-interp",
+      "status": "NOT_SELECTED",
+      "test_count": 42
+    },
+    {
+      "name": "native-float",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "native-checking",
+      "status": "NOT_SELECTED",
+      "test_count": 30
+    },
+    {
+      "name": "native-compiler-build",
+      "status": "NOT_SELECTED",
+      "test_count": 8
+    },
+    {
+      "name": "native-runtime-candidate",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "native-compiler-equivalence",
+      "status": "NOT_SELECTED",
+      "test_count": 18
+    },
+    {
+      "name": "native-section-contract",
+      "status": "NOT_SELECTED",
+      "test_count": 13
+    },
+    {
+      "name": "core-runtime-diagnostics",
+      "status": "NOT_SELECTED",
+      "test_count": 4
+    },
+    {
+      "name": "native-self-compilation",
+      "status": "PASS",
+      "test_count": 2,
+      "registry_cases": [
+        {
+          "identity": "020-0001",
+          "owner": "020",
+          "legacy_id": "nc4-fixed-point",
+          "display": "020-0001 nc4-fixed-point (nc4-fixed-point)",
+          "unit": "NC4FIX",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "020-0002",
+          "owner": "020",
+          "legacy_id": "nc4-applications",
+          "display": "020-0002 nc4-applications (nc4-applications)",
+          "unit": "NC4FIX",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        }
+      ],
+      "owner_counts": {
+        "020": {
+          "PASS": 2
+        }
+      },
+      "runner_rc": 0,
+      "counts": {
+        "PASS": 2,
+        "FAIL": 0,
+        "SKIP": 0,
+        "BLOCKED": 0,
+        "TOTAL": 2
+      },
+      "jobs": {
+        "NC4FIX": "695"
+      },
+      "evidence": "workarea/promoted-suites/native-self-compilation/20261224T001008Z-0eje5p34",
+      "cases": [
+        {
+          "id": "nc4-fixed-point",
+          "status": "PASS"
+        },
+        {
+          "id": "nc4-applications",
+          "status": "PASS"
+        }
+      ],
+      "runner_log": "workarea/project-regressions/20261224T001008Z-93231-8fnl0dfm/native-self-compilation.log"
+    }
+  ],
+  "owner_counts": {
+    "020": {
+      "PASS": 2
+    }
+  },
+  "finished_utc": "2026-12-24T00:11:17.584493+00:00",
+  "status": "PASS",
+  "elapsed_seconds": 69.216
+}

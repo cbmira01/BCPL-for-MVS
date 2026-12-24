@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "suite": "native-float",
+  "status": "PASS",
+  "counts": {
+    "PASS": 5,
+    "FAIL": 0
+  },
+  "selected_cases": [
+    "nf-fp-hardware",
+    "nf-ops-text",
+    "nf-ops-direct",
+    "nf-expr-text",
+    "nf-expr-direct"
+  ],
+  "cases": [
+    {
+      "id": "nf-fp-hardware",
+      "status": "PASS"
+    },
+    {
+      "id": "nf-ops-text",
+      "status": "PASS"
+    },
+    {
+      "id": "nf-ops-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "nf-expr-text",
+      "status": "PASS"
+    },
+    {
+      "id": "nf-expr-direct",
+      "status": "PASS"
+    }
+  ],
+  "jobs": {
+    "CBR6NAT": 462
+  },
+  "finished_utc": "2026-12-17T08:28:10.526139+00:00"
+}

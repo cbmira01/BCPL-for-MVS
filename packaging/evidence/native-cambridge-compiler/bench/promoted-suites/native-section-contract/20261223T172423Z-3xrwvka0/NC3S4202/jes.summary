@@ -1,0 +1,15 @@
+JOB 683  NC3S4202
+CAMBRIDGE COMPILE
+23 DEC 26  18.26.10 - 18.26.37
+
+STEP       PROGRAM      RESULT
+COMP       ICINT20G     RC=0008
+
+JOB RESULT: SUCCESS
+HIGHEST RC: 0008
+
+Resources:
+  CPU:       26.90 sec
+  SRB:       0.02 sec
+  Cards:     275
+  SYSOUT:    108 records
