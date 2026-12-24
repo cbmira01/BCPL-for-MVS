@@ -18,6 +18,7 @@ import sys
 G = runpy.run_path(str(Path(__file__).with_name("run-ncc4-generation")))
 E, N, P, B, F, A = (G[k] for k in ("E", "N", "P", "B", "F", "A"))
 require = G["require"]
+SEED = G["A"]["ROOT"] / "native-cambridge-compiler/seed/ncc2-job606.intcode"
 JOB = "NCCINST"
 MEMBER = "CBRCOMP"
 SYSLMOD = ("//SYSLMOD  DD DSN=&&LCOMP(CBRCOMP),UNIT=SYSDA,\n"
@@ -89,7 +90,8 @@ if __name__ == "__main__":
             for job, (_, spec) in prepare(N["CORE"]["load_config"](), "Z\n").items():
                 print("PASS", job, len(spec["steps"]), "steps, placeholder INTIN, no submission")
         else:
-            P["panel"](lambda config: prepare(config, A["candidate"](A["IMAGE"])), judge,
+            require(SEED.is_file(), f"seed image missing: {SEED} (see native-cambridge-compiler/seed/README.md)")
+            P["panel"](lambda config: prepare(config, A["candidate"](SEED)), judge,
                        "seed install", "ncc5-install-", __doc__, march="NCC.5", before_run=guard)
     except (RuntimeError, OSError, ValueError) as error:
         raise SystemExit(f"FAIL NCC.5 install: {error}")
