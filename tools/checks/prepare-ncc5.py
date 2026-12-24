@@ -286,10 +286,48 @@ def job_rebuild(name, *, modified):
     return text
 
 
+def probe(step, program, parm, *, steplib=False):
+    """A diagnostic compile of NCCEMPTY. No COND: every probe runs, whatever the earlier ones did."""
+    text = marker("P" + step[1:], "EVEN") + card(step, program, "REGION=1024K", "TIME=(,10)", f"PARM='{parm}'")
+    if steplib:
+        text += f"//STEPLIB  DD DSN={LOAD},DISP=SHR\n"
+    text += "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n//SYSUDUMP DD SYSOUT=*\n"
+    text += member_dd("NCCEMPTY") + "//LIBHDR   DD DSN=&&HDR,DISP=(OLD,PASS)\n"
+    return text + sysgo("&&O" + step)
+
+
+def job_nccdbg():
+    """Diagnostic for the NCCREB PROBE failure (RC 16): the rebuilt compiler, linked from direct and from
+    text-path objects, run on the same fixture with and without STEPLIB and a stack prefix, beside the
+    installed compiler as control. Nothing permanent is written."""
+    text = banner("NCCDBG", ["WHY DOES THE REBUILT COMPILER END RC 16 ON NCCEMPTY (NCCREB PROBE)?",
+                             "EVERY PROBE RUNS WHATEVER THE OTHERS DO. NO PERMANENT DATASET IS WRITTEN."])
+    text += stage_headers()
+    direct, texts = [], []
+    for unit in (*UNITS, "BLIB"):
+        obj = "&&G1" + KEYS[unit]
+        text += native("G1" + KEYS[unit], member_dd(unit), obj=obj, direct=True, unit=unit, trailer=unit == "BLIB")
+        direct.append(obj)
+    text += link("LNK1", direct, "BCPL", "CBRCOMPN", ("NCCTABLE", *SHARED))
+    for unit in (*UNITS, "BLIB"):
+        obj = "&&T1" + KEYS[unit]
+        text += native("T1" + KEYS[unit], member_dd(unit), obj=obj, direct=False, unit=unit, trailer=unit == "BLIB")
+        texts.append(obj)
+    text += link("LNKT", texts, "BCPL", "CBRCOMPT", ("NCCTABLE", *SHARED))
+    text += probe("PA", "CBRCOMP", "/", steplib=True)
+    text += probe("PB", "*.LNK1.SYSLMOD", "/")
+    text += probe("PC", "*.LNK1.SYSLMOD", "/", steplib=True)
+    text += probe("PD", "*.LNK1.SYSLMOD", "$128S$/")
+    text += probe("PE", "*.LNKT.SYSLMOD", "/")
+    text += probe("PF", "*.LNKT.SYSLMOD", "$128S$/")
+    return text + "//\n"
+
+
 def build_jobs():
     return {"NCCRT": job_nccrt(), "NCCAPP": job_nccapp(),
             "NCCREB": job_rebuild("NCCREB", modified=False),
-            "NCCMOD": job_rebuild("NCCMOD", modified=True)}
+            "NCCMOD": job_rebuild("NCCMOD", modified=True),
+            "NCCDBG": job_nccdbg()}
 
 
 # ---- lint -----------------------------------------------------------------------------------

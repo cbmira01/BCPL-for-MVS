@@ -65,6 +65,16 @@ class PrepareNcc5(unittest.TestCase):
             self.assertEqual(text.count("EXEC PGM=IEBCOMPR"), 11)
             self.assertEqual(text.count("PGM=*.LNK1.SYSLMOD"), 12)
 
+    def test_diagnostic_job_probes_run_regardless_and_write_nothing_permanent(self):
+        text = P.build_jobs()["NCCDBG"]
+        self.assertFalse(P.lint("NCCDBG", text))
+        for probe in ("PA", "PB", "PC", "PD", "PE", "PF"):
+            block = text.split(f"//{probe:<8} EXEC ", 1)[1] .split(" EXEC ", 1)[0]
+            self.assertNotIn("COND=", block, probe)
+        self.assertIn("//MKPA     EXEC PGM=IEBGENER,COND=EVEN", text)
+        self.assertEqual(text.count("PGM=*.LNK1.SYSLMOD"), 3)
+        self.assertEqual(text.count("PGM=*.LNKT.SYSLMOD"), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
