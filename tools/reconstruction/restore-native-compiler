@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Guide Step 10 of the clean-room rebuild: restore the native Cambridge compiler (NCC.5, D8).
+# Installs CAMB_LOAD(CBRCOMP) from the digest-checked seed image in Git (additive), then runs the
+# staged build procedure CAMB_JCL(NCCRT), which assembles the NCC runtime objects into CAMB_OBJ and
+# compiles BLIB into CAMB_OBJ(NCCLIB) with the installed CBRCOMP. The result is judged offline by
+# tools/checks/judge-ncc5. Needs the finished Guide Steps 2 to 9: CAMB_LIBRARY, CAMB_ASM and CAMB_JCL
+# populated from Git, CAMB_LOAD(ICINT20G), CAMB_INTCODE(RSTCOMP) and BOOT_OBJ.
+# Rollback: tools/datasets/dspal rm CAMB_LOAD CBRCOMP
+# No fail-fast options and no top-level exit: each step reports its return code.
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+
+SEED=native-cambridge-compiler/seed/ncc2-job606.intcode
+SEED_SHA=dd52dd2756102730a3f80f927e9f02d5fdc632933fc35b0ccb132865a2cf2a83
+
+restore() {
+    local stamp out log num rc
+    cd "$ROOT" || { echo "BLOCKED: cannot enter repository root"; return 2; }
+    if [ "$(sha256sum "$SEED" 2>/dev/null | cut -d' ' -f1)" != "$SEED_SHA" ]; then
+        echo "BLOCKED: seed image missing or digest differs: $SEED"
+        return 2
+    fi
+    echo "seed image digest verified"
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    out="workarea/ncc5-restore-$stamp"
+    mkdir -p "$out" || return 2
+    git rev-parse HEAD > "$out/revision.txt" 2>/dev/null
+
+    echo "== NCCINST: install CAMB_LOAD(CBRCOMP) from the seed image (uses the bootstrap once)"
+    tools/checks/run-ncc5-install --run 2>&1 | tee "$out/nccinst.log"
+    rc=${PIPESTATUS[0]}
+    echo "NCCINST RC=$rc"
+    [ "$rc" -eq 0 ] || { echo "STOPPED: NCCINST failed; evidence in $out"; return 1; }
+
+    echo "== NCCRT: runtime objects and NCCLIB built with the installed CBRCOMP"
+    log="$out/NCCRT.submit"
+    tools/datasets/dspal submit CAMB_JCL NCCRT 2>&1 | tee "$log"
+    rc=${PIPESTATUS[0]}
+    num=$(LC_ALL=C sed -n 's/^Payload: *JOB *\([0-9][0-9]*\).*/\1/p' "$log" | head -1)
+    if [ -z "$num" ]; then echo "STOPPED: no payload job number; inspect JES before any retry"; return 2; fi
+    tools/mvs/dump-report-for-job "$num" > "$out/NCCRT.report" 2> "$out/NCCRT.report.err"
+    echo "NCCRT: JOB $num, dspal submit RC=$rc, report RC=$?"
+    tools/mvs/job-summary --verbose --max-rc 8 "$num" > "$out/NCCRT.summary" 2>&1
+    echo "NCCRT: job-summary RC=$?"
+    echo "$num" > "$out/NCCRT.job"
+    tools/checks/judge-ncc5 "$out" NCCRT || { echo "STOPPED: NCCRT judge failed; evidence in $out"; return 1; }
+    echo "PASS NCC.5 native compiler restored: CAMB_LOAD(CBRCOMP), CAMB_OBJ runtime members and NCCLIB (evidence $out)"
+}
+
+restore

@@ -29,7 +29,7 @@ loader.exec_module(run)
 class RunnerTests(unittest.TestCase):
     def test_canonical_operations_cover_builds_and_guide(self):
         self.assertEqual(contract.OPERATIONS[0].check, 'cleanup')
-        self.assertEqual(contract.OPERATIONS[-1].check, 'extensions-members')
+        self.assertEqual(contract.OPERATIONS[-1].check, 'native-jcl-members')
         self.assertEqual(set(verify.EXPECTED_STEPS), {
             'IC19BLD', 'CAMBBLD', 'BLDBMAIN', 'BLIBBLD',
             'BLDCORCO', 'BLDCORLB', 'BCPLDEMO', 'BCPLTIME', 'BCPLQSAM'})
@@ -170,7 +170,7 @@ class RunnerTests(unittest.TestCase):
             mocked.assert_not_called()
         expected = [f'Guide {op.guide}: {op.name}: {" ".join(op.command)}'
                     for op in contract.OPERATIONS]
-        expected.append('No regressions, native Cambridge compiler, tags, releases, or resume.')
+        expected.append('No regressions, tags, releases, or resume.')
         self.assertEqual(output.getvalue().splitlines(), expected)
         self.assertIn('verify-installed-production.py --run', output.getvalue())
 

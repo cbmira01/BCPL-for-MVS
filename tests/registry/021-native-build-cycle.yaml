@@ -1,0 +1,33 @@
+tests:
+- test_no: "0001"
+  test_name: nc5-library
+  legacy_id: nc5-library
+  unit: NCCRT
+  fixture: native-cambridge-compiler/jcl/nccrt.jcl
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "Runtime assembled from CAMB_ASM and BLIB compiled by the installed CBRCOMP into NCCLIB, which defines BLIB (LIBCHK RC 4 expected)"
+- test_no: "0002"
+  test_name: nc5-applications
+  legacy_id: nc5-applications
+  unit: NCCAPP
+  fixture: native-cambridge-compiler/jcl/nccapp.jcl
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "Three fixtures compiled by CBRCOMP, linked with the CAMB_OBJ runtime and run to their markers on both paths"
+- test_no: "0003"
+  test_name: nc5-rebuild
+  legacy_id: nc5-rebuild
+  unit: NCCREB
+  fixture: native-cambridge-compiler/jcl/nccreb.jcl
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "Compiler sections compiled from CAMB_LIBRARY, linked and used to recompile themselves; eleven object comparisons equal"
+- test_no: "0004"
+  test_name: nc5-source-change
+  legacy_id: nc5-source-change
+  unit: NCCMOD
+  fixture: native-cambridge-compiler/jcl/nccmod.jcl
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "One compiler section changed in a controlled copy; the rebuilt compiler prints the changed message once and the original not at all"

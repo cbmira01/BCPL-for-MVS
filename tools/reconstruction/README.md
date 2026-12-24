@@ -41,7 +41,7 @@ The tests use an isolated Git fixture or in-memory plan stubs. They do not run J
 
 The [Step 3 owner closure and JOB 357 MVS evidence](../../packaging/distribution/clean-room-reconstruction-step3-closure-20261105.md) record completion of safety-hardening acceptance, not authorization of a destructive rebuild.
 
-`tools/reconstruction/run --list` displays the **25 canonical operations** shared by the planner and runner, ordered under the manual guide's Steps 1–9. The runner uses the existing independent tools, not replacement implementations. There are no regression suites, checkpoints, resume, baseline tags or release side effects.
+`tools/reconstruction/run --list` displays the **38 canonical operations** shared by the planner and runner, ordered under the manual guide's Steps 1–10 (Step 10 restores the native Cambridge compiler). The runner uses the existing independent tools, not replacement implementations. There are no regression suites, checkpoints, resume, baseline tags or release side effects.
 
 The read-only planner presents all managed dataset targets, tracked and generated member writes, host cleanup entries, implicit JES build writes, source revision, effective nonsecret configuration digest and operation digest. Approval is interactive, temporary and scoped to the **entire immutable plan**. After the acknowledgment, the runner checks the source, configuration and dataset inventory before operations and refuses drift.
 

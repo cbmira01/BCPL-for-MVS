@@ -37,7 +37,9 @@ if [ "$1" = --with-trnilrg ]; then
 fi
 if [ "${0##*/}" = dspal ]; then
     case "$*" in
-        'ls CAMB_LOAD') echo '    ICINT20G' ;;
+        'ls CAMB_LOAD') printf '    ICINT20G\\n    CBRCOMP\\n' ;;
+        'ls CAMB_OBJ') echo '    NCCLIB' ;;
+        'ls CAMB_JCL') echo '    NCCREB' ;;
         'ls CAMB_INTCODE') echo '    RSTCOMP' ;;
     esac
 fi
@@ -79,7 +81,7 @@ exit 0
         for name in (
             'tools/mvs/start-tk5', 'tools/datasets/dspal',
             'tools/bootstrap/prepare-bootstrap', 'tools/clean-workarea',
-            'tools/bootstrap/build-restored-compiler',
+            'tools/bootstrap/build-restored-compiler', 'tools/reconstruction/restore-native-compiler',
             'tools/mr10/compile-and-run', 'tools/bootstrap/compile-mvs',
             'bin/git', 'bin/python3',
         ):
@@ -97,7 +99,7 @@ exit 0
         if bad_phase:
             env['MOCK_BAD_PHASE'] = bad_phase
         # script(1) allocates an interactive PTY for the child command.
-        answers = ('\n\nDELETE\n\nYES\n' + '\n' * 16) if approve else 'NO\n'
+        answers = ('\n\nDELETE\n\nYES\n' + '\n' * 17) if approve else 'NO\n'
         command = 'bash tools/reconstruction/rebuild-from-source'
         if batch:
             command += ' --batch-populate'
@@ -123,6 +125,22 @@ exit 0
             capture_output=True, text=True, check=False,
         )
 
+
+    def test_step10_restores_the_native_compiler_last_and_checks_it(self):
+        result = self.invoke_unattended()
+        self.assertEqual(result.returncode, 0, result.stdout[-2500:])
+        calls = self.call_log.read_text(encoding='utf-8').splitlines()
+        restore = calls.index('restore-native-compiler ')
+        self.assertGreater(restore, calls.index('dspal ls EXT_OBJ'))
+        self.assertEqual(calls[restore + 1:restore + 4],
+                         ['dspal ls CAMB_LOAD', 'dspal ls CAMB_OBJ', 'dspal ls CAMB_JCL'])
+        self.assertIn('Guide Step 10 elapsed', result.stdout)
+
+    def test_step10_failure_stops_the_rebuild(self):
+        result = self.invoke_unattended(fail='restore-native-compiler:')
+        self.assertEqual(result.returncode, 7, result.stdout[-1500:])
+        self.assertIn('Guide Step 10 returned RC=7'.replace('returned', 'elapsed') .split(' elapsed')[0], result.stdout)
+        self.assertNotIn('REBUILD COMMANDS COMPLETED', result.stdout)
 
     def test_batch_opt_in_unattended_changes_both_writes_only(self):
         result = self.invoke_unattended(batch=True)

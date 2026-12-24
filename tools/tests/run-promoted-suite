@@ -15,6 +15,10 @@ Suites (cases in tests/registry; none takes --profile):
   native-self-compilation  NCC.4 fixed point: the seed, CBRCOMP1 and CBRCOMP2 build
                           identical objects on both paths, and the four compiler
                           load modules compile and run three fixtures (one job).
+  native-build-cycle      NCC.5 on the installed native compiler alone (no ICINT20G, no
+                          RSTCOMP): runtime and library build, applications, rebuild of
+                          the compiler's sections and a controlled source change. Needs
+                          CAMB_LOAD(CBRCOMP) and populated CAMB_LIBRARY, CAMB_ASM, CAMB_JCL.
   native-compiler-build   the restored compiler's 11 sections compiled on both paths,
                           statically linked into a job-private CBRCOMP (never run), and
                           the CBR.5 named-section object-deck and run checks.
@@ -100,6 +104,7 @@ FIXTURE_SCRIPTS = {
     nc3.DIAGNOSTICS: ("tools/checks/run-ncc3-debugint", "tools/checks/run-ncc3-status",
                       "tools/checks/run-ncc1-bindings"),
     nc3.SELFCOMP: ("tools/checks/run-ncc4-generation", "tools/checks/run-ncc4-fixtures"),
+    nc3.BUILD: ("tools/checks/judge-ncc5", "tools/checks/prepare-ncc5.py"),
     "icint20-interp": ("tools/checks/run-icint20-panel",),
     "native-float": ("tools/checks/run-cbr6-probe", "tools/checks/run-cbr6-native"),
     "native-checking": ("tools/checks/run-cbr7-native", "tools/checks/run-cbr7-round-b",

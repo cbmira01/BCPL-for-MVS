@@ -534,3 +534,20 @@ override unset for Batch F. No production installation is performed.
 - 018 and 019 belong to native-cambridge-compiler alongside 017. They
   are outside promoted-bench. To avoid repeating 017 use the explicit
   three-suite selection above.
+
+## NCC.5 native build cycle (suite 021)
+
+Suite 021 `native-build-cycle` runs four jobs, NCCRT, NCCAPP, NCCREB and NCCMOD, on the
+installed native compiler alone. It needs `CAMB_LOAD(CBRCOMP)` and populated
+`CAMB_LIBRARY`, `CAMB_ASM` and `CAMB_JCL`; it does not use ICINT20G or RSTCOMP. Each
+identity is one job and may be selected on its own.
+
+```sh
+tools/tests/check-registry
+tools/tests/run-promoted-suite native-build-cycle --prepare-only
+```
+
+After explicit operator authorization, run `tools/tests/run-promoted-suite native-build-cycle`
+(or `tools/tests/run-project-regressions --run --suite 021 --progress`). The jobs write
+only job-private temporaries and `CAMB_OBJ`; nothing is installed. A failing identity
+reports the judge's reason (`tools/checks/judge-ncc5`).

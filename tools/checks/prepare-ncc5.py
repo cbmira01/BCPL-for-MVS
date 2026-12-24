@@ -341,11 +341,24 @@ def job_nccdbg():
     return text + "//\n"
 
 
+def wrap_comments(text):
+    """Keep every //* comment within 71 columns, as the promoted-suite JCL check requires."""
+    out = []
+    for row in text.split("\n"):
+        while row.startswith("//*") and len(row) > 71:
+            cut = row.rfind(" ", 4, 72)
+            out.append(row[:cut])
+            row = "//* " + row[cut + 1:]
+        out.append(row)
+    return "\n".join(out)
+
+
 def build_jobs():
-    return {"NCCRT": job_nccrt(), "NCCAPP": job_nccapp(),
+    jobs = {"NCCRT": job_nccrt(), "NCCAPP": job_nccapp(),
             "NCCREB": job_rebuild("NCCREB", modified=False),
             "NCCMOD": job_rebuild("NCCMOD", modified=True),
             "NCCDBG": job_nccdbg()}
+    return {name: wrap_comments(text) for name, text in jobs.items()}
 
 
 # ---- lint -----------------------------------------------------------------------------------
@@ -360,7 +373,7 @@ def lint(name, text):
     if rows and rows[-1] == "":
         rows.pop()
     for number, row in enumerate(rows, 1):
-        if row.startswith("//") and not row.startswith("//*") and len(row) > 71:
+        if row.startswith("//") and len(row) > 71:
             found.append(f"{name}:{number}: JCL record over 71 columns")
         if len(row) > 80:
             found.append(f"{name}:{number}: record over 80 columns")

@@ -56,6 +56,7 @@ tools/reconstruction/rebuild-from-source --unattended --batch-populate
 | 7 | Build the seven initial Core Runtime/registration objects. |
 | 8 | Install `BLIB`, `BCPLCO`, and `COROUTIN`; verify the ten production objects and run the installed-coroutine check. |
 | 9 | Install `BCPLDEMO`, `BCPLTIME`, and `BCPLQSAM`. |
+| 10 | Restore the native Cambridge compiler: install `CAMB_LOAD(CBRCOMP)` from the digest-checked seed image in Git, then run `CAMB_JCL(NCCRT)` to rebuild the NCC runtime objects and `CAMB_OBJ(NCCLIB)`. The build procedures in `CAMB_JCL` and the sources in `CAMB_LIBRARY` and `CAMB_ASM` come back with the Git population of Step 2. |
 
 The driver prints each command's return code. **It always starts at step 0 and cannot resume after a failure.** It does not run the complete regression campaign.
 
@@ -81,6 +82,8 @@ tools/datasets/dspal ls EXT_OBJ
 | `BCPLIO` | | |
 | `BCPLRGS` | | |
 | `BCPLREG` | | |
+
+`CAMB_LOAD` must hold exactly `ICINT20G` and `CBRCOMP`. `CAMB_OBJ` must hold exactly the eight members `NCCAPT`, `NCCIO`, `NCCMAIN`, `NCCSEC`, `NCCLEV`, `NCCTABLE`, `NCCTEMPT` and `NCCLIB`, and `CAMB_JCL` the five procedures `NCCRT`, `NCCAPP`, `NCCREB`, `NCCMOD` and `NCCDBG`. Step 10 judges its own `NCCRT` job with `tools/checks/judge-ncc5`; the seed install is the one place the bootstrap compiler is used, and it is used for setup only. Rollback of the compiler member: `tools/datasets/dspal rm CAMB_LOAD CBRCOMP`.
 
 `EXT_OBJ` should contain `BCPLDEMO`, `BCPLTIME`, and `BCPLQSAM`. Review the three installation JES jobs for zero return codes, zero IFOX severity, and successful `IEBCOMPR` verification.
 
