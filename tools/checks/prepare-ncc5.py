@@ -126,9 +126,11 @@ def native(step, source_dd, *, obj, direct, trailer=False, application=False, un
         text += f"//STEPLIB  DD DSN={LOAD},DISP=SHR\n"
     text += "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n//SYSUDUMP DD SYSOUT=*\n"
     text += source_dd
-    if trailer:
-        text += "//         DD DATA,DLM=Z9\nGLOBAL $( ABORT:112 $)\nZ9\n"
     text += "//LIBHDR   DD DSN=&&HDR,DISP=(OLD,PASS)\n"
+    if trailer:
+        # The ABORT declaration joins the LIBHDR concatenation, as every NCC.4 BLIB compile did. Appended
+        # to SYSIN instead (the first NCC.5 layout) it follows the section and changes what BLIB exports.
+        text += "//         DD DATA,DLM=Z9\nGLOBAL $( ABORT:112 $)\nZ9\n"
     if not application:
         text += ("//HEADERS  DD DSN=&&HDRLIB,DISP=(OLD,PASS),\n"
                  "//             DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)\n")

@@ -76,6 +76,17 @@ class PrepareNcc5(unittest.TestCase):
             self.assertEqual(text.count(f"PGM=*.{link}.SYSLMOD"), 1, link)
         self.assertEqual(text.count("EXEC PGM=IFOX00"), 6)
 
+    def test_blib_abort_declaration_joins_the_header_concatenation(self):
+        # NCC.4 run-ncc4-generation: the trailer follows //LIBHDR, not //SYSIN. NCC.5 JOB 754 had it the
+        # other way round and the rebuilt compiler ended RC 16 at startup.
+        for name in ("NCCREB", "NCCMOD", "NCCDBG"):
+            text = P.build_jobs()[name]
+            step = text.split("//G1BL     EXEC", 1)[1].split("//LNK1", 1)[0].split(" EXEC ", 1)[0]
+            self.assertIn("//LIBHDR   DD DSN=&&HDR,DISP=(OLD,PASS)\n//         DD DATA,DLM=Z9\n"
+                          "GLOBAL $( ABORT:112 $)\nZ9\n", step, name)
+            self.assertEqual(step.count("GLOBAL $( ABORT:112 $)"), 1, name)
+            self.assertEqual(text.count("GLOBAL $( ABORT:112 $)"), 1 if name == "NCCDBG" else 2, name)
+
 
 if __name__ == "__main__":
     unittest.main()
