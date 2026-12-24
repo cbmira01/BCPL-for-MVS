@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "suite": "native-checking",
+  "status": "PASS",
+  "counts": {
+    "PASS": 12,
+    "FAIL": 0
+  },
+  "selected_cases": [
+    "nk-c-text",
+    "nk-c-direct",
+    "nk-k-text",
+    "nk-k-direct",
+    "nk-p-text",
+    "nk-p-direct",
+    "nk-ck-text",
+    "nk-ck-direct",
+    "nk-cp-text",
+    "nk-cp-direct",
+    "nk-plain-direct",
+    "nk-frames-agree"
+  ],
+  "cases": [
+    {
+      "id": "nk-c-text",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-c-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-k-text",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-k-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-p-text",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-p-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-ck-text",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-ck-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-cp-text",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-cp-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-plain-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-frames-agree",
+      "status": "PASS"
+    }
+  ],
+  "jobs": {
+    "CBR7NAT": 463
+  },
+  "finished_utc": "2026-12-17T08:28:27.639607+00:00"
+}

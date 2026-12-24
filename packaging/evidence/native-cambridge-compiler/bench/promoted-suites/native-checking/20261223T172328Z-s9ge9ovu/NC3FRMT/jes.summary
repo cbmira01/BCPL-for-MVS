@@ -1,0 +1,91 @@
+JOB 678  NC3FRMT
+NCC3 FRAMES
+23 DEC 26  18.24.02 - 18.24.22
+
+STEP       PROGRAM      RESULT
+ASAPT      IFOX00       RC=0000
+ASIO       IFOX00       RC=0000
+ASMAIN     IFOX00       RC=0000
+ASSEC      IFOX00       RC=0000
+ASLEV      IFOX00       RC=0000
+ASEMPTY    IFOX00       RC=0000
+CBLIB      ICINT20G     RC=0000
+W1         ICINT20G     RC=0000
+AW1        IFOX00       RC=0000
+LW1        IEWL         RC=0000
+W2         ICINT20G     RC=0000
+AW2        IFOX00       RC=0000
+LW2        IEWL         RC=0000
+H1         ICINT20G     RC=0000
+AH1        IFOX00       RC=0000
+LH1        IEWL         RC=0000
+H2         ICINT20G     RC=0000
+AH2        IFOX00       RC=0000
+LH2        IEWL         RC=0000
+H3         ICINT20G     RC=0000
+AH3        IFOX00       RC=0000
+LH3        IEWL         RC=0000
+H4         ICINT20G     RC=0000
+AH4        IFOX00       RC=0000
+LH4        IEWL         RC=0000
+B1         ICINT20G     RC=0000
+AB1        IFOX00       RC=0000
+LB1        IEWL         RC=0000
+B2         ICINT20G     RC=0000
+AB2        IFOX00       RC=0000
+LB2        IEWL         RC=0000
+B3         ICINT20G     RC=0000
+AB3        IFOX00       RC=0000
+LB3        IEWL         RC=0000
+B4         ICINT20G     RC=0000
+AB4        IFOX00       RC=0000
+LB4        IEWL         RC=0000
+B5         ICINT20G     RC=0000
+AB5        IFOX00       RC=0000
+LB5        IEWL         RC=0000
+B6         ICINT20G     RC=0000
+AB6        IFOX00       RC=0000
+LB6        IEWL         RC=0000
+F1         ICINT20G     RC=0000
+AF1        IFOX00       RC=0000
+LF1        IEWL         RC=0000
+F2         ICINT20G     RC=0000
+AF2        IFOX00       RC=0000
+LF2        IEWL         RC=0000
+F3         ICINT20G     RC=0000
+AF3        IFOX00       RC=0000
+LF3        IEWL         RC=0000
+F4         ICINT20G     RC=0000
+AF4        IFOX00       RC=0000
+LF4        IEWL         RC=0000
+F5         ICINT20G     RC=0000
+AF5        IFOX00       RC=0000
+LF5        IEWL         RC=0000
+F6         ICINT20G     RC=0000
+AF6        IFOX00       RC=0000
+LF6        IEWL         RC=0000
+RW1        PGM=*.DD     RC=0000
+RW2        PGM=*.DD     RC=0000
+RH1        PGM=*.DD     RC=0000
+RH2        PGM=*.DD     RC=0000
+RH3        PGM=*.DD     RC=0000
+RH4        PGM=*.DD     RC=0000
+RB1        PGM=*.DD     RC=0000
+RB2        PGM=*.DD     RC=0000
+RB3        PGM=*.DD     RC=0000
+RB4        PGM=*.DD     RC=0000
+RB5        PGM=*.DD     RC=0000
+RB6        PGM=*.DD     RC=0000
+RF1        PGM=*.DD     RC=0036
+RF2        PGM=*.DD     RC=0036
+RF3        PGM=*.DD     RC=0036
+RF4        PGM=*.DD     RC=0036
+RF5        PGM=*.DD     RC=0036
+RF6        PGM=*.DD     RC=0036
+
+JOB RESULT: SUCCESS
+HIGHEST RC: 0036
+
+Assembler:
+  Statements flagged: 0
+  Highest severity:   0

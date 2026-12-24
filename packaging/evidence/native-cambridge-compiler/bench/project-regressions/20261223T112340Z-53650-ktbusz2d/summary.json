@@ -1,0 +1,404 @@
+{
+  "schema": 1,
+  "git_head": "12f3d03f74af248014b5d06e28db3f9e1aa4c4ca",
+  "started_utc": "2026-12-23T11:23:40.689865+00:00",
+  "selected_suites": [
+    "native-compiler-equivalence"
+  ],
+  "scope": "ownership",
+  "selectors": {
+    "suite": [
+      "017"
+    ],
+    "test": [],
+    "family": []
+  },
+  "native_profile": null,
+  "allow_device": false,
+  "progress": true,
+  "suites": [
+    {
+      "name": "mr10",
+      "status": "NOT_SELECTED",
+      "test_count": 12
+    },
+    {
+      "name": "mr10-coroutines-supported",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "mr10-coroutines",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "mr10-probes",
+      "status": "NOT_SELECTED",
+      "test_count": 11
+    },
+    {
+      "name": "bootstrap",
+      "status": "NOT_SELECTED",
+      "test_count": 150
+    },
+    {
+      "name": "runtime-extensions",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "bcpltime",
+      "status": "NOT_SELECTED",
+      "test_count": 4
+    },
+    {
+      "name": "bcplqsam",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "coroutines",
+      "status": "NOT_SELECTED",
+      "test_count": 13
+    },
+    {
+      "name": "coroutine-contract",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "icint20g",
+      "status": "NOT_SELECTED",
+      "test_count": 9
+    },
+    {
+      "name": "icint20-interp",
+      "status": "NOT_SELECTED",
+      "test_count": 42
+    },
+    {
+      "name": "native-float",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "native-checking",
+      "status": "NOT_SELECTED",
+      "test_count": 12
+    },
+    {
+      "name": "native-compiler-build",
+      "status": "NOT_SELECTED",
+      "test_count": 8
+    },
+    {
+      "name": "native-runtime-candidate",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "native-compiler-equivalence",
+      "status": "PASS",
+      "test_count": 18,
+      "registry_cases": [
+        {
+          "identity": "017-0001",
+          "owner": "017",
+          "legacy_id": "NCCEMPTY",
+          "display": "017-0001 nccempty (NCCEMPTY)",
+          "unit": "NCCEMPTY",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "017-0002",
+          "owner": "017",
+          "legacy_id": "NC2WORDS",
+          "display": "017-0002 nc2words (NC2WORDS)",
+          "unit": "NC2WORDS",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "017-0003",
+          "owner": "017",
+          "legacy_id": "NC2FLOAT",
+          "display": "017-0003 nc2float (NC2FLOAT)",
+          "unit": "NC2FLOAT",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "017-0004",
+          "owner": "017",
+          "legacy_id": "NC2STORE",
+          "display": "017-0004 nc2store (NC2STORE)",
+          "unit": "NC2STORE",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "017-0005",
+          "owner": "017",
+          "legacy_id": "NC2SECTS",
+          "display": "017-0005 nc2sects (NC2SECTS)",
+          "unit": "NC2SECTS",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "017-0006",
+          "owner": "017",
+          "legacy_id": "NC2CHARS",
+          "display": "017-0006 nc2chars (NC2CHARS)",
+          "unit": "NC2CHARS",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "017-0007",
+          "owner": "017",
+          "legacy_id": "NC2FRONT",
+          "display": "017-0007 nc2front (NC2FRONT)",
+          "unit": "NC2COMPILER",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "017-0008",
+          "owner": "017",
+          "legacy_id": "NC2TRANS",
+          "display": "017-0008 nc2trans (NC2TRANS)",
+          "unit": "NC2COMPILER",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "017-0009",
+          "owner": "017",
+          "legacy_id": "NC2GEN",
+          "display": "017-0009 nc2gen (NC2GEN)",
+          "unit": "NC2COMPILER",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "017-0010",
+          "owner": "017",
+          "legacy_id": "NC2LIB",
+          "display": "017-0010 nc2lib (NC2LIB)",
+          "unit": "NC2COMPILER",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "017-0011",
+          "owner": "017",
+          "legacy_id": "NC2CHK",
+          "display": "017-0011 nc2chk (NC2CHK)",
+          "unit": "NC2CHK",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "017-0012",
+          "owner": "017",
+          "legacy_id": "NC2COUNT",
+          "display": "017-0012 nc2count (NC2COUNT)",
+          "unit": "NC2COUNT",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "017-0013",
+          "owner": "017",
+          "legacy_id": "NC2BOTH",
+          "display": "017-0013 nc2both (NC2BOTH)",
+          "unit": "NC2BOTH",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "017-0014",
+          "owner": "017",
+          "legacy_id": "NC2OVC",
+          "display": "017-0014 nc2ovc (NC2OVC)",
+          "unit": "NC2OVC",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "017-0015",
+          "owner": "017",
+          "legacy_id": "NC2OVCK",
+          "display": "017-0015 nc2ovck (NC2OVCK)",
+          "unit": "NC2OVCK",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "017-0016",
+          "owner": "017",
+          "legacy_id": "NC2VISIT-OFF",
+          "display": "017-0016 nc2visit-off (NC2VISIT-OFF)",
+          "unit": "NC2VISITS",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "017-0017",
+          "owner": "017",
+          "legacy_id": "NC2VISIT-P",
+          "display": "017-0017 nc2visit-p (NC2VISIT-P)",
+          "unit": "NC2VISITS",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "017-0018",
+          "owner": "017",
+          "legacy_id": "NC2VISIT-CP",
+          "display": "017-0018 nc2visit-cp (NC2VISIT-CP)",
+          "unit": "NC2VISITS",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        }
+      ],
+      "owner_counts": {
+        "017": {
+          "PASS": 18
+        }
+      },
+      "runner_rc": 0,
+      "cases": [
+        {
+          "id": "NCCEMPTY",
+          "status": "PASS"
+        },
+        {
+          "id": "NC2WORDS",
+          "status": "PASS"
+        },
+        {
+          "id": "NC2FLOAT",
+          "status": "PASS"
+        },
+        {
+          "id": "NC2STORE",
+          "status": "PASS"
+        },
+        {
+          "id": "NC2SECTS",
+          "status": "PASS"
+        },
+        {
+          "id": "NC2CHARS",
+          "status": "PASS"
+        },
+        {
+          "id": "NC2FRONT",
+          "status": "PASS"
+        },
+        {
+          "id": "NC2TRANS",
+          "status": "PASS"
+        },
+        {
+          "id": "NC2GEN",
+          "status": "PASS"
+        },
+        {
+          "id": "NC2LIB",
+          "status": "PASS"
+        },
+        {
+          "id": "NC2CHK",
+          "status": "PASS"
+        },
+        {
+          "id": "NC2COUNT",
+          "status": "PASS"
+        },
+        {
+          "id": "NC2BOTH",
+          "status": "PASS"
+        },
+        {
+          "id": "NC2OVC",
+          "status": "PASS"
+        },
+        {
+          "id": "NC2OVCK",
+          "status": "PASS"
+        },
+        {
+          "id": "NC2VISIT-OFF",
+          "status": "PASS"
+        },
+        {
+          "id": "NC2VISIT-P",
+          "status": "PASS"
+        },
+        {
+          "id": "NC2VISIT-CP",
+          "status": "PASS"
+        }
+      ],
+      "jobs": {
+        "NC2CGB": "628",
+        "NC2ENTRY": "629",
+        "NC2WORDS": "630",
+        "NC2FLOAT": "631",
+        "NC2STORE": "632",
+        "NC2SECTS": "633",
+        "NC2CHARS": "634",
+        "NC2FRONT": "635",
+        "NC2TRANS": "636",
+        "NC2GEN": "637",
+        "NC2LIB": "638",
+        "NC2CHK": "639",
+        "NC2COUNT": "640",
+        "NC2BOTH": "641",
+        "NC2OVC": "642",
+        "NC2OVCK": "643",
+        "NC2SITES": "644",
+        "NC2RUN": "645"
+      },
+      "counts": {
+        "PASS": 18,
+        "FAIL": 0,
+        "NOT_RUN": 0,
+        "TOTAL": 18
+      },
+      "evidence": "workarea/native-compiler-equivalence/run-5900rvco",
+      "runner_log": "workarea/project-regressions/20261223T112340Z-53650-ktbusz2d/native-compiler-equivalence.log"
+    }
+  ],
+  "owner_counts": {
+    "017": {
+      "PASS": 18
+    }
+  },
+  "finished_utc": "2026-12-23T11:39:52.349052+00:00",
+  "status": "PASS",
+  "elapsed_seconds": 971.711
+}

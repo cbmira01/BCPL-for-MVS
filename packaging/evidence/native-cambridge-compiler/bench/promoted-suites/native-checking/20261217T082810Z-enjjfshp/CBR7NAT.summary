@@ -1,0 +1,52 @@
+JOB 463  CBR7NAT
+CAMBRIDGE COMPILE
+17 DEC 26  09.28.10 - 09.28.22
+
+STEP       PROGRAM      RESULT
+ASM        IFOX00       RC=0000
+LKED       IEWL         RC=0000
+T1         PGM=*.DD     RC=0000
+D1         PGM=*.DD     RC=0000
+T2         PGM=*.DD     RC=0000
+D2         PGM=*.DD     RC=0000
+T3         PGM=*.DD     RC=0000
+D3         PGM=*.DD     RC=0000
+T4         PGM=*.DD     RC=0000
+D4         PGM=*.DD     RC=0000
+T5         PGM=*.DD     RC=0000
+D5         PGM=*.DD     RC=0000
+D0         PGM=*.DD     RC=0000
+AT1        IFOX00       RC=0000
+AT2        IFOX00       RC=0000
+AT3        IFOX00       RC=0000
+AT4        IFOX00       RC=0000
+AT5        IFOX00       RC=0000
+LT1        IEWL         RC=0000
+RT1        PGM=*.DD     RC=0000
+LD1        IEWL         RC=0000
+RD1        PGM=*.DD     RC=0000
+LT2        IEWL         RC=0000
+RT2        PGM=*.DD     RC=0000
+LD2        IEWL         RC=0000
+RD2        PGM=*.DD     RC=0000
+LT3        IEWL         RC=0000
+RT3        PGM=*.DD     RC=0000
+LD3        IEWL         RC=0000
+RD3        PGM=*.DD     RC=0000
+LT4        IEWL         RC=0000
+RT4        PGM=*.DD     RC=0000
+LD4        IEWL         RC=0000
+RD4        PGM=*.DD     RC=0000
+LT5        IEWL         RC=0000
+RT5        PGM=*.DD     RC=0000
+LD5        IEWL         RC=0000
+RD5        PGM=*.DD     RC=0000
+LD0        IEWL         RC=0000
+RD0        PGM=*.DD     RC=0000
+
+JOB RESULT: SUCCESS
+HIGHEST RC: 0000
+
+Assembler:
+  Statements flagged: 0
+  Highest severity:   0

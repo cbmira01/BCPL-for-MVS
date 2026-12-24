@@ -1,0 +1,870 @@
+{
+  "schema": 1,
+  "git_head": "8f9f686965ceb063656ca8516ed082208ea9fac8",
+  "started_utc": "2026-12-23T17:07:08.530783+00:00",
+  "selected_suites": [
+    "native-checking",
+    "native-section-contract",
+    "core-runtime-diagnostics"
+  ],
+  "scope": "ownership",
+  "selectors": {
+    "suite": [
+      "014",
+      "018",
+      "019"
+    ],
+    "test": [],
+    "family": []
+  },
+  "native_profile": null,
+  "allow_device": false,
+  "progress": true,
+  "suites": [
+    {
+      "name": "mr10",
+      "status": "NOT_SELECTED",
+      "test_count": 12
+    },
+    {
+      "name": "mr10-coroutines-supported",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "mr10-coroutines",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "mr10-probes",
+      "status": "NOT_SELECTED",
+      "test_count": 11
+    },
+    {
+      "name": "bootstrap",
+      "status": "NOT_SELECTED",
+      "test_count": 150
+    },
+    {
+      "name": "runtime-extensions",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "bcpltime",
+      "status": "NOT_SELECTED",
+      "test_count": 4
+    },
+    {
+      "name": "bcplqsam",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "coroutines",
+      "status": "NOT_SELECTED",
+      "test_count": 13
+    },
+    {
+      "name": "coroutine-contract",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "icint20g",
+      "status": "NOT_SELECTED",
+      "test_count": 9
+    },
+    {
+      "name": "icint20-interp",
+      "status": "NOT_SELECTED",
+      "test_count": 42
+    },
+    {
+      "name": "native-float",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "native-checking",
+      "status": "PASS",
+      "test_count": 30,
+      "registry_cases": [
+        {
+          "identity": "014-0001",
+          "owner": "014",
+          "legacy_id": "nk-c-text",
+          "display": "014-0001 nk-c-text (nk-c-text)",
+          "unit": "native-checking",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0002",
+          "owner": "014",
+          "legacy_id": "nk-c-direct",
+          "display": "014-0002 nk-c-direct (nk-c-direct)",
+          "unit": "native-checking",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0003",
+          "owner": "014",
+          "legacy_id": "nk-k-text",
+          "display": "014-0003 nk-k-text (nk-k-text)",
+          "unit": "native-checking",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0004",
+          "owner": "014",
+          "legacy_id": "nk-k-direct",
+          "display": "014-0004 nk-k-direct (nk-k-direct)",
+          "unit": "native-checking",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0005",
+          "owner": "014",
+          "legacy_id": "nk-p-text",
+          "display": "014-0005 nk-p-text (nk-p-text)",
+          "unit": "native-checking",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0006",
+          "owner": "014",
+          "legacy_id": "nk-p-direct",
+          "display": "014-0006 nk-p-direct (nk-p-direct)",
+          "unit": "native-checking",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0007",
+          "owner": "014",
+          "legacy_id": "nk-ck-text",
+          "display": "014-0007 nk-ck-text (nk-ck-text)",
+          "unit": "native-checking",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0008",
+          "owner": "014",
+          "legacy_id": "nk-ck-direct",
+          "display": "014-0008 nk-ck-direct (nk-ck-direct)",
+          "unit": "native-checking",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0009",
+          "owner": "014",
+          "legacy_id": "nk-cp-text",
+          "display": "014-0009 nk-cp-text (nk-cp-text)",
+          "unit": "native-checking",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0010",
+          "owner": "014",
+          "legacy_id": "nk-cp-direct",
+          "display": "014-0010 nk-cp-direct (nk-cp-direct)",
+          "unit": "native-checking",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0011",
+          "owner": "014",
+          "legacy_id": "nk-plain-direct",
+          "display": "014-0011 nk-plain-direct (nk-plain-direct)",
+          "unit": "native-checking",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0012",
+          "owner": "014",
+          "legacy_id": "nk-frames-agree",
+          "display": "014-0012 nk-frames-agree (nk-frames-agree)",
+          "unit": "native-checking",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0013",
+          "owner": "014",
+          "legacy_id": "nk-rb-w1",
+          "display": "014-0013 nk-rb-w1 (nk-rb-w1)",
+          "unit": "NC3FRAMES",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0014",
+          "owner": "014",
+          "legacy_id": "nk-rb-w2",
+          "display": "014-0014 nk-rb-w2 (nk-rb-w2)",
+          "unit": "NC3FRAMES",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0015",
+          "owner": "014",
+          "legacy_id": "nk-rb-h1",
+          "display": "014-0015 nk-rb-h1 (nk-rb-h1)",
+          "unit": "NC3FRAMES",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0016",
+          "owner": "014",
+          "legacy_id": "nk-rb-h2",
+          "display": "014-0016 nk-rb-h2 (nk-rb-h2)",
+          "unit": "NC3FRAMES",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0017",
+          "owner": "014",
+          "legacy_id": "nk-rb-h3",
+          "display": "014-0017 nk-rb-h3 (nk-rb-h3)",
+          "unit": "NC3FRAMES",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0018",
+          "owner": "014",
+          "legacy_id": "nk-rb-h4",
+          "display": "014-0018 nk-rb-h4 (nk-rb-h4)",
+          "unit": "NC3FRAMES",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0019",
+          "owner": "014",
+          "legacy_id": "nk-rb-b1",
+          "display": "014-0019 nk-rb-b1 (nk-rb-b1)",
+          "unit": "NC3FRAMES",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0020",
+          "owner": "014",
+          "legacy_id": "nk-rb-b2",
+          "display": "014-0020 nk-rb-b2 (nk-rb-b2)",
+          "unit": "NC3FRAMES",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0021",
+          "owner": "014",
+          "legacy_id": "nk-rb-b3",
+          "display": "014-0021 nk-rb-b3 (nk-rb-b3)",
+          "unit": "NC3FRAMES",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0022",
+          "owner": "014",
+          "legacy_id": "nk-rb-b4",
+          "display": "014-0022 nk-rb-b4 (nk-rb-b4)",
+          "unit": "NC3FRAMES",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0023",
+          "owner": "014",
+          "legacy_id": "nk-rb-b5",
+          "display": "014-0023 nk-rb-b5 (nk-rb-b5)",
+          "unit": "NC3FRAMES",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0024",
+          "owner": "014",
+          "legacy_id": "nk-rb-b6",
+          "display": "014-0024 nk-rb-b6 (nk-rb-b6)",
+          "unit": "NC3FRAMES",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0025",
+          "owner": "014",
+          "legacy_id": "nk-rb-f1",
+          "display": "014-0025 nk-rb-f1 (nk-rb-f1)",
+          "unit": "NC3FRAMES",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0026",
+          "owner": "014",
+          "legacy_id": "nk-rb-f2",
+          "display": "014-0026 nk-rb-f2 (nk-rb-f2)",
+          "unit": "NC3FRAMES",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0027",
+          "owner": "014",
+          "legacy_id": "nk-rb-f3",
+          "display": "014-0027 nk-rb-f3 (nk-rb-f3)",
+          "unit": "NC3FRAMES",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0028",
+          "owner": "014",
+          "legacy_id": "nk-rb-f4",
+          "display": "014-0028 nk-rb-f4 (nk-rb-f4)",
+          "unit": "NC3FRAMES",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0029",
+          "owner": "014",
+          "legacy_id": "nk-rb-f5",
+          "display": "014-0029 nk-rb-f5 (nk-rb-f5)",
+          "unit": "NC3FRAMES",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "014-0030",
+          "owner": "014",
+          "legacy_id": "nk-rb-f6",
+          "display": "014-0030 nk-rb-f6 (nk-rb-f6)",
+          "unit": "NC3FRAMES",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        }
+      ],
+      "owner_counts": {
+        "014": {
+          "PASS": 30
+        }
+      },
+      "runner_rc": 0,
+      "counts": {
+        "PASS": 30,
+        "FAIL": 0,
+        "SKIP": 0,
+        "BLOCKED": 0,
+        "TOTAL": 30
+      },
+      "jobs": {
+        "CBR7NAT": 661,
+        "NC3FRMD": "662",
+        "NC3FRMT": "663"
+      },
+      "evidence": "workarea/promoted-suites/native-checking/20261223T170708Z-9qgj36s_",
+      "cases": [
+        {
+          "id": "nk-c-text",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-c-direct",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-k-text",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-k-direct",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-p-text",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-p-direct",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-ck-text",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-ck-direct",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-cp-text",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-cp-direct",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-plain-direct",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-frames-agree",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-rb-w1",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-rb-w2",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-rb-h1",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-rb-h2",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-rb-h3",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-rb-h4",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-rb-b1",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-rb-b2",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-rb-b3",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-rb-b4",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-rb-b5",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-rb-b6",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-rb-f1",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-rb-f2",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-rb-f3",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-rb-f4",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-rb-f5",
+          "status": "PASS"
+        },
+        {
+          "id": "nk-rb-f6",
+          "status": "PASS"
+        }
+      ],
+      "runner_log": "workarea/project-regressions/20261223T170708Z-75683-gg3xc_3s/native-checking.log"
+    },
+    {
+      "name": "native-compiler-build",
+      "status": "NOT_SELECTED",
+      "test_count": 8
+    },
+    {
+      "name": "native-runtime-candidate",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "native-compiler-equivalence",
+      "status": "NOT_SELECTED",
+      "test_count": 18
+    },
+    {
+      "name": "native-section-contract",
+      "status": "PASS",
+      "test_count": 13,
+      "registry_cases": [
+        {
+          "identity": "018-0001",
+          "owner": "018",
+          "legacy_id": "NC3S4018",
+          "display": "018-0001 nc3s4018 (NC3S4018)",
+          "unit": "NC3S4018",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "018-0002",
+          "owner": "018",
+          "legacy_id": "NC3S4094",
+          "display": "018-0002 nc3s4094 (NC3S4094)",
+          "unit": "NC3S4094",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "018-0003",
+          "owner": "018",
+          "legacy_id": "NC3S4095",
+          "display": "018-0003 nc3s4095 (NC3S4095)",
+          "unit": "NC3S4095",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "018-0004",
+          "owner": "018",
+          "legacy_id": "NC3S4096",
+          "display": "018-0004 nc3s4096 (NC3S4096)",
+          "unit": "NC3S4096",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "018-0005",
+          "owner": "018",
+          "legacy_id": "NC3S4202",
+          "display": "018-0005 nc3s4202 (NC3S4202)",
+          "unit": "NC3S4202",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "018-0006",
+          "owner": "018",
+          "legacy_id": "ns-names",
+          "display": "018-0006 ns-names (ns-names)",
+          "unit": "NC3DEPS",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "018-0007",
+          "owner": "018",
+          "legacy_id": "ns-repeat",
+          "display": "018-0007 ns-repeat (ns-repeat)",
+          "unit": "NC3DEPS",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "018-0008",
+          "owner": "018",
+          "legacy_id": "ns-distinct",
+          "display": "018-0008 ns-distinct (ns-distinct)",
+          "unit": "NC3DEPS",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "018-0009",
+          "owner": "018",
+          "legacy_id": "ns-multi",
+          "display": "018-0009 ns-multi (ns-multi)",
+          "unit": "NC3STAT",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "018-0010",
+          "owner": "018",
+          "legacy_id": "ns-bridge",
+          "display": "018-0010 ns-bridge (ns-bridge)",
+          "unit": "NC3STAT",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "018-0011",
+          "owner": "018",
+          "legacy_id": "ns-decl",
+          "display": "018-0011 ns-decl (ns-decl)",
+          "unit": "NC3STAT",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "018-0012",
+          "owner": "018",
+          "legacy_id": "ns-missing",
+          "display": "018-0012 ns-missing (ns-missing)",
+          "unit": "NC3STAT",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "018-0013",
+          "owner": "018",
+          "legacy_id": "NC3NAME",
+          "display": "018-0013 nc3name (NC3NAME)",
+          "unit": "NC3NAME",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        }
+      ],
+      "owner_counts": {
+        "018": {
+          "PASS": 13
+        }
+      },
+      "runner_rc": 0,
+      "counts": {
+        "PASS": 13,
+        "FAIL": 0,
+        "SKIP": 0,
+        "BLOCKED": 0,
+        "TOTAL": 13
+      },
+      "jobs": {
+        "NC3S4018": "664",
+        "NC3S4094": "665",
+        "NC3S4095": "666",
+        "NC3S4096": "667",
+        "NC3S4202": "668",
+        "NC3DEPS": "669",
+        "NC3STAT": "670",
+        "NC3NAME": "671"
+      },
+      "evidence": "workarea/promoted-suites/native-section-contract/20261223T170804Z-tmd1qoc6",
+      "cases": [
+        {
+          "id": "NC3S4018",
+          "status": "PASS"
+        },
+        {
+          "id": "NC3S4094",
+          "status": "PASS"
+        },
+        {
+          "id": "NC3S4095",
+          "status": "PASS"
+        },
+        {
+          "id": "NC3S4096",
+          "status": "PASS"
+        },
+        {
+          "id": "NC3S4202",
+          "status": "PASS"
+        },
+        {
+          "id": "ns-names",
+          "status": "PASS"
+        },
+        {
+          "id": "ns-repeat",
+          "status": "PASS"
+        },
+        {
+          "id": "ns-distinct",
+          "status": "PASS"
+        },
+        {
+          "id": "ns-multi",
+          "status": "PASS"
+        },
+        {
+          "id": "ns-bridge",
+          "status": "PASS"
+        },
+        {
+          "id": "ns-decl",
+          "status": "PASS"
+        },
+        {
+          "id": "ns-missing",
+          "status": "PASS"
+        },
+        {
+          "id": "NC3NAME",
+          "status": "PASS"
+        }
+      ],
+      "runner_log": "workarea/project-regressions/20261223T170708Z-75683-gg3xc_3s/native-section-contract.log"
+    },
+    {
+      "name": "core-runtime-diagnostics",
+      "status": "PASS",
+      "test_count": 4,
+      "registry_cases": [
+        {
+          "identity": "019-0001",
+          "owner": "019",
+          "legacy_id": "NC3DEBUG",
+          "display": "019-0001 nc3debug (NC3DEBUG)",
+          "unit": "NC3DEBUG",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "019-0002",
+          "owner": "019",
+          "legacy_id": "NC3FULL",
+          "display": "019-0002 nc3full (NC3FULL)",
+          "unit": "NC3FULL",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "019-0003",
+          "owner": "019",
+          "legacy_id": "NC1BOUND",
+          "display": "019-0003 nc1bound (NC1BOUND)",
+          "unit": "NC1BOUND",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "019-0004",
+          "owner": "019",
+          "legacy_id": "NC3STATD",
+          "display": "019-0004 nc3statd (NC3STATD)",
+          "unit": "NC3STATD",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        }
+      ],
+      "owner_counts": {
+        "019": {
+          "PASS": 4
+        }
+      },
+      "runner_rc": 0,
+      "counts": {
+        "PASS": 4,
+        "FAIL": 0,
+        "SKIP": 0,
+        "BLOCKED": 0,
+        "TOTAL": 4
+      },
+      "jobs": {
+        "NC3DEBUG": "672",
+        "NC3FULL": "673",
+        "NC1BOUND": "674",
+        "NC3STATD": "675"
+      },
+      "evidence": "workarea/promoted-suites/core-runtime-diagnostics/20261223T171032Z-_t0m4nzs",
+      "cases": [
+        {
+          "id": "NC3DEBUG",
+          "status": "PASS"
+        },
+        {
+          "id": "NC3FULL",
+          "status": "PASS"
+        },
+        {
+          "id": "NC1BOUND",
+          "status": "PASS"
+        },
+        {
+          "id": "NC3STATD",
+          "status": "PASS"
+        }
+      ],
+      "runner_log": "workarea/project-regressions/20261223T170708Z-75683-gg3xc_3s/core-runtime-diagnostics.log"
+    }
+  ],
+  "owner_counts": {
+    "014": {
+      "PASS": 30
+    },
+    "018": {
+      "PASS": 13
+    },
+    "019": {
+      "PASS": 4
+    }
+  },
+  "finished_utc": "2026-12-23T17:11:45.434898+00:00",
+  "status": "PASS",
+  "elapsed_seconds": 276.92
+}
