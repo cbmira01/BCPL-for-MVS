@@ -80,7 +80,8 @@ def judge(job, summary, report, body):
         require(lines(parts["PROBE"], want) == 1 and lines(parts["PROBE"], other) == 0,
                 f"{job}: probe diagnostic is not exactly {want!r}")
         require(sum(1 for s in steps if s.startswith("K")) == 11, f"{job}: compare steps")
-    return f"PASS {job}: {len(steps)} steps all RC 0000"
+    note = " (LIBCHK RC 0004 expected)" if job == "NCCRT" else ""
+    return f"PASS {job}: {len(steps)} steps, all RC 0000{note}"
 
 
 def main(argv):
