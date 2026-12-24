@@ -21,6 +21,6 @@ for J in NC2SITES NC2RUN; do
     echo "== $J: diagnostics in the report"
     LC_ALL=C grep -a -n -E "IEF212I|IEF202I|IEF453I|IEW0[0-9]+|ABEND|DOES NOT EXIST|UNRESOLVED|differs|mismatch|S0C|S806|S913" "$E/$J/jes.report" | head -25
 done
-echo "== runtime inputs present?"
+echo "== old standalone-tool inputs (suite 017 does not read them; the clean rebuild removed them)"
 ls -d workarea/ncc2-sites-yk1z7yz_ workarea/ncc2-entry-z6_ra7fk 2>&1 | head -3
 git rev-parse --short HEAD
