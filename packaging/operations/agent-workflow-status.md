@@ -10,10 +10,18 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
+| Claude Code | `claude/ncc5-round-b` | NCC.5 round B script, judge, markers in job bodies, round B record | PR pending | Owner reviews and merges PR, then runs the script |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-24 — NCC.5 round B drafted
+
+Seed image merged (PR 116, digest verified on the bench by the owner). Round B script `tools/checks/run-ncc5-round-b`,
+`judge-ncc5` and marker steps in the job bodies drafted, see the
+[round B record](../milestones/native-cambridge-compiler/ncc5-round-b-20261224.md).
+Agent-checked: 16 NCC.5 tests, the script's gates, offline checks and skip path in a scratch worktree. Not run on the bench.
 
 ### 2026-12-24 — NCC.5 opened, round A prepared (offline)
 

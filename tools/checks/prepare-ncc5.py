@@ -175,6 +175,13 @@ def banner(name, lines):
     return "".join(f"//* {row}\n" for row in [f"{name} - NCC.5 MVS-ONLY JOB BODY - DSPAL SUBMIT CAMB_JCL {name}", *lines])
 
 
+def marker(label):
+    """A step whose SYSOUT is one @@STEP label@@ line, so a report can be cut into segments."""
+    return (f"//MK{label:<6} EXEC PGM=IEBGENER,COND=(0,NE)\n//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
+            f"//SYSUT1   DD DATA,DLM=Z8\n@@STEP {label}@@\nZ8\n"
+            "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n")
+
+
 def compare(label, first, second):
     return (f"//{label:<8} EXEC PGM=IEBCOMPR\n//SYSPRINT DD SYSOUT=*\n"
             f"//SYSUT1   DD DSN={first},DISP=(OLD,PASS)\n//SYSUT2   DD DSN={second},DISP=(OLD,PASS)\n"
@@ -219,7 +226,7 @@ def job_nccapp():
             text += native("C" + tag, member_dd(member), obj=obj, direct=path == "D", application=True)
             text += link("L" + tag, [obj], member, member, ("NCCTEMPT", "NCCLIB", *SHARED),
                          space="(1024,(100,20,1))")
-            text += run("R" + tag, "L" + tag)
+            text += marker("R" + tag) + run("R" + tag, "L" + tag) + marker("E" + tag)
     return text
 
 
@@ -244,8 +251,10 @@ def job_rebuild(name, *, modified):
         g1.append(obj)
     text += link("LNK1", g1, "BCPL", "CBRCOMPN", ("NCCTABLE", *SHARED))
     text += "//* PROBE: THE REBUILT COMPILER COMPILES A FIXTURE AND REPORTS ITS DIAGNOSTIC\n"
+    text += marker("PROBE")
     text += native("PROBE", member_dd("NCCEMPTY"), obj="&&PROBEO", direct=True, application=True,
                    program="*.LNK1.SYSLMOD")
+    text += marker("PRBEND")
     for unit in units:
         obj = "&&G2" + KEYS[unit]
         text += native("G2" + KEYS[unit], source(unit), obj=obj, direct=True, unit=unit,
@@ -281,6 +290,9 @@ def lint(name, text):
         if not row.isascii():
             found.append(f"{name}:{number}: non-ASCII record")
     steps = STEP.findall(text)
+    for step in steps:
+        if not re.fullmatch(r"[A-Z@#$][A-Z0-9@#$]{0,7}", step):
+            found.append(f"{name}: invalid step name {step}")
     if len(steps) != len(set(steps)):
         found.append(f"{name}: duplicate step names")
     if len(steps) > MAX_STEPS:
