@@ -443,8 +443,6 @@ def parse_icint20g(log: str, declared: list[str], rc: int) -> dict:
     require(all(value in ("PASS", "FAIL") for value in statuses), "ICINT20G invalid case state")
     counts = {key: statuses.count(key) for key in ("PASS", "FAIL")}
     expected = "FAIL" if counts["FAIL"] else "PASS"
-    if expected == "PASS" and (suite in nc3.IDS or suite == "native-checking"):
-        nc3.check_evidence(evidence, declared, payload.get("jobs"))
     require(payload.get("status") == expected and payload.get("counts") == counts
             and rc == (1 if counts["FAIL"] else 0), f"ICINT20G result/runner RC mismatch ({rc})")
     return {"status": expected,
@@ -474,6 +472,8 @@ def parse_promoted(log: str, suite: str, declared: list[str], rc: int) -> dict:
     require(all(value in ("PASS", "FAIL") for value in statuses), f"{suite}: invalid case state")
     counts = {key: statuses.count(key) for key in ("PASS", "FAIL")}
     expected = "FAIL" if counts["FAIL"] else "PASS"
+    if expected == "PASS" and (suite in nc3.IDS or suite == "native-checking"):
+        nc3.check_evidence(evidence, declared, payload.get("jobs"))
     require(payload.get("status") == expected and payload.get("counts") == counts
             and rc == (1 if counts["FAIL"] else 0), f"{suite}: result/runner RC mismatch ({rc})")
     return {"status": expected,

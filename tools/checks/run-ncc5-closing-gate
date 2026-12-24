@@ -11,7 +11,7 @@
 #   Stage 1  keep small bench evidence in Git (run-ncc5-keep-evidence, own Y)    Y required, copies to a branch only
 #   Stage 2  CLEAN REBUILD: deletes everything in workarea/, purges and recreates every managed BCPL dataset on MVS,
 #            rebuilds Guide Steps 0 to 10, including the native compiler restore (Step 10)       Y required
-#   Stage 3  FULL REGRESSION: production selection, then promoted and NCC selections        Y required
+#   Stage 3  FULL REGRESSION (with the device cases, or the gate cannot pass): production, then promoted and NCC   Y required
 #   Stage 4  keep the final summaries in Git (run-ncc5-keep-evidence, own Y)    Y required
 # Logs go to mvs-state/ncc5-closing-gate/<stamp>/ (untracked, outside workarea/, which stage 2 deletes).
 
@@ -75,6 +75,11 @@ main() {
     mkdir -p "$dir" || { echo "BLOCKED: cannot create $dir"; return 2; }
     git rev-parse HEAD > "$dir/revision.txt"
     echo "Logs: $dir"
+    if [ -e FETCH_HEAD ]; then
+        echo "-- stray FETCH_HEAD in the checkout root (read-only probe):"
+        ls -l FETCH_HEAD; echo "git dir: $(git rev-parse --git-dir)"; git config --get-regexp 'fetch|pull|core.fetch' | head -5
+        head -c 300 FETCH_HEAD; echo
+    fi
 
     say "Stage 0: offline checks (read-only)"
     offline 2>&1 | tee "$dir/offline.log"; offrc=${PIPESTATUS[0]}
@@ -109,10 +114,9 @@ main() {
         say "Stage 3: FULL REGRESSION (submits MVS jobs)"
         echo "Production selection: $PRODUCTION"
         echo "Promoted and NCC selection: $PROMOTED"
-        echo "The BCPLQSAM printer and punch cases need --allow-device (JES output devices)."
-        if ask "Run the full regression now, WITHOUT the device cases?"; then
-            r2=0
-        elif ask "Run it WITH the device cases (--allow-device)?"; then
+        echo "The two BCPLQSAM printer and punch cases (175, 176) are BLOCKED without --allow-device, and a regression"
+        echo "with BLOCKED cases cannot pass the gate. Y below therefore includes the JES output-device cases."
+        if ask "Run the full regression now, WITH the device cases (--allow-device)?"; then
             r2=0; dev="--allow-device"
         fi
         if [ "$r2" = 0 ]; then

@@ -1,5 +1,6 @@
 """Offline NCC.5 suite 021 dispatch and verdict tests. No MVS access."""
 from pathlib import Path
+import json
 import re
 import runpy
 import sys
@@ -13,6 +14,7 @@ import test_ncc5_judge as T                      # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 RUN = runpy.run_path(str(ROOT / "tools/tests/run-promoted-suite"))
+COORD = runpy.run_path(str(ROOT / "tools/tests/run-project-regressions"))
 JOBS = nc3.BUILD_JOBS
 
 
@@ -73,6 +75,49 @@ class Verdicts(unittest.TestCase):
             (status, reason), = self.judge(job, probe, **kw).values()
             self.assertEqual(status, "FAIL", job)
             self.assertTrue(reason, job)
+
+
+class Coordinator(unittest.TestCase):
+    """The coordinator reads suite 021's own summary.json and re-checks the job receipts it names."""
+
+    def evidence(self, work, jobs, *, summary_job=None):
+        ids = list(RUN["IDS"][nc3.BUILD])
+        for (name, number), _ in zip(jobs.items(), ids):
+            (Path(work) / name).mkdir()
+            (Path(work) / name / "job.txt").write_text(f"{number}\n")
+            (Path(work) / name / "jes.summary").write_text(f"JOB {summary_job or number} {name}\nJOB RESULT: SUCCESS\n")
+        payload = {"schema": 1, "suite": nc3.BUILD, "status": "PASS", "jobs": jobs,
+                   "counts": {"PASS": len(ids), "FAIL": 0}, "cases": [{"id": i, "status": "PASS"} for i in ids]}
+        (Path(work) / "summary.json").write_text(json.dumps(payload))
+        return ids, f"PROMOTED SUITE EVIDENCE: {work}\n"
+
+    def test_parse_promoted_checks_the_job_receipts_of_an_nc3_suite(self):
+        root = ROOT / "workarea/promoted-suites" / nc3.BUILD
+        root.mkdir(parents=True, exist_ok=True)
+        jobs = {"NCCRT": 750, "NCCAPP": 752, "NCCREB": 779, "NCCMOD": 781}
+        with tempfile.TemporaryDirectory(dir=root) as work:
+            ids, log = self.evidence(work, jobs)
+            self.assertEqual(COORD["parse_promoted"](log, nc3.BUILD, ids, 0)["status"], "PASS")
+        with tempfile.TemporaryDirectory(dir=root) as work:
+            ids, log = self.evidence(work, jobs, summary_job=1)       # receipt names another job
+            with self.assertRaises(ValueError):
+                COORD["parse_promoted"](log, nc3.BUILD, ids, 0)
+        with tempfile.TemporaryDirectory(dir=root) as work:
+            ids, log = self.evidence(work, {**jobs, "NCCMOD": 781})
+            (Path(work) / "NCCMOD" / "jes.summary").unlink()
+            with self.assertRaises((ValueError, OSError)):
+                COORD["parse_promoted"](log, nc3.BUILD, ids, 0)
+
+    def test_icint20g_parser_has_no_undefined_names(self):
+        import ast
+        import builtins
+        tree = ast.parse((ROOT / "tools/tests/run-project-regressions").read_text())
+        node = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "parse_icint20g")
+        local = {a.arg for a in node.args.args} | {n.id for n in ast.walk(node)
+                                                   if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+        used = {n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+        missing = {n for n in used - local if n not in COORD and not hasattr(builtins, n)}
+        self.assertEqual(missing, set())
 
 
 if __name__ == "__main__":
