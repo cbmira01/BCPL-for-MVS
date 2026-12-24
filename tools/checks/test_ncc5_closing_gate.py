@@ -30,6 +30,12 @@ class ClosingGate(unittest.TestCase):
         self.assertEqual(suites - set(chosen), {"mr10-coroutines", "mr10-probes"})
         self.assertEqual(set(chosen) - suites, set())
 
+    def test_ncc_only_selection_is_the_tail_of_the_promoted_list(self):
+        tail = words("NCC_ONLY")
+        self.assertEqual(words("PROMOTED")[-len(tail):], tail)
+        self.assertEqual(tail[0], "native-compiler-equivalence")
+        self.assertIn("--ncc-only", GATE.read_text())
+
     def test_destructive_stages_are_gated_by_separate_upper_case_y(self):
         text = GATE.read_text()
         self.assertIn('ask "Run the clean rebuild now?"', text)

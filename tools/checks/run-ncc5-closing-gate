@@ -3,7 +3,10 @@
 # No fail-fast options and no top-level exit: every step reports its return code and a failed gate skips what
 # depends on it. Each MVS-changing stage needs its own upper-case Y.
 #
-#   usage: run-ncc5-closing-gate [--regression-only] [CHECKOUT]
+#   usage: run-ncc5-closing-gate [--regression-only | --ncc-only] [CHECKOUT]
+#   --ncc-only         run only suites 017 to 021 (native-compiler-equivalence ... native-build-cycle), after a rebuild and
+#                      an earlier regression that passed everything before them. The final record must name every run that
+#                      the gate result combines; it is then not one uninterrupted campaign.
 #   --regression-only  skip the evidence and rebuild stages (use after a rebuild that passed, e.g. when only the
 #                      regression needs another try; a rerun is reported as a rerun, not as one uninterrupted run).
 #
@@ -18,6 +21,7 @@
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 PRODUCTION="mr10 mr10-coroutines-supported bootstrap runtime-extensions bcpltime bcplqsam coroutines coroutine-contract"
 PROMOTED="icint20g icint20-interp native-float native-checking native-compiler-build native-runtime-candidate native-compiler-equivalence native-section-contract core-runtime-diagnostics native-self-compilation native-build-cycle"
+NCC_ONLY="native-compiler-equivalence native-section-contract core-runtime-diagnostics native-self-compilation native-build-cycle"
 
 say() { printf '\n== %s\n' "$*"; }
 
@@ -68,7 +72,9 @@ campaign() {
 
 main() {
     local only=0 root dir rc offrc rb=skipped r1=skipped r2=skipped r3=skipped s a args=() dev=""
-    if [ "$1" = "--regression-only" ]; then only=1; shift; fi
+    local ncc=0
+    if [ "$1" = "--regression-only" ]; then only=1; shift
+    elif [ "$1" = "--ncc-only" ]; then only=1; ncc=1; shift; fi
     root=${1:-$HOME/Source/Repos/BCPL-for-MVS}
     gates "$root" || return $?
     dir="$root/mvs-state/ncc5-closing-gate/$STAMP"
@@ -112,16 +118,27 @@ main() {
         echo "The clean rebuild did not pass or was skipped (RC=$rb): stage 3 is skipped."
     else
         say "Stage 3: FULL REGRESSION (submits MVS jobs)"
-        echo "Production selection: $PRODUCTION"
-        echo "Promoted and NCC selection: $PROMOTED"
-        echo "The two BCPLQSAM printer and punch cases (175, 176) are BLOCKED without --allow-device, and a regression"
-        echo "with BLOCKED cases cannot pass the gate. Y below therefore includes the JES output-device cases."
-        if ask "Run the full regression now, WITH the device cases (--allow-device)?"; then
-            r2=0; dev="--allow-device"
+        if [ "$ncc" -eq 1 ]; then
+            echo "NCC-only selection (suites 017 to 021): $NCC_ONLY"
+            PRODUCTION=""; PROMOTED="$NCC_ONLY"
+        else
+            echo "Production selection: $PRODUCTION"
+            echo "Promoted and NCC selection: $PROMOTED"
+        fi
+        if [ "$ncc" -eq 1 ]; then
+            if ask "Run suites 017 to 021 now (no device cases involved)?"; then r2=0; fi
+        else
+            echo "The two BCPLQSAM printer and punch cases (175, 176) are BLOCKED without --allow-device, and a regression"
+            echo "with BLOCKED cases cannot pass the gate. Y below therefore includes the JES output-device cases."
+            if ask "Run the full regression now, WITH the device cases (--allow-device)?"; then
+                r2=0; dev="--allow-device"
+            fi
         fi
         if [ "$r2" = 0 ]; then
-            for s in $PRODUCTION; do args+=(--suite "$s"); done
-            campaign "production" "$dir/regression.log" "${args[@]}" --profile production $dev; r2=$?
+            if [ -n "$PRODUCTION" ]; then
+                for s in $PRODUCTION; do args+=(--suite "$s"); done
+                campaign "production" "$dir/regression.log" "${args[@]}" --profile production $dev; r2=$?
+            fi
             args=(); for s in $PROMOTED; do args+=(--suite "$s"); done
             campaign "promoted and NCC" "$dir/regression.log" "${args[@]}"; r3=$?
             [ "$r2" -eq 0 ] || echo "production selection RC=$r2 (see $dir/regression.log)"

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Read-only: show why suite 017 (native-compiler-equivalence) failed in the latest run. Changes nothing.
+#   usage: show-ncc017-failure [RUN_FOLDER]   (default: the newest workarea/native-compiler-equivalence/run-*)
+cd "$(dirname "${BASH_SOURCE[0]}")/../.." || { echo "BLOCKED: no repository root"; exit 2; }
+E=${1:-$(ls -dt workarea/native-compiler-equivalence/run-* 2>/dev/null | head -1)}
+[ -d "$E" ] || { echo "no run folder"; exit 2; }
+echo "== run folder: $E"; cat "$E/revision.txt" 2>/dev/null
+echo "== summary.json: status, error, jobs"
+python3 -B - "$E" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1] + "/summary.json"))
+print(d.get("status"), "|", d.get("error"))
+print("jobs:", d.get("jobs"))
+print("not passing:", [(c["id"], c["status"]) for c in d["cases"] if c["status"] != "PASS"])
+PY
+echo "== failure lines in the gate log (if any)"
+LC_ALL=C grep -a -n "NCC failure" mvs-state/ncc5-closing-gate/*/regression.log 2>/dev/null | tail -3
+for J in NC2SITES NC2RUN; do
+    [ -d "$E/$J" ] || { echo "== $J: no folder (never submitted)"; continue; }
+    echo "== $J: JES summary"; grep -a -v '^[[:space:]]*$' "$E/$J/jes.summary" | head -90
+    echo "== $J: diagnostics in the report"
+    LC_ALL=C grep -a -n -E "IEF212I|IEF202I|IEF453I|IEW0[0-9]+|ABEND|DOES NOT EXIST|UNRESOLVED|differs|mismatch|S0C|S806|S913" "$E/$J/jes.report" | head -25
+done
+echo "== runtime inputs present?"
+ls -d workarea/ncc2-sites-yk1z7yz_ workarea/ncc2-entry-z6_ra7fk 2>&1 | head -3
+git rev-parse --short HEAD

@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-24; owner direction and the separate Y answers are recorded in the owner's transcript below
 
-**Status** — Gate **not passed**. The clean rebuild passed. The full regression did not complete. Results are owner-reported from `tools/checks/run-ncc5-closing-gate` at main e6bbb7b6; the agent checked nothing on the bench.
+**Status** — Gate **not passed**. The clean rebuild passed; production and promoted 011 to 016 passed; 017 failed and 018 to 021 have not run. Results are owner-reported from `tools/checks/run-ncc5-closing-gate` at main e6bbb7b6; the agent checked nothing on the bench.
 
 ## Owner-reported results
 
@@ -24,5 +24,24 @@
 
 Run `bash tools/checks/run-ncc5-closing-gate --regression-only`. It reruns the whole regression, so the production selection that stopped early is run again in full. Because this is a rerun after a rebuild that passed, the final record must say so and must not call it one uninterrupted campaign.
 
+## Second attempt (`--regression-only`, main 8bcb0640), owner-reported
+
+| Selection | Result |
+| --- | --- |
+| Production (8 suites, device cases included) | **PASS**; the only SKIP is bootstrap 083. Summary `workarea/project-regressions/20261224T213506Z-27614-rl6l2wnu` |
+| Promoted 011 to 016 | PASS: icint20g 9, icint20-interp 42, native-float 5, native-checking 30, native-compiler-build 8, native-runtime-candidate 17 |
+| 017 native-compiler-equivalence | **FAIL 15 of 18**: NC2VISIT-OFF, NC2VISIT-P and NC2VISIT-CP failed. The coordinator stopped there, so 018 to 021 did not run. Summary `workarea/project-regressions/20261224T214628Z-48645-7b_8noxo` |
+
+The `FETCH_HEAD` probe: an empty file dated 20 December, so the gate did not create it. The cause of the 017 failures is **not yet established**: the paste gives no reason. Read-only `tools/checks/show-ncc017-failure` prints the error line, the two jobs' summaries and diagnostics.
+
+## Input exposure found by the offline check
+
+A clean rebuild deletes `workarea/`, so any suite that reads an input from a named `workarea/` folder breaks after it. Suite 020 built its decks from `workarea/ncc2-entry-z6_ra7fk/NC2CGB/candidate.intcode`, which the rebuild had removed; it would have failed its deck preparation. The JOB 606 image now comes from the committed seed copy (same SHA-256, still checked by `candidate()`), with the workarea path only as a fallback; tests cover it. Suite 017 does not read that path (it builds its own image); `run-ncc2-visits` still names `workarea/ncc2-sites-yk1z7yz_`, but only for its own offline panel, not for the suite. Suites 018, 019 and 021 name no `workarea/` input.
+
+## How the runs combine
+
+If 017 to 021 pass in a `--ncc-only` run, the gate result is the combination of: the clean rebuild (8m 49s, RC 0, main e6bbb7b6), the production and promoted 011 to 016 results of the run at main 8bcb0640, and the 017 to 021 run. That is **not one uninterrupted campaign**, and the closure must say so.
+
 ## Revision notes
+- 2026-12-24 — Claude Code (Claude Sonnet 5.5): second attempt, input exposure and run combination.
 - 2026-12-24 — Claude Code (Claude Sonnet 5.5): record created.

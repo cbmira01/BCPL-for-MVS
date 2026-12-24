@@ -77,6 +77,25 @@ class Verdicts(unittest.TestCase):
             self.assertTrue(reason, job)
 
 
+class Inputs(unittest.TestCase):
+    """A clean rebuild deletes workarea/, so a suite must not read its inputs from there (found at the first gate)."""
+
+    def test_job606_image_comes_from_the_committed_seed(self):
+        apps = runpy.run_path(str(ROOT / "tools/checks/run-ncc2-apps"))
+        self.assertEqual(apps["IMAGE"], ROOT / "native-cambridge-compiler/seed/ncc2-job606.intcode")
+        self.assertTrue(apps["candidate"](apps["IMAGE"]))   # the digest is checked inside
+
+    def test_suite_020_decks_prepare_without_any_workarea_run_folder(self):
+        text = (ROOT / "tools/tests/ncc3_registry.py").read_text()
+        self.assertIn('apps["candidate"](apps["IMAGE"])', text)
+        out = Path(tempfile.mkdtemp(dir=ROOT / "tools/checks"))
+        try:
+            got = list(nc3.decks(config(), out, nc3.IDS[nc3.SELFCOMP]))
+        finally:
+            out.rmdir()
+        self.assertEqual([g[0] for g in got], ["NC4FIX"])
+
+
 class Coordinator(unittest.TestCase):
     """The coordinator reads suite 021's own summary.json and re-checks the job receipts it names."""
 
