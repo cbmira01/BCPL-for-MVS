@@ -28,6 +28,15 @@ def run_folders(work):
     return sorted(p for p in work.iterdir() if p.is_dir() and (p.name.startswith(PREFIXES) or p.name in EXTRA))
 
 
+def other_entries(work, selected):
+    """Everything else at the top level of workarea/ except .gitignore: hashed, never copied."""
+    return sorted(p for p in work.iterdir() if p.name != ".gitignore" and p not in set(selected))
+
+
+def files_under(path):
+    return [path] if path.is_file() else sorted(f for f in path.rglob("*") if f.is_file())
+
+
 def files_of(folder):
     return sorted(p for p in folder.rglob("*") if p.is_file())
 
@@ -62,7 +71,7 @@ def plan(work):
     for folder in selected:
         for f in files_of(folder):
             (kept if keep(f) else rest).append(f)
-    lost = sorted(p for p in work.iterdir() if p.name != ".gitignore" and p not in selected)
+    lost = other_entries(work, selected)
     return kept, rest, lost, sorted(selected)
 
 
@@ -74,6 +83,9 @@ def collect(work, dest):
         for f in files_of(folder):
             rel = f.relative_to(work)
             rows.append(f"{digest(f)}  {f.stat().st_size:>10}  {'copied' if f in kept else 'hash-only'}  {rel}")
+    for entry in other_entries(work, selected):
+        for f in files_under(entry):
+            rows.append(f"{digest(f)}  {f.stat().st_size:>10}  hash-only  {f.relative_to(work)}")
     for f in kept:
         out = dest / f.relative_to(work)
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -97,7 +109,7 @@ def main(argv):
     print(f"run folders selected: {len(selected)}")
     print(f"small text files to copy into Git: {len(kept)}")
     print(f"files hashed only (reports, objects, larger files; stay out of Git): {len(rest)}")
-    print("entries that disappear at the clean rebuild and are not selected:")
+    print("other entries (hashed in the manifest only; none is copied into Git) that disappear at the clean rebuild:")
     for p in lost:
         print(f"  {size_of(p):>12}  {p.name}")
     if args.collect:
