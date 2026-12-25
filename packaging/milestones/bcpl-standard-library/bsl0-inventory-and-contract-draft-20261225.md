@@ -1,6 +1,6 @@
 # BSL.0 — Inventory and contract draft
 
-**Status** — **DRAFT for owner review.** BSL.0 is open ([opening record](bsl-opening-proposal-20261225.md)). Nothing here allocates a global number, authorizes bench work or fixes a public name.
+**Status** — **DRAFT for owner review; round A PASSED (owner-reported, 25 December 2026).** BSL.0 is open ([opening record](bsl-opening-proposal-20261225.md)). Nothing here allocates a global number, authorizes bench work or fixes a public name.
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-25; owner direction recorded in the opening record
 
 ## 1. Inventory
@@ -59,6 +59,38 @@ Sources are in [`bcpl-standard-library/spike/`](../../../bcpl-standard-library/s
 
 G!338 to G!340 are used test-locally to see the candidate numbers coexist with the full runtime and BLIB; that is not an allocation. The script reads `CAMB_LOAD(CBRCOMP)`, `CAMB_OBJ` and `CAMB_LIBRARY(LIBHDR)` and writes only job-private temporary datasets, so nothing needs rolling back. It asks for one upper-case Y before submitting. Round A also leaves open what it cannot show: the 8-character member limit and library-wide names stay for the contract review.
 
+## 6. Round A results (owner-reported, main 97c2cf3f)
+
+The owner ran `tools/checks/run-bsl0-round-a`: offline checks RC 0 (19 tests), then one Y. **BSL0A, JOB 1906:** all 26 steps RC 0, including the three module runs (direct path in both link orders, text path) and the selective run. **BSL0B, JOB 1907:** 11 steps, all RC 0 except the run step RD at RC 16, as intended. The runner's judge passed both (pass lines present exactly once, none in the duplicate run, no unresolved link). The agent saw the step tables and the judge verdict, not the raw reports.
+
+| Question | Answer from round A |
+| --- | --- |
+| Does a separately compiled BCPL section export globals that a table-selected link registers and an application calls? | **Yes**, on both compile paths and both link orders, with G!338 to G!340 beside the full runtime and BLIB. |
+| Selective link | **Yes.** An application that lists no module and links with the empty table runs without it. |
+| Duplicate exports | **Rejected at startup, RC 16**, as NCC.1 showed; no pass line. The rejection message text is in the owner's evidence folder, not examined here. |
+| Identifier length | Two exports sharing their first 8 letters stayed distinct (49 and 343 came back), so identifiers of at least 11 characters are not truncated to 8. Longer limits are unmeasured. |
+| 8-character member names, per-application table generator | Not tested. The table was written by hand in the spike; a generator driven by `modules.yaml` is BSL.1 work. |
+
+## 7. Proposed family ranges for owner approval (D4 option B)
+
+The scan over G!150 to G!699 now reports 193 numbers in no registry row and no declaration (the spike fixtures and the tool's own tests are excluded). They fall in 55 runs; the **eight runs of 8 or more hold 91 numbers** (earlier summaries that printed 88 or 90 counted the spike's own G!338 to G!340 as taken). The other 102 numbers sit in runs shorter than 8 and are left unallocated, as spare. A search for computed references (`G!n` in BCPL and prose, `4*n(,12)` displacements in assembler) found none touching the eight runs apart from this record, the opening record and an archived capacity note about G!400.
+
+| Family | Range | Numbers |
+| --- | --- | --- |
+| Conversion | G!312 to G!319 | 8 |
+| Strings | G!338 to G!349 | 12 |
+| Sorting and searching | G!362 to G!369 | 8 |
+| Collections | G!371 to G!389 | 19 |
+| Arrays | G!391 to G!400 | 10 |
+| Mathematics and bit basics | G!434 to G!449 | 16 |
+| **Allocated total** | | **73** |
+| Held in reserve, unallocated | G!420 to G!429, G!492 to G!499 | 18 |
+
+The 64-number cap in the opening record belonged to the withdrawn single-block idea; under option B there is no cap, only these runs. 73 numbers against an estimate of about 70 routines is thin. If a family outgrows its run, the choices are to trim the routine list, take reserve numbers, or put rare routines behind a family dispatcher (option D); none changes a number already published. Individual routines get their numbers inside their family's range when each module contract is approved, recorded in the registry first. This table reserves ranges; it does not publish any export.
+
+**Owner approval requested:** these six family ranges (73 numbers) and the 18 reserve numbers, recorded in the registry under BSL. Until then nothing is allocated.
+
 ## Revision notes
 
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): round A results, proposed family ranges, scan exclusions.
