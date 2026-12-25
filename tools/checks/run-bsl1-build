@@ -37,11 +37,14 @@ CHECKS = re.compile(r"CHECK\(ST, \d+,")
 
 
 def manifest():
-    return yaml.safe_load((LIB / "modules.yaml").read_text("ascii"))["modules"]
+    """The march 1 modules (an entry without a march key belongs to march 1)."""
+    rows = yaml.safe_load((LIB / "modules.yaml").read_text("ascii"))["modules"]
+    return [m for m in rows if m.get("march", 1) == 1]
 
 
 def apps():
-    return yaml.safe_load((LIB / "tests/apps.yaml").read_text("ascii"))["apps"]
+    rows = yaml.safe_load((LIB / "tests/apps.yaml").read_text("ascii"))["apps"]
+    return [a for a in rows if a.get("march", 1) == 1]
 
 
 def text_of(rel):

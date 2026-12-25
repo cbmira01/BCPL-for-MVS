@@ -1,6 +1,6 @@
 # BSL.2 — Mathematics, bit operations and arrays: opening record
 
-**Status** — **OPENED by the owner, 25 December 2026** ("Open BSL2"). **No module may be written until the owner confirms the rules M1 to M10 below.** No install, promotion, tape or release work, and no bench run beyond what the owner later approves.
+**Status** — **OPENED by the owner, 25 December 2026** ("Open BSL2"). **Rules M1 to M10 CONFIRMED by the owner as recommended** (decision card, 25 December 2026). Offline implementation is in progress or complete (see the pull request and the status record); **no bench run, install, promotion, tape or release work is authorized** until the owner approves it.
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-25; owner direction recorded above
 
 BSL.1 is [CLOSED (qualified)](bsl1-closure-proposal-20261225.md). Governing records: [opening proposal](bsl-opening-proposal-20261225.md) (D1 to D10, approved), [inventory and contract draft](bsl0-inventory-and-contract-draft-20261225.md), the [BSL.1 rules R1 to R10](bsl1-opening-20261225.md) (which carry over unless a rule below says otherwise) and the registry's [family ranges](../../architecture/global-number-registry.md): **mathematics and bit basics G!434 to G!449 (16), arrays G!391 to G!400 (10)**.
@@ -48,8 +48,9 @@ Arrays (10): `VECFILL`, `VECCOPY`, `VECCMP`, `VECFIND`, `VECCOUNT`, `VECREV`, `V
 
 ## Authorization state
 
-Authorized: this record and the rules text. **Not authorized until the owner confirms M1 to M10:** any module, header, registry assignment or tool code. **Not authorized at all yet:** bench runs, installs, promotion, tape or release work.
+Authorized: this record, the rules text and, since the owner confirmed M1 to M10, the modules, headers, registry assignments, tests and tool code of the plan's step 1. **Not authorized yet:** bench runs (rounds A and B each need the owner's Y at the bench), installs, promotion, tape or release work.
 
 ## Revision notes
 
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): recorded the owner's confirmation of M1 to M10 (all as recommended) and the resulting authorization state.

@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# BSL.2 round B: one consolidated owner-bench script. Drafted by an agent, run by the owner.
+# No fail-fast options and no top-level exit: every step reports its return code and a failed
+# gate skips what depends on it. Each MVS-submitting stage needs an upper-case Y.
+#
+#   usage: run-bsl2-round-b [CHECKOUT]
+#   Offline checks (read-only) ........ always (registry, unit tests, coordinator and suite checks)
+#   Stage 1  suite 023 bsl-math-arrays            two private jobs, nothing installed     Y required
+#   Stage 2  suite 022 bsl-strings-conversion and promoted suites 011 to 021 (BSL.1 qualification 1:
+#            PR 153 changed runner code they share), one campaign                          Y required
+#   Stage 3  production selection, once, with the device cases (--allow-device)           Y required
+# Suites 022 and 023 read CAMB_LOAD(CBRCOMP), CAMB_OBJ and CAMB_LIBRARY(LIBHDR) and write only
+# job-private temporary datasets. Stages 2 and 3 are the existing selections used by the NCC.5
+# closing gate; they install nothing. Nothing here needs a rollback. Evidence goes to workarea/
+# (untracked). Each stage runs only if the stages before it passed.
+
+PRODUCTION="mr10 mr10-coroutines-supported bootstrap runtime-extensions bcpltime bcplqsam coroutines coroutine-contract"
+PROMOTED="icint20g icint20-interp native-float native-checking native-compiler-build native-runtime-candidate native-compiler-equivalence native-section-contract core-runtime-diagnostics native-self-compilation native-build-cycle bsl-strings-conversion"
+
+say() { printf '\n== %s\n' "$*"; }
+
+ask() {
+    local answer
+    printf '%s [Y to proceed, anything else skips]: ' "$1"
+    read -r answer
+    [ "$answer" = "Y" ]
+}
+
+gates() {
+    local root=${1:-$HOME/Source/Repos/BCPL-for-MVS} branch
+    cd "$root" 2>/dev/null || { echo "BLOCKED: no checkout at $root"; return 2; }
+    branch=$(git rev-parse --abbrev-ref HEAD)
+    if [ "$branch" != main ]; then
+        echo "BLOCKED: on branch '$branch'. Run: git switch main && git pull --ff-only origin main"
+        return 2
+    fi
+    git fetch -q origin main || { echo "BLOCKED: cannot fetch origin"; return 2; }
+    if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+        echo "BLOCKED: main is not at origin/main. Run: git pull --ff-only origin main"
+        return 2
+    fi
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        echo "BLOCKED: modified tracked files"; return 2
+    fi
+    echo "main at $(git rev-parse --short HEAD), clean"
+}
+
+offline() {
+    local rc=0
+    tools/tests/check-registry >/dev/null 2>&1; r=$?; echo "check-registry RC=$r"; [ $r -eq 0 ] || rc=1
+    tools/tests/run-promoted-suite bsl-math-arrays --check || rc=1
+    tools/tests/run-promoted-suite bsl-strings-conversion --check || rc=1
+    tools/tests/run-project-regressions --check || rc=1
+    python3 -B tools/checks/check_bsl_names.py || rc=1
+    python3 -B tools/checks/run-bsl2-build || rc=1
+    python3 -B tools/checks/run-bsl1-build || rc=1
+    ( cd tools/checks && python3 -B -m unittest test_bsl2 test_registry_bsl2 test_bsl1 test_registry_bsl \
+        test_scan_global_declarations test_registry test_registry_plan ) || rc=1
+    tools/datasets/dspal status --probe || rc=1
+    return $rc
+}
+
+campaign() {
+    local label=$1 log=$2 rc; shift 2
+    echo "---- $label" | tee -a "$log"
+    tools/tests/run-project-regressions --run "$@" --progress 2>&1 | tee -a "$log"
+    rc=${PIPESTATUS[0]}
+    echo "$label: RC=$rc" | tee -a "$log"
+    return "$rc"
+}
+
+main() {
+    local rc r1=skipped r2=skipped r3=skipped stamp dir args=() s
+    gates "$@" || return $?
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    dir="workarea/bsl2-round-b-$stamp"
+    mkdir -p "$dir" || return 2
+    git rev-parse HEAD > "$dir/revision.txt"
+    echo "Logs: $dir"
+
+    say "Stage 0: offline checks (read-only)"
+    offline 2>&1 | tee "$dir/offline.log"; rc=${PIPESTATUS[0]}
+    echo "offline checks RC=$rc"
+    [ "$rc" -eq 0 ] || { echo "STOPPED: offline checks failed; nothing was submitted."; return 1; }
+
+    say "Stage 1: suite 023 bsl-math-arrays (two MVS jobs, job-private datasets)"
+    if ask "Run suite 023 now?"; then
+        campaign "suite 023" "$dir/suite023.log" --suite bsl-math-arrays; r1=$?
+    fi
+
+    say "Stage 2: suite 022 and the promoted suites 011 to 021 (submits MVS jobs, installs nothing)"
+    echo "Selection: $PROMOTED"
+    if [ "$r1" != 0 ]; then
+        echo "Skipped: suite 023 did not pass or was not run (RC=$r1)."
+    elif ask "Run suites 011 to 022 now (long: dozens of jobs, no device cases)?"; then
+        for s in $PROMOTED; do args+=(--suite "$s"); done
+        campaign "promoted and NCC and 022" "$dir/promoted.log" "${args[@]}"; r2=$?
+    fi
+
+    say "Stage 3: production selection, once (submits MVS jobs, installs nothing)"
+    echo "Selection: $PRODUCTION"
+    if [ "$r1" != 0 ] || [ "$r2" != 0 ]; then
+        echo "Skipped: stage 1 or 2 did not pass or was not run (RC=$r1, $r2)."
+    else
+        echo "The two BCPLQSAM printer and punch cases (175, 176) are BLOCKED without --allow-device, and a"
+        echo "regression with BLOCKED cases cannot pass. Y below therefore includes the JES output-device cases."
+        if ask "Run the production selection now, WITH the device cases (--allow-device)?"; then
+            args=(); for s in $PRODUCTION; do args+=(--suite "$s"); done
+            campaign "production" "$dir/production.log" "${args[@]}" --profile production --allow-device; r3=$?
+        fi
+    fi
+
+    say "Summary"
+    echo "offline=$rc suite023=$r1 promoted_and_022=$r2 production=$r3  (0 = passed, skipped = not run)"
+    echo "Coordinator summaries:"; ls -d workarea/project-regressions/*/summary.json 2>/dev/null | tail -3
+    echo "Logs: $dir"
+    echo "Paste the Summary lines and the regression result lines to the agent."
+    git status -sb | head -2
+}
+
+main "$@"

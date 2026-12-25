@@ -50,7 +50,7 @@ def adapters(reg):
     }
     for name in nc3.IDS:
         contracts[name] = ("PROMOTED_RUNNER", "native-cambridge-compiler", "native",
-                           "job-private", nc3.BUILD_REQUIRES if name in (nc3.BUILD, nc3.BSL) else nc3.REQUIRES)
+                           "job-private", nc3.BUILD_REQUIRES if name in (nc3.BUILD, nc3.BSL, nc3.BSL2) else nc3.REQUIRES)
     for name in native["SUITES"]:
         contracts[name] = ("NATIVE", "numbered-native", "native", " ".join(native["PROFILES"]), "")
     require(contracts.keys() == reg.suites.keys(), "adapter coverage")

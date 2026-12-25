@@ -11,11 +11,15 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
 | Claude Code | `claude/ncc5-and-ncc-closure` | NCC.5 and Native Cambridge Compiler milestone closure records (`packaging/milestones/`) | PR pending | Owner merges |
-| Claude Code | `claude/bsl2-opening` | BSL.2 opening record and milestone index line (`packaging/milestones/`) | PR pending | Owner merges |
+| Claude Code | `claude/bsl2-implementation` | BSL.2 offline implementation: `bcpl-standard-library/`, suite 023 (`tests/registry/`, `tools/tests/`), `tools/checks/*bsl2*`, `check_bsl_names.py`, registry rows | PR pending | Owner merges, then runs round A (`run-bsl2-round-a`) |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-25 — BSL.2 opened (PR 156 merged); rules M1 to M10 confirmed; offline implementation drafted
+
+[Opening record](../milestones/bcpl-standard-library/bsl2-opening-20261225.md). Offline only: headers, sections `BSLMATH` and `BSLARR`, three test applications (283, 101 and 19 cases), `check_bsl_names.py`, suite 023, round A and B scripts, registry rows G!391-G!400 and G!434-G!449. Agent-side checks: unit tests, deck lint, and a Python transliteration of `BSLMATH` against all 283 math cases (not evidence about the BCPL source, which has not been compiled). Nothing has run on MVS.
 
 ### 2026-12-25 — NCC.5 and the Native Cambridge Compiler milestone CLOSED (qualified) by the owner (24 December EST)
 

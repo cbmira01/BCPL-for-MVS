@@ -6,6 +6,8 @@
 #   source:   path of the module source
 #   headers:  GET header members a client uses, with source paths
 #   exports:  routines the module registers, with the global each one owns
+# march: the BSL march that built the module (default 1). run-bsl1-build builds the march 1 modules
+# and applications only; run-bsl2-build builds every module and the march 2 applications.
 version: 1
 families:
   - strings
@@ -50,3 +52,45 @@ modules:
       - {name: HTOI, global: 317}
       - {name: ITOB, global: 318}
       - {name: BTOI, global: 319}
+  - name: BSLMATH
+    family: mathematics
+    march: 2
+    source: bcpl-standard-library/src/bslmath.bcpl
+    status: candidate
+    headers:
+      - {member: BSLMATH, source: bcpl-standard-library/include/bslmath}
+    exports:
+      - {name: IMIN, global: 434}
+      - {name: IMAX, global: 435}
+      - {name: ISIGN, global: 436}
+      - {name: ICLAMP, global: 437}
+      - {name: IGCD, global: 438}
+      - {name: ILCM, global: 439}
+      - {name: IPOW, global: 440}
+      - {name: ISQRT, global: 441}
+      - {name: UDIV, global: 442}
+      - {name: UREM, global: 443}
+      - {name: BITCOUNT, global: 444}
+      - {name: BITCLZ, global: 445}
+      - {name: BITROTL, global: 446}
+      - {name: BITROTR, global: 447}
+      - {name: BITSHL, global: 448}
+      - {name: BITSHR, global: 449}
+  - name: BSLARR
+    family: arrays
+    march: 2
+    source: bcpl-standard-library/src/bslarr.bcpl
+    status: candidate
+    headers:
+      - {member: BSLARR, source: bcpl-standard-library/include/bslarr}
+    exports:
+      - {name: VECFILL, global: 391}
+      - {name: VECCOPY, global: 392}
+      - {name: VECCMP, global: 393}
+      - {name: VECFIND, global: 394}
+      - {name: VECCOUNT, global: 395}
+      - {name: VECREV, global: 396}
+      - {name: VECSWAP, global: 397}
+      - {name: VECSUM, global: 398}
+      - {name: VECMIN, global: 399}
+      - {name: VECMAX, global: 400}

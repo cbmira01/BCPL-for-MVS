@@ -1,0 +1,32 @@
+// BSLARR - BCPL Standard Library, word vector operations.
+// Include after LIBHDR:  GET "HEADERS(BSLARR)"
+// Link the section BSLARR and list it in the program's section table.
+// A vector is the BCPL word vector V!0 .. V!(N-1) with N elements. N=0 is
+// legal and does nothing. A negative N sets RESULT2 to BSLINVAL and nothing
+// is read or written. No routine allocates or writes outside V!0..V!(N-1).
+// Every routine sets RESULT2 (BSLOK or BSLINVAL); read it right after the
+// call.
+//
+//   VECFILL(V, N, X)        set every element to X; TRUE, or FALSE if N<0
+//   VECCOPY(DST, SRC, N)    copy N words; the vectors may overlap; TRUE, or
+//                           FALSE if N<0
+//   VECCMP(A, B, N)         -1, 0 or 1 at the first unequal pair (signed);
+//                           0 if N<=0
+//   VECFIND(V, N, X)        index of the first element equal to X, or -1
+//   VECCOUNT(V, N, X)       number of elements equal to X
+//   VECREV(V, N)            reverse in place; TRUE, or FALSE if N<0
+//   VECSWAP(A, B, N)        exchange N words (the vectors must not partly
+//                           overlap); TRUE, or FALSE if N<0
+//   VECSUM(V, N)            sum, wrapping modulo 2**32; 0 if N<=0
+//   VECMIN(V, N), VECMAX(V, N)
+//                           INDEX of the first smallest or largest element
+//                           (signed), or -1 when N is 0 or negative
+
+GLOBAL $(
+VECFILL:391; VECCOPY:392; VECCMP:393; VECFIND:394; VECCOUNT:395
+VECREV:396; VECSWAP:397; VECSUM:398; VECMIN:399; VECMAX:400
+$)
+
+MANIFEST $(
+BSLOK=0; BSLINVAL=2
+$)

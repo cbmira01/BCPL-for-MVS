@@ -1,6 +1,7 @@
 # BSL test applications: each is linked with the listed library sections and must print its pass
 # line exactly once. The case count in the pass line is the number of CHECK(ST, n, ...) calls in
 # the source, counted by the build tool, not typed here.
+# march: the BSL march that owns the application (default 1).
 version: 1
 apps:
   - name: BSLTSTR
@@ -11,3 +12,18 @@ apps:
     source: bcpl-standard-library/tests/tcvt.bcpl
     sections: [BSLCVT]
     pass_prefix: "BSL1 CONVERSION PASS"
+  - name: BSLTMATH
+    march: 2
+    source: bcpl-standard-library/tests/tmath.bcpl
+    sections: [BSLMATH]
+    pass_prefix: "BSL2 MATH PASS"
+  - name: BSLTARR
+    march: 2
+    source: bcpl-standard-library/tests/tarr.bcpl
+    sections: [BSLARR]
+    pass_prefix: "BSL2 ARRAYS PASS"
+  - name: BSLTHDR
+    march: 2
+    source: bcpl-standard-library/tests/thdr.bcpl
+    sections: [BSLSTR, BSLCVT, BSLMATH, BSLARR]
+    pass_prefix: "BSL2 HEADERS PASS"

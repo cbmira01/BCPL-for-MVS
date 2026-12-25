@@ -1,0 +1,75 @@
+SECTION "BSLTHDR"
+GET "LIBHDR"
+GET "HEADERS(BSLCHR)"
+GET "HEADERS(BSLSTR)"
+GET "HEADERS(BSLCVT)"
+GET "HEADERS(BSLMATH)"
+GET "HEADERS(BSLARR)"
+
+// BSL.2 header compatibility test. One program includes every BSL header
+// together, so the repeated BSLOK, BSLINVAL and BSLOVFL constants (same names
+// and values in several headers) must compile, and one routine from each of
+// the four library sections must run. Expected values are hand arithmetic.
+// ST!0 counts failures, ST!1 counts cases. Case ids are literal.
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL2 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+AND CK2(ST, N, V, WV, WC) BE CHECK(ST, N, V=WV & RESULT2=WC)
+
+AND SEQ(A, B) = VALOF
+$( LET N = GETBYTE(A, 0)
+   IF N~=GETBYTE(B, 0) DO RESULTIS FALSE
+   FOR I = 1 TO N DO
+      IF GETBYTE(A, I)~=GETBYTE(B, I) DO RESULTIS FALSE
+   RESULTIS TRUE
+$)
+
+AND T1(ST) BE
+$( LET D = VEC 15
+   LET V = VEC 3
+   LET R = FALSE
+   V!0 := 1
+   V!1 := 2
+   V!2 := 3
+   CHECK(ST, 1, BSLOK=0 & BSLEMPTY=1 & BSLINVAL=2 & BSLOVFL=3)
+   CHECK(ST, 2, STRLEN("HELLO")=5)
+   CHECK(ST, 3, STRCMP("A", "B")=-1)
+   CHECK(ST, 4, ISDIGIT('7') & ~ISDIGIT('A'))
+   R := ITOA(-42, D, 11)
+   CHECK(ST, 5, R & SEQ(D, "-42"))
+   CK2(ST, 6, ATOI("123"), 123, BSLOK)
+   CK2(ST, 7, ATOI("12X"), 0, BSLINVAL)
+   CK2(ST, 8, ATOI(""), 0, BSLEMPTY)
+   CK2(ST, 9, ATOU("4294967296"), 0, BSLOVFL)
+   CK2(ST, 10, UDIV(7, 2), 3, BSLOK)
+   CK2(ST, 11, UDIV(7, 0), 0, BSLINVAL)
+   CK2(ST, 12, IPOW(2, 31), 0, BSLOVFL)
+   CK2(ST, 13, ISQRT(144), 12, BSLOK)
+   CHECK(ST, 14, IMAX(3, 9)=9)
+   CHECK(ST, 15, BITCOUNT(255)=8)
+   CK2(ST, 16, VECSUM(V, 3), 6, BSLOK)
+   CK2(ST, 17, VECMAX(V, 3), 2, BSLOK)
+   CK2(ST, 18, VECFIND(V, 3, 9), -1, BSLOK)
+   CK2(ST, 19, VECSUM(V, -1), 0, BSLINVAL)
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T1(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL2 HEADERS PASS ")
+   OR WRITES("BSL2 HEADERS FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)

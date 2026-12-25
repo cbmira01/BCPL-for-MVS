@@ -543,6 +543,40 @@ Assigned inside the approved family ranges, in the order of `bcpl-standard-libra
 | STRTRIM | 349 | Strings | BSLSTR | assigned, not installed |
 
 
+### BSL.2 routine numbers (mathematics, bit basics and arrays)
+
+Assigned inside the approved family ranges in the order of `bcpl-standard-library/modules.yaml`, before any header or code is published (allocation control, rule 2), after the owner confirmed rules M1 to M10 of the [BSL.2 opening record](../milestones/bcpl-standard-library/bsl2-opening-20261225.md). Both ranges are filled exactly; a further routine needs a reserve number or a new approved range. Nothing is installed or promoted.
+
+| Routine | Global | Family | Section | Status |
+|---|---:|---|---|---|
+| IMIN | 434 | Mathematics | BSLMATH | assigned, not installed |
+| IMAX | 435 | Mathematics | BSLMATH | assigned, not installed |
+| ISIGN | 436 | Mathematics | BSLMATH | assigned, not installed |
+| ICLAMP | 437 | Mathematics | BSLMATH | assigned, not installed |
+| IGCD | 438 | Mathematics | BSLMATH | assigned, not installed |
+| ILCM | 439 | Mathematics | BSLMATH | assigned, not installed |
+| IPOW | 440 | Mathematics | BSLMATH | assigned, not installed |
+| ISQRT | 441 | Mathematics | BSLMATH | assigned, not installed |
+| UDIV | 442 | Mathematics | BSLMATH | assigned, not installed |
+| UREM | 443 | Mathematics | BSLMATH | assigned, not installed |
+| BITCOUNT | 444 | Bit basics | BSLMATH | assigned, not installed |
+| BITCLZ | 445 | Bit basics | BSLMATH | assigned, not installed |
+| BITROTL | 446 | Bit basics | BSLMATH | assigned, not installed |
+| BITROTR | 447 | Bit basics | BSLMATH | assigned, not installed |
+| BITSHL | 448 | Bit basics | BSLMATH | assigned, not installed |
+| BITSHR | 449 | Bit basics | BSLMATH | assigned, not installed |
+| VECFILL | 391 | Arrays | BSLARR | assigned, not installed |
+| VECCOPY | 392 | Arrays | BSLARR | assigned, not installed |
+| VECCMP | 393 | Arrays | BSLARR | assigned, not installed |
+| VECFIND | 394 | Arrays | BSLARR | assigned, not installed |
+| VECCOUNT | 395 | Arrays | BSLARR | assigned, not installed |
+| VECREV | 396 | Arrays | BSLARR | assigned, not installed |
+| VECSWAP | 397 | Arrays | BSLARR | assigned, not installed |
+| VECSUM | 398 | Arrays | BSLARR | assigned, not installed |
+| VECMIN | 399 | Arrays | BSLARR | assigned, not installed |
+| VECMAX | 400 | Arrays | BSLARR | assigned, not installed |
+
+
 ## Allocation control
 
 1. Compare the historical `LIBHDR` and compiler `CGHDR` tables, active native runtime symbols, any MR10-local symbols participating in the actual link, and existing project assignments.
@@ -570,3 +604,4 @@ The **new slot allocations above are authoritative for this project** even thoug
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): added the native compiler declaration inventory and the G!3 / G!112 entry (BSL.0); no allocation.
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): recorded the owner-approved BSL family ranges (73 numbers plus 18 reserve).
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): assigned the BSL.1 routine numbers G!312-G!319 and G!338-G!349 inside the approved family ranges (no installation).
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): assigned the BSL.2 routine numbers G!434-G!449 and G!391-G!400 inside the approved family ranges (no installation).
