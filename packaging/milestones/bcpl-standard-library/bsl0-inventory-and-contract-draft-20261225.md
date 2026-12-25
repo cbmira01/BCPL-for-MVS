@@ -88,9 +88,10 @@ The scan over G!150 to G!699 now reports 193 numbers in no registry row and no d
 
 The 64-number cap in the opening record belonged to the withdrawn single-block idea; under option B there is no cap, only these runs. 73 numbers against an estimate of about 70 routines is thin. If a family outgrows its run, the choices are to trim the routine list, take reserve numbers, or put rare routines behind a family dispatcher (option D); none changes a number already published. Individual routines get their numbers inside their family's range when each module contract is approved, recorded in the registry first. This table reserves ranges; it does not publish any export.
 
-**Owner approval requested:** these six family ranges (73 numbers) and the 18 reserve numbers, recorded in the registry under BSL. Until then nothing is allocated.
+**Owner approval:** given on 25 December 2026 (decision card): the six family ranges (73 numbers) and the 18 reserve numbers, now recorded in the registry. Individual routine numbers are still unassigned.
 
 ## Revision notes
 
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): created.
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): round A results, proposed family ranges, scan exclusions.
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): recorded the owner's approval of the family ranges.

@@ -499,6 +499,22 @@ The native Cambridge compiler is a separate load module with its own global vect
 
 **G!3 and G!112 in the native compiler.** G!3 `ABORT` is supplied by the compiler's master (and by BLIB in an ordinary application). G!112 carries `STANDARDABORT` from COMPBLIB through the extra `ABORT:112` declaration placed after `LIBHDR`; the two are distinct at start and equal after the compiler's first-phase `F` (NCC.1 JOB 602). Exactly one of BLIB and COMPBLIB is linked. Sources: [NCC.0 core runtime](../milestones/native-cambridge-compiler/ncc0-core-runtime-20261217.md), [NCC.1 handlers](../milestones/native-cambridge-compiler/ncc1-handlers-20261220.md). Existing G!150 (FORMTREE) and G!310 (DEBUGINT) entries above are unchanged.
 
+## BCPL Standard Library family ranges (owner approved 2026-12-25, BSL.0)
+
+**Status:** owner approved these family ranges on 25 December 2026 (BSL decision D4, option B: strictly free numbers only). They **reserve ranges**; no routine export is published or installed, and no module exists. Individual routine numbers are assigned inside the family's range when each module contract is approved, and recorded here before any header or code uses them. The ranges were free of every registry row and every `GLOBAL` declaration found by `tools/checks/scan_global_declarations.py` and of the computed references searched (see the [BSL.0 contract draft](../milestones/bcpl-standard-library/bsl0-inventory-and-contract-draft-20261225.md), sections 6 and 7). The BSL.0 spike used G!338 to G!340 test-locally only.
+
+| Family | Global numbers | Count | Owner | Status |
+|---|---|---:|---|---|
+| Conversion | 312-319 | 8 | BSL | range reserved |
+| Strings | 338-349 | 12 | BSL | range reserved |
+| Sorting and searching | 362-369 | 8 | BSL | range reserved |
+| Collections | 371-389 | 19 | BSL | range reserved |
+| Arrays | 391-400 | 10 | BSL | range reserved |
+| Mathematics and bit basics | 434-449 | 16 | BSL | range reserved |
+| BSL reserve | 420-429, 492-499 | 18 | BSL | held, unassigned |
+
+An application and the native compiler are separate load modules, but these numbers do not overlap any compiler declaration, so the compiler may link BSL sections later without renumbering.
+
 ## Allocation control
 
 1. Compare the historical `LIBHDR` and compiler `CGHDR` tables, active native runtime symbols, any MR10-local symbols participating in the actual link, and existing project assignments.
@@ -524,3 +540,4 @@ The **new slot allocations above are authoritative for this project** even thoug
 
 - 2026-12-23 — ChatGPT Codex (GPT-6) reconciled G!150 and G!310 with NCC.1 JOB 598.
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): added the native compiler declaration inventory and the G!3 / G!112 entry (BSL.0); no allocation.
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): recorded the owner-approved BSL family ranges (73 numbers plus 18 reserve).
