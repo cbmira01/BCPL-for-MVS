@@ -11,7 +11,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
 | Claude Code | `claude/ncc5-and-ncc-closure` | NCC.5 and Native Cambridge Compiler milestone closure records (`packaging/milestones/`) | PR pending | Owner merges |
-| Claude Code | `claude/bsl1-modules` | BSL.1 offline batch: `bcpl-standard-library/` headers, BSLSTR and BSLCVT sources, test applications, `tools/checks/bsl_table.py`, `run-bsl1-build`, `run-bsl1-round-a`, `test_bsl1.py`, registry rows | PR pending | Owner merges, then runs round A on the bench |
+| Claude Code | `claude/bsl1-round-b` | BSL.1 round B: suite 022 `bsl-strings-conversion` (registry, `ncc3_registry.py`, `run-promoted-suite`), `run-bsl1-round-b` | PR pending | Owner merges, then runs round B on the bench |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 

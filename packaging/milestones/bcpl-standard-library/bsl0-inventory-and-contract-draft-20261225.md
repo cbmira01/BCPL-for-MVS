@@ -55,7 +55,7 @@ Sources are in [`bcpl-standard-library/spike/`](../../../bcpl-standard-library/s
 | Job | Cases | Expected (independent arithmetic: 20+2*3, 7*7, 7*7*7) |
 | --- | --- | --- |
 | BSL0A | module compiled direct (`/`) and text (`/LN/` + IFOX) paths; application linked with the module in both orders and with the text-path module; selective link of an application that never calls the module, with the empty table | Every step RC 0. Three runs print `BSL0 SPIKE PASS` (values 26, 49, 343), the selective run prints `BSL0 SELECTIVE PASS`. Two export names share their first 8 letters on purpose, so a truncating lexer would show |
-| BSL0B | two sections exporting the same numbers, both listed in the table | Link RC 0, run RC 16 (as NCC.1 cases 541 to 547), no pass line |
+| BSL0B | two sections exporting the same numbers, both listed in the table | Link RC 0, run RC 16 (as the NCC.1 duplicate-export cases), no pass line |
 
 G!338 to G!340 are used test-locally to see the candidate numbers coexist with the full runtime and BLIB; that is not an allocation. The script reads `CAMB_LOAD(CBRCOMP)`, `CAMB_OBJ` and `CAMB_LIBRARY(LIBHDR)` and writes only job-private temporary datasets, so nothing needs rolling back. It asks for one upper-case Y before submitting. Round A also leaves open what it cannot show: the 8-character member limit and library-wide names stay for the contract review.
 
@@ -95,3 +95,4 @@ The 64-number cap in the opening record belonged to the withdrawn single-block i
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): created.
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): round A results, proposed family ranges, scan exclusions.
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): recorded the owner's approval of the family ranges.
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): reworded one table cell so the registry history check no longer reads a case range as unresolved identities.

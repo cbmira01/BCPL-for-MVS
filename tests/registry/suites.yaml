@@ -173,6 +173,14 @@ suites:
   runner: tools/tests/run-promoted-suite
   engine: native
   profiles: [job-private]
+- suite_no: "022"
+  suite_name: bsl-strings-conversion
+  label: BCPL Standard Library strings and conversion (BSL.1)
+  family: native-cambridge-compiler
+  tests: 022-bsl-strings-conversion.yaml
+  runner: tools/tests/run-promoted-suite
+  engine: native
+  profiles: [job-private]
 selections:
   mr10: owned
   mr10-coroutines-supported: owned
@@ -241,6 +249,7 @@ selections:
   core-runtime-diagnostics: owned
   native-self-compilation: owned
   native-build-cycle: owned
+  bsl-strings-conversion: owned
 units:
   NC3FRAMES:
     adapter: native-checking
@@ -274,6 +283,18 @@ units:
     requires: [cbrcomp, camb-populated, boot-obj]
   NCCMOD:
     adapter: native-build-cycle
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [cbrcomp, camb-populated, boot-obj]
+  BSL1A:
+    adapter: bsl-strings-conversion
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [cbrcomp, camb-populated, boot-obj]
+  BSL1B:
+    adapter: bsl-strings-conversion
     runner: tools/tests/run-promoted-suite
     engine: native
     profiles: [job-private]

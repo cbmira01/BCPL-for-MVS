@@ -1,0 +1,17 @@
+tests:
+- test_no: "0001"
+  test_name: bsl-direct
+  legacy_id: bsl-direct
+  unit: BSL1A
+  fixture: tools/checks/run-bsl1-build
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "BSLSTR and BSLCVT compiled on the direct path; two test applications linked with generated section tables run and print their pass lines with the counted case totals"
+- test_no: "0002"
+  test_name: bsl-text
+  legacy_id: bsl-text
+  unit: BSL1B
+  fixture: tools/checks/run-bsl1-build
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "The same modules compiled on the text path (CBRCOMP then IFOX00); the same applications print the same pass lines"

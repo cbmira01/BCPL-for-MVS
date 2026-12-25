@@ -9,6 +9,8 @@ DIAGNOSTICS = "core-runtime-diagnostics"
 SELFCOMP = "native-self-compilation"
 BUILD = "native-build-cycle"
 BUILD_JOBS = ("NCCRT", "NCCAPP", "NCCREB", "NCCMOD")
+BSL = "bsl-strings-conversion"
+BSL_JOBS = ("BSL1A", "BSL1B")
 FRAMES = tuple(f"nk-rb-{group}{i}" for group, count in zip("whbf", (2, 4, 6, 6))
                for i in range(1, count+1))
 SIZES = tuple("NC3S" + str(n) for n in (4018, 4094, 4095, 4096, 4202))
@@ -17,9 +19,11 @@ STATIC = ("ns-multi", "ns-bridge", "ns-decl", "ns-missing")
 IDS = {SECTIONS: (*SIZES, *DEPS, *STATIC, "NC3NAME"),
        DIAGNOSTICS: ("NC3DEBUG", "NC3FULL", "NC1BOUND", "NC3STATD"),
        SELFCOMP: ("nc4-fixed-point", "nc4-applications"),
-       BUILD: ("nc5-library", "nc5-applications", "nc5-rebuild", "nc5-source-change")}
+       BUILD: ("nc5-library", "nc5-applications", "nc5-rebuild", "nc5-source-change"),
+       BSL: ("bsl-direct", "bsl-text")}
 GROUPS = {"NC3FRAMES": FRAMES, "NC3DEPS": DEPS, "NC3STAT": STATIC, "NC4FIX": IDS[SELFCOMP],
-          **{job: (key,) for job, key in zip(BUILD_JOBS, IDS[BUILD])}}
+          **{job: (key,) for job, key in zip(BUILD_JOBS, IDS[BUILD])},
+          **{job: (key,) for job, key in zip(BSL_JOBS, IDS[BSL])}}
 REQUIRES = "compiler-sources rstcomp icint20g boot-obj"
 # Suite 021 runs on the installed native compiler only: no ICINT20G or RSTCOMP prerequisite.
 BUILD_REQUIRES = "cbrcomp camb-populated boot-obj"
@@ -153,6 +157,12 @@ def decks(config, out, ids):
             card = "\n".join(n["CORE"]["authenticated_job_card"](config, name, "NCC5 SUITE", True)) + "\n"
             steps = re.findall(r"(?m)^//(\w+)\s+EXEC\b", body)
             yield name, card + body, {"steps": steps, "body": body}, 4 if name == "NCCRT" else 0
+        elif name in BSL_JOBS:
+            build = load("run-bsl1-build")
+            body, expect = build["body"](name, name == "BSL1A")
+            card = "\n".join(n["CORE"]["authenticated_job_card"](config, name, "BSL1 SUITE", True)) + "\n"
+            steps = re.findall(r"(?m)^//(\w+)\s+EXEC\b", body)
+            yield name, card + body, {"steps": steps, "oracle": [0, expect]}, 0
         elif name == "NC4FIX":
             fix, apps = load("run-ncc4-fixtures"), load("run-ncc2-apps")
             deck, spec = fix["tasks"](config, apps["candidate"](apps["IMAGE"]))["NC4FIX"]
@@ -215,6 +225,9 @@ def judge(name, plan, report, receipt, folder):
         # eleven record comparisons and the predicted probe text.
         J = load("judge-ncc5")
         return {GROUPS[name][0]: _ncc5(J, name, receipt, report, plan)}
+    elif name in BSL_JOBS:
+        build = load("run-bsl1-build")
+        return {GROUPS[name][0]: verdict(build["check"], name, plan, report, receipt, folder)}
     elif name == "NC3NAME":
         static = load("run-cbr5-static")
         load("run-ncc3-static")["validate"](job, name, report, receipt, static["unresolved"])

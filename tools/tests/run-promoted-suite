@@ -19,6 +19,9 @@ Suites (cases in tests/registry; none takes --profile):
                           RSTCOMP): runtime and library build, applications, rebuild of
                           the compiler's sections and a controlled source change. Needs
                           CAMB_LOAD(CBRCOMP) and populated CAMB_LIBRARY, CAMB_ASM, CAMB_JCL.
+  bsl-strings-conversion  BSL.1: the BSLSTR and BSLCVT library sections built on the installed
+                          native compiler (direct and text paths), linked with generated section
+                          tables and run as test applications. Job-private; nothing installed.
   native-compiler-build   the restored compiler's 11 sections compiled on both paths,
                           statically linked into a job-private CBRCOMP (never run), and
                           the CBR.5 named-section object-deck and run checks.
@@ -105,6 +108,7 @@ FIXTURE_SCRIPTS = {
                       "tools/checks/run-ncc1-bindings"),
     nc3.SELFCOMP: ("tools/checks/run-ncc4-generation", "tools/checks/run-ncc4-fixtures"),
     nc3.BUILD: ("tools/checks/judge-ncc5", "tools/checks/prepare-ncc5.py"),
+    nc3.BSL: ("tools/checks/run-bsl1-build", "tools/checks/bsl_table.py"),
     "icint20-interp": ("tools/checks/run-icint20-panel",),
     "native-float": ("tools/checks/run-cbr6-probe", "tools/checks/run-cbr6-native"),
     "native-checking": ("tools/checks/run-cbr7-native", "tools/checks/run-cbr7-round-b",
@@ -154,8 +158,19 @@ def prepare_interpreter(out):
 
 
 def check_jcl(deck, expected_steps=None):
-    require(all(len(l) <= (71 if l.startswith("//") else 80) for l in deck.splitlines()),
-            "overlong JCL record")
+    # Records inside a DD DATA stream (up to its Z8 or Z9 delimiter) are data, limited to 80 columns:
+    # BCPL comments start with // and are not JCL statements.
+    data, delimiter = False, None
+    for row in deck.splitlines():
+        if data:
+            data = row != delimiter
+            limit = 80
+        else:
+            found = re.search(r" DD +DATA,DLM=(\w+)", row)
+            if found:
+                data, delimiter = True, found[1]
+            limit = 71 if row.startswith("//") else 80
+        require(len(row) <= limit, "overlong JCL record")
     steps = tuple(re.findall(r"^//(\w+) +EXEC ", deck, re.M))
     if expected_steps is not None:
         require(steps == tuple(expected_steps), f"unexpected JCL steps {steps}")
