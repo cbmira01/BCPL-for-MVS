@@ -10,11 +10,15 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/ncc5-closure-proposal` | NCC.5 closure proposal and gate record (`packaging/milestones/native-cambridge-compiler/`) | PR pending | Owner decides closure; evidence in PR 140, tooling in PR 141 |
+| Claude Code | `claude/ncc5-and-ncc-closure` | NCC.5 and Native Cambridge Compiler milestone closure records (`packaging/milestones/`) | PR pending | Owner merges |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-25 — NCC.5 and the Native Cambridge Compiler milestone CLOSED (qualified) by the owner (24 December EST)
+
+[NCC.5 closure](../milestones/native-cambridge-compiler/ncc5-closure-20261225.md) and [milestone closure](../milestones/native-cambridge-compiler/milestone-closure-20261225.md) (PR pending); BSL is a separate thread.
 
 ### 2026-12-25 — NCC.5 closing gate passed as a combination of runs; closure proposed (owner-reported)
 
