@@ -181,6 +181,14 @@ suites:
   runner: tools/tests/run-promoted-suite
   engine: native
   profiles: [job-private]
+- suite_no: "023"
+  suite_name: bsl-math-arrays
+  label: BCPL Standard Library mathematics, bits and arrays (BSL.2)
+  family: native-cambridge-compiler
+  tests: 023-bsl-math-arrays.yaml
+  runner: tools/tests/run-promoted-suite
+  engine: native
+  profiles: [job-private]
 selections:
   mr10: owned
   mr10-coroutines-supported: owned
@@ -250,6 +258,7 @@ selections:
   native-self-compilation: owned
   native-build-cycle: owned
   bsl-strings-conversion: owned
+  bsl-math-arrays: owned
 units:
   NC3FRAMES:
     adapter: native-checking
@@ -295,6 +304,18 @@ units:
     requires: [cbrcomp, camb-populated, boot-obj]
   BSL1B:
     adapter: bsl-strings-conversion
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [cbrcomp, camb-populated, boot-obj]
+  BSL2A:
+    adapter: bsl-math-arrays
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [cbrcomp, camb-populated, boot-obj]
+  BSL2B:
+    adapter: bsl-math-arrays
     runner: tools/tests/run-promoted-suite
     engine: native
     profiles: [job-private]

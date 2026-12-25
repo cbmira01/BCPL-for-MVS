@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""BSL.2 round A: build the BSL modules on the installed native compiler and run the BSL.2 test
+applications (mathematics and bits, arrays, and the all-headers compatibility program). Private
+temporary datasets only; nothing is installed or promoted.
+
+  BSL2A  modules compiled on the direct path, test applications linked with generated section
+         address tables and run.
+  BSL2B  the same modules compiled on the text path (CBRCOMP then IFOX00), same applications.
+
+All four modules are built (the compatibility program links the strings and conversion sections
+with the new ones); only the march 2 applications are run. Inputs are the repository files named
+in bcpl-standard-library/modules.yaml and tests/apps.yaml, inlined into the decks. The pass line
+carries the number of CHECK and CK2 cases counted from each test source, so an application that
+silently skips cases cannot pass.
+
+Offline use (no argument) checks and prints the plan. --run submits (needs the owner's Y at the
+bench) after a read-only check that the compiler and NCC objects are installed. --replay DIR
+judges saved reports offline."""
+from pathlib import Path
+import importlib.util
+import re
+import runpy
+import subprocess
+import sys
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+P5 = runpy.run_path(str(ROOT / "tools/checks/prepare-ncc5.py"))
+PARM = runpy.run_path(str(ROOT / "tools/checks/run-ncc1-parm"))
+B, N, require, panel = PARM["B"], PARM["N"], PARM["require"], PARM["panel"]
+_spec = importlib.util.spec_from_file_location("bsl_table", ROOT / "tools/checks/bsl_table.py")
+TABLE = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(TABLE)
+LIB = ROOT / "bcpl-standard-library"
+SHARED = P5["SHARED"]
+FORBIDDEN = P5["FORBIDDEN"]
+STEP = re.compile(r"^//(\w+)\s+EXEC\b", re.M)
+CHECKS = re.compile(r"\b(?:CHECK|CK2)\(ST, \d+,")
+
+
+def manifest():
+    """Every module: the compatibility program needs the march 1 sections too."""
+    return yaml.safe_load((LIB / "modules.yaml").read_text("ascii"))["modules"]
+
+
+def apps():
+    rows = yaml.safe_load((LIB / "tests/apps.yaml").read_text("ascii"))["apps"]
+    return [a for a in rows if a.get("march", 1) == 2]
+
+
+def text_of(rel):
+    text = (ROOT / rel).read_text("ascii")
+    require(all(len(row) <= 80 for row in text.splitlines()) and "Z9" not in text and "Z8" not in text,
+            f"{rel}: bad source (long record or data delimiter)")
+    require("HERC02" not in text, f"{rel}: site name in a library source")
+    return text if text.endswith("\n") else text + "\n"
+
+
+def inline(dd, rel):
+    return f"//{dd:<8} DD DATA,DLM=Z9\n{text_of(rel)}Z9\n"
+
+
+def add_header(step, member, rel):
+    return (P5["card"](step, "IEBGENER", "COND=(0,NE)") + "//SYSPRINT DD SYSOUT=*\n//SYSIN    DD DUMMY\n"
+            f"//SYSUT1   DD DATA,DLM=Z9\n{text_of(rel)}Z9\n"
+            f"//SYSUT2   DD DSN=&&HDRLIB({member}),DISP=(OLD,PASS)\n")
+
+
+HEADERS_DD = ("//HEADERS  DD DSN=&&HDRLIB,DISP=(OLD,PASS),\n"
+              "//             DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=80)\n")
+
+
+def compile_step(step, rel, obj, direct):
+    """Application-style native compile with the BSL headers library added (GET HEADERS(...))."""
+    deck = P5["native"](step, inline("SYSIN", rel), obj=obj, direct=direct, application=True)
+    require("//LIBHDR   DD" in deck, "no LIBHDR statement to anchor the HEADERS DD")
+    return deck.replace("//LIBHDR   DD", HEADERS_DD + "//LIBHDR   DD", 1)
+
+
+def table_step(step, sections):
+    text = P5["card"](step, "IFOX00", "REGION=4000K", "PARM='OBJECT,NODECK,NOLIST,NOXREF'", "COND=(0,NE)")
+    text += ("//SYSLIB   DD DSN=SYS1.MACLIB,DISP=SHR\n"
+             "//SYSUT1   DD UNIT=SYSDA,SPACE=(1700,(2000,500))\n"
+             "//SYSUT2   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n"
+             "//SYSUT3   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n"
+             "//SYSPRINT DD SYSOUT=*\n//SYSPUNCH DD DUMMY\n"
+             f"//SYSGO    DD DSN=&&O{step},UNIT=SYSDA,SPACE=(80,(500,100)),\n//             DISP=(NEW,PASS)\n"
+             f"//SYSIN    DD DATA,DLM=Z9\n{TABLE.table_source(sections)}Z9\n")
+    return text
+
+
+def body(job, direct):
+    mods, tests = manifest(), apps()
+    t = P5["banner"](job, ["BSL.2 MATHEMATICS, BITS AND ARRAYS, " + ("DIRECT" if direct else "TEXT") + " PATH.",
+                           "NEEDS CBRCOMP AND NCCLIB. PRIVATE TEMPORARY DATASETS ONLY."])
+    t = t.replace("NCC.5 MVS-ONLY JOB BODY - DSPAL SUBMIT CAMB_JCL " + job, "BSL.2 PRIVATE JOB")
+    t += P5["stage_headers"]()
+    n = 0
+    for m in mods:
+        for h in m["headers"]:
+            t += add_header(f"HD{n}", h["member"], h["source"])
+            n += 1
+    objs = {}
+    for i, m in enumerate(mods):
+        objs[m["name"]] = f"&&OM{i}"
+        t += compile_step(f"CM{i}", m["source"], objs[m["name"]], direct)
+    # a text-path module compile leaves its object in &&OM<i> after IFOX00 (native() names it by obj)
+    expect = {}
+    for i, a in enumerate(tests):
+        t += compile_step(f"CA{i}", a["source"], f"&&OA{i}", True)
+        t += table_step(f"TB{i}", a["sections"])
+        link_objs = [f"&&OA{i}"] + [objs[s] for s in a["sections"]] + [f"&&OTB{i}"]
+        t += P5["link"](f"LK{i}", link_objs, a["name"], a["name"], ("NCCLIB", *SHARED), space="(1024,(100,20,1))")
+        t += P5["marker"](f"RN{i}") + P5["run"](f"RN{i}", f"LK{i}") + P5["marker"](f"EN{i}")
+        count = len(CHECKS.findall(text_of(a["source"])))
+        expect[f"RN{i}"] = f'{a["pass_prefix"]} {count}'
+    return t, expect
+
+
+def lint(name, deck):
+    steps = STEP.findall(deck)
+    programs = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", deck, re.M)
+    require(len(steps) == len(set(steps)) <= 255, f"{name}: duplicate or too many steps")
+    require(not [p for p in programs if p in FORBIDDEN], f"{name}: bootstrap compiler in a native job")
+    require(deck.isascii() and deck.count("PASSWORD=REDACTED") == 1, f"{name}: card or encoding")
+    rows = deck.splitlines()
+    require(all(len(r) <= 80 for r in rows), f"{name}: record over 80 columns")
+    data, skip = False, set()
+    for i, r in enumerate(rows):
+        if data:
+            if r == "Z9":
+                data = False
+            else:
+                skip.add(i)
+        elif "DD DATA,DLM=Z9" in r or "DD DATA,DLM=Z8" in r:
+            data = True
+    require(all(len(r) <= 71 for i, r in enumerate(rows) if r.startswith("//") and i not in skip),
+            f"{name}: JCL record over 71 columns")
+    perm = [r for r in rows if r.startswith("//") and "DSN=" in r and "&&" not in r and "DISP=SHR" not in r]
+    require(not perm, f"{name}: permanent write {perm}")
+    return steps
+
+
+JOBS = {"BSL2A": True, "BSL2B": False}
+
+
+def prepare(config):
+    tasks = {}
+    for name, direct in JOBS.items():
+        text, expect = body(name, direct)
+        deck = N["start"](config, name).replace("NCC1 PRIVATE", "BSL2 BUILD") + text + "//\n"
+        steps = lint(name, deck)
+        tasks[name] = deck, dict(steps=steps, oracle=[0, expect], limit=0)
+    return tasks
+
+
+def check(name, plan, report, receipt, folder):
+    _, expect = plan["oracle"]
+    seen = B["RC"].findall(receipt)
+    wanted = [(s, "0000") for s in plan["steps"]]
+    require("ABEND:" not in receipt and seen == wanted, f"{name}: step results differ from all-zero")
+    require("IEW0461" not in report and "$UNRESOLVED" not in report, f"{name}: unresolved link")
+    require("BSL2 FAIL" not in report, f"{name}: a test case failed (see BSL2 FAIL lines)")
+    segments = B["MAP"]["A"]["segments"](report)
+    for label, line in expect.items():
+        rows = [r.strip() for r in segments.get(label, "").splitlines()]
+        require(rows.count(line) == 1, f"{name}: {label} lacks exactly one '{line}'")
+    print(f"PASS {name} ({len(plan['steps'])} steps)", flush=True)
+
+
+FAILURES = []
+
+
+def judge(name, plan, report, receipt, folder):
+    """Judge one job; on failure show what the applications printed and let the next job still run."""
+    try:
+        check(name, plan, report, receipt, folder)
+    except (RuntimeError, ValueError) as error:
+        print(f"FAIL {name}: {error}", flush=True)
+        FAILURES.append(f"{name}: {error}")
+        try:
+            segments = B["MAP"]["A"]["segments"](report)
+            for label in plan["oracle"][1]:
+                print(f"--- {name} {label} output ---\n{segments.get(label, '(no segment)').rstrip()}", flush=True)
+        except (KeyError, ValueError):
+            print(report[-3000:], flush=True)
+        for row in report.splitlines():
+            if "IEW0" in row or "BSL2 FAIL" in row or "ERROR" in row.upper()[:40]:
+                print("  " + row.strip(), flush=True)
+
+
+def installed():
+    """Read-only: the native compiler, NCCLIB and the LIBHDR source member must be present."""
+    for ds, member in (("CAMB_LOAD", "CBRCOMP"), ("CAMB_OBJ", "NCCLIB"), ("CAMB_LIBRARY", "LIBHDR")):
+        out = subprocess.run(["tools/datasets/dspal", "ls", ds], capture_output=True, text=True)
+        require(out.returncode == 0 and re.search(rf"(?m)^ +{member}$", out.stdout),
+                f"{ds}({member}) not found: run the NCC native restore first")
+    print("PASS CBRCOMP, NCCLIB and LIBHDR present (read-only)")
+
+
+if __name__ == "__main__":
+    try:
+        panel(prepare, judge, "BSL.2 build", "bsl2-build-", __doc__, march="BSL.2", before_run=installed)
+        if FAILURES:
+            raise ValueError("; ".join(FAILURES))
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL BSL.2 build: {error}")

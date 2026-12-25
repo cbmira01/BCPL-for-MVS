@@ -1,0 +1,41 @@
+// BSLMATH - BCPL Standard Library, integer mathematics and bit operations.
+// Include after LIBHDR:  GET "HEADERS(BSLMATH)"
+// Link the section BSLMATH and list it in the program's section table.
+// Words are 32 bits. I* routines are signed; UDIV, UREM and BIT* treat the
+// word as unsigned. Nothing here allocates or stops the program.
+// ABS is a reserved word of the language and is not a routine.
+//
+//   IMIN(A, B), IMAX(A, B)   smaller or larger signed value
+//   ISIGN(N)                 -1, 0 or 1
+//   ICLAMP(N, LO, HI)        N limited to LO..HI; LO>HI returns N unchanged
+//                            and sets RESULT2 to BSLINVAL
+//   IGCD(A, B)               greatest common divisor, never negative;
+//                            IGCD(0,0)=0; 2**31 does not fit: BSLOVFL, 0
+//   ILCM(A, B)               least common multiple, never negative; 0 if
+//                            either is 0; BSLOVFL and 0 when it does not fit
+//   IPOW(B, E)               B**E for E>=0 (0**0=1); E<0 is BSLINVAL and 0;
+//                            BSLOVFL and 0 when the result does not fit
+//   ISQRT(N)                 floor of the square root; N<0 is BSLINVAL and 0
+//   UDIV(A, B), UREM(A, B)   unsigned quotient and remainder; B=0 is
+//                            BSLINVAL and 0
+//   BITCOUNT(N)              number of one bits
+//   BITCLZ(N)                leading zero bits, 32 for 0
+//   BITROTL(N, C)            rotate left C modulo 32 (negative C: right)
+//   BITROTR(N, C)            rotate right C modulo 32
+//   BITSHL(N, C), BITSHR(N, C)
+//                            logical shifts; 0 when C>=32; C<0 is BSLINVAL
+//                            and N is returned unchanged
+//
+// IGCD, ILCM, IPOW, ISQRT, ICLAMP, UDIV, UREM, BITSHL and BITSHR set RESULT2
+// to BSLOK or to the error code on every call. Read RESULT2 right after the
+// call.
+
+GLOBAL $(
+IMIN:434; IMAX:435; ISIGN:436; ICLAMP:437; IGCD:438; ILCM:439; IPOW:440
+ISQRT:441; UDIV:442; UREM:443
+BITCOUNT:444; BITCLZ:445; BITROTL:446; BITROTR:447; BITSHL:448; BITSHR:449
+$)
+
+MANIFEST $(
+BSLOK=0; BSLINVAL=2; BSLOVFL=3
+$)

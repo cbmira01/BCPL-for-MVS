@@ -183,3 +183,11 @@ BSLCVT sections on the direct path and `bsl-text` (BSL1B) on the text path. Each
 two test applications, links them with generated section address tables and runs them; the
 pass lines carry the case totals counted from the test sources. Everything is job-private;
 nothing is installed. Run: `tools/tests/run-promoted-suite bsl-strings-conversion`.
+
+Suite 023 `bsl-math-arrays` owns two identities, one per job, for BSL.2 (mathematics, bit
+operations and arrays): `bsl2-direct` (BSL2A) compiles the four BSL sections on the direct path
+and `bsl2-text` (BSL2B) on the text path. Each job builds three test applications (BSLTMATH,
+BSLTARR and BSLTHDR, which includes every BSL header together), links them with generated
+section address tables and runs them; the pass lines carry the case totals counted from the
+test sources. Everything is job-private; nothing is installed. Run:
+`tools/tests/run-promoted-suite bsl-math-arrays`.

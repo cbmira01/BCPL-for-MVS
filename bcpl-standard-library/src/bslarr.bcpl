@@ -1,0 +1,133 @@
+SECTION "BSLARR"
+GET "LIBHDR"
+GET "HEADERS(BSLARR)"
+
+// BSLARR - word vector operations. See the header for the contract. Every
+// routine sets RESULT2 to BSLOK, or to BSLINVAL for a negative count.
+
+LET VECFILL(V, N, X) = VALOF
+$( IF N<0 DO
+   $( RESULT2 := BSLINVAL
+      RESULTIS FALSE
+   $)
+   RESULT2 := BSLOK
+   FOR I = 0 TO N-1 DO V!I := X
+   RESULTIS TRUE
+$)
+
+// Copy forward when the destination starts below the source, backward
+// otherwise, so that overlapping vectors are copied correctly.
+AND VECCOPY(DST, SRC, N) = VALOF
+$( IF N<0 DO
+   $( RESULT2 := BSLINVAL
+      RESULTIS FALSE
+   $)
+   RESULT2 := BSLOK
+   TEST DST<SRC
+   THEN FOR I = 0 TO N-1 DO DST!I := SRC!I
+   OR FOR I = N-1 TO 0 BY -1 DO DST!I := SRC!I
+   RESULTIS TRUE
+$)
+
+AND VECCMP(A, B, N) = VALOF
+$( IF N<0 DO
+   $( RESULT2 := BSLINVAL
+      RESULTIS 0
+   $)
+   RESULT2 := BSLOK
+   FOR I = 0 TO N-1 DO
+   $( IF A!I<B!I DO RESULTIS -1
+      IF A!I>B!I DO RESULTIS 1
+   $)
+   RESULTIS 0
+$)
+
+AND VECFIND(V, N, X) = VALOF
+$( IF N<0 DO
+   $( RESULT2 := BSLINVAL
+      RESULTIS -1
+   $)
+   RESULT2 := BSLOK
+   FOR I = 0 TO N-1 DO
+      IF V!I=X DO RESULTIS I
+   RESULTIS -1
+$)
+
+AND VECCOUNT(V, N, X) = VALOF
+$( LET C = 0
+   IF N<0 DO
+   $( RESULT2 := BSLINVAL
+      RESULTIS 0
+   $)
+   RESULT2 := BSLOK
+   FOR I = 0 TO N-1 DO
+      IF V!I=X DO C := C+1
+   RESULTIS C
+$)
+
+AND VECREV(V, N) = VALOF
+$( LET T = 0
+   IF N<0 DO
+   $( RESULT2 := BSLINVAL
+      RESULTIS FALSE
+   $)
+   RESULT2 := BSLOK
+   FOR I = 0 TO N/2-1 DO
+   $( T := V!I
+      V!I := V!(N-1-I)
+      V!(N-1-I) := T
+   $)
+   RESULTIS TRUE
+$)
+
+AND VECSWAP(A, B, N) = VALOF
+$( LET T = 0
+   IF N<0 DO
+   $( RESULT2 := BSLINVAL
+      RESULTIS FALSE
+   $)
+   RESULT2 := BSLOK
+   FOR I = 0 TO N-1 DO
+   $( T := A!I
+      A!I := B!I
+      B!I := T
+   $)
+   RESULTIS TRUE
+$)
+
+AND VECSUM(V, N) = VALOF
+$( LET S = 0
+   IF N<0 DO
+   $( RESULT2 := BSLINVAL
+      RESULTIS 0
+   $)
+   RESULT2 := BSLOK
+   FOR I = 0 TO N-1 DO S := S + V!I
+   RESULTIS S
+$)
+
+AND VECMIN(V, N) = VALOF
+$( LET K = 0
+   IF N<0 DO
+   $( RESULT2 := BSLINVAL
+      RESULTIS -1
+   $)
+   RESULT2 := BSLOK
+   IF N=0 DO RESULTIS -1
+   FOR I = 1 TO N-1 DO
+      IF V!I<V!K DO K := I
+   RESULTIS K
+$)
+
+AND VECMAX(V, N) = VALOF
+$( LET K = 0
+   IF N<0 DO
+   $( RESULT2 := BSLINVAL
+      RESULTIS -1
+   $)
+   RESULT2 := BSLOK
+   IF N=0 DO RESULTIS -1
+   FOR I = 1 TO N-1 DO
+      IF V!I>V!K DO K := I
+   RESULTIS K
+$)
