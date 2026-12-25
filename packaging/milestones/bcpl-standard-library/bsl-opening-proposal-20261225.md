@@ -1,6 +1,6 @@
 # BSL — Opening proposal and decisions D1 to D10
 
-**Status** — **PROPOSED, for owner decision.** The owner said "proceed BSL" on 25 December 2026. That directs this preparation; it does not answer D1 to D10, open a march, allocate a global number, install anything or authorize bench work. Opening BSL.0 and each later march needs the owner's own approval (`AGENTS.md` section 3).
+**Status** — **D1 to D10 APPROVED and BSL.0 OPENED by the owner, 25 December 2026** (see "Owner approval" below). The BSL milestone is open; only BSL.0 is open. Each later march opening, each bench run, each global allocation and each install needs the owner's own separate approval (`AGENTS.md` section 3).
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-25; owner direction ("proceed BSL", 25 December 2026) recorded here. Owner approval: none yet.
 
@@ -16,6 +16,10 @@ Supersedes the sequencing note, dependency table, development-host decision (D5)
 | Release milestone not in view | Owner's tape rule: tapes carry only the MR10 kit compiler and the native compiler with its library. No publicity until BSL has a useful first version | The first useful version must come early; site-independence matters. |
 
 Open pull requests and in-flight rows were checked before writing: none.
+
+## Owner approval (25 December 2026)
+
+The owner said "proceed BSL" and was shown all ten decisions with recommendations in this record and in the project chat. The owner then chose option B on the D4 decision card, whose text said D1 to D3 and D5 to D10 stand as recommended and offered a "change another decision" option; the project chat had stated that choosing an approach accepts the other nine decisions and lets BSL.0 open. The owner did not change any of them. This record reads that as approval of D1 to D10 as recommended (D4 as option B) and of opening BSL.0. **Not approved:** any global-number allocation (the owner approves the exact list), bench or JES work, installation, promotion, later marches, release or tape work.
 
 ## Recommended marches (replaces the 14 December table)
 
@@ -81,7 +85,7 @@ The [NCC milestone closure](../native-cambridge-compiler/milestone-closure-20261
 
 ## Authorization state
 
-Authorized: this record and its pull request. **Not authorized:** opening any march, any global allocation, bench or JES work, dataset changes, installation, promotion, tape or release work.
+Authorized: BSL.0 offline work (inventory, contract draft, scan checker, spike sources and expected results, round A script draft). **Not authorized:** opening BSL.1 or later marches, any global allocation, bench or JES work, dataset changes, installation, promotion, tape or release work.
 
 ## Revision notes
 
@@ -89,3 +93,4 @@ Authorized: this record and its pull request. **Not authorized:** opening any ma
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): added registry housekeeping (G!3, G!112) proposal after the NCC closure.
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): D4 reworked after the owner asked about the registry; candidate block G!204 to G!288 withdrawn (it is mostly declared by compiler sources).
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): recorded the owner's choice of option B for D4.
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): recorded approval of D1 to D10 (D4 as option B) and the opening of BSL.0.

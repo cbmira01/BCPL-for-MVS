@@ -11,7 +11,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
 | Claude Code | `claude/ncc5-and-ncc-closure` | NCC.5 and Native Cambridge Compiler milestone closure records (`packaging/milestones/`) | PR pending | Owner merges |
-| Claude Code | `claude/bsl-opening-followup` | BSL opening proposal, merged in PR 143 (`packaging/milestones/bcpl-standard-library/`); follow-up fixes to the BSL line in `packaging/milestones/README.md` | PR pending | Owner decides D1 to D10 |
+| Claude Code | `claude/bsl-opening-followup` | BSL opening proposal, merged in PR 143 (`packaging/milestones/bcpl-standard-library/`); follow-up fixes to the BSL line in `packaging/milestones/README.md` | PR pending | BSL.0 offline work |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
