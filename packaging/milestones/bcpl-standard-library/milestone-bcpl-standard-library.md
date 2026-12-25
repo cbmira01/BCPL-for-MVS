@@ -6,6 +6,8 @@
 
 **Basis** — The [BSL scope and module design discussion](../../architecture/bsl-scope-and-module-design-20261103.md) (3 November 2026), the [runtime and library nomenclature](../../architecture/runtime-and-library-nomenclature.md), the [post-Documentation-Refactoring direction](../../architecture/post-documentation-refactoring-development-direction-20261128.md) (which deferred Standard Libraries until after the native-running Cambridge Compiler) and the [Cambridge Compiler Bootstrap Restoration closure](../cambridge-compiler-bootstrap-restoration/milestone-formal-qualified-closure-20261213.md). Where this proposal and the 3 November note differ, the note's boundaries stand until the owner decides otherwise.
 
+**Update (25 December 2026)** — NCC has since run, rebuilt itself and been installed. An [opening proposal](bsl-opening-proposal-20261225.md) supersedes this record's sequencing, dependency, development-host (D5) and march text, pending owner decisions D1 to D10. This record stays as the 14 December history.
+
 **Sequencing note (14 December 2026)** — Owner direction: the [Native Cambridge Compiler milestone](../native-cambridge-compiler/milestone-native-cambridge-compiler.md) comes first, then BSL. D1 below remains open for whether BSL.0 design may run alongside.
 
 ## Objective
@@ -83,3 +85,4 @@ Counts and cohort are proposals; BSL.0 may split or merge marches with owner app
 
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): initial proposal.
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): sequencing note (Native Cambridge Compiler first).
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): pointer to the opening proposal; text above left as the 14 December record.
