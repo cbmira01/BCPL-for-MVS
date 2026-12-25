@@ -58,6 +58,8 @@ Not decided here and not proposed: the release or tape milestone, any install or
 
 ## D4 rework (25 December 2026)
 
+**Owner decision, 25 December 2026:** option B chosen on the decision card (strictly free numbers only, grouped by family). This settles the approach only. BSL.0 proposes the exact list; no number is allocated until the owner approves that list.
+
 **Correction.** The first version of D4 called G!204 to G!288 an unassigned run. That was wrong: it read the registry rows only. A scan of every `GLOBAL` declaration on main (comments stripped, `GLOBAL $( NAME:n $)` blocks, numbers 0 to 699; one-pass text scan, not a full parse of computed references) finds **78 of those 85 numbers declared**, 58 of them in the native compiler's own sources (mostly `native-cambridge-compiler/headers/trnhdr`, for example CHECKDISTINCT:204, LOAD:231, DVEC:260, TRNLINE:288) and the rest in the preserved historical compiler and tool sources. The registry lists none of the compiler ones: it inventories `LIBHDR` and `CGHDR`, says it is not exhaustive, and says unlisted does not mean free. The whole of G!130 to G!199 is likewise declared by the historical compiler sources, and user programs conventionally start at G!150 (`FIRSTFREEGLOBAL`).
 
 **What is free.** Against the registry rows plus every declaration found: about **190 numbers in G!150 to G!699**, but the longest run is **19** (G!371 to G!389), then 16 (G!434 to G!449), 12 (G!338 to G!349), and several of 8 to 10. No block of 64 exists.
@@ -86,3 +88,4 @@ Authorized: this record and its pull request. **Not authorized:** opening any ma
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): created.
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): added registry housekeeping (G!3, G!112) proposal after the NCC closure.
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): D4 reworked after the owner asked about the registry; candidate block G!204 to G!288 withdrawn (it is mostly declared by compiler sources).
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): recorded the owner's choice of option B for D4.
