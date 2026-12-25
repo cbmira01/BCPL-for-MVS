@@ -54,7 +54,12 @@ Fix, keeping the test strict: `fresh_objects` reads the job's own date from the 
 
 Other frozen digests: only `visits-624.json` pins compiler output. The NCC.3 and NCC.4 suites already take the date from the job receipt.
 
+## Second finding: the assembler's own date
+
+`prove-ncc017-date` at main ff6e6ae2 (owner-reported, run-58rewr3e): 12 of 18 artifacts matched the frozen digests after the section stamp was replaced: all six SRC files and the four direct objects (OBJID, OBJND). The six assembled objects (OBJIT, OBJNT in OFF, P, CP) still differed. Their END record reads, in EBCDIC, `15741SC103 020126358`: the assembler's translator id 5741SC103, version and level 0201, and the date 26358 (yyddd, 24 December 2026). IFOX00 stamps its own run date there, so JOB 624's field was 26357. The gate stopped at the proof, before any MVS job, as designed. The rule is extended for assembled objects only: exactly one END record, exactly one translator IDR date in it equal to the job's own date as yyddd, and only those five digits replaced. This is an inference from the printed record until the proof passes on the run folder.
+
 ## Revision notes
 - 2026-12-24 — Claude Code (Claude Sonnet 5.5): second attempt, input exposure and run combination.
 - 2026-12-24 — Claude Code (Claude Sonnet 5.5): cause of the 017 failure (job date stamp) and the date-stamp comparison.
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): translator IDR date in assembled objects.
 - 2026-12-24 — Claude Code (Claude Sonnet 5.5): record created.

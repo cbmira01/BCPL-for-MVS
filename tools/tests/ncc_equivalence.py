@@ -1,5 +1,6 @@
 """Independent invocation and evidence contract for the four-way NCC suite."""
 from pathlib import Path
+from datetime import datetime
 import json
 import re
 
@@ -43,11 +44,35 @@ def job_date(receipt):
     return f"  {int(day):2d} {month} {year}"
 
 
-def retime_object(data, live, frozen=FROZEN_DATE):
-    """Replace the one section date stamp in an object deck; refuse anything but exactly one."""
+def yyddd(stamp):
+    """'  24 DEC 26' -> '26358' (the assembler's translator IDR date)."""
+    day = datetime.strptime(stamp.split(None, 1)[0] + " " + " ".join(stamp.split()[1:]), "%d %b %y")
+    return f"{day:%y}{day.timetuple().tm_yday:03d}"
+
+
+def retime_object(data, live, frozen=FROZEN_DATE, assembled=False):
+    """Replace the one section date stamp in an object deck; refuse anything but exactly one.
+
+    An object produced by the assembler (IFOX00) also carries the assembly date, yyddd, in the translator IDR
+    field of its END record, after the translator id 5741SC103 and the four-digit version and level. For
+    assembled objects exactly one such field is required, it must hold the job's own date, and only those
+    five digits are replaced."""
     old, new = b"\x0b"+live.encode("cp037"), b"\x0b"+frozen.encode("cp037")
     require(data.count(old) == 1, f"expected exactly one {live.strip()} section stamp, found {data.count(old)}")
-    return data.replace(old, new)
+    data = data.replace(old, new)
+    if assembled:
+        require(len(data) % 80 == 0, "object is not whole 80-byte records")
+        ends = [i for i in range(0, len(data), 80) if data[i:i+4] == b"\x02"+"END".encode("cp037")]
+        require(len(ends) == 1, f"expected one END record, found {len(ends)}")
+        at = ends[0]
+        text = data[at:at+80].decode("cp037")
+        found = list(re.finditer(r"5741SC103 \d{4}(\d{5})(?!\d)", text))
+        require(len(found) == 1, f"expected one translator IDR date in the END record, found {len(found)}")
+        require(found[0][1] == yyddd(live), f"END record date {found[0][1]} is not the job's own {yyddd(live)}")
+        span = found[0].span(1)
+        rec = text[:span[0]] + yyddd(frozen) + text[span[1]:]
+        data = data[:at] + rec.encode("cp037") + data[at+80:]
+    return data
 
 
 def retime_source(data, live, frozen=FROZEN_DATE):

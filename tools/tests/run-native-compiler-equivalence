@@ -48,7 +48,8 @@ def fresh_objects(folder):
         V["verify_sites"](mode, json.loads((folder/mode/"sites.json").read_text()))
         for key in ("SRCIT", "SRCNT", "OBJIT", "OBJNT", "OBJID", "OBJND"):
             data = (folder/mode/key).read_bytes()
-            data = (contract.retime_source if key.startswith("SRC") else contract.retime_object)(data, live)
+            data = (contract.retime_source(data, live) if key.startswith("SRC") else
+                    contract.retime_object(data, live, assembled=key in ("OBJIT", "OBJNT")))
             require(R["digest"](data) == V["FROZEN"]["sha256"][mode][key],
                     f"{mode} {key} differs from the approved site fixture")
     return {arm: (folder/mode/("OBJ"+key)).read_bytes()

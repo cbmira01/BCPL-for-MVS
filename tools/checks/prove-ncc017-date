@@ -31,8 +31,9 @@ def main(argv):
         for key in KEYS:
             data = (run/"NC2SITES"/mode/key).read_bytes()
             try:
-                fix = (C.retime_source if key.startswith("SRC") else C.retime_object)
-                got = hashlib.sha256(fix(data, live)).hexdigest()
+                fixed = (C.retime_source(data, live) if key.startswith("SRC") else
+                         C.retime_object(data, live, assembled=key in ("OBJIT", "OBJNT")))
+                got = hashlib.sha256(fixed).hexdigest()
                 note = "match" if got == FROZEN[mode][key] else "DIFFERS"
             except ValueError as error:
                 got, note = "-", f"REFUSED: {error}"
@@ -40,10 +41,11 @@ def main(argv):
             print(f"  {mode:3} {key:6} {note:8} {got[:16]}  frozen {FROZEN[mode][key][:16]}")
     print("PASS all 18 match" if good == 18 else f"FAIL {good} of 18 match")
     if good != 18:
-        end = (run/"NC2SITES/OFF/OBJIT").read_bytes()
-        print("== last two OFF OBJIT records (hex), for review")
-        for i in range(len(end)-160, len(end), 80):
-            print("  ", end[i:i+80].hex().upper())
+        obj = (run/"NC2SITES/OFF/OBJIT").read_bytes()
+        print("== OFF OBJIT records other than TXT (ESD, RLD, END), hex, for review")
+        for i in range(0, len(obj), 80):
+            if obj[i+1:i+4] != "TXT".encode("cp037"):
+                print("  ", i//80, obj[i:i+80].hex().upper())
     return int(good != 18)
 
 
