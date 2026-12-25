@@ -28,6 +28,52 @@ FILES = {
 }
 
 
+# The Cambridge compiler stamps each section with the job's own DATE (length byte 0B plus eleven EBCDIC
+# characters, for example "  24 DEC 26"). That text is part of the generated assembler source and of every
+# object, so the digests frozen from JOB 624 hold only for the date JOB 624 compiled on. Suite 017 passed on
+# 23 December (JOB 644) for that reason alone. FROZEN_DATE is that date; a fresh run is compared after
+# replacing its own, verified job date and nothing else.
+FROZEN_DATE = "  23 DEC 26"
+
+
+def job_date(receipt):
+    match = re.search(r"(?m)^(\d{1,2}) ([A-Z]{3}) (\d{2})(?:\s|$)", receipt)
+    require(match is not None, "could not read the JES job date")
+    day, month, year = match.groups()
+    return f"  {int(day):2d} {month} {year}"
+
+
+def retime_object(data, live, frozen=FROZEN_DATE):
+    """Replace the one section date stamp in an object deck; refuse anything but exactly one."""
+    old, new = b"\x0b"+live.encode("cp037"), b"\x0b"+frozen.encode("cp037")
+    require(data.count(old) == 1, f"expected exactly one {live.strip()} section stamp, found {data.count(old)}")
+    return data.replace(old, new)
+
+
+def retime_source(data, live, frozen=FROZEN_DATE):
+    """The same replacement in generated assembler text, where it is spread over DC X'hhhhhhhh' cards."""
+    rows = [data[i:i+80].decode("cp037") for i in range(0, len(data), 80)]
+    require(b"".join(r.encode("cp037") for r in rows) == data, "source is not whole 80-byte records")
+    old, new = ("0B"+live.encode("cp037").hex().upper()), ("0B"+frozen.encode("cp037").hex().upper())
+    card = re.compile(r"^( DC X')([0-9A-F]{8})('\s*)$")
+    index, hits, i = [], 0, 0
+    while i < len(rows):
+        run = []
+        while i < len(rows) and card.match(rows[i]):
+            run.append(i)
+            i += 1
+        if run:
+            stream = "".join(card.match(rows[k])[2] for k in run)
+            hits += stream.count(old)
+            stream = stream.replace(old, new)
+            for n, k in enumerate(run):
+                m = card.match(rows[k])
+                rows[k] = m[1]+stream[8*n:8*n+8]+m[3]
+        i += 1
+    require(hits == 1, f"expected exactly one {live.strip()} section stamp in the source, found {hits}")
+    return "".join(rows).encode("cp037")
+
+
 def unit(case):
     if case in COMPILER:
         return "NC2COMPILER"

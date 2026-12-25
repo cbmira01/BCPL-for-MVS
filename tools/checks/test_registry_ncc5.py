@@ -141,3 +141,43 @@ class Coordinator(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DateStamp(unittest.TestCase):
+    """The compiler stamps the job DATE into sections; the frozen digests must tolerate only that."""
+
+    def setUp(self):
+        sys.path.insert(0, str(ROOT/"tools/tests"))
+        import ncc_equivalence
+        self.c = ncc_equivalence
+
+    def test_job_date_from_receipt(self):
+        self.assertEqual(self.c.job_date("JOB 1862  NC2SITES\nNCC2 PRIVATE\n24 DEC 26  23.09.58 - 23.10.56\n"), "  24 DEC 26")
+        self.assertEqual(self.c.job_date("\n3 JAN 27  01.02.03\n"), "   3 JAN 27")
+
+    def test_object_only_the_stamp_changes(self):
+        live = "  24 DEC 26"
+        raw = b"AB" + b"\x0b" + live.encode("cp037") + b"CD"
+        out = self.c.retime_object(raw, live)
+        self.assertEqual(out, b"AB\x0b" + self.c.FROZEN_DATE.encode("cp037") + b"CD")
+        self.assertEqual(len(out), len(raw))
+        with self.assertRaises(ValueError):
+            self.c.retime_object(raw + raw, live)       # two stamps are refused
+        with self.assertRaises(ValueError):
+            self.c.retime_object(b"no stamp here", live)
+
+    def test_source_stamp_across_dc_cards(self):
+        live = "  24 DEC 26"
+        rows = [" DC X'0B4040F2'", " DC X'F440C4C5'", " DC X'C340F2F6'", " DC X'08D5C3F2'"]
+        raw = b"".join(r.ljust(80).encode("cp037") for r in rows)
+        out = self.c.retime_source(raw, live)
+        got = [out[i:i+80].decode("cp037").rstrip() for i in range(0, len(out), 80)]
+        self.assertEqual(got, [" DC X'0B4040F2'", " DC X'F340C4C5'", " DC X'C340F2F6'", " DC X'08D5C3F2'"])
+        with self.assertRaises(ValueError):
+            self.c.retime_source(raw, "  25 DEC 26")        # a different date is not the job's stamp
+
+    def test_frozen_digests_unchanged_by_this_change(self):
+        # The fixture file itself is not edited to follow the date.
+        import json
+        d = json.loads((ROOT/"native-cambridge-compiler/tests/ncc2/visits-624.json").read_text())
+        self.assertEqual(d["sha256"]["OFF"]["SRCIT"], "eb31289ff9241a0013c995ef0429a2b4abdb1bd21842c0333775dd07df84bbf3")
