@@ -1,0 +1,16 @@
+# BSL module manifest (draft schema, BSL.0). Registry and configuration data use YAML.
+# No module is defined yet. A module entry will carry:
+#   name:      member name (to be checked against the 8-character member limit)
+#   family:    one of the families below
+#   exports:   [{name, global}]   # `global` stays null until the owner approves the allocated list
+#   requires:  [names of other BSL modules, BLIB routines, runtime parts]
+#   status:    draft | candidate | accepted
+version: 0
+families:
+  - strings
+  - conversion
+  - mathematics
+  - arrays
+  - sorting
+  - collections
+modules: []
