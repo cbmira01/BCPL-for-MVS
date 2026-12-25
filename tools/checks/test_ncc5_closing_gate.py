@@ -36,6 +36,16 @@ class ClosingGate(unittest.TestCase):
         self.assertEqual(tail[0], "native-compiler-equivalence")
         self.assertIn("--ncc-only", GATE.read_text())
 
+    def test_build_only_selection_and_honest_summary(self):
+        self.assertEqual(words("BUILD_ONLY"), ["native-build-cycle"])
+        self.assertEqual(words("PROMOTED")[-1], "native-build-cycle")
+        text = GATE.read_text()
+        self.assertIn("--build-only", text)
+        # a stage the option skipped is reported as skipped, never as a passing 0
+        self.assertIn('rb="skipped ($why)"', text)
+        self.assertIn('r2="skipped ($why)"', text)
+        self.assertNotIn('rb=0; echo "Stages 1 and 2 skipped', text)
+
     def test_destructive_stages_are_gated_by_separate_upper_case_y(self):
         text = GATE.read_text()
         self.assertIn('ask "Run the clean rebuild now?"', text)

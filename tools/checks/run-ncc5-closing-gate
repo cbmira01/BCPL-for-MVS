@@ -3,10 +3,11 @@
 # No fail-fast options and no top-level exit: every step reports its return code and a failed gate skips what
 # depends on it. Each MVS-changing stage needs its own upper-case Y.
 #
-#   usage: run-ncc5-closing-gate [--regression-only | --ncc-only] [CHECKOUT]
+#   usage: run-ncc5-closing-gate [--regression-only | --ncc-only | --build-only] [CHECKOUT]
 #   --ncc-only         run only suites 017 to 021 (native-compiler-equivalence ... native-build-cycle), after a rebuild and
 #                      an earlier regression that passed everything before them. The final record must name every run that
 #                      the gate result combines; it is then not one uninterrupted campaign.
+#   --build-only       run only suite 021 (native-build-cycle); the record names every run the gate result combines
 #   --regression-only  skip the evidence and rebuild stages (use after a rebuild that passed, e.g. when only the
 #                      regression needs another try; a rerun is reported as a rerun, not as one uninterrupted run).
 #
@@ -21,6 +22,7 @@
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 PRODUCTION="mr10 mr10-coroutines-supported bootstrap runtime-extensions bcpltime bcplqsam coroutines coroutine-contract"
 PROMOTED="icint20g icint20-interp native-float native-checking native-compiler-build native-runtime-candidate native-compiler-equivalence native-section-contract core-runtime-diagnostics native-self-compilation native-build-cycle"
+BUILD_ONLY="native-build-cycle"
 NCC_ONLY="native-compiler-equivalence native-section-contract core-runtime-diagnostics native-self-compilation native-build-cycle"
 
 say() { printf '\n== %s\n' "$*"; }
@@ -72,9 +74,10 @@ campaign() {
 
 main() {
     local only=0 root dir rc offrc rb=skipped r1=skipped r2=skipped r3=skipped s a args=() dev=""
-    local ncc=0
-    if [ "$1" = "--regression-only" ]; then only=1; shift
-    elif [ "$1" = "--ncc-only" ]; then only=1; ncc=1; shift; fi
+    local ncc=0 bld=0 why="" rbok=1
+    if [ "$1" = "--regression-only" ]; then only=1; why="--regression-only"; shift
+    elif [ "$1" = "--ncc-only" ]; then only=1; ncc=1; why="--ncc-only"; shift
+    elif [ "$1" = "--build-only" ]; then only=1; ncc=1; bld=1; why="--build-only"; shift; fi
     root=${1:-$HOME/Source/Repos/BCPL-for-MVS}
     gates "$root" || return $?
     dir="$root/mvs-state/ncc5-closing-gate/$STAMP"
@@ -111,21 +114,27 @@ main() {
             fi
         fi
     else
-        rb=0; echo "Stages 1 and 2 skipped (--regression-only)"
+        rb="skipped ($why)"; echo "Stages 1 and 2 skipped ($why)"
     fi
 
-    if [ "$rb" != 0 ]; then
+    [ "$only" -eq 1 ] || [ "$rb" = 0 ] || rbok=0
+    if [ "$rbok" -ne 1 ]; then
         echo "The clean rebuild did not pass or was skipped (RC=$rb): stage 3 is skipped."
     else
         say "Stage 3: FULL REGRESSION (submits MVS jobs)"
-        if [ "$ncc" -eq 1 ]; then
+        if [ "$bld" -eq 1 ]; then
+            echo "Build-cycle selection (suite 021 only): $BUILD_ONLY"
+            PRODUCTION=""; PROMOTED="$BUILD_ONLY"
+        elif [ "$ncc" -eq 1 ]; then
             echo "NCC-only selection (suites 017 to 021): $NCC_ONLY"
             PRODUCTION=""; PROMOTED="$NCC_ONLY"
         else
             echo "Production selection: $PRODUCTION"
             echo "Promoted and NCC selection: $PROMOTED"
         fi
-        if [ "$ncc" -eq 1 ]; then
+        if [ "$bld" -eq 1 ]; then
+            if ask "Run suite 021 now (four MVS jobs, no device cases involved)?"; then r2=0; fi
+        elif [ "$ncc" -eq 1 ]; then
             echo "Read-only proof first: do the frozen JOB 624 digests hold after replacing only the job DATE stamp?"
             python3 tools/checks/prove-ncc017-date; rp=$?
             if [ "$rp" -ne 0 ]; then
@@ -142,10 +151,12 @@ main() {
             if [ -n "$PRODUCTION" ]; then
                 for s in $PRODUCTION; do args+=(--suite "$s"); done
                 campaign "production" "$dir/regression.log" "${args[@]}" --profile production $dev; r2=$?
+            else
+                r2="skipped ($why)"
             fi
             args=(); for s in $PROMOTED; do args+=(--suite "$s"); done
             campaign "promoted and NCC" "$dir/regression.log" "${args[@]}"; r3=$?
-            [ "$r2" -eq 0 ] || echo "production selection RC=$r2 (see $dir/regression.log)"
+            [ "$r2" = 0 ] || [ "${r2#skipped}" != "$r2" ] || echo "production selection RC=$r2 (see $dir/regression.log)"
         fi
     fi
 
@@ -153,7 +164,7 @@ main() {
     echo "offline=$offrc evidence=$r1 rebuild=$rb production=$r2 promoted=$r3  (0 = passed, skipped = not run)"
     echo "Coordinator summaries:"; ls -d workarea/project-regressions/*/summary.json 2>/dev/null | tail -4
     echo "Logs: $dir"
-    if [ "$r2" = 0 ] && [ "$r3" = 0 ]; then
+    if { [ "$r2" = 0 ] || [ "${r2#skipped (--}" != "$r2" ]; } && [ "$r3" = 0 ]; then
         say "Stage 4: keep the final summaries in Git"
         tools/checks/run-ncc5-keep-evidence "$root" 2>&1 | tee "$dir/evidence-after.log"
     fi

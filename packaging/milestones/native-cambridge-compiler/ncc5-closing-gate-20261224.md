@@ -58,8 +58,13 @@ Other frozen digests: only `visits-624.json` pins compiler output. The NCC.3 and
 
 `prove-ncc017-date` at main ff6e6ae2 (owner-reported, run-58rewr3e): 12 of 18 artifacts matched the frozen digests after the section stamp was replaced: all six SRC files and the four direct objects (OBJID, OBJND). The six assembled objects (OBJIT, OBJNT in OFF, P, CP) still differed. Their END record reads, in EBCDIC, `15741SC103 020126358`: the assembler's translator id 5741SC103, version and level 0201, and the date 26358 (yyddd, 24 December 2026). IFOX00 stamps its own run date there, so JOB 624's field was 26357. The gate stopped at the proof, before any MVS job, as designed. The rule is extended for assembled objects only: exactly one END record, exactly one translator IDR date in it equal to the job's own date as yyddd, and only those five digits replaced. This is an inference from the printed record until the proof passes on the run folder.
 
+## Third attempt (`--ncc-only`, main 955d7cd1), owner-reported
+
+The date proof passed 18 of 18. Suite 017 passed 18/18, 018 13/13, 019 4/4 and 020 2/2. Suite 021 `native-build-cycle` failed 0 of 4 with no reason in the paste; this was its first run as a suite. Total 22m 50s, which suggests the failure came early. Coordinator summary `workarea/project-regressions/20261225T012235Z-74944-hqxwktcm`. The cause is **not yet established**; `show-ncc021-failure` (read-only) prints the suite's own summary reasons, the runner log and each job's JES summary and diagnostics. The gate's Summary line printed `rebuild=0 production=0` for stages the option had skipped; it now prints `skipped (--ncc-only)` and so on, and `--build-only` runs suite 021 alone.
+
 ## Revision notes
 - 2026-12-24 — Claude Code (Claude Sonnet 5.5): second attempt, input exposure and run combination.
 - 2026-12-24 — Claude Code (Claude Sonnet 5.5): cause of the 017 failure (job date stamp) and the date-stamp comparison.
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): translator IDR date in assembled objects.
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): third attempt, suite 021 failure extract, `--build-only`, honest Summary line.
 - 2026-12-24 — Claude Code (Claude Sonnet 5.5): record created.

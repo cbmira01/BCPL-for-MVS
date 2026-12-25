@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Read-only: show why suite 021 (native-build-cycle) failed in its newest run. Changes nothing.
+# usage: bash tools/checks/show-ncc021-failure
+cd "$(dirname "$0")/../.." || exit 1
+S=$(ls -d workarea/promoted-suites/native-build-cycle/*/ 2>/dev/null | tail -1)
+[ -n "$S" ] || { echo "no workarea/promoted-suites/native-build-cycle run folder"; exit 1; }
+echo "== suite folder: $S"; git rev-parse --short HEAD
+echo "== summary.json: status, counts, jobs, case reasons"
+python3 - "$S" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1] + "summary.json"))
+print(d["status"], d["counts"], "jobs:", d["jobs"])
+for c in d["cases"]:
+    print(" ", c["id"], c["status"], "|", c.get("reason", ""))
+PY
+R=$(ls -d workarea/project-regressions/*/ 2>/dev/null | tail -1)
+echo "== runner log (last 40 lines): ${R}native-build-cycle.log"
+tail -n 40 "${R}native-build-cycle.log" 2>/dev/null
+for J in NCCRT NCCAPP NCCREB NCCMOD; do
+    F="$S$J"
+    [ -d "$F" ] || { echo "== $J: no folder (not reached or never submitted)"; continue; }
+    echo "== $J: files"; ls "$F" | tr '\n' ' '; echo
+    for X in submission.log report-error.log; do [ -s "$F/$X" ] && { echo "-- $J $X"; head -c 1500 "$F/$X"; echo; }; done
+    if [ -f "$F/jes.summary" ]; then
+        echo "-- $J: JES summary, steps that are not RC 0000, and the result"
+        grep -a -E "^JOB |RC=|JOB RESULT|HIGHEST RC|ABEND" "$F/jes.summary" | grep -a -v "RC=0000" | head -20
+        echo "-- $J: steps seen: $(grep -a -c 'RC=' "$F/jes.summary")"
+    fi
+    if [ -f "$F/jes.report" ]; then
+        echo "-- $J: diagnostics in the report"
+        LC_ALL=C grep -a -n -E "IEF[0-9]+I.*(ABEND|NOT EXECUTED|JCL ERROR)|IEC[0-9]+|IEW04|IEW2|ABEND|S[0-9A-F]{3} |DOES NOT EXIST|NOT AUTHORIZED|\\$HASP|IEFC" "$F/jes.report" | head -20
+    fi
+done
