@@ -10,11 +10,17 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude/ncc5-017` | NCC.5 closing gate: JOB 606 image from the committed seed, `--ncc-only`, 017 diagnostic script | PR pending | Owner merges, runs `show-ncc017-failure`, then `run-ncc5-closing-gate --ncc-only` with a separate Y |
+| Claude Code | `claude/ncc5-closure-proposal` | NCC.5 closure proposal and gate record (`packaging/milestones/native-cambridge-compiler/`) | PR pending | Owner decides closure; evidence in PR 140, tooling in PR 141 |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-25 — NCC.5 closing gate passed as a combination of runs; closure proposed (owner-reported)
+
+Rebuild at e6bbb7b6; production and 011 to 016 at 8bcb0640; 017 to 020 at 955d7cd1 (after the date-stamp normalization of suite 017);
+suite 021 PASS 4/4 at f9e00cc0 (after the report-decoding fix). Not one uninterrupted campaign; diffs between the commits touch only
+`tools/` and `packaging/`. Proposal: [closure proposal](../milestones/native-cambridge-compiler/ncc5-closure-proposal-20261225.md); the owner decides closure.
 
 ### 2026-12-24 — NCC.5 closing gate, first attempt (owner-reported, main e6bbb7b6)
 

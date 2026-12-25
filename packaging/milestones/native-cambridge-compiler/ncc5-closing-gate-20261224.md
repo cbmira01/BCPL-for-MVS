@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-24; owner direction and the separate Y answers are recorded in the owner's transcript below
 
-**Status** — Gate **not passed**. The clean rebuild passed; production and promoted 011 to 016 passed; 017 failed and 018 to 021 have not run. Results are owner-reported from `tools/checks/run-ncc5-closing-gate` at main e6bbb7b6; the agent checked nothing on the bench.
+**Status** — Gate **passed as a combination of runs** (25 December 2026); see the [closure proposal](ncc5-closure-proposal-20261225.md). Results are owner-reported from `tools/checks/run-ncc5-closing-gate`; the agent checked nothing on the bench. The first attempt, below, did not pass.
 
 ## Owner-reported results
 
@@ -66,10 +66,18 @@ The date proof passed 18 of 18. Suite 017 passed 18/18, 018 13/13, 019 4/4 and 0
 
 `show-ncc021-failure` (main e6f44d0f) showed NCCRT submitted as JOB 1896 and then `'utf-8' codec can't decode byte 0xbd in position 59187` while its report was read. NCCAPP, NCCREB and NCCMOD were never submitted and all four cases carried that one reason; JOB 1896's own result was never judged. The NCCRT report holds an IEBPTPCH dump of the library object, whose raw bytes are not UTF-8. The shared `execute` helper of `run-ncc1-startup-build` decoded subprocess output strictly; the owner-bench scripts and `judge-ncc5` already tolerated such bytes (PR 119), and suites 018 to 020 print no raw bytes, so only this path failed. `execute` now decodes with replacement. No check reads those bytes (they match ASCII text, and binary decks travel as hex dumps). The coordinator already reads logs with replacement; the receipt reader in `check_evidence` now does too. A test runs `capture` and the judge for all four jobs against reports that contain `0xBD`, `0xFF` and `0x80` and also fails without the fix. The same helper serves suites 017 to 020, so they gain the same tolerance.
 
+## Final runs (owner-reported)
+
+- `--ncc-only` at main 955d7cd1: the date proof passed 18 of 18, then suites 017 (18/18), 018 (13/13), 019 (4/4) and 020 (2/2) passed; 021 failed 0 of 4 (22m 50s in all). Coordinator summary `20261225T012235Z-74944-hqxwktcm`.
+- The cause was the strict UTF-8 decoding of the NCCRT report in the shared `execute` helper (byte 0xBD in the library object dump); NCCRT (JOB 1896) was never judged and the other three jobs were not submitted. Fixed in PR 139.
+- `--build-only` at main f9e00cc0: suite 021 **PASS 4/4**, `NCCRT` JOB 1898, `NCCAPP` 1899, `NCCREB` 1900, `NCCMOD` 1901. Coordinator summary `20261225T025513Z-3890-hraofzrh`. The Summary line reads `promoted=0` and the skipped stages as skipped.
+- Evidence collected by the gate's final stage is in PR 140.
+
 ## Revision notes
 - 2026-12-24 — Claude Code (Claude Sonnet 5.5): second attempt, input exposure and run combination.
 - 2026-12-24 — Claude Code (Claude Sonnet 5.5): cause of the 017 failure (job date stamp) and the date-stamp comparison.
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): translator IDR date in assembled objects.
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): third attempt, suite 021 failure extract, `--build-only`, honest Summary line.
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): suite 021 cause (strict decoding of the printer report) and fix.
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): final runs and the combined gate status.
 - 2026-12-24 — Claude Code (Claude Sonnet 5.5): record created.
