@@ -79,7 +79,7 @@ The milestone closes with every qualification of the march closures NCC.2 to NCC
 ## Later obligations (release, tape and later work)
 
 1. **Show builds submitted from MVS alone** (NCC.5 qualification 5): no host Python or WSL tool in the submission path.
-2. **`native_compiler: included` in the distribution manifest** and the validator's refusal to combine it with `cambridge_source`. Today `packaging/distribution/manifest/ta0-inventory.yaml` declares `native_compiler: absent`, and a search of `packaging/distribution` and `tools/distribution` finds no `cambridge_source` key; the "included" configuration exists only in the [release decision](../../distribution/release-without-native-compiler-decision-20261116.md).
+2. **Settle how a release carries both the native compiler and the historical Cambridge source.** The current release manifest [`BCPL-0.1.0-rc4.yaml`](../../distribution/manifest/releases/BCPL-0.1.0-rc4.yaml) declares `native_compiler: absent` and `cambridge_source: included`. `tools/distribution/validate-manifest.py` (line 141) already refuses `native_compiler: included` together with `cambridge_source: included`, as recorded in [`schema-v1-design.md`](../../distribution/manifest/schema-v1-design.md) lines 101 to 102 "pending a separate native-executable schema review"; `native_compiler: included` also requires TA.6 evidence and the nine compiler datasets. The obligation is that review and the manifest change for a release that includes the native compiler, not a new refusal. The "included" configuration is described in the [release decision](../../distribution/release-without-native-compiler-decision-20261116.md).
 3. **Site-independent JCL** without `HERC02` and without a `dspal` job card: the checked-in `native-cambridge-compiler/jcl/*.jcl` members name `HERC02` datasets, and they carry no job card of their own (`dspal submit` and the suite runner add one).
 4. **Unresolved rights.** The seed image is committed with owner approval; other compiler binaries and object decks are not. Rights stay preserve-first with no new grant.
 5. **Registry:** record G!3 and G!112 for the native compiler (row 2); decide which of `BLIB` and `COMPBLIB` the distribution carries.
@@ -91,3 +91,4 @@ Release, tape or publication production; installation or promotion beyond the ad
 
 ## Revision notes
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): initial record.
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): corrected later obligation 2 (the `cambridge_source` key, the validator refusal and the current manifest already exist).
