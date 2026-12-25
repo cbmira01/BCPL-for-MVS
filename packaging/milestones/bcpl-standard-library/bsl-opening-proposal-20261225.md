@@ -56,6 +56,10 @@ Not decided here and not proposed: the release or tape milestone, any install or
 2. **Bench round A (owner runs one script, per the batching rule):** compile the spike module with `CAMB_LOAD(CBRCOMP)`, link with and without it, run: a call through the registered global, a selective-link case that omits the module, a duplicate-export rejection, and an unresolved-external case. Job-private datasets or `BOOT_DEVOBJ` candidates only. Evidence recorded from the owner's reported output only.
 3. **Contract approval and BSL.0 closure proposal.** BSL.1 opens only on a separate yes.
 
+## Registry housekeeping proposed for BSL.0
+
+The [NCC milestone closure](../native-cambridge-compiler/milestone-closure-20261225.md) leaves one registry obligation open: the Global Number Registry has no native-compiler entry for **G!3** and **G!112** (the NCC.1 record measured them distinct at start and equal after `F`; the [core runtime contract](../native-cambridge-compiler/ncc0-core-runtime-20261217.md) gives G!112 to COMPBLIB's `ABORT:112` and G!3 to the master). BSL.0 edits the same registry, so the proposal is to record both entries in the BSL.0 registry change, worded from those two records with no new allocation and no change of meaning. The owner approves the wording with the BSL.0 contract. Until the owner approves D1 to D10 and opens BSL.0, nothing in the registry changes.
+
 ## Authorization state
 
 Authorized: this record and its pull request. **Not authorized:** opening any march, any global allocation, bench or JES work, dataset changes, installation, promotion, tape or release work.
@@ -63,3 +67,4 @@ Authorized: this record and its pull request. **Not authorized:** opening any ma
 ## Revision notes
 
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): added registry housekeeping (G!3, G!112) proposal after the NCC closure.
