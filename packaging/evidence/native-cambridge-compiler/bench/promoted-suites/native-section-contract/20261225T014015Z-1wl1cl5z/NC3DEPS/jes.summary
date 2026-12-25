@@ -1,0 +1,24 @@
+JOB 1888  NC3DEPS
+CAMBRIDGE COMPILE
+25 DEC 26  02.42.27 - 02.42.29
+
+STEP       PROGRAM      RESULT
+DEPS       ICINT20G     RC=0000
+DEPTEXT    ICINT20G     RC=0000
+UNIQ       ICINT20G     RC=0000
+ASUNIQ     IFOX00       RC=0000
+HEXASM     IFOX00       RC=0000
+HEXLINK    IEWL         RC=0000
+HEXM       PGM=*.DD     RC=0000
+ASDEPS     IFOX00       RC=0008
+
+JOB RESULT: SUCCESS
+HIGHEST RC: 0008
+
+Assembler:
+  Statements flagged: 0
+  Highest severity:   8
+
+Resources:
+  Cards:     225
+  SYSOUT:    756 records

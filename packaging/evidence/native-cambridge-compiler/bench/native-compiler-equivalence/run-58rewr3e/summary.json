@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "suite": "native-compiler-equivalence",
+  "revision": "8bcb06402384658bc8c01d02289e536a42c366b5",
+  "jobs": {
+    "NC2CGB": "1846",
+    "NC2ENTRY": "1847",
+    "NC2WORDS": "1848",
+    "NC2FLOAT": "1849",
+    "NC2STORE": "1850",
+    "NC2SECTS": "1851",
+    "NC2CHARS": "1852",
+    "NC2FRONT": "1853",
+    "NC2TRANS": "1854",
+    "NC2GEN": "1855",
+    "NC2LIB": "1856",
+    "NC2CHK": "1857",
+    "NC2COUNT": "1858",
+    "NC2BOTH": "1859",
+    "NC2OVC": "1860",
+    "NC2OVCK": "1861",
+    "NC2SITES": "1862"
+  },
+  "status": "FAIL",
+  "error": "OFF SRCIT differs from the approved site fixture",
+  "cases": [
+    {
+      "id": "NCCEMPTY",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2WORDS",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2FLOAT",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2STORE",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2SECTS",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2CHARS",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2FRONT",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2TRANS",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2GEN",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2LIB",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2CHK",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2COUNT",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2BOTH",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2OVC",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2OVCK",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2VISIT-OFF",
+      "status": "FAIL"
+    },
+    {
+      "id": "NC2VISIT-P",
+      "status": "FAIL"
+    },
+    {
+      "id": "NC2VISIT-CP",
+      "status": "FAIL"
+    }
+  ]
+}
