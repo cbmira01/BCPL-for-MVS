@@ -1,0 +1,47 @@
+JOB 894  NCCINST
+NCC5 INSTALL
+24 DEC 26  22.06.19 - 22.07.07
+
+STEP       PROGRAM      RESULT
+STGNEW     IEBGENER     RC=0000
+ASAPT      IFOX00       RC=0000
+ASIO       IFOX00       RC=0000
+ASMAIN     IFOX00       RC=0000
+ASSEC      IFOX00       RC=0000
+ASLEV      IFOX00       RC=0000
+ASTABLE    IFOX00       RC=0000
+HDR0       IEBGENER     RC=0000
+HDR1       IEBGENER     RC=0000
+HDR2       IEBGENER     RC=0000
+HDR3       IEBGENER     RC=0000
+XBC        ICINT20G     RC=0000
+ABC        IFOX00       RC=0000
+XSY        ICINT20G     RC=0000
+ASY        IFOX00       RC=0000
+XLX        ICINT20G     RC=0000
+ALX        IFOX00       RC=0000
+XTA        ICINT20G     RC=0000
+ATA        IFOX00       RC=0000
+XTB        ICINT20G     RC=0000
+ATB        IFOX00       RC=0000
+XCA        ICINT20G     RC=0000
+ACA        IFOX00       RC=0000
+XCB        ICINT20G     RC=0000
+ACB        IFOX00       RC=0000
+XCC        ICINT20G     RC=0000
+ACC        IFOX00       RC=0000
+XCD        ICINT20G     RC=0000
+ACD        IFOX00       RC=0000
+XCE        ICINT20G     RC=0000
+ACE        IFOX00       RC=0000
+XBL        ICINT20G     RC=0000
+ABL        IFOX00       RC=0000
+MKLINK     IEBGENER     RC=0000
+LCOMP      IEWL         RC=0000
+
+JOB RESULT: SUCCESS
+HIGHEST RC: 0000
+
+Assembler:
+  Statements flagged: 0
+  Highest severity:   0
