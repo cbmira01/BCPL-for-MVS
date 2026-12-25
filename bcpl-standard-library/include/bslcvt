@@ -1,0 +1,31 @@
+// BSLCVT - BCPL Standard Library, integer conversion.
+// Include after LIBHDR:  GET "HEADERS(BSLCVT)"
+// Link the section BSLCVT and list it in the program's section address table.
+// Words are 32 bits. Writers take the destination CAPACITY in characters and
+// return TRUE, or FALSE with the destination unchanged when the text does
+// not fit.
+//
+//   ITOA(N, DST, CAP)  signed decimal, "-" for negative (most negative too)
+//   UTOA(N, DST, CAP)  N as an unsigned word, decimal
+//   ITOH(N, DST, CAP)  N as unsigned, hexadecimal capitals, 1 to 8 digits,
+//                      no leading zeros
+//   ITOB(N, DST, CAP)  N as unsigned, binary, 1 to 32 digits, no leading
+//                      zeros
+//   ATOI(S)            signed decimal with an optional + or - sign
+//   ATOU(S)            unsigned decimal, 0 to 4294967295, no sign
+//   HTOI(S)            hexadecimal digits 0-9 A-F a-f, at most 32 bits
+//   BTOI(S)            binary digits, at most 32 bits
+//
+// The parsers return the value and set RESULT2 to a code. On any error they
+// return 0. Spaces, before or after, are errors, as is a missing digit.
+// Leading zeros are allowed.
+
+GLOBAL $(
+ITOA:312; ATOI:313; UTOA:314; ATOU:315; ITOH:316; HTOI:317; ITOB:318; BTOI:319
+$)
+
+MANIFEST $(
+BSLOK=0; BSLEMPTY=1; BSLINVAL=2; BSLOVFL=3
+$)
+// RESULT2 after a parser: BSLOK, BSLEMPTY (no digits), BSLINVAL (a bad
+// character) or BSLOVFL (the value does not fit). BSLINVAL takes precedence.

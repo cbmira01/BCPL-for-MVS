@@ -515,6 +515,34 @@ The native Cambridge compiler is a separate load module with its own global vect
 
 An application and the native compiler are separate load modules, but these numbers do not overlap any compiler declaration, so the compiler may link BSL sections later without renumbering.
 
+### BSL.1 routine numbers (strings and conversion)
+
+Assigned inside the approved family ranges, in the order of `bcpl-standard-library/modules.yaml`, before any header or code is published (allocation control, rule 2). The first cohort fills both ranges exactly; a further routine needs a number from the reserve or a new approved range. Nothing is installed or promoted.
+
+| Routine | Global | Family | Section | Status |
+|---|---:|---|---|---|
+| ITOA | 312 | Conversion | BSLCVT | assigned, not installed |
+| ATOI | 313 | Conversion | BSLCVT | assigned, not installed |
+| UTOA | 314 | Conversion | BSLCVT | assigned, not installed |
+| ATOU | 315 | Conversion | BSLCVT | assigned, not installed |
+| ITOH | 316 | Conversion | BSLCVT | assigned, not installed |
+| HTOI | 317 | Conversion | BSLCVT | assigned, not installed |
+| ITOB | 318 | Conversion | BSLCVT | assigned, not installed |
+| BTOI | 319 | Conversion | BSLCVT | assigned, not installed |
+| STRLEN | 338 | Strings | BSLSTR | assigned, not installed |
+| STRCMP | 339 | Strings | BSLSTR | assigned, not installed |
+| STRICMP | 340 | Strings | BSLSTR | assigned, not installed |
+| STRCPY | 341 | Strings | BSLSTR | assigned, not installed |
+| STRCAT | 342 | Strings | BSLSTR | assigned, not installed |
+| STRCHR | 343 | Strings | BSLSTR | assigned, not installed |
+| STRRCHR | 344 | Strings | BSLSTR | assigned, not installed |
+| STRSTR | 345 | Strings | BSLSTR | assigned, not installed |
+| STRSUB | 346 | Strings | BSLSTR | assigned, not installed |
+| STRUPR | 347 | Strings | BSLSTR | assigned, not installed |
+| STRLWR | 348 | Strings | BSLSTR | assigned, not installed |
+| STRTRIM | 349 | Strings | BSLSTR | assigned, not installed |
+
+
 ## Allocation control
 
 1. Compare the historical `LIBHDR` and compiler `CGHDR` tables, active native runtime symbols, any MR10-local symbols participating in the actual link, and existing project assignments.
@@ -541,3 +569,4 @@ The **new slot allocations above are authoritative for this project** even thoug
 - 2026-12-23 — ChatGPT Codex (GPT-6) reconciled G!150 and G!310 with NCC.1 JOB 598.
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): added the native compiler declaration inventory and the G!3 / G!112 entry (BSL.0); no allocation.
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): recorded the owner-approved BSL family ranges (73 numbers plus 18 reserve).
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): assigned the BSL.1 routine numbers G!312-G!319 and G!338-G!349 inside the approved family ranges (no installation).

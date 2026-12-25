@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# BSL.1 round A: one consolidated owner-bench script. Drafted by an agent, run by the owner.
+# No fail-fast options and no top-level exit: every step reports its return code and a failed
+# gate skips what depends on it. The one MVS-submitting stage needs an upper-case Y.
+#
+#   usage: run-bsl1-round-a [CHECKOUT]
+#   Offline checks (read-only) ........ always
+#   Stage 1  tools/checks/run-bsl1-build --run   two private jobs BSL1A, BSL1B   Y required
+# Reads CAMB_LOAD(CBRCOMP), CAMB_OBJ and CAMB_LIBRARY(LIBHDR); writes only job-private temporary
+# datasets. Nothing is installed or promoted, so there is nothing to roll back.
+# Evidence goes to workarea/bsl1-build-*/ (untracked).
+
+say() { printf '\n== %s\n' "$*"; }
+
+ask() {
+    local answer
+    printf '%s [Y to proceed, anything else skips]: ' "$1"
+    read -r answer
+    [ "$answer" = "Y" ]
+}
+
+gates() {
+    local root=${1:-$HOME/Source/Repos/BCPL-for-MVS} branch
+    cd "$root" 2>/dev/null || { echo "BLOCKED: no checkout at $root"; return 2; }
+    branch=$(git rev-parse --abbrev-ref HEAD)
+    if [ "$branch" != main ]; then
+        echo "BLOCKED: on branch '$branch'. Run: git switch main && git pull --ff-only origin main"
+        return 2
+    fi
+    git fetch -q origin main || { echo "BLOCKED: cannot fetch origin"; return 2; }
+    if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+        echo "BLOCKED: main is not at origin/main. Run: git pull --ff-only origin main"
+        return 2
+    fi
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        echo "BLOCKED: modified tracked files"; return 2
+    fi
+    echo "main at $(git rev-parse --short HEAD), clean"
+}
+
+offline() {
+    local rc=0
+    python3 -B tools/checks/run-bsl1-build || rc=1
+    ( cd tools/checks && python3 -B -m unittest test_bsl1 test_scan_global_declarations ) || rc=1
+    python3 -B tools/checks/scan_global_declarations.py --min-run 8 || rc=1
+    return $rc
+}
+
+main() {
+    local rc r1=skipped stamp out
+    gates "$@" || return $?
+    say "Offline checks (read-only)"
+    offline; rc=$?
+    echo "offline checks RC=$rc"
+    [ "$rc" -eq 0 ] || { echo "STOPPED: offline checks failed; nothing was submitted."; return 1; }
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    out="workarea/bsl1-round-a-$stamp"
+    mkdir -p "$out" || return 2
+    git rev-parse HEAD > "$out/revision.txt"
+    tools/checks/scan_global_declarations.py > "$out/free-numbers.yaml" 2>&1
+
+    say "Stage 1: submit BSL1A and BSL1B (job-private datasets; modifies nothing permanent)"
+    if ask "Submit the two build jobs now?"; then
+        python3 -B tools/checks/run-bsl1-build --run 2>&1 | tee "$out/build.log"
+        r1=${PIPESTATUS[0]}
+        echo "build RC=$r1"
+    fi
+    say "Summary"
+    echo "build=$r1  (0 = passed, skipped = not run)"
+    echo "Evidence: $out and the workarea/bsl1-build-* folder named in build.log"
+    echo "Paste the lines above, build.log, and for each job folder its jes.summary, to the agent."
+    git status -sb | head -2
+}
+
+main "$@"

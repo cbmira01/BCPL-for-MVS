@@ -1,0 +1,17 @@
+// BSLCHR - BSL character tests and case mapping (source level, no globals).
+// Include after LIBHDR:  GET "HEADERS(BSLCHR)"
+// The character set is EBCDIC (CP037). In EBCDIC the letters are NOT
+// contiguous: A-I, J-R, S-Z and a-i, j-r, s-z are three separate runs each,
+// so a single range test is wrong. Digits 0-9 are contiguous. Lower case
+// differs from upper case by a fixed offset, so 'a'-'A' is used and no
+// character code is written.
+// These are ordinary functions compiled into every unit that includes this
+// header; they use no global numbers and need no section table entry.
+
+LET ISDIGIT(C) = '0'<=C<='9'
+AND ISUPPER(C) = 'A'<=C<='I' \/ 'J'<=C<='R' \/ 'S'<=C<='Z'
+AND ISLOWER(C) = 'a'<=C<='i' \/ 'j'<=C<='r' \/ 's'<=C<='z'
+AND ISALPHA(C) = ISUPPER(C) \/ ISLOWER(C)
+AND ISSPACE(C) = C='*S' \/ C='*T' \/ C='*N' \/ C='*C'
+AND TOUPPER(C) = ISLOWER(C) -> C-('a'-'A'), C
+AND TOLOWER(C) = ISUPPER(C) -> C+('a'-'A'), C

@@ -1,0 +1,13 @@
+# BSL test applications: each is linked with the listed library sections and must print its pass
+# line exactly once. The case count in the pass line is the number of CHECK(ST, n, ...) calls in
+# the source, counted by the build tool, not typed here.
+version: 1
+apps:
+  - name: BSLTSTR
+    source: bcpl-standard-library/tests/tstr.bcpl
+    sections: [BSLSTR]
+    pass_prefix: "BSL1 STRINGS PASS"
+  - name: BSLTCVT
+    source: bcpl-standard-library/tests/tcvt.bcpl
+    sections: [BSLCVT]
+    pass_prefix: "BSL1 CONVERSION PASS"

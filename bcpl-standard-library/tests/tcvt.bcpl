@@ -1,0 +1,357 @@
+SECTION "BSLTCVT"
+GET "LIBHDR"
+GET "HEADERS(BSLCVT)"
+
+// BSL.1 test application for BSLCVT. Expected values come from the header
+// contract and from arithmetic done by hand, not from the module source.
+// ST!0 counts failures, ST!1 counts cases.
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL1 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+AND SEQ(A, B) = VALOF
+$( LET N = GETBYTE(A, 0)
+   IF N~=GETBYTE(B, 0) DO RESULTIS FALSE
+   FOR I = 1 TO N DO
+      IF GETBYTE(A, I)~=GETBYTE(B, I) DO RESULTIS FALSE
+   RESULTIS TRUE
+$)
+
+// Result flag R and destination D equal to S; R is computed before this call.
+AND OKEQ(R, D, S) = R & SEQ(D, S)
+
+AND PUT(B, S) BE
+   FOR I = 0 TO GETBYTE(S, 0) DO PUTBYTE(B, I, GETBYTE(S, I))
+
+// Parsed value V with RESULT2 captured as R2 by the caller: value and code.
+AND VC(V, R2, WANTV, WANTC) = V=WANTV & R2=WANTC
+
+AND T1(ST) BE
+$( LET D = VEC 15
+   PUT(D, "XY")
+   CHECK(ST, 1, OKEQ(UTOA(0, D, 10), D, "0"))
+   CHECK(ST, 2, OKEQ(UTOA(7, D, 10), D, "7"))
+   CHECK(ST, 3, OKEQ(UTOA(10, D, 10), D, "10"))
+   CHECK(ST, 4, OKEQ(UTOA(2147483647, D, 10), D, "2147483647"))
+   CHECK(ST, 5, OKEQ(UTOA(#X80000000, D, 10), D, "2147483648"))
+   CHECK(ST, 6, OKEQ(UTOA(#XFFFFFFFF, D, 10), D, "4294967295"))
+   CHECK(ST, 7, OKEQ(UTOA(1000000000, D, 10), D, "1000000000"))
+   PUT(D, "XY")
+   CHECK(ST, 8, ~UTOA(#XFFFFFFFF, D, 9))
+   CHECK(ST, 9, SEQ(D, "XY"))
+   CHECK(ST, 10, OKEQ(UTOA(0, D, 1), D, "0"))
+   CHECK(ST, 11, ~UTOA(10, D, 1))
+   CHECK(ST, 12, ~UTOA(1, D, -1))
+$)
+
+AND T2(ST) BE
+$( LET D = VEC 15
+   CHECK(ST, 13, OKEQ(ITOA(0, D, 11), D, "0"))
+   CHECK(ST, 14, OKEQ(ITOA(123, D, 11), D, "123"))
+   CHECK(ST, 15, OKEQ(ITOA(-1, D, 11), D, "-1"))
+   CHECK(ST, 16, OKEQ(ITOA(-123, D, 11), D, "-123"))
+   CHECK(ST, 17, OKEQ(ITOA(2147483647, D, 11), D, "2147483647"))
+   CHECK(ST, 18, OKEQ(ITOA(#X80000000, D, 11), D, "-2147483648"))
+   CHECK(ST, 19, OKEQ(ITOA(-5, D, 2), D, "-5"))
+   PUT(D, "XY")
+   CHECK(ST, 20, ~ITOA(-5, D, 1))
+   CHECK(ST, 21, SEQ(D, "XY"))
+   CHECK(ST, 22, ~ITOA(#X80000000, D, 10))
+   CHECK(ST, 23, SEQ(D, "XY"))
+   CHECK(ST, 24, OKEQ(ITOA(2147483647, D, 10), D, "2147483647"))
+   CHECK(ST, 25, ~ITOA(1, D, -1))
+$)
+
+AND T3(ST) BE
+$( LET V = 0
+   LET R = 0
+   V := ATOU("0")
+   R := RESULT2
+   CHECK(ST, 26, VC(V, R, 0, BSLOK))
+   V := ATOU("123")
+   R := RESULT2
+   CHECK(ST, 27, VC(V, R, 123, BSLOK))
+   V := ATOU("4294967295")
+   R := RESULT2
+   CHECK(ST, 28, VC(V, R, #XFFFFFFFF, BSLOK))
+   V := ATOU("4294967296")
+   R := RESULT2
+   CHECK(ST, 29, VC(V, R, 0, BSLOVFL))
+   V := ATOU("4294967299")
+   R := RESULT2
+   CHECK(ST, 30, VC(V, R, 0, BSLOVFL))
+   V := ATOU("99999999999")
+   R := RESULT2
+   CHECK(ST, 31, VC(V, R, 0, BSLOVFL))
+   V := ATOU("")
+   R := RESULT2
+   CHECK(ST, 32, VC(V, R, 0, BSLEMPTY))
+   V := ATOU("12A")
+   R := RESULT2
+   CHECK(ST, 33, VC(V, R, 0, BSLINVAL))
+   V := ATOU("-1")
+   R := RESULT2
+   CHECK(ST, 34, VC(V, R, 0, BSLINVAL))
+   V := ATOU("+1")
+   R := RESULT2
+   CHECK(ST, 35, VC(V, R, 0, BSLINVAL))
+   V := ATOU(" 1")
+   R := RESULT2
+   CHECK(ST, 36, VC(V, R, 0, BSLINVAL))
+   V := ATOU("1 ")
+   R := RESULT2
+   CHECK(ST, 37, VC(V, R, 0, BSLINVAL))
+   V := ATOU("0004294967295")
+   R := RESULT2
+   CHECK(ST, 38, VC(V, R, #XFFFFFFFF, BSLOK))
+   V := ATOU("429496729")
+   R := RESULT2
+   CHECK(ST, 39, VC(V, R, 429496729, BSLOK))
+   // an invalid character wins over overflow
+   V := ATOU("99999999999X")
+   R := RESULT2
+   CHECK(ST, 40, VC(V, R, 0, BSLINVAL))
+   V := ATOU("A")
+   R := RESULT2
+   CHECK(ST, 41, VC(V, R, 0, BSLINVAL))
+$)
+
+AND T4(ST) BE
+$( LET V = 0
+   LET R = 0
+   V := ATOI("0")
+   R := RESULT2
+   CHECK(ST, 42, VC(V, R, 0, BSLOK))
+   V := ATOI("123")
+   R := RESULT2
+   CHECK(ST, 43, VC(V, R, 123, BSLOK))
+   V := ATOI("-123")
+   R := RESULT2
+   CHECK(ST, 44, VC(V, R, -123, BSLOK))
+   V := ATOI("+123")
+   R := RESULT2
+   CHECK(ST, 45, VC(V, R, 123, BSLOK))
+   V := ATOI("2147483647")
+   R := RESULT2
+   CHECK(ST, 46, VC(V, R, 2147483647, BSLOK))
+   V := ATOI("2147483648")
+   R := RESULT2
+   CHECK(ST, 47, VC(V, R, 0, BSLOVFL))
+   V := ATOI("-2147483648")
+   R := RESULT2
+   CHECK(ST, 48, VC(V, R, #X80000000, BSLOK))
+   V := ATOI("-2147483649")
+   R := RESULT2
+   CHECK(ST, 49, VC(V, R, 0, BSLOVFL))
+   V := ATOI("")
+   R := RESULT2
+   CHECK(ST, 50, VC(V, R, 0, BSLEMPTY))
+   V := ATOI("-")
+   R := RESULT2
+   CHECK(ST, 51, VC(V, R, 0, BSLEMPTY))
+   V := ATOI("+")
+   R := RESULT2
+   CHECK(ST, 52, VC(V, R, 0, BSLEMPTY))
+   V := ATOI("1-")
+   R := RESULT2
+   CHECK(ST, 53, VC(V, R, 0, BSLINVAL))
+   V := ATOI("--1")
+   R := RESULT2
+   CHECK(ST, 54, VC(V, R, 0, BSLINVAL))
+   V := ATOI("12 ")
+   R := RESULT2
+   CHECK(ST, 55, VC(V, R, 0, BSLINVAL))
+   V := ATOI("-0")
+   R := RESULT2
+   CHECK(ST, 56, VC(V, R, 0, BSLOK))
+   V := ATOI("4294967295")
+   R := RESULT2
+   CHECK(ST, 57, VC(V, R, 0, BSLOVFL))
+$)
+
+AND T5(ST) BE
+$( LET D = VEC 15
+   CHECK(ST, 58, OKEQ(ITOH(0, D, 8), D, "0"))
+   CHECK(ST, 59, OKEQ(ITOH(1, D, 8), D, "1"))
+   CHECK(ST, 60, OKEQ(ITOH(255, D, 8), D, "FF"))
+   CHECK(ST, 61, OKEQ(ITOH(16, D, 8), D, "10"))
+   CHECK(ST, 62, OKEQ(ITOH(#XABCDEF, D, 8), D, "ABCDEF"))
+   CHECK(ST, 63, OKEQ(ITOH(#X80000000, D, 8), D, "80000000"))
+   CHECK(ST, 64, OKEQ(ITOH(#XFFFFFFFF, D, 8), D, "FFFFFFFF"))
+   CHECK(ST, 65, OKEQ(ITOH(-1, D, 8), D, "FFFFFFFF"))
+   PUT(D, "XY")
+   CHECK(ST, 66, ~ITOH(#XFFFFFFFF, D, 7))
+   CHECK(ST, 67, SEQ(D, "XY"))
+   CHECK(ST, 68, ~ITOH(0, D, 0))
+   CHECK(ST, 69, ~ITOH(1, D, -1))
+   CHECK(ST, 70, OKEQ(ITOH(#X1234, D, 4), D, "1234"))
+$)
+
+AND T6(ST) BE
+$( LET V = 0
+   LET R = 0
+   V := HTOI("0")
+   R := RESULT2
+   CHECK(ST, 71, VC(V, R, 0, BSLOK))
+   V := HTOI("FF")
+   R := RESULT2
+   CHECK(ST, 72, VC(V, R, 255, BSLOK))
+   V := HTOI("ff")
+   R := RESULT2
+   CHECK(ST, 73, VC(V, R, 255, BSLOK))
+   V := HTOI("aBc")
+   R := RESULT2
+   CHECK(ST, 74, VC(V, R, #XABC, BSLOK))
+   V := HTOI("FFFFFFFF")
+   R := RESULT2
+   CHECK(ST, 75, VC(V, R, #XFFFFFFFF, BSLOK))
+   V := HTOI("100000000")
+   R := RESULT2
+   CHECK(ST, 76, VC(V, R, 0, BSLOVFL))
+   V := HTOI("0000000001")
+   R := RESULT2
+   CHECK(ST, 77, VC(V, R, 1, BSLOK))
+   V := HTOI("G")
+   R := RESULT2
+   CHECK(ST, 78, VC(V, R, 0, BSLINVAL))
+   V := HTOI("")
+   R := RESULT2
+   CHECK(ST, 79, VC(V, R, 0, BSLEMPTY))
+   V := HTOI("12 ")
+   R := RESULT2
+   CHECK(ST, 80, VC(V, R, 0, BSLINVAL))
+   V := HTOI("-1")
+   R := RESULT2
+   CHECK(ST, 81, VC(V, R, 0, BSLINVAL))
+   V := HTOI("0X1")
+   R := RESULT2
+   CHECK(ST, 82, VC(V, R, 0, BSLINVAL))
+   V := HTOI("80000000")
+   R := RESULT2
+   CHECK(ST, 83, VC(V, R, #X80000000, BSLOK))
+   // the letters between F and a are not hex digits: G, f followed by g
+   V := HTOI("fg")
+   R := RESULT2
+   CHECK(ST, 84, VC(V, R, 0, BSLINVAL))
+   V := HTOI("1FFFFFFFFX")
+   R := RESULT2
+   CHECK(ST, 85, VC(V, R, 0, BSLINVAL))
+$)
+
+AND T7(ST) BE
+$( LET D = VEC 15
+   LET S = VEC 15
+   CHECK(ST, 86, OKEQ(ITOB(0, D, 32), D, "0"))
+   CHECK(ST, 87, OKEQ(ITOB(1, D, 32), D, "1"))
+   CHECK(ST, 88, OKEQ(ITOB(5, D, 32), D, "101"))
+   CHECK(ST, 89, OKEQ(ITOB(8, D, 4), D, "1000"))
+   PUT(S, "11111111111111111111111111111111")
+   CHECK(ST, 90, OKEQ(ITOB(-1, D, 32), D, S))
+   PUT(S, "10000000000000000000000000000000")
+   CHECK(ST, 91, OKEQ(ITOB(#X80000000, D, 32), D, S))
+   PUT(D, "XY")
+   CHECK(ST, 92, ~ITOB(-1, D, 31))
+   CHECK(ST, 93, SEQ(D, "XY"))
+   CHECK(ST, 94, ~ITOB(5, D, 2))
+   CHECK(ST, 95, ~ITOB(5, D, -1))
+$)
+
+AND T8(ST) BE
+$( LET V = 0
+   LET R = 0
+   V := BTOI("0")
+   R := RESULT2
+   CHECK(ST, 96, VC(V, R, 0, BSLOK))
+   V := BTOI("1")
+   R := RESULT2
+   CHECK(ST, 97, VC(V, R, 1, BSLOK))
+   V := BTOI("101")
+   R := RESULT2
+   CHECK(ST, 98, VC(V, R, 5, BSLOK))
+   V := BTOI("11111111111111111111111111111111")
+   R := RESULT2
+   CHECK(ST, 99, VC(V, R, #XFFFFFFFF, BSLOK))
+   V := BTOI("111111111111111111111111111111111")
+   R := RESULT2
+   CHECK(ST, 100, VC(V, R, 0, BSLOVFL))
+   V := BTOI("102")
+   R := RESULT2
+   CHECK(ST, 101, VC(V, R, 0, BSLINVAL))
+   V := BTOI("")
+   R := RESULT2
+   CHECK(ST, 102, VC(V, R, 0, BSLEMPTY))
+   V := BTOI("2")
+   R := RESULT2
+   CHECK(ST, 103, VC(V, R, 0, BSLINVAL))
+   V := BTOI("00000000000000000000000000000000001")
+   R := RESULT2
+   CHECK(ST, 104, VC(V, R, 1, BSLOK))
+   V := BTOI("10000000000000000000000000000000")
+   R := RESULT2
+   CHECK(ST, 105, VC(V, R, #X80000000, BSLOK))
+   V := BTOI("1 ")
+   R := RESULT2
+   CHECK(ST, 106, VC(V, R, 0, BSLINVAL))
+$)
+
+AND T9(ST) BE
+$( LET D = VEC 15
+   LET V = 0
+   LET R = 0
+   // round trips through the writers and the parsers
+   FOR K = 0 TO 5 DO
+   $( LET N = 0
+      SWITCHON K INTO
+      $( CASE 0: N := 0; ENDCASE
+         CASE 1: N := 1; ENDCASE
+         CASE 2: N := -1; ENDCASE
+         CASE 3: N := 2147483647; ENDCASE
+         CASE 4: N := #X80000000; ENDCASE
+         DEFAULT: N := 1234567890
+      $)
+      ITOA(N, D, 11)
+      V := ATOI(D)
+      R := RESULT2
+      CHECK(ST, 107+K, VC(V, R, N, BSLOK))
+      ITOH(N, D, 8)
+      V := HTOI(D)
+      R := RESULT2
+      CHECK(ST, 113+K, VC(V, R, N, BSLOK))
+      ITOB(N, D, 32)
+      V := BTOI(D)
+      R := RESULT2
+      CHECK(ST, 119+K, VC(V, R, N, BSLOK))
+      UTOA(N, D, 10)
+      V := ATOU(D)
+      R := RESULT2
+      CHECK(ST, 125+K, VC(V, R, N, BSLOK))
+   $)
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T1(ST)
+   T2(ST)
+   T3(ST)
+   T4(ST)
+   T5(ST)
+   T6(ST)
+   T7(ST)
+   T8(ST)
+   T9(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL1 CONVERSION PASS ")
+   OR WRITES("BSL1 CONVERSION FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)

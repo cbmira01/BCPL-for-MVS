@@ -1,0 +1,283 @@
+SECTION "BSLTSTR"
+GET "LIBHDR"
+GET "HEADERS(BSLCHR)"
+GET "HEADERS(BSLSTR)"
+
+// BSL.1 test application for BSLSTR. Expected values come from the header
+// contract and from EBCDIC (CP037) code values, not from the module source.
+// ST!0 counts failures, ST!1 counts cases.
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL1 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+// Equal strings, compared byte by byte here.
+AND SEQ(A, B) = VALOF
+$( LET N = GETBYTE(A, 0)
+   IF N~=GETBYTE(B, 0) DO RESULTIS FALSE
+   FOR I = 1 TO N DO
+      IF GETBYTE(A, I)~=GETBYTE(B, I) DO RESULTIS FALSE
+   RESULTIS TRUE
+$)
+
+// Result flag R and destination D equal to S. The call that makes R runs
+// before this routine, so evaluation order inside one expression is moot.
+AND OKEQ(R, D, S) = R & SEQ(D, S)
+
+// Copy a literal into a writable buffer without using the module.
+AND PUT(B, S) BE
+   FOR I = 0 TO GETBYTE(S, 0) DO PUTBYTE(B, I, GETBYTE(S, I))
+
+// A string of N copies of character CH.
+AND MAKE(B, N, CH) BE
+$( PUTBYTE(B, 0, N)
+   FOR I = 1 TO N DO PUTBYTE(B, I, CH)
+$)
+
+AND T1(ST) BE
+$( LET B = VEC 63
+   CHECK(ST, 1, STRLEN("")=0)
+   CHECK(ST, 2, STRLEN("A")=1)
+   CHECK(ST, 3, STRLEN("HELLO")=5)
+   MAKE(B, 255, 'X')
+   CHECK(ST, 4, STRLEN(B)=255)
+$)
+
+AND T2(ST) BE
+$( LET A = VEC 3
+   LET B = VEC 3
+   CHECK(ST, 5, STRCMP("", "")=0)
+   CHECK(ST, 6, STRCMP("A", "A")=0)
+   CHECK(ST, 7, STRCMP("A", "B")=-1)
+   CHECK(ST, 8, STRCMP("B", "A")=1)
+   CHECK(ST, 9, STRCMP("AB", "A")=1)
+   CHECK(ST, 10, STRCMP("A", "AB")=-1)
+   CHECK(ST, 11, STRCMP("ABC", "ABD")=-1)
+   CHECK(ST, 12, STRCMP("", "A")=-1)
+   // EBCDIC order: lower case before upper case, letters before digits
+   CHECK(ST, 13, STRCMP("a", "A")=-1)
+   CHECK(ST, 14, STRCMP("A", "1")=-1)
+   CHECK(ST, 15, STRCMP("1", "A")=1)
+   // bytes compare as unsigned: #XFF is above #X01
+   PUTBYTE(A, 0, 1)
+   PUTBYTE(A, 1, #XFF)
+   PUTBYTE(B, 0, 1)
+   PUTBYTE(B, 1, #X01)
+   CHECK(ST, 16, STRCMP(A, B)=1)
+   CHECK(ST, 17, STRCMP(B, A)=-1)
+$)
+
+AND T3(ST) BE
+$( CHECK(ST, 18, STRICMP("", "")=0)
+   CHECK(ST, 19, STRICMP("abc", "ABC")=0)
+   CHECK(ST, 20, STRICMP("abc", "ABD")=-1)
+   CHECK(ST, 21, STRICMP("Abc", "abd")=-1)
+   CHECK(ST, 22, STRICMP("a", "B")=-1)
+   CHECK(ST, 23, STRICMP("b", "A")=1)
+   CHECK(ST, 24, STRICMP("A", "")=1)
+   CHECK(ST, 25, STRICMP("", "a")=-1)
+   CHECK(ST, 26, STRICMP("ab", "abc")=-1)
+   CHECK(ST, 27, STRICMP("jRs", "JrS")=0)
+$)
+
+AND T4(ST) BE
+$( LET D = VEC 63
+   LET S = VEC 63
+   PUT(D, "XY")
+   CHECK(ST, 28, OKEQ(STRCPY(D, 10, "HELLO"), D, "HELLO"))
+   CHECK(ST, 29, OKEQ(STRCPY(D, 5, "WORLD"), D, "WORLD"))
+   PUT(D, "XY")
+   CHECK(ST, 30, ~STRCPY(D, 4, "WORLD"))
+   CHECK(ST, 31, SEQ(D, "XY"))
+   CHECK(ST, 32, OKEQ(STRCPY(D, 0, ""), D, ""))
+   PUT(D, "XY")
+   CHECK(ST, 33, ~STRCPY(D, -1, "A"))
+   CHECK(ST, 34, SEQ(D, "XY"))
+   MAKE(S, 255, 'Q')
+   CHECK(ST, 35, OKEQ(STRCPY(D, 255, S), D, S))
+   CHECK(ST, 131, STRLEN(D)=255)
+   PUT(D, "XY")
+   CHECK(ST, 36, ~STRCPY(D, 254, S))
+   CHECK(ST, 37, SEQ(D, "XY"))
+   PUT(D, "ABC")
+   CHECK(ST, 38, OKEQ(STRCPY(D, 3, D), D, "ABC"))
+$)
+
+AND T5(ST) BE
+$( LET D = VEC 63
+   LET S = VEC 63
+   LET R = FALSE
+   PUT(D, "AB")
+   CHECK(ST, 39, OKEQ(STRCAT(D, 10, "CD"), D, "ABCD"))
+   PUT(D, "AB")
+   CHECK(ST, 40, OKEQ(STRCAT(D, 4, "CD"), D, "ABCD"))
+   PUT(D, "AB")
+   CHECK(ST, 41, ~STRCAT(D, 3, "CD"))
+   CHECK(ST, 42, SEQ(D, "AB"))
+   CHECK(ST, 43, OKEQ(STRCAT(D, 2, ""), D, "AB"))
+   PUT(D, "")
+   CHECK(ST, 44, OKEQ(STRCAT(D, 5, "XY"), D, "XY"))
+   // 200 + 100 characters cannot fit in 255 whatever the capacity says
+   MAKE(D, 200, 'A')
+   MAKE(S, 100, 'B')
+   CHECK(ST, 45, ~STRCAT(D, 255, S))
+   CHECK(ST, 46, STRLEN(D)=200)
+   MAKE(S, 55, 'B')
+   R := STRCAT(D, 255, S)
+   CHECK(ST, 47, R)
+   CHECK(ST, 132, STRLEN(D)=255)
+   CHECK(ST, 48, GETBYTE(D, 200)='A' & GETBYTE(D, 201)='B')
+   // destination already longer than the capacity
+   PUT(D, "ABCD")
+   CHECK(ST, 49, ~STRCAT(D, 2, ""))
+$)
+
+AND T6(ST) BE
+$( CHECK(ST, 50, STRCHR("HELLO", 'L')=3)
+   CHECK(ST, 51, STRCHR("HELLO", 'H')=1)
+   CHECK(ST, 52, STRCHR("HELLO", 'O')=5)
+   CHECK(ST, 53, STRCHR("HELLO", 'Z')=0)
+   CHECK(ST, 54, STRCHR("", 'A')=0)
+   CHECK(ST, 55, STRCHR("ABC", 'b')=0)
+   CHECK(ST, 56, STRRCHR("HELLO", 'L')=4)
+   CHECK(ST, 57, STRRCHR("HELLO", 'H')=1)
+   CHECK(ST, 58, STRRCHR("HELLO", 'Z')=0)
+   CHECK(ST, 59, STRRCHR("", 'A')=0)
+   CHECK(ST, 60, STRRCHR("A", 'A')=1)
+$)
+
+AND T7(ST) BE
+$( CHECK(ST, 61, STRSTR("HELLO", "LL")=3)
+   CHECK(ST, 62, STRSTR("HELLO", "HELLO")=1)
+   CHECK(ST, 63, STRSTR("HELLO", "")=1)
+   CHECK(ST, 64, STRSTR("HELLO", "LO")=4)
+   CHECK(ST, 65, STRSTR("HELLO", "LOO")=0)
+   CHECK(ST, 66, STRSTR("HELLO", "X")=0)
+   CHECK(ST, 67, STRSTR("AAB", "AB")=2)
+   CHECK(ST, 68, STRSTR("", "A")=0)
+   CHECK(ST, 69, STRSTR("A", "AA")=0)
+   CHECK(ST, 70, STRSTR("ABAB", "AB")=1)
+   CHECK(ST, 71, STRSTR("", "")=1)
+   CHECK(ST, 72, STRSTR("HELLO", "hello")=0)
+$)
+
+AND T8(ST) BE
+$( LET D = VEC 63
+   PUT(D, "XY")
+   CHECK(ST, 73, OKEQ(STRSUB(D, 10, "HELLO", 2, 3), D, "ELL"))
+   CHECK(ST, 74, OKEQ(STRSUB(D, 10, "HELLO", 1, 5), D, "HELLO"))
+   CHECK(ST, 75, OKEQ(STRSUB(D, 10, "HELLO", 5, 9), D, "O"))
+   CHECK(ST, 76, OKEQ(STRSUB(D, 10, "HELLO", 6, 3), D, ""))
+   PUT(D, "XY")
+   CHECK(ST, 77, ~STRSUB(D, 10, "HELLO", 7, 1))
+   CHECK(ST, 78, ~STRSUB(D, 10, "HELLO", 0, 1))
+   CHECK(ST, 79, ~STRSUB(D, 10, "HELLO", 2, -1))
+   CHECK(ST, 80, ~STRSUB(D, 4, "HELLO", 1, 5))
+   CHECK(ST, 81, SEQ(D, "XY"))
+   CHECK(ST, 82, OKEQ(STRSUB(D, 4, "HELLO", 1, 4), D, "HELL"))
+   CHECK(ST, 83, OKEQ(STRSUB(D, 4, "HELLO", 3, 0), D, ""))
+   CHECK(ST, 84, ~STRSUB(D, -1, "HELLO", 1, 1))
+$)
+
+AND T9(ST) BE
+$( LET D = VEC 63
+   LET S = VEC 63
+   CHECK(ST, 85, OKEQ(STRUPR(D, 20, "abc123xyz"), D, "ABC123XYZ"))
+   // the three EBCDIC runs meet here: i/j, r/s
+   CHECK(ST, 86, OKEQ(STRUPR(D, 20, "ijrsz"), D, "IJRSZ"))
+   CHECK(ST, 87, OKEQ(STRUPR(D, 20, "ABC"), D, "ABC"))
+   CHECK(ST, 88, OKEQ(STRUPR(D, 0, ""), D, ""))
+   PUT(D, "XY")
+   CHECK(ST, 89, ~STRUPR(D, 2, "abc"))
+   CHECK(ST, 90, SEQ(D, "XY"))
+   PUT(D, "hello")
+   CHECK(ST, 91, OKEQ(STRUPR(D, 5, D), D, "HELLO"))
+   CHECK(ST, 92, OKEQ(STRLWR(D, 20, "ABC123XYZ"), D, "abc123xyz"))
+   CHECK(ST, 93, OKEQ(STRLWR(D, 20, "IJRSZ"), D, "ijrsz"))
+   CHECK(ST, 94, OKEQ(STRLWR(D, 20, "abc"), D, "abc"))
+   PUT(D, "XY")
+   CHECK(ST, 95, ~STRLWR(D, 2, "ABC"))
+   // bytes between the EBCDIC letter runs are not letters and do not change
+   PUTBYTE(S, 0, 4)
+   PUTBYTE(S, 1, #XCA)
+   PUTBYTE(S, 2, #X8A)
+   PUTBYTE(S, 3, #X9A)
+   PUTBYTE(S, 4, #XDA)
+   CHECK(ST, 96, OKEQ(STRUPR(D, 4, S), D, S))
+   CHECK(ST, 97, OKEQ(STRLWR(D, 4, S), D, S))
+$)
+
+AND T10(ST) BE
+$( LET D = VEC 63
+   LET S = VEC 63
+   CHECK(ST, 98, OKEQ(STRTRIM(D, 10, "  AB  "), D, "AB"))
+   CHECK(ST, 99, OKEQ(STRTRIM(D, 10, "AB"), D, "AB"))
+   CHECK(ST, 100, OKEQ(STRTRIM(D, 10, "   "), D, ""))
+   CHECK(ST, 101, OKEQ(STRTRIM(D, 10, ""), D, ""))
+   CHECK(ST, 102, OKEQ(STRTRIM(D, 10, " A B "), D, "A B"))
+   CHECK(ST, 103, OKEQ(STRTRIM(D, 10, "*TA*T"), D, "A"))
+   CHECK(ST, 104, OKEQ(STRTRIM(D, 10, "*N*SA*S*N"), D, "A"))
+   PUT(D, "XY")
+   CHECK(ST, 105, ~STRTRIM(D, 2, "  ABC "))
+   CHECK(ST, 106, SEQ(D, "XY"))
+   PUT(D, "  AB  ")
+   CHECK(ST, 107, OKEQ(STRTRIM(D, 6, D), D, "AB"))
+   MAKE(S, 255, 'Z')
+   CHECK(ST, 108, OKEQ(STRTRIM(D, 255, S), D, S))
+$)
+
+AND T11(ST) BE
+$( CHECK(ST, 109, ISDIGIT('0') & ISDIGIT('9') & ISDIGIT('5'))
+   CHECK(ST, 110, ~ISDIGIT('A') & ~ISDIGIT('a') & ~ISDIGIT(#XEF))
+   CHECK(ST, 111, ~ISDIGIT(#XFA) & ~ISDIGIT('*S'))
+   CHECK(ST, 112, ISUPPER('A') & ISUPPER('I') & ISUPPER('J'))
+   CHECK(ST, 113, ISUPPER('R') & ISUPPER('S') & ISUPPER('Z'))
+   // gaps between the EBCDIC upper case runs: #XCA to #XD0 and #XDA to #XE1
+   CHECK(ST, 114, ~ISUPPER(#XCA) & ~ISUPPER(#XD0))
+   CHECK(ST, 115, ~ISUPPER(#XDA) & ~ISUPPER(#XE1))
+   CHECK(ST, 116, ~ISUPPER('a') & ~ISUPPER('5'))
+   CHECK(ST, 117, ISLOWER('a') & ISLOWER('i') & ISLOWER('j'))
+   CHECK(ST, 118, ISLOWER('r') & ISLOWER('s') & ISLOWER('z'))
+   // gaps between the lower case runs: #X8A to #X90 and #X9A to #XA1
+   CHECK(ST, 119, ~ISLOWER(#X8A) & ~ISLOWER(#X90))
+   CHECK(ST, 120, ~ISLOWER(#X9A) & ~ISLOWER(#XA1))
+   CHECK(ST, 121, ~ISLOWER('A') & ~ISLOWER('5'))
+   CHECK(ST, 122, ISALPHA('K') & ISALPHA('k') & ~ISALPHA('7'))
+   CHECK(ST, 123, ISSPACE('*S') & ISSPACE('*T') & ISSPACE('*N'))
+   CHECK(ST, 124, ~ISSPACE('A') & ~ISSPACE('0'))
+   CHECK(ST, 125, TOUPPER('a')='A' & TOUPPER('j')='J' & TOUPPER('s')='S')
+   CHECK(ST, 126, TOUPPER('z')='Z' & TOUPPER('A')='A' & TOUPPER('0')='0')
+   CHECK(ST, 127, TOUPPER(#X8A)=#X8A & TOUPPER(#XCA)=#XCA)
+   CHECK(ST, 128, TOLOWER('A')='a' & TOLOWER('J')='j' & TOLOWER('S')='s')
+   CHECK(ST, 129, TOLOWER('Z')='z' & TOLOWER('a')='a' & TOLOWER('0')='0')
+   CHECK(ST, 130, TOLOWER(#XCA)=#XCA & TOLOWER(#XE1)=#XE1)
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T1(ST)
+   T2(ST)
+   T3(ST)
+   T4(ST)
+   T5(ST)
+   T6(ST)
+   T7(ST)
+   T8(ST)
+   T9(ST)
+   T10(ST)
+   T11(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL1 STRINGS PASS ")
+   OR WRITES("BSL1 STRINGS FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)
