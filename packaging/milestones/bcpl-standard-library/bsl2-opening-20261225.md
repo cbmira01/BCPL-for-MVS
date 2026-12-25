@@ -46,6 +46,14 @@ Arrays (10): `VECFILL`, `VECCOPY`, `VECCMP`, `VECFIND`, `VECCOUNT`, `VECREV`, `V
 3. **Bench round B (one script):** suite 023; **suites 011 to 021 once** (BSL.1 qualification 1: PR 153 changed `ncc3_registry`, `registry_adapters` and `run-promoted-suite` and those suites have not run since); suite 022 again; the production selection once as the no-regression check.
 4. **Closure proposal** for the owner. BSL.3 opens only on a separate yes.
 
+## Compiler workspace limit found in round A (25 December 2026)
+
+First round A run (owner-reported, main 14c6fe0a, BSL2A JOB 2364): the four library sections compiled with every step RC 0, but the math test program (one section, 283 cases, 356 lines) stopped the compiler: `Section "BSLTMATH"`, `Tree size 11248`, `Error near line 283:  Region too small`, `COMPILATION ABORTED`, step RC 8; every later step was bypassed. Not a JCL `REGION` problem.
+
+What the message tests (compiler source, `native-cambridge-compiler/members/bcpl`, `trnb` `CHECKWORKSPACE`, `trna` case 145): the compiler's working storage is its stack, `Stacksize = 16448` words on the native compiler, less a free-stack reserve of 3000 words by default (first-phase `P<n>` option), so **WORKSPACESIZE = 13448 words** (the compiler refuses a workspace below 5000, NCC.1 workspace evidence). The syntax phase builds the parse tree there first (11248 words for the failed program, about 2.3 words per source token); the translator then needs the rest for its name table and the OCODE buffer, and stops with error 145 when the slack reaches zero. So **the tree plus the translator's own use must fit in 13448 words**, per section. BSL.1's programs (the largest, `tcvt.bcpl`, 3909 tokens) and every BSL library section compiled. The knob is the `P<n>` option or a smaller source; this march does not change the reserve (the CBR record on `P2000` warns it is an experiment, not a stack-sizing policy). Anyone writing large programs for the native compiler meets the same limit.
+
+Response (offline, awaiting a second round A run): the tests are split into 13 small programs (`BSLTM1` to `BSLTM5`, `BSLTA1` to `BSLTA7`, `BSLTHDR`), each under 55 percent of the size of `tcvt.bcpl` by a token count, and a unit test enforces that for every BSL.2 test program and library section. The token count is a crude proxy; round A now prints `Section`, `Tree size` and `OCODE size` for every compile, so the next run gives measured margins. The build also isolates each test program, so one failing compile no longer bypasses the others, and a failed job prints the compiler's messages.
+
 ## Authorization state
 
 Authorized: this record, the rules text and, since the owner confirmed M1 to M10, the modules, headers, registry assignments, tests and tool code of the plan's step 1. **Not authorized yet:** bench runs (rounds A and B each need the owner's Y at the bench), installs, promotion, tape or release work.
@@ -54,3 +62,4 @@ Authorized: this record, the rules text and, since the owner confirmed M1 to M10
 
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): created.
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): recorded the owner's confirmation of M1 to M10 (all as recommended) and the resulting authorization state.
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): recorded the round A compiler workspace limit (error 145) and the split of the tests into 13 programs.

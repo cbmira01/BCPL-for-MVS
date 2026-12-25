@@ -6,7 +6,7 @@ tests:
   fixture: tools/checks/run-bsl2-build
   requires: [cbrcomp, camb-populated, boot-obj]
   policy: standard
-  check: "BSLSTR, BSLCVT, BSLMATH and BSLARR compiled on the direct path; three test applications (mathematics and bits, arrays, all headers together) linked with generated section tables run and print their pass lines with the counted case totals"
+  check: "BSLSTR, BSLCVT, BSLMATH and BSLARR compiled on the direct path; thirteen test applications (five math and bits, seven array, one all-headers program) linked with generated section tables run and print their pass lines with the counted case totals"
 - test_no: "0002"
   test_name: bsl2-text
   legacy_id: bsl2-text

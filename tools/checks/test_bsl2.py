@@ -28,6 +28,16 @@ GLOBALS = re.compile(r"GLOBAL\s*\$\((.*?)\$\)", re.S)
 # family ranges approved by the owner and recorded in the Global Number Registry
 RANGES = {"conversion": (312, 319), "strings": (338, 349), "arrays": (391, 400), "mathematics": (434, 449)}
 MASK = 0xFFFFFFFF
+MATH_APPS = [f"BSLTM{k}" for k in range(1, 6)]
+ARR_APPS = [f"BSLTA{k}" for k in range(1, 8)]
+CASES = {"BSLTM1": 52, "BSLTM2": 56, "BSLTM3": 55, "BSLTM4": 56, "BSLTM5": 64,
+         "BSLTA1": 15, "BSLTA2": 11, "BSLTA3": 13, "BSLTA4": 15, "BSLTA5": 13, "BSLTA6": 17,
+         "BSLTA7": 17, "BSLTHDR": 19}
+
+
+def source_of(prefix):
+    return "".join((LIB / f"tests/{prefix}{k}.bcpl").read_text("ascii") for k in range(1, 8)
+                   if (LIB / f"tests/{prefix}{k}.bcpl").exists())
 MININT, MAXINT = -2**31, 2**31 - 1
 
 
@@ -100,7 +110,7 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual([m["name"] for m in one.manifest()], ["BSLSTR", "BSLCVT"])
         self.assertEqual([a["name"] for a in one.apps()], ["BSLTSTR", "BSLTCVT"])
         self.assertEqual([m["name"] for m in S.manifest()], ["BSLSTR", "BSLCVT", "BSLMATH", "BSLARR"])
-        self.assertEqual([a["name"] for a in S.apps()], ["BSLTMATH", "BSLTARR", "BSLTHDR"])
+        self.assertEqual([a["name"] for a in S.apps()], MATH_APPS + ARR_APPS + ["BSLTHDR"])
 
     def test_repeated_constants_agree_across_headers(self):
         seen = {}
@@ -154,6 +164,24 @@ class TestSourceTests(unittest.TestCase):
             self.assertNotRegex(text, r"(?m)^\s*(FOR|WHILE|UNTIL)\b.*\bCHECK\(", a["name"])
             self.assertEqual(len(S.CHECKS.findall(text)), len(ids))
 
+    def test_programs_stay_well_inside_the_compilers_workspace(self):
+        """The first round A run failed: BSLTMATH (283 cases, 356 lines) gave 'Tree size 11248' and
+        'Region too small' (error 145). The compiler's workspace is its fixed 16448-word stack minus
+        3000 reserved words, 13448 words, shared by the parse tree (built first), the translator's
+        name table and the OCODE buffer. Source tokens are a crude proxy for that storage. BSL.1's
+        BSLTCVT (3909 tokens) is the largest program known to compile; every library section and
+        test program of BSL.2 must stay under 55 percent of it, and the failing program is 4930."""
+        def tokens(path):
+            text = re.sub(r"(?m)//.*$", "", Path(path).read_text("ascii"))
+            text = re.sub(r'"[^"]*"', " S ", text)
+            return len(re.findall(r"#X[0-9A-F]+|\w+|:=|->|<=|>=|~=|<<|>>|/\\|\\/|[^\s\w]", text))
+        reference = tokens(LIB / "tests/tcvt.bcpl")
+        self.assertGreater(reference, 3800)
+        for a in S.apps():
+            self.assertLessEqual(tokens(ROOT / a["source"]), 0.55 * reference, a["name"])
+        for m in all_modules():
+            self.assertLessEqual(tokens(ROOT / m["source"]), 0.55 * reference, m["name"])
+
     def test_pass_line_literal_matches_manifest_and_failure_tag(self):
         for a in S.apps():
             text = (ROOT / a["source"]).read_text("ascii")
@@ -163,7 +191,7 @@ class TestSourceTests(unittest.TestCase):
     def test_math_expected_values_recomputed_independently(self):
         """Every constant-argument math case is re-evaluated from the contract text with plain
         Python integers (a different formulation from the generator that wrote the file)."""
-        text = (LIB / "tests/tmath.bcpl").read_text("ascii")
+        text = source_of("tm")
 
         def isqrt(n):
             r = 0
@@ -206,16 +234,16 @@ class TestSourceTests(unittest.TestCase):
         self.assertGreaterEqual(checked, 120)
 
     def test_boundary_values_present(self):
-        math_src = (LIB / "tests/tmath.bcpl").read_text("ascii")
+        math_src = source_of("tm")
         for needle in ("#X80000000", "2147483647", "IPOW(2, 31)", "IPOW(-2, 31)", "UDIV(-1, 3)", "BITCLZ(0)",
                        "BITSHL(1, 32)", "BITROTL(1, 32)", "ISQRT(2147483647)", "IGCD(#X80000000, 0)"):
             self.assertIn(needle, math_src)
-        arr = (LIB / "tests/tarr.bcpl").read_text("ascii")
+        arr = source_of("ta")
         for needle in ("VECCOPY(V+1, V, 6)", "VECCOPY(V, V+1, 6)", "VECFILL(V, -1, 7)", "VECMIN(V, 0)", "GOK(W)"):
             self.assertIn(needle, arr)
 
     def test_array_cases_check_the_whole_area_and_the_guards(self):
-        arr = (LIB / "tests/tarr.bcpl").read_text("ascii")
+        arr = source_of("ta")
         cases = len(re.findall(r"\bCHECK\(ST, \d+,", arr))
         self.assertEqual(len(re.findall(r"VEQ99\(V, (?:\d+, TABLE|0, 0\))", arr)), cases)
         self.assertEqual(len(re.findall(r"& GOK\(W\)\)", arr)), cases)
@@ -243,9 +271,12 @@ class DeckTests(unittest.TestCase):
     def test_expected_counts_equal_source_counts(self):
         for name, (_, plan) in tasks().items():
             exp = plan["oracle"][1]
-            self.assertEqual(exp["RN0"], "BSL2 MATH PASS 283")
-            self.assertEqual(exp["RN1"], "BSL2 ARRAYS PASS 101")
-            self.assertEqual(exp["RN2"], "BSL2 HEADERS PASS 19")
+            names = MATH_APPS + ARR_APPS + ["BSLTHDR"]
+            self.assertEqual(sorted(exp), sorted(f"RN{i}" for i in range(len(names))))
+            for i, app in enumerate(names):
+                self.assertTrue(exp[f"RN{i}"].endswith(f" PASS {CASES[app]}"), (app, exp[f"RN{i}"]))
+            self.assertEqual(sum(CASES[a] for a in MATH_APPS), 283)
+            self.assertEqual(sum(CASES[a] for a in ARR_APPS), 101)
 
     def test_judged_labels_are_written_by_real_steps_of_the_deck(self):
         """The BSL.1 first bench run failed because the judge looked for a label no step wrote.
@@ -268,9 +299,49 @@ class DeckTests(unittest.TestCase):
     def test_run_steps_follow_their_link_steps(self):
         for name, (deck, plan) in tasks().items():
             steps = plan["steps"]
-            for i in range(3):
+            for i in range(len(S.apps())):
                 self.assertLess(steps.index(f"LK{i}"), steps.index(f"RN{i}"))
                 self.assertLess(steps.index(f"TB{i}"), steps.index(f"LK{i}"))
+
+
+class IsolationTests(unittest.TestCase):
+    def test_each_application_depends_only_on_its_own_chain_and_sections(self):
+        for name, (deck, plan) in tasks().items():
+            steps = plan["steps"]
+            conds = {}
+            for chunk in re.split(r"(?m)^(?=//\w+\s+EXEC\b)", deck):
+                head = re.match(r"//(\w+)\s+EXEC\b", chunk)
+                if head and head[1][:2] in ("CA", "TB", "LK", "RN", "MK"):
+                    exec_text = re.split(r"(?m)^//\w+\s+DD\b", chunk)[0]
+                    conds[head[1]] = re.findall(r"\(0,NE,(\w+)\)", exec_text)
+            self.assertEqual(len(S.apps()) * 6, len(conds))   # CA TB LK RN and two markers each
+            for step, deps in conds.items():
+                self.assertTrue(1 <= len(deps) <= 8, (step, deps))
+                self.assertEqual(len(deps), len(set(deps)))
+                for dep in deps:
+                    self.assertIn(dep, steps)
+                    self.assertLess(steps.index(dep), steps.index(step), (step, dep))
+                n = re.sub(r"\D", "", step)
+                for dep in deps:                    # never another application's steps
+                    self.assertTrue(dep.startswith("CM") or re.sub(r"\D", "", dep) == n, (step, dep))
+            self.assertEqual(conds["CA0"], ["CM2"])
+            self.assertEqual(conds["CA12"], ["CM0", "CM1", "CM2", "CM3"])
+            self.assertEqual(conds["MKEN12"], ["CM0", "CM1", "CM2", "CM3", "CA12", "TB12", "LK12", "RN12"])
+
+    def test_a_failing_compile_leaves_the_other_applications_runnable(self):
+        deck, plan = tasks()["BSL2A"]
+        failed = "CA0"
+        dependent = [s for s in plan["steps"]
+                     if failed in re.findall(r"\(0,NE,(\w+)\)", deck.split(f"//{s} ", 1)[1].split("\n//SYS")[0])]
+        self.assertTrue(set(dependent) <= {"TB0", "LK0", "RN0", "MKRN0", "MKEN0"}, dependent)
+        self.assertIn("RN0", dependent)
+
+    def test_failure_report_shows_compiler_messages(self):
+        report = "".join(f"line {i}\n" for i in range(300)) + "Error near line 283:  Region too small\n" + "end\n"
+        lines = S.failure_lines(report, "CA0      CBRCOMP      RC=0008\nCM0 RC=0000\n")
+        self.assertTrue(any("Region too small" in x for x in lines))
+        self.assertTrue(any("RC=0008" in x for x in lines))
+        self.assertLessEqual(len(lines), 170)
 
 
 class JudgeTests(unittest.TestCase):
@@ -293,13 +364,13 @@ class JudgeTests(unittest.TestCase):
         with self.assertRaises(Exception):
             self.judge(plan, self.lines(plan), bad="CM2")
         with self.assertRaises(Exception):
-            self.judge(plan, self.lines(plan, {"RN0": "BSL2 MATH PASS 282"}))
+            self.judge(plan, self.lines(plan, {"RN0": "BSL2 MATH1 PASS 51"}))
         with self.assertRaises(Exception):
             self.judge(plan, self.lines(plan, {"RN1": exp["RN1"] + "\nBSL2 FAIL 7"}))
         with self.assertRaises(Exception):
             self.judge(plan, self.lines(plan, {"RN2": exp["RN2"] + "\n" + exp["RN2"]}))
         with self.assertRaises(Exception):
-            self.judge(plan, report({k: v for k, v in exp.items() if k != "RN2"}))
+            self.judge(plan, report({k: v for k, v in exp.items() if k != "RN9"}))
 
 
 if __name__ == "__main__":

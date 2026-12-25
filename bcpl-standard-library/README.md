@@ -20,6 +20,6 @@ manifest. Nothing here may name `HERC02` or this bench's datasets (decision D10)
 
 - `include/` GET headers `BSLMATH` (10 integer routines and 6 bit routines, G!434 to G!449) and `BSLARR` (10 word vector routines, G!391 to G!400); both fill their approved ranges exactly.
 - `src/` library sections `BSLMATH` and `BSLARR`; `modules.yaml` entries carry `march: 2`.
-- `tests/` `BSLTMATH`, `BSLTARR` and `BSLTHDR` (one program that includes every BSL header and links all four sections); `apps.yaml` entries carry `march: 2`.
+- `tests/` `BSLTM1` to `BSLTM5` (math and bits, 283 cases), `BSLTA1` to `BSLTA7` (arrays, 101 cases) and `BSLTHDR` (one program that includes every BSL header and links all four sections); the cases are split because the compiler workspace (about 13,400 words for tree, names and OCODE) is exhausted by one large program. `apps.yaml` entries carry `march: 2`.
 - `tools/checks/check_bsl_names.py` rejects reserved words (`ABS` is one), LIBHDR names and duplicate names or numbers; `tools/checks/run-bsl2-round-a` and `run-bsl2-round-b` are the owner's bench scripts; suite 023 `bsl-math-arrays`.
 - Candidate only: nothing is installed or promoted.

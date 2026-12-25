@@ -1,0 +1,94 @@
+SECTION "BSLTM4"
+GET "LIBHDR"
+GET "HEADERS(BSLMATH)"
+
+// Part TM4 of the BSLMATH cases (the compiler workspace is limited).
+// BSL.2 test application for BSLMATH. Expected values come from the header
+// contract and from arithmetic done independently of the module source
+// (Python integer arithmetic over the contract definitions), not from the
+// module. ST!0 counts failures, ST!1 counts cases. Case ids are literal.
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL2 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+// Value V (computed by the caller) and the RESULT2 the routine left behind.
+AND CK2(ST, N, V, WV, WC) BE CHECK(ST, N, V=WV & RESULT2=WC)
+
+AND T7(ST) BE
+$( CK2(ST, 1, UDIV(7, 2), 3, 0)
+   CK2(ST, 2, UREM(7, 2), 1, 0)
+   CK2(ST, 3, UDIV(0, 5), 0, 0)
+   CK2(ST, 4, UREM(0, 5), 0, 0)
+   CK2(ST, 5, UDIV(5, 7), 0, 0)
+   CK2(ST, 6, UREM(5, 7), 5, 0)
+   CK2(ST, 7, UDIV(100, 10), 10, 0)
+   CK2(ST, 8, UREM(100, 10), 0, 0)
+   CK2(ST, 9, UDIV(2147483647, 1), 2147483647, 0)
+   CK2(ST, 10, UREM(2147483647, 1), 0, 0)
+   CK2(ST, 11, UDIV(2147483647, 2147483647), 1, 0)
+   CK2(ST, 12, UREM(2147483647, 2147483647), 0, 0)
+   CK2(ST, 13, UDIV(#X80000000, 1), #X80000000, 0)
+   CK2(ST, 14, UREM(#X80000000, 1), 0, 0)
+   CK2(ST, 15, UDIV(#X80000000, 2), 1073741824, 0)
+   CK2(ST, 16, UREM(#X80000000, 2), 0, 0)
+   CK2(ST, 17, UDIV(#X80000000, 3), 715827882, 0)
+   CK2(ST, 18, UREM(#X80000000, 3), 2, 0)
+   CK2(ST, 19, UDIV(-1, 1), -1, 0)
+   CK2(ST, 20, UREM(-1, 1), 0, 0)
+   CK2(ST, 21, UDIV(-1, 2), 2147483647, 0)
+   CK2(ST, 22, UREM(-1, 2), 1, 0)
+   CK2(ST, 23, UDIV(-1, 3), 1431655765, 0)
+   CK2(ST, 24, UREM(-1, 3), 0, 0)
+   CK2(ST, 25, UDIV(-1, 10), 429496729, 0)
+   CK2(ST, 26, UREM(-1, 10), 5, 0)
+   CK2(ST, 27, UDIV(-1, 2147483647), 2, 0)
+   CK2(ST, 28, UREM(-1, 2147483647), 1, 0)
+   CK2(ST, 29, UDIV(-1, #X80000000), 1, 0)
+   CK2(ST, 30, UREM(-1, #X80000000), 2147483647, 0)
+   CK2(ST, 31, UDIV(-1, -1), 1, 0)
+   CK2(ST, 32, UREM(-1, -1), 0, 0)
+   CK2(ST, 33, UDIV(-2, -1), 0, 0)
+   CK2(ST, 34, UREM(-2, -1), -2, 0)
+   CK2(ST, 35, UDIV(#X80000000, #X80000000), 1, 0)
+   CK2(ST, 36, UREM(#X80000000, #X80000000), 0, 0)
+   CK2(ST, 37, UDIV(2147483647, #X80000000), 0, 0)
+   CK2(ST, 38, UREM(2147483647, #X80000000), 2147483647, 0)
+   CK2(ST, 39, UDIV(#X80000000, 2147483647), 1, 0)
+   CK2(ST, 40, UREM(#X80000000, 2147483647), 1, 0)
+   CK2(ST, 41, UDIV(-1, -2), 1, 0)
+   CK2(ST, 42, UREM(-1, -2), 1, 0)
+   CK2(ST, 43, UDIV(-294967296, 7), 571428571, 0)
+   CK2(ST, 44, UREM(-294967296, 7), 3, 0)
+   CK2(ST, 45, UDIV(-1, 65536), 65535, 0)
+   CK2(ST, 46, UREM(-1, 65536), 65535, 0)
+   CK2(ST, 47, UDIV(123456789, 1000), 123456, 0)
+   CK2(ST, 48, UREM(123456789, 1000), 789, 0)
+   CK2(ST, 49, UDIV(7, 0), 0, 2)
+   CK2(ST, 50, UREM(7, 0), 0, 2)
+   CK2(ST, 51, UDIV(0, 0), 0, 2)
+   CK2(ST, 52, UREM(0, 0), 0, 2)
+   CK2(ST, 53, UDIV(-1, 0), 0, 2)
+   CK2(ST, 54, UREM(-1, 0), 0, 2)
+   CK2(ST, 55, UDIV(#X80000000, 0), 0, 2)
+   CK2(ST, 56, UREM(#X80000000, 0), 0, 2)
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T7(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL2 MATH4 PASS ")
+   OR WRITES("BSL2 MATH4 FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """BSL.2 round A: build the BSL modules on the installed native compiler and run the BSL.2 test
-applications (mathematics and bits, arrays, and the all-headers compatibility program). Private
+applications (mathematics and bits in five programs, arrays in seven, and the all-headers compatibility
+program; the compiler workspace is about 13,400 words, so each program is small). Private
 temporary datasets only; nothing is installed or promoted.
 
   BSL2A  modules compiled on the direct path, test applications linked with generated section
@@ -90,6 +91,45 @@ def table_step(step, sections):
     return text
 
 
+EXEC = re.compile(r"(?m)^//(\w+)\s+EXEC\b")
+INLINE = re.compile(r"(?m)^(//\w+\s+EXEC .*?),COND=\(0,NE\)")
+OWN = re.compile(r"(?m)^//             COND=\(0,NE\)")
+
+
+def cond_lines(deps):
+    """COND=((0,NE,S1),(0,NE,S2),...) over at most 8 steps, wrapped inside 71 columns."""
+    require(1 <= len(deps) <= 8, f"COND over {len(deps)} steps")
+    items = [f"(0,NE,{d})" for d in deps]
+    many = len(items) > 1
+    lines, cur = [], "//             COND=" + ("(" if many else "")
+    for i, item in enumerate(items):
+        piece = item + ("," if i < len(items) - 1 else "")
+        if len(cur) + len(piece) > 68 and not cur.endswith("             "):
+            lines.append(cur)
+            cur = "//             "
+        cur += piece
+    return "\n".join(lines + [cur + (")" if many else "")])
+
+
+def isolate(block, sections):
+    """Make each step of one application depend only on the module compiles it links and on
+    the earlier steps of its own chain, so a failing test program does not stop the others."""
+    out, chain = [], []
+    for chunk in re.split(r"(?m)^(?=//\w+\s+EXEC\b)", block):
+        name = EXEC.match(chunk)
+        if name:
+            text = cond_lines(list(sections) + chain)
+            if INLINE.search(chunk):
+                chunk = INLINE.sub(lambda m: m[1] + ",\n" + text, chunk, count=1)
+            else:
+                require(OWN.search(chunk), f"{name[1]}: no COND to rewrite")
+                chunk = OWN.sub(lambda m: text, chunk, count=1)
+            if not name[1].startswith("MK"):
+                chain.append(name[1])
+        out.append(chunk)
+    return "".join(out)
+
+
 def body(job, direct):
     mods, tests = manifest(), apps()
     t = P5["banner"](job, ["BSL.2 MATHEMATICS, BITS AND ARRAYS, " + ("DIRECT" if direct else "TEXT") + " PATH.",
@@ -107,12 +147,14 @@ def body(job, direct):
         t += compile_step(f"CM{i}", m["source"], objs[m["name"]], direct)
     # a text-path module compile leaves its object in &&OM<i> after IFOX00 (native() names it by obj)
     expect = {}
+    order = {m["name"]: f"CM{i}" for i, m in enumerate(mods)}
     for i, a in enumerate(tests):
-        t += compile_step(f"CA{i}", a["source"], f"&&OA{i}", True)
-        t += table_step(f"TB{i}", a["sections"])
+        block = compile_step(f"CA{i}", a["source"], f"&&OA{i}", True)
+        block += table_step(f"TB{i}", a["sections"])
         link_objs = [f"&&OA{i}"] + [objs[s] for s in a["sections"]] + [f"&&OTB{i}"]
-        t += P5["link"](f"LK{i}", link_objs, a["name"], a["name"], ("NCCLIB", *SHARED), space="(1024,(100,20,1))")
-        t += P5["marker"](f"RN{i}") + P5["run"](f"RN{i}", f"LK{i}") + P5["marker"](f"EN{i}")
+        block += P5["link"](f"LK{i}", link_objs, a["name"], a["name"], ("NCCLIB", *SHARED), space="(1024,(100,20,1))")
+        block += P5["marker"](f"RN{i}") + P5["run"](f"RN{i}", f"LK{i}") + P5["marker"](f"EN{i}")
+        t += isolate(block, [order[s] for s in a["sections"]])
         count = len(CHECKS.findall(text_of(a["source"])))
         expect[f"RN{i}"] = f'{a["pass_prefix"]} {count}'
     return t, expect
@@ -151,7 +193,7 @@ def prepare(config):
         text, expect = body(name, direct)
         deck = N["start"](config, name).replace("NCC1 PRIVATE", "BSL2 BUILD") + text + "//\n"
         steps = lint(name, deck)
-        tasks[name] = deck, dict(steps=steps, oracle=[0, expect], limit=0)
+        tasks[name] = deck, dict(steps=steps, oracle=[16, expect], limit=16)
     return tasks
 
 
@@ -172,8 +214,36 @@ def check(name, plan, report, receipt, folder):
 FAILURES = []
 
 
+def failure_lines(report, receipt, width=3, limit=160):
+    """Report lines near compiler or system messages, plus the tail of the report, so a failed
+    compile shows its messages without a second trip to the bench."""
+    rows = report.splitlines()
+    marks = re.compile(r"(?i)error|exceed|must be split|not declared|declared twice|IEF\d+[A-Z]|IEW\d+|"
+                       r"IFO\d+|ABEND|Compiler error|Section \"")
+    keep = set()
+    for i, row in enumerate(rows):
+        if marks.search(row):
+            keep.update(range(max(0, i - width), min(len(rows), i + width + 1)))
+    picked = [rows[i].rstrip() for i in sorted(keep)]
+    tail = [r.rstrip() for r in rows[-60:]]
+    shown = (picked[:limit // 2] + ["  ... report tail ..."] + tail)[:limit]
+    shown += [r for r in receipt.splitlines() if "RC=" in r and "RC=0000" not in r]
+    return shown
+
+
+def sizes(name, report):
+    """Print each section's compiler workspace use (tree and OCODE words), pass or fail: the
+    compiler's workspace is about 13,400 words, and these lines show the margin."""
+    rows = [r.strip() for r in report.splitlines()
+            if re.match(r'\s*(Section "|Tree size |OCODE size|Error near line|Region too small)', r)]
+    print(f"--- {name} compiler sizes (Section, Tree size, OCODE size) ---", flush=True)
+    for row in rows:
+        print("  " + row, flush=True)
+
+
 def judge(name, plan, report, receipt, folder):
     """Judge one job; on failure show what the applications printed and let the next job still run."""
+    sizes(name, report)
     try:
         check(name, plan, report, receipt, folder)
     except (RuntimeError, ValueError) as error:
@@ -188,6 +258,9 @@ def judge(name, plan, report, receipt, folder):
         for row in report.splitlines():
             if "IEW0" in row or "BSL2 FAIL" in row or "ERROR" in row.upper()[:40]:
                 print("  " + row.strip(), flush=True)
+        print(f"--- {name} compiler and step messages (report lines around a failure) ---", flush=True)
+        for row in failure_lines(report, receipt):
+            print("  " + row, flush=True)
 
 
 def installed():
