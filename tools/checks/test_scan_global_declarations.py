@@ -47,6 +47,13 @@ class ScanTests(unittest.TestCase):
             self.assertEqual(list(decl), [231])
             self.assertEqual(decl[231][0][0], "compiler-internal")
 
+    def test_spike_fixtures_are_not_claims(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "bcpl-standard-library/spike").mkdir(parents=True)
+            (root / "bcpl-standard-library/spike/x.bcpl").write_text("GLOBAL $( T:338 $)\n")
+            self.assertEqual(dict(S.scan(str(root))), {})
+
 
 if __name__ == "__main__":
     unittest.main()

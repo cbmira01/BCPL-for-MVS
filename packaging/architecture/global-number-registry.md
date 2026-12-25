@@ -484,6 +484,21 @@ This is an independent, reconstruction-local numbering convention. It has numeri
 | 126 | `READLINE` | MR10 interpreted library |
 | 127 | `WRITELINE` | MR10 interpreted library |
 
+## Native compiler declarations and G!3 / G!112 (recorded 2026-12-25, BSL.0)
+
+**Status:** inventory of facts already in the repository, added in the BSL.0 pull request so later allocations are checked against a record instead of a rescan. It allocates nothing and changes no meaning. Owner approval is the merge of that pull request.
+
+The native Cambridge compiler is a separate load module with its own global vector. Its headers and master declare the numbers below (text scan of `GLOBAL` declarations by `tools/checks/scan_global_declarations.py`; computed references are not covered, and the historical `richards-bcpltape/` compiler sources declare further numbers in the same region). A number listed here is **not free** for any program that could link the compiler's sections; an application that never does may share it only under an explicit owner decision (BSL decision D4 chose not to).
+
+| Source | Numbers | Declared global numbers |
+| --- | ---: | --- |
+| `native-cambridge-compiler/headers/cghdr` | 197 | 110, 129, 320-323, 326, 331-332, 334, 336, 350-351, 353, 355, 370, 390, 401, 403, 405-407, 410, 412, 415-419, 430-433, 450-452, 455-457, 460-462, 465-468, 470-472, 475-478, 480-483, 487-488, 490-491, 500-502, 505-506, 510-513, 520-523, 525-532, 535-538, 540-542, 545-547, 550-563, 565-568, 570-572, 574, 578-582, 585-586, 590-593, 600-603, 605-608, 610-613, 615-628, 630-633, 635-655, 660-663, 665-666, 671, 675-682, 684-685, 688, 690-692 |
+| `native-cambridge-compiler/headers/synhdr` | 72 | 101-111, 115-118, 120-122, 125-138, 140-157, 161-166, 169, 174, 320, 324-326, 330-333, 335-337, 350-352 |
+| `native-cambridge-compiler/headers/trnhdr` | 93 | 110, 129, 152, 200-211, 220-222, 230-237, 240-245, 250-255, 257-258, 260-276, 280-283, 285-302, 320, 324, 330-332, 336, 350-354, 360-361, 570 |
+| `native-cambridge-compiler/source/bcpl` | 60 | 0-1, 100, 102, 110-112, 127-130, 133, 150, 152, 245, 260-261, 276, 282-283, 288, 301-302, 320, 322-325, 330-337, 350-355, 390, 401, 403, 405-407, 416-417, 419, 550, 566, 570-572, 574, 630, 632, 699 |
+
+**G!3 and G!112 in the native compiler.** G!3 `ABORT` is supplied by the compiler's master (and by BLIB in an ordinary application). G!112 carries `STANDARDABORT` from COMPBLIB through the extra `ABORT:112` declaration placed after `LIBHDR`; the two are distinct at start and equal after the compiler's first-phase `F` (NCC.1 JOB 602). Exactly one of BLIB and COMPBLIB is linked. Sources: [NCC.0 core runtime](../milestones/native-cambridge-compiler/ncc0-core-runtime-20261217.md), [NCC.1 handlers](../milestones/native-cambridge-compiler/ncc1-handlers-20261220.md). Existing G!150 (FORMTREE) and G!310 (DEBUGINT) entries above are unchanged.
+
 ## Allocation control
 
 1. Compare the historical `LIBHDR` and compiler `CGHDR` tables, active native runtime symbols, any MR10-local symbols participating in the actual link, and existing project assignments.
@@ -508,3 +523,4 @@ The **new slot allocations above are authoritative for this project** even thoug
 ## Revision notes
 
 - 2026-12-23 — ChatGPT Codex (GPT-6) reconciled G!150 and G!310 with NCC.1 JOB 598.
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): added the native compiler declaration inventory and the G!3 / G!112 entry (BSL.0); no allocation.

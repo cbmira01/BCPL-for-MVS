@@ -15,6 +15,9 @@ import re
 import sys
 
 SKIP_DIRS = {".git", "workarea", "mvs-state"}
+# BSL.0 spike fixtures use G!338 to G!340 test-locally, and this tool's own tests quote sample declarations;
+# neither is a claim on those numbers.
+SKIP_PREFIXES = ("bcpl-standard-library/spike/", "tools/checks/test_scan_global_declarations.py")
 BLOCK = re.compile(r"\bGLOBAL\b\s*(?:\$\(|\{)(.*?)(?:\$\)|\})", re.S | re.I)
 ITEM = re.compile(r"([A-Za-z_][A-Za-z0-9_.]*)\s*:\s*(\d+)")
 GROUPS = [
@@ -67,6 +70,8 @@ def scan(root, max_number=699):
             if "GLOBAL" not in text.upper():
                 continue
             rel = os.path.relpath(p, root).replace(os.sep, "/")
+            if rel.startswith(SKIP_PREFIXES):
+                continue
             for name, n in parse_text(text, max_number):
                 decl[n].append((group_of(rel), rel, name))
     return decl
