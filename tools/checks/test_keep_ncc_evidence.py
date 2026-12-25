@@ -47,6 +47,26 @@ class KeepEvidence(unittest.TestCase):
             self.assertIn("hash-only  unrelated-dir/f", manifest)
             self.assertIn("hash-only  ncc5-round-b-1/NCCREB.report", manifest)
 
+    def test_manifest_is_cumulative_across_a_rebuild(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as out:
+            root = Path(d)
+            self.build(root)
+            K["collect"](root, Path(out))
+            first = (Path(out) / "manifest.sha256").read_text()
+            # the clean rebuild empties workarea/; a later collection sees only new folders
+            for p in sorted(root.rglob("*"), reverse=True):
+                p.unlink() if p.is_file() else p.rmdir()
+            (root / "ncc5-round-b-2").mkdir()
+            (root / "ncc5-round-b-2/NCCREB.summary").write_text("JOB 9 NCCREB\n")
+            K["collect"](root, Path(out))
+            second = (Path(out) / "manifest.sha256").read_text()
+            for row in first.splitlines():
+                self.assertIn(row, second.splitlines())          # nothing the rebuild deleted is lost
+            self.assertIn("ncc5-round-b-2/NCCREB.summary", second)
+            paths = [r.split(None, 3)[3] for r in second.splitlines()]
+            self.assertEqual(paths, sorted(paths))
+            self.assertEqual(len(paths), len(set(paths)))
+
 
 if __name__ == "__main__":
     unittest.main()

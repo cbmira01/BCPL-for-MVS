@@ -1,5 +1,7 @@
 """Offline NCC.5 suite 021 dispatch and verdict tests. No MVS access."""
 from pathlib import Path
+import contextlib
+import io
 import json
 import re
 import runpy
@@ -246,7 +248,8 @@ class RawBytes(unittest.TestCase):
                 folder = Path(tmp)
                 (folder / "job.txt").write_text("1896\n")
                 seen = {}
-                with patch.dict(self.B["capture"].__globals__, execute=fake):
+                with patch.dict(self.B["capture"].__globals__, execute=fake), \
+                        contextlib.redirect_stdout(io.StringIO()):     # capture echoes the receipt; keep it off the bench output
                     self.B["capture"](job, plan, folder, "1896",
                                       judge=lambda *a: seen.update(nc3.judge(*a)), limit=4)
                 self.assertEqual(seen, {nc3.GROUPS[job][0]: ("PASS", "")}, job)
