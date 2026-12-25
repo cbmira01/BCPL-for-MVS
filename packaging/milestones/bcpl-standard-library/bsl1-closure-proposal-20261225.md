@@ -1,6 +1,6 @@
-# BSL.1 — Closure proposal (strings and conversion)
+# BSL.1 — Closure record (strings and conversion)
 
-**Status** — **PROPOSED**, awaiting the owner's decision. Nothing here closes BSL.1 or opens BSL.2.
+**Status** — **CLOSED (qualified) by the owner, 25 December 2026** (card answer "Close BSL.1 (qualified)" to the proposal below). The eight qualifications stand. BSL.2 is not opened; it needs a separate owner decision.
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-25; owner direction in the [BSL.1 opening record](bsl1-opening-20261225.md) (rules R1 to R10 confirmed by the owner)
 
 ## What was delivered
@@ -38,3 +38,4 @@ BSL.2 as in D1: mathematics, bits and arrays, with its own opening record and ow
 ## Revision notes
 
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): recorded the owner's closure of BSL.1 (qualified).
