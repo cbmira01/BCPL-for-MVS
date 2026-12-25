@@ -1,0 +1,33 @@
+// BSLSTR - BCPL Standard Library, strings.
+// Include after LIBHDR:  GET "HEADERS(BSLSTR)"
+// Link the section BSLSTR and list it in the program's section address table.
+// Strings are ordinary BCPL length-prefixed byte strings (0 to 255
+// characters), characters numbered from 1. The character set is EBCDIC.
+//
+// Writers take the destination CAPACITY in characters (0 to 255; storage of
+// at least CAP/4+1 words). They return TRUE, or FALSE with the destination
+// unchanged when the result does not fit. Nothing allocates. Overlapping
+// source and destination are not supported, except DST = SRC for STRCPY,
+// STRUPR, STRLWR and STRTRIM.
+//
+//   STRLEN(S)              number of characters
+//   STRCMP(A, B)           -1, 0 or 1 by unsigned byte value (EBCDIC order)
+//   STRICMP(A, B)          as STRCMP after mapping lower case to upper case
+//   STRCPY(DST, CAP, SRC)  copy
+//   STRCAT(DST, CAP, SRC)  append SRC to DST
+//   STRCHR(S, CH)          index of the first CH, or 0
+//   STRRCHR(S, CH)         index of the last CH, or 0
+//   STRSTR(S, PAT)         index where PAT first occurs, or 0; an empty PAT
+//                          gives 1
+//   STRSUB(DST, CAP, S, ST, LEN)
+//                          copy up to LEN characters from index ST, where ST
+//                          is 1 to N+1; FALSE for a bad ST or a negative LEN
+//   STRUPR(DST, CAP, SRC)  copy, lower case letters mapped to upper case
+//   STRLWR(DST, CAP, SRC)  copy, upper case letters mapped to lower case
+//   STRTRIM(DST, CAP, SRC) copy without leading and trailing spaces, tabs
+//                          and newlines
+
+GLOBAL $(
+STRLEN:338; STRCMP:339; STRICMP:340; STRCPY:341; STRCAT:342; STRCHR:343
+STRRCHR:344; STRSTR:345; STRSUB:346; STRUPR:347; STRLWR:348; STRTRIM:349
+$)

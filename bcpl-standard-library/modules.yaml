@@ -1,11 +1,12 @@
-# BSL module manifest (draft schema, BSL.0). Registry and configuration data use YAML.
-# No module is defined yet. A module entry will carry:
-#   name:      member name (to be checked against the 8-character member limit)
-#   family:    one of the families below
-#   exports:   [{name, global}]   # `global` stays null until the owner approves the allocated list
-#   requires:  [names of other BSL modules, BLIB routines, runtime parts]
-#   status:    draft | candidate | accepted
-version: 0
+# BSL module manifest. Registry and configuration data use YAML.
+# Global numbers are the owner-approved family ranges in the Global Number Registry
+# (packaging/architecture/global-number-registry.md); routine numbers are assigned inside a
+# range in the order listed, registry first.
+#   name:     section name (also the member and object name; at most 8 characters)
+#   source:   path of the module source
+#   headers:  GET header members a client uses, with source paths
+#   exports:  routines the module registers, with the global each one owns
+version: 1
 families:
   - strings
   - conversion
@@ -13,4 +14,39 @@ families:
   - arrays
   - sorting
   - collections
-modules: []
+modules:
+  - name: BSLSTR
+    family: strings
+    source: bcpl-standard-library/src/bslstr.bcpl
+    status: candidate
+    headers:
+      - {member: BSLCHR, source: bcpl-standard-library/include/bslchr}
+      - {member: BSLSTR, source: bcpl-standard-library/include/bslstr}
+    exports:
+      - {name: STRLEN, global: 338}
+      - {name: STRCMP, global: 339}
+      - {name: STRICMP, global: 340}
+      - {name: STRCPY, global: 341}
+      - {name: STRCAT, global: 342}
+      - {name: STRCHR, global: 343}
+      - {name: STRRCHR, global: 344}
+      - {name: STRSTR, global: 345}
+      - {name: STRSUB, global: 346}
+      - {name: STRUPR, global: 347}
+      - {name: STRLWR, global: 348}
+      - {name: STRTRIM, global: 349}
+  - name: BSLCVT
+    family: conversion
+    source: bcpl-standard-library/src/bslcvt.bcpl
+    status: candidate
+    headers:
+      - {member: BSLCVT, source: bcpl-standard-library/include/bslcvt}
+    exports:
+      - {name: ITOA, global: 312}
+      - {name: ATOI, global: 313}
+      - {name: UTOA, global: 314}
+      - {name: ATOU, global: 315}
+      - {name: ITOH, global: 316}
+      - {name: HTOI, global: 317}
+      - {name: ITOB, global: 318}
+      - {name: BTOI, global: 319}

@@ -1,0 +1,161 @@
+SECTION "BSLCVT"
+GET "LIBHDR"
+GET "HEADERS(BSLCVT)"
+
+// BSLCVT - integer conversion. See the header for the contract. 32-bit words.
+// The helper routines below are private to this section (no global numbers).
+
+// Unsigned A < B. Equal signs compare as signed; otherwise the word with the
+// top bit set is the larger.
+LET ULT(A, B) = ((A<0) = (B<0)) -> A<B, B<0
+
+// Digit value of a character for bases up to 16, or -1. The ranges 0-9, A-F
+// and a-f are each contiguous in EBCDIC.
+AND DIGITVAL(C) = VALOF
+$( IF '0'<=C<='9' DO RESULTIS C-'0'
+   IF 'A'<=C<='F' DO RESULTIS C-'A'+10
+   IF 'a'<=C<='f' DO RESULTIS C-'a'+10
+   RESULTIS -1
+$)
+
+// Write the unsigned value M in decimal, with a leading "-" when NEG. Digits
+// are made least significant first; unsigned M/10 is (M>>1)/5.
+AND PUTDEC(M, NEG, DST, CAP) = VALOF
+$( LET T = VEC 11
+   LET K = 0
+   LET Q = 0
+   LET GO = TRUE
+   LET TOTAL = 0
+   LET P = 1
+   IF CAP<0 DO RESULTIS FALSE
+   WHILE GO DO
+   $( Q := (M>>1)/5
+      T!K := M - Q*10
+      K := K+1
+      M := Q
+      IF M=0 DO GO := FALSE
+   $)
+   TOTAL := K
+   IF NEG DO TOTAL := TOTAL+1
+   IF TOTAL>CAP DO RESULTIS FALSE
+   IF NEG DO
+   $( PUTBYTE(DST, 1, '-')
+      P := 2
+   $)
+   FOR I = K-1 TO 0 BY -1 DO
+   $( PUTBYTE(DST, P, '0'+T!I)
+      P := P+1
+   $)
+   PUTBYTE(DST, 0, TOTAL)
+   RESULTIS TRUE
+$)
+
+// Write N as unsigned in base 2^SH (SH = 4 hex, 1 binary), no leading zeros.
+AND PUTPOW2(N, SH, DST, CAP) = VALOF
+$( LET K = 1
+   LET D = 0
+   LET P = 1
+   IF CAP<0 DO RESULTIS FALSE
+   // K = digit count: highest nonzero digit position plus one, at least 1
+   FOR I = 0 TO (32/SH)-1 DO
+      IF ((N>>(I*SH)) /\ ((1<<SH)-1)) ~= 0 DO K := I+1
+   IF K>CAP DO RESULTIS FALSE
+   FOR I = K-1 TO 0 BY -1 DO
+   $( D := (N>>(I*SH)) /\ ((1<<SH)-1)
+      TEST D<10 THEN PUTBYTE(DST, P, '0'+D)
+      OR PUTBYTE(DST, P, 'A'+D-10)
+      P := P+1
+   $)
+   PUTBYTE(DST, 0, K)
+   RESULTIS TRUE
+$)
+
+// Parse unsigned decimal digits from index FIRST. Returns the value (0 on
+// error); RESULT2 = code.
+AND PARSE10(S, FIRST) = VALOF
+$( LET N = GETBYTE(S, 0)
+   LET ACC = 0
+   LET ERR = 0
+   LET D = 0
+   IF FIRST>N DO
+   $( RESULT2 := BSLEMPTY
+      RESULTIS 0
+   $)
+   FOR I = FIRST TO N DO
+   $( D := GETBYTE(S, I) - '0'
+      TEST D<0 \/ D>9
+      THEN ERR := BSLINVAL
+      OR IF ERR~=BSLINVAL DO
+         TEST ULT(429496729, ACC) \/ (ACC=429496729 /\ D>5)
+         THEN ERR := BSLOVFL
+         OR ACC := ACC*10 + D
+   $)
+   RESULT2 := ERR
+   RESULTIS ERR=0 -> ACC, 0
+$)
+
+// Parse hex (SH = 4) or binary (SH = 1) digits. Returns the value (0 on
+// error); RESULT2 = code.
+AND PARSEP2(S, SH) = VALOF
+$( LET N = GETBYTE(S, 0)
+   LET ACC = 0
+   LET ERR = 0
+   LET D = 0
+   IF N=0 DO
+   $( RESULT2 := BSLEMPTY
+      RESULTIS 0
+   $)
+   FOR I = 1 TO N DO
+   $( D := DIGITVAL(GETBYTE(S, I))
+      TEST D<0 \/ D>=(1<<SH)
+      THEN ERR := BSLINVAL
+      OR IF ERR~=BSLINVAL DO
+         TEST (ACC>>(32-SH)) ~= 0
+         THEN ERR := BSLOVFL
+         OR ACC := (ACC<<SH) + D
+   $)
+   RESULT2 := ERR
+   RESULTIS ERR=0 -> ACC, 0
+$)
+
+AND UTOA(N, DST, CAP) = PUTDEC(N, FALSE, DST, CAP)
+
+AND ITOA(N, DST, CAP) =
+   N<0 -> PUTDEC(-N, TRUE, DST, CAP), PUTDEC(N, FALSE, DST, CAP)
+
+AND ITOH(N, DST, CAP) = PUTPOW2(N, 4, DST, CAP)
+
+AND ITOB(N, DST, CAP) = PUTPOW2(N, 1, DST, CAP)
+
+AND ATOU(S) = PARSE10(S, 1)
+
+AND HTOI(S) = PARSEP2(S, 4)
+
+AND BTOI(S) = PARSEP2(S, 1)
+
+AND ATOI(S) = VALOF
+$( LET N = GETBYTE(S, 0)
+   LET NEG = FALSE
+   LET FIRST = 1
+   LET V = 0
+   IF N=0 DO
+   $( RESULT2 := BSLEMPTY
+      RESULTIS 0
+   $)
+   IF GETBYTE(S, 1)='-' DO
+   $( NEG := TRUE
+      FIRST := 2
+   $)
+   IF GETBYTE(S, 1)='+' DO FIRST := 2
+   V := PARSE10(S, FIRST)
+   IF RESULT2~=BSLOK DO RESULTIS 0
+   TEST NEG
+   THEN TEST ULT(#X80000000, V)
+        THEN $( RESULT2 := BSLOVFL
+                RESULTIS 0 $)
+        OR RESULTIS -V
+   OR TEST ULT(#X7FFFFFFF, V)
+      THEN $( RESULT2 := BSLOVFL
+              RESULTIS 0 $)
+      OR RESULTIS V
+$)
