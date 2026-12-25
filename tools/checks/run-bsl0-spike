@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""BSL.0 round A spike: separately compiled sections exporting candidate globals, registered
+through a link-selected section address table (NCC.0 approved design).
+
+Two private jobs, built only from the installed native compiler CAMB_LOAD(CBRCOMP), the NCC
+runtime in CAMB_OBJ and read-only BOOT_OBJ. Nothing is written to a permanent dataset and
+nothing is installed. The sources are inline copies of bcpl-standard-library/spike/.
+
+  BSL0A  module on both compile paths, both link orders, call through the registered globals,
+         and a selective link (no module, empty table) of an application that never calls it.
+  BSL0B  two sections exporting the same global numbers: the runtime must reject (RC 16) and the
+         application must not print its pass line.
+
+Offline use (no argument) checks and prints the plan. --run submits (needs the owner's Y at the
+bench) after a read-only check that the compiler and NCC objects are installed. --replay DIR
+judges saved reports offline."""
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+P5 = runpy.run_path(str(ROOT / "tools/checks/prepare-ncc5.py"))
+PARM = runpy.run_path(str(ROOT / "tools/checks/run-ncc1-parm"))
+B, N, require, panel = PARM["B"], PARM["N"], PARM["require"], PARM["panel"]
+SPIKE = ROOT / "bcpl-standard-library/spike"
+SHARED = P5["SHARED"]
+STEP = re.compile(r"^//(\w+)\s+EXEC\b", re.M)
+FORBIDDEN = P5["FORBIDDEN"]
+PASS_LINE, SEL_LINE = "BSL0 SPIKE PASS", "BSL0 SELECTIVE PASS"
+
+
+def source(name):
+    text = (SPIKE / name).read_text("ascii")
+    require(all(len(row) <= 80 for row in text.splitlines()) and "Z9" not in text, f"{name}: bad source")
+    return text if text.endswith("\n") else text + "\n"
+
+
+def inline(dd, name):
+    return f"//{dd:<8} DD DATA,DLM=Z9\n{source(name)}Z9\n"
+
+
+def table(step, sections):
+    """Assemble a section address table for the listed sections (empty list is not used here)."""
+    body = ("BCPLSTB  CSECT\n         ENTRY BSECBEG,BSECEND\n"
+            + f"         EXTRN {','.join(sections)}\n"
+            + "BSECBEG  DS    0F\n"
+            + "".join(f"         DC    A({s})\n" for s in sections)
+            + "BSECEND  EQU   *\n         END   BCPLSTB\n")
+    text = P5["card"](step, "IFOX00", "REGION=4000K", "PARM='OBJECT,NODECK,NOLIST,NOXREF'", "COND=(0,NE)")
+    text += ("//SYSLIB   DD DSN=SYS1.MACLIB,DISP=SHR\n"
+             "//SYSUT1   DD UNIT=SYSDA,SPACE=(1700,(2000,500))\n"
+             "//SYSUT2   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n"
+             "//SYSUT3   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n"
+             "//SYSPRINT DD SYSOUT=*\n//SYSPUNCH DD DUMMY\n"
+             f"//SYSGO    DD DSN=&&O{step},UNIT=SYSDA,SPACE=(80,(500,100)),\n//             DISP=(NEW,PASS)\n"
+             f"//SYSIN    DD DATA,DLM=Z9\n{body}Z9\n")
+    return text
+
+
+def runs(label, load):
+    return P5["marker"](label) + P5["run"](label, load)
+
+
+def body_a():
+    c, link, mk = P5["native"], P5["link"], P5["marker"]
+    t = P5["banner"]("BSL0A", ["BSL.0 SPIKE ROUND A. NEEDS CAMB_LOAD(CBRCOMP) AND CAMB_OBJ(NCCLIB)",
+                               "AND THE NCC RUNTIME. PRIVATE TEMPORARY DATASETS ONLY."])
+    t = t.replace("NCC.5 MVS-ONLY JOB BODY - DSPAL SUBMIT CAMB_JCL BSL0A", "BSL.0 PRIVATE JOB")
+    t += P5["stage_headers"]()
+    t += c("CMD", inline("SYSIN", "bslspka.bcpl"), obj="&&OMD", direct=True, application=True)
+    t += c("CMT", inline("SYSIN", "bslspka.bcpl"), obj="&&OMT", direct=False, application=True)
+    t += c("CAP", inline("SYSIN", "bslapp.bcpl"), obj="&&OAP", direct=True, application=True)
+    t += c("CSL", inline("SYSIN", "bslsel.bcpl"), obj="&&OSL", direct=True, application=True)
+    t += table("ATB", ["BSLSPKA"])
+    rt = ("NCCLIB", *SHARED)
+    t += link("LA", ["&&OAP", "&&OMD", "&&OATB"], "BSLAPP", "BSLAPP", rt, space="(1024,(100,20,1))")
+    t += runs("RA", "LA") + mk("EA")
+    t += link("LB", ["&&OMD", "&&OAP", "&&OATB"], "BSLAPP", "BSLAPP", rt, space="(1024,(100,20,1))")
+    t += runs("RB", "LB") + mk("EB")
+    t += link("LC", ["&&OAP", "&&OMT", "&&OATB"], "BSLAPP", "BSLAPP", rt, space="(1024,(100,20,1))")
+    t += runs("RC", "LC") + mk("EC")
+    t += link("LS", ["&&OSL"], "BSLSEL", "BSLSEL", ("NCCTEMPT", *rt), space="(1024,(100,20,1))")
+    t += runs("RS", "LS") + mk("ES")
+    return t
+
+
+def body_b():
+    c, link, mk = P5["native"], P5["link"], P5["marker"]
+    t = P5["banner"]("BSL0B", ["BSL.0 SPIKE, DUPLICATE EXPORT. TWO SECTIONS EXPORT G!338 TO G!340.",
+                               "THE RUN STEP MUST END RC 16 AND PRINT NO PASS LINE."])
+    t = t.replace("NCC.5 MVS-ONLY JOB BODY - DSPAL SUBMIT CAMB_JCL BSL0B", "BSL.0 PRIVATE JOB")
+    t += P5["stage_headers"]()
+    t += c("CMD", inline("SYSIN", "bslspka.bcpl"), obj="&&OMD", direct=True, application=True)
+    t += c("CMX", inline("SYSIN", "bslspkx.bcpl"), obj="&&OMX", direct=True, application=True)
+    t += c("CAP", inline("SYSIN", "bslapp.bcpl"), obj="&&OAP", direct=True, application=True)
+    t += table("ATD", ["BSLSPKA", "BSLSPKX"])
+    t += link("LD", ["&&OAP", "&&OMD", "&&OMX", "&&OATD"], "BSLAPP", "BSLAPP", ("NCCLIB", *SHARED),
+              space="(1024,(100,20,1))")
+    t += runs("RD", "LD")
+    return t
+
+
+JOBS = {"BSL0A": (body_a, {"RA": PASS_LINE, "RB": PASS_LINE, "RC": PASS_LINE, "RS": SEL_LINE}, 0),
+        "BSL0B": (body_b, {"RD": None}, 16)}
+
+
+def lint(name, deck):
+    steps = STEP.findall(deck)
+    programs = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", deck, re.M)
+    require(len(steps) == len(set(steps)) <= 255, f"{name}: duplicate or too many steps")
+    require(not [p for p in programs if p in FORBIDDEN], f"{name}: bootstrap compiler in a native job")
+    require(deck.isascii() and deck.count("PASSWORD=REDACTED") == 1, f"{name}: card or encoding")
+    rows = deck.splitlines()
+    require(all(len(r) <= 80 for r in rows), f"{name}: record over 80 columns")
+    # a // statement stops at column 71 for JCL; the inline source and assembler rows are data
+    inline_rows, data = set(), False
+    for i, r in enumerate(rows):
+        if data:
+            if r == "Z9":
+                data = False
+            else:
+                inline_rows.add(i)
+        elif "DD DATA,DLM=Z9" in r or "DD DATA,DLM=Z8" in r:
+            data = True
+    require(all(len(r) <= 71 for i, r in enumerate(rows) if r.startswith("//") and i not in inline_rows),
+            f"{name}: JCL record over 71 columns")
+    perm = [r for r in rows if r.startswith("//") and "DSN=" in r and "&&" not in r and "DISP=SHR" not in r]
+    require(not perm, f"{name}: permanent write {perm}")
+    return steps
+
+
+def prepare(config):
+    tasks = {}
+    for name, (build, expect, limit) in JOBS.items():
+        deck = N["start"](config, name).replace("NCC1 PRIVATE", "BSL0 SPIKE") + build() + "//\n"
+        steps = lint(name, deck)
+        tasks[name] = deck, dict(steps=steps, oracle=[limit, expect], limit=limit)
+    return tasks
+
+
+def judge(name, plan, report, receipt, folder):
+    limit, expect = plan["oracle"]
+    seen = B["RC"].findall(receipt)
+    wanted = [(s, f"{(limit if (name == 'BSL0B' and s == 'RD') else 0):04d}") for s in plan["steps"]]
+    require("ABEND:" not in receipt and seen == wanted, f"{name}: step results differ from {wanted}")
+    require("IEW0461" not in report and "$UNRESOLVED" not in report, f"{name}: unresolved link")
+    segments = B["MAP"]["A"]["segments"](report)
+    for label, line in expect.items():
+        text = segments.get(label, "")
+        if line is None:
+            require(PASS_LINE not in text, f"{name}: {label} printed the pass line despite duplicate exports")
+        else:
+            require([r.strip() for r in text.splitlines()].count(line) == 1, f"{name}: {label} lacks '{line}'")
+    print(f"PASS {name} ({len(plan['steps'])} steps)", flush=True)
+
+
+def installed():
+    """Read-only: the native compiler, NCCLIB and the LIBHDR source member must be present."""
+    for ds, member in (("CAMB_LOAD", "CBRCOMP"), ("CAMB_OBJ", "NCCLIB"), ("CAMB_LIBRARY", "LIBHDR")):
+        out = subprocess.run(["tools/datasets/dspal", "ls", ds], capture_output=True, text=True)
+        require(out.returncode == 0 and re.search(rf"(?m)^ +{member}$", out.stdout),
+                f"{ds}({member}) not found: run the NCC native restore first")
+    print("PASS CBRCOMP, NCCLIB and LIBHDR present (read-only)")
+
+
+if __name__ == "__main__":
+    try:
+        panel(prepare, judge, "BSL.0 spike", "bsl0-spike-", __doc__, march="BSL.0", before_run=installed)
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL BSL.0 spike: {error}")
