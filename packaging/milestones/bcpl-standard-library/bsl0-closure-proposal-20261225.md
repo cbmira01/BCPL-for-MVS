@@ -1,9 +1,9 @@
-# BSL.0 — Closure proposal
+# BSL.0 — Closure record
 
-**Status** — **PROPOSED.** Closing BSL.0 and opening BSL.1 are the owner's decisions; nothing here does either.
+**Status** — **CLOSED (qualified) by the owner, 25 December 2026** ("Close BSL0, open BSL1", answering the closure proposal below). The seven qualifications below stand. BSL.1 is opened in its [opening record](bsl1-opening-20261225.md).
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-25; owner direction recorded in the [opening record](bsl-opening-proposal-20261225.md)
 
-## What the owner would be accepting
+## What the owner accepted (proposal text, unchanged)
 
 BSL.0 ("Contract and spike") is complete as scoped: the inventory and contract draft exist, the registration mechanism is proved on the bench with the installed native compiler, the global-number ranges are approved and recorded, and the registry now lists the compiler's declarations and G!3 / G!112.
 
@@ -30,3 +30,4 @@ BSL.1 (strings and conversion, the first usable version): the table generator, a
 ## Revision notes
 
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): recorded the owner's closure of BSL.0 (qualified) and the opening of BSL.1.
