@@ -53,7 +53,7 @@ def check_evidence(folder, ids, jobs):
             summary = folder / name / "jes.summary"
             require((summary.parent/"job.txt").read_text().strip() == str(number),
                     f"{name}: job receipt differs")
-        require(re.search(rf"(?m)^JOB +{number} +{name}\s*$", summary.read_text()),
+        require(re.search(rf"(?m)^JOB +{number} +{name}\s*$", summary.read_text(errors="replace")),
                 f"{name}: summary identity differs")
 
 
