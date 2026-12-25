@@ -108,16 +108,21 @@ class DeckTests(unittest.TestCase):
         self.assertIn("HM0", t["BSL1B"][1]["steps"])
         self.assertNotIn("HM0", t["BSL1A"][1]["steps"])
 
+    def test_marker_labels_match_the_judged_run_labels(self):
+        for name, (deck, plan) in tasks().items():
+            for label in plan["oracle"][1]:
+                self.assertIn(f"@@STEP {label}@@", deck)
+
     def test_expected_counts_equal_source_counts(self):
         for name, (_, plan) in tasks().items():
             exp = plan["oracle"][1]
             self.assertEqual(exp["RN0"], "BSL1 STRINGS PASS 132")
-            self.assertEqual(exp["RN1"], "BSL1 CONVERSION PASS 106")
+            self.assertEqual(exp["RN1"], "BSL1 CONVERSION PASS 130")
 
 
 class JudgeTests(unittest.TestCase):
     def judge(self, plan, rpt, bad=None):
-        S.judge("BSL1A", plan, rpt, summary(plan, bad), None)
+        S.check("BSL1A", plan, rpt, summary(plan, bad), None)
 
     def lines(self, plan, extra=None):
         out = {"RN0": plan["oracle"][1]["RN0"], "RN1": plan["oracle"][1]["RN1"]}

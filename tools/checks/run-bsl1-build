@@ -107,7 +107,7 @@ def body(job, direct):
         t += table_step(f"TB{i}", a["sections"])
         link_objs = [f"&&OA{i}"] + [objs[s] for s in a["sections"]] + [f"&&OTB{i}"]
         t += P5["link"](f"LK{i}", link_objs, a["name"], a["name"], ("NCCLIB", *SHARED), space="(1024,(100,20,1))")
-        t += P5["marker"](f"R{i}") + P5["run"](f"RN{i}", f"LK{i}") + P5["marker"](f"E{i}")
+        t += P5["marker"](f"RN{i}") + P5["run"](f"RN{i}", f"LK{i}") + P5["marker"](f"EN{i}")
         count = len(CHECKS.findall(text_of(a["source"])))
         expect[f"RN{i}"] = f'{a["pass_prefix"]} {count}'
     return t, expect
@@ -150,7 +150,7 @@ def prepare(config):
     return tasks
 
 
-def judge(name, plan, report, receipt, folder):
+def check(name, plan, report, receipt, folder):
     _, expect = plan["oracle"]
     seen = B["RC"].findall(receipt)
     wanted = [(s, "0000") for s in plan["steps"]]
@@ -162,6 +162,27 @@ def judge(name, plan, report, receipt, folder):
         rows = [r.strip() for r in segments.get(label, "").splitlines()]
         require(rows.count(line) == 1, f"{name}: {label} lacks exactly one '{line}'")
     print(f"PASS {name} ({len(plan['steps'])} steps)", flush=True)
+
+
+FAILURES = []
+
+
+def judge(name, plan, report, receipt, folder):
+    """Judge one job; on failure show what the applications printed and let the next job still run."""
+    try:
+        check(name, plan, report, receipt, folder)
+    except (RuntimeError, ValueError) as error:
+        print(f"FAIL {name}: {error}", flush=True)
+        FAILURES.append(f"{name}: {error}")
+        try:
+            segments = B["MAP"]["A"]["segments"](report)
+            for label in plan["oracle"][1]:
+                print(f"--- {name} {label} output ---\n{segments.get(label, '(no segment)').rstrip()}", flush=True)
+        except (KeyError, ValueError):
+            print(report[-3000:], flush=True)
+        for row in report.splitlines():
+            if "IEW0" in row or "BSL1 FAIL" in row or "ERROR" in row.upper()[:40]:
+                print("  " + row.strip(), flush=True)
 
 
 def installed():
@@ -176,5 +197,7 @@ def installed():
 if __name__ == "__main__":
     try:
         panel(prepare, judge, "BSL.1 build", "bsl1-build-", __doc__, march="BSL.1", before_run=installed)
+        if FAILURES:
+            raise ValueError("; ".join(FAILURES))
     except (OSError, RuntimeError, ValueError) as error:
         raise SystemExit(f"FAIL BSL.1 build: {error}")

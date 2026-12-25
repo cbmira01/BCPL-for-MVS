@@ -301,38 +301,142 @@ $( LET V = 0
    CHECK(ST, 106, VC(V, R, 0, BSLINVAL))
 $)
 
-AND T9(ST) BE
+AND RT1(ST) BE
 $( LET D = VEC 15
    LET V = 0
    LET R = 0
-   // round trips through the writers and the parsers
-   FOR K = 0 TO 5 DO
-   $( LET N = 0
-      SWITCHON K INTO
-      $( CASE 0: N := 0; ENDCASE
-         CASE 1: N := 1; ENDCASE
-         CASE 2: N := -1; ENDCASE
-         CASE 3: N := 2147483647; ENDCASE
-         CASE 4: N := #X80000000; ENDCASE
-         DEFAULT: N := 1234567890
-      $)
-      ITOA(N, D, 11)
-      V := ATOI(D)
-      R := RESULT2
-      CHECK(ST, 107+K, VC(V, R, N, BSLOK))
-      ITOH(N, D, 8)
-      V := HTOI(D)
-      R := RESULT2
-      CHECK(ST, 113+K, VC(V, R, N, BSLOK))
-      ITOB(N, D, 32)
-      V := BTOI(D)
-      R := RESULT2
-      CHECK(ST, 119+K, VC(V, R, N, BSLOK))
-      UTOA(N, D, 10)
-      V := ATOU(D)
-      R := RESULT2
-      CHECK(ST, 125+K, VC(V, R, N, BSLOK))
-   $)
+   LET N = 0
+   ITOA(N, D, 11)
+   V := ATOI(D)
+   R := RESULT2
+   CHECK(ST, 107, VC(V, R, N, BSLOK))
+   ITOH(N, D, 8)
+   V := HTOI(D)
+   R := RESULT2
+   CHECK(ST, 108, VC(V, R, N, BSLOK))
+   ITOB(N, D, 32)
+   V := BTOI(D)
+   R := RESULT2
+   CHECK(ST, 109, VC(V, R, N, BSLOK))
+   UTOA(N, D, 10)
+   V := ATOU(D)
+   R := RESULT2
+   CHECK(ST, 110, VC(V, R, N, BSLOK))
+$)
+
+AND RT2(ST) BE
+$( LET D = VEC 15
+   LET V = 0
+   LET R = 0
+   LET N = 1
+   ITOA(N, D, 11)
+   V := ATOI(D)
+   R := RESULT2
+   CHECK(ST, 111, VC(V, R, N, BSLOK))
+   ITOH(N, D, 8)
+   V := HTOI(D)
+   R := RESULT2
+   CHECK(ST, 112, VC(V, R, N, BSLOK))
+   ITOB(N, D, 32)
+   V := BTOI(D)
+   R := RESULT2
+   CHECK(ST, 113, VC(V, R, N, BSLOK))
+   UTOA(N, D, 10)
+   V := ATOU(D)
+   R := RESULT2
+   CHECK(ST, 114, VC(V, R, N, BSLOK))
+$)
+
+AND RT3(ST) BE
+$( LET D = VEC 15
+   LET V = 0
+   LET R = 0
+   LET N = -1
+   ITOA(N, D, 11)
+   V := ATOI(D)
+   R := RESULT2
+   CHECK(ST, 115, VC(V, R, N, BSLOK))
+   ITOH(N, D, 8)
+   V := HTOI(D)
+   R := RESULT2
+   CHECK(ST, 116, VC(V, R, N, BSLOK))
+   ITOB(N, D, 32)
+   V := BTOI(D)
+   R := RESULT2
+   CHECK(ST, 117, VC(V, R, N, BSLOK))
+   UTOA(N, D, 10)
+   V := ATOU(D)
+   R := RESULT2
+   CHECK(ST, 118, VC(V, R, N, BSLOK))
+$)
+
+AND RT4(ST) BE
+$( LET D = VEC 15
+   LET V = 0
+   LET R = 0
+   LET N = 2147483647
+   ITOA(N, D, 11)
+   V := ATOI(D)
+   R := RESULT2
+   CHECK(ST, 119, VC(V, R, N, BSLOK))
+   ITOH(N, D, 8)
+   V := HTOI(D)
+   R := RESULT2
+   CHECK(ST, 120, VC(V, R, N, BSLOK))
+   ITOB(N, D, 32)
+   V := BTOI(D)
+   R := RESULT2
+   CHECK(ST, 121, VC(V, R, N, BSLOK))
+   UTOA(N, D, 10)
+   V := ATOU(D)
+   R := RESULT2
+   CHECK(ST, 122, VC(V, R, N, BSLOK))
+$)
+
+AND RT5(ST) BE
+$( LET D = VEC 15
+   LET V = 0
+   LET R = 0
+   LET N = #X80000000
+   ITOA(N, D, 11)
+   V := ATOI(D)
+   R := RESULT2
+   CHECK(ST, 123, VC(V, R, N, BSLOK))
+   ITOH(N, D, 8)
+   V := HTOI(D)
+   R := RESULT2
+   CHECK(ST, 124, VC(V, R, N, BSLOK))
+   ITOB(N, D, 32)
+   V := BTOI(D)
+   R := RESULT2
+   CHECK(ST, 125, VC(V, R, N, BSLOK))
+   UTOA(N, D, 10)
+   V := ATOU(D)
+   R := RESULT2
+   CHECK(ST, 126, VC(V, R, N, BSLOK))
+$)
+
+AND RT6(ST) BE
+$( LET D = VEC 15
+   LET V = 0
+   LET R = 0
+   LET N = 1234567890
+   ITOA(N, D, 11)
+   V := ATOI(D)
+   R := RESULT2
+   CHECK(ST, 127, VC(V, R, N, BSLOK))
+   ITOH(N, D, 8)
+   V := HTOI(D)
+   R := RESULT2
+   CHECK(ST, 128, VC(V, R, N, BSLOK))
+   ITOB(N, D, 32)
+   V := BTOI(D)
+   R := RESULT2
+   CHECK(ST, 129, VC(V, R, N, BSLOK))
+   UTOA(N, D, 10)
+   V := ATOU(D)
+   R := RESULT2
+   CHECK(ST, 130, VC(V, R, N, BSLOK))
 $)
 
 AND START() BE
@@ -347,7 +451,12 @@ $( LET ST = VEC 1
    T6(ST)
    T7(ST)
    T8(ST)
-   T9(ST)
+   RT1(ST)
+   RT2(ST)
+   RT3(ST)
+   RT4(ST)
+   RT5(ST)
+   RT6(ST)
    TEST ST!0=0
    THEN WRITES("BSL1 CONVERSION PASS ")
    OR WRITES("BSL1 CONVERSION FAIL ")
