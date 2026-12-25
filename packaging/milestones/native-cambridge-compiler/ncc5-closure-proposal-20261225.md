@@ -1,6 +1,6 @@
 # NCC.5 — Integration and acceptance: closure proposal
 
-**Status** — PROPOSED. Closing NCC.5 is the owner's decision; nothing here closes it, opens a successor, installs or promotes anything.
+**Status** — ACCEPTED by owner direction on 24 December 2026 EST; see the [NCC.5 closure](ncc5-closure-20261225.md). (Originally PROPOSED.) Closing NCC.5 is the owner's decision; nothing here closes it, opens a successor, installs or promotes anything.
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-25; owner direction ("proceed NCC5", 24 December 2026; D1 to D8 approved) recorded in the [opening record](ncc5-opening-20261224.md)
 
 All bench results below are **owner-reported** from the owner's runs. The agent verified offline only: source, tests, diffs between the
@@ -84,3 +84,4 @@ milestone page and status log are updated by the agent in a separate PR; the suc
 
 ## Revision notes
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): initial proposal.
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): status changed to accepted; the closure record carries the decision.
