@@ -1,0 +1,97 @@
+SECTION "BSLTM3"
+GET "LIBHDR"
+GET "HEADERS(BSLMATH)"
+
+// Part TM3 of the BSLMATH cases (the compiler workspace is limited).
+// BSL.2 test application for BSLMATH. Expected values come from the header
+// contract and from arithmetic done independently of the module source
+// (Python integer arithmetic over the contract definitions), not from the
+// module. ST!0 counts failures, ST!1 counts cases. Case ids are literal.
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL2 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+// Value V (computed by the caller) and the RESULT2 the routine left behind.
+AND CK2(ST, N, V, WV, WC) BE CHECK(ST, N, V=WV & RESULT2=WC)
+
+AND T6(ST) BE
+$( CK2(ST, 1, ISQRT(0), 0, 0)
+   CK2(ST, 2, ISQRT(1), 1, 0)
+   CK2(ST, 3, ISQRT(2), 1, 0)
+   CK2(ST, 4, ISQRT(3), 1, 0)
+   CK2(ST, 5, ISQRT(4), 2, 0)
+   CK2(ST, 6, ISQRT(8), 2, 0)
+   CK2(ST, 7, ISQRT(9), 3, 0)
+   CK2(ST, 8, ISQRT(15), 3, 0)
+   CK2(ST, 9, ISQRT(16), 4, 0)
+   CK2(ST, 10, ISQRT(17), 4, 0)
+   CK2(ST, 11, ISQRT(99), 9, 0)
+   CK2(ST, 12, ISQRT(100), 10, 0)
+   CK2(ST, 13, ISQRT(65535), 255, 0)
+   CK2(ST, 14, ISQRT(65536), 256, 0)
+   CK2(ST, 15, ISQRT(1073741824), 32768, 0)
+   CK2(ST, 16, ISQRT(2147395599), 46339, 0)
+   CK2(ST, 17, ISQRT(2147395600), 46340, 0)
+   CK2(ST, 18, ISQRT(2147395601), 46340, 0)
+   CK2(ST, 19, ISQRT(2147483647), 46340, 0)
+   CK2(ST, 20, ISQRT(1000000), 1000, 0)
+   CK2(ST, 21, ISQRT(999999), 999, 0)
+   CK2(ST, 22, ISQRT(1000001), 1000, 0)
+   CK2(ST, 23, ISQRT(-1), 0, 2)
+   CK2(ST, 24, ISQRT(#X80000000), 0, 2)
+   CK2(ST, 25, ISQRT(-100), 0, 2)
+$)
+
+AND T10(ST) BE
+$( CK2(ST, 26, BITSHL(1, 0), 1, 0)
+   CK2(ST, 27, BITSHR(1, 0), 1, 0)
+   CK2(ST, 28, BITSHL(1, 1), 2, 0)
+   CK2(ST, 29, BITSHR(1, 1), 0, 0)
+   CK2(ST, 30, BITSHL(1, 31), #X80000000, 0)
+   CK2(ST, 31, BITSHR(1, 31), 0, 0)
+   CK2(ST, 32, BITSHL(1, 32), 0, 0)
+   CK2(ST, 33, BITSHR(1, 32), 0, 0)
+   CK2(ST, 34, BITSHL(1, 33), 0, 0)
+   CK2(ST, 35, BITSHR(1, 33), 0, 0)
+   CK2(ST, 36, BITSHL(1, 100), 0, 0)
+   CK2(ST, 37, BITSHR(1, 100), 0, 0)
+   CK2(ST, 38, BITSHL(#X80000000, 1), 0, 0)
+   CK2(ST, 39, BITSHR(#X80000000, 1), 1073741824, 0)
+   CK2(ST, 40, BITSHL(-1, 4), -16, 0)
+   CK2(ST, 41, BITSHR(-1, 4), 268435455, 0)
+   CK2(ST, 42, BITSHL(-1, 31), #X80000000, 0)
+   CK2(ST, 43, BITSHR(-1, 31), 1, 0)
+   CK2(ST, 44, BITSHL(-1, 32), 0, 0)
+   CK2(ST, 45, BITSHR(-1, 32), 0, 0)
+   CK2(ST, 46, BITSHL(305419896, 8), 878082048, 0)
+   CK2(ST, 47, BITSHR(305419896, 8), 1193046, 0)
+   CK2(ST, 48, BITSHL(305419896, -1), 305419896, 2)
+   CK2(ST, 49, BITSHR(305419896, -1), 305419896, 2)
+   CK2(ST, 50, BITSHL(5, #X80000000), 5, 2)
+   CK2(ST, 51, BITSHR(5, #X80000000), 5, 2)
+   CK2(ST, 52, BITSHL(-1, 2147483647), 0, 0)
+   CK2(ST, 53, BITSHR(-1, 2147483647), 0, 0)
+   CK2(ST, 54, BITSHL(0, 5), 0, 0)
+   CK2(ST, 55, BITSHR(0, 5), 0, 0)
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T6(ST)
+   T10(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL2 MATH3 PASS ")
+   OR WRITES("BSL2 MATH3 FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)

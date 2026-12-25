@@ -1,0 +1,98 @@
+SECTION "BSLTM2"
+GET "LIBHDR"
+GET "HEADERS(BSLMATH)"
+
+// Part TM2 of the BSLMATH cases (the compiler workspace is limited).
+// BSL.2 test application for BSLMATH. Expected values come from the header
+// contract and from arithmetic done independently of the module source
+// (Python integer arithmetic over the contract definitions), not from the
+// module. ST!0 counts failures, ST!1 counts cases. Case ids are literal.
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL2 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+// Value V (computed by the caller) and the RESULT2 the routine left behind.
+AND CK2(ST, N, V, WV, WC) BE CHECK(ST, N, V=WV & RESULT2=WC)
+
+AND T4(ST) BE
+$( CK2(ST, 1, ILCM(4, 6), 12, 0)
+   CK2(ST, 2, ILCM(6, 4), 12, 0)
+   CK2(ST, 3, ILCM(-4, 6), 12, 0)
+   CK2(ST, 4, ILCM(4, -6), 12, 0)
+   CK2(ST, 5, ILCM(-4, -6), 12, 0)
+   CK2(ST, 6, ILCM(0, 5), 0, 0)
+   CK2(ST, 7, ILCM(5, 0), 0, 0)
+   CK2(ST, 8, ILCM(0, 0), 0, 0)
+   CK2(ST, 9, ILCM(1, 2147483647), 2147483647, 0)
+   CK2(ST, 10, ILCM(2147483647, 1), 2147483647, 0)
+   CK2(ST, 11, ILCM(2147483647, 2147483647), 2147483647, 0)
+   CK2(ST, 12, ILCM(46341, 46341), 46341, 0)
+   CK2(ST, 13, ILCM(46340, 46340), 46340, 0)
+   CK2(ST, 14, ILCM(65536, 32767), 2147418112, 0)
+   CK2(ST, 15, ILCM(65536, 32768), 65536, 0)
+   CK2(ST, 16, ILCM(#X80000000, 1), 0, 3)
+   CK2(ST, 17, ILCM(1, #X80000000), 0, 3)
+   CK2(ST, 18, ILCM(#X80000000, #X80000000), 0, 3)
+   CK2(ST, 19, ILCM(#X80000000, 0), 0, 0)
+   CK2(ST, 20, ILCM(21, 6), 42, 0)
+   CK2(ST, 21, ILCM(32768, 49152), 98304, 0)
+   CK2(ST, 22, ILCM(2147483647, 2147483646), 0, 3)
+$)
+
+AND T5(ST) BE
+$( CK2(ST, 23, IPOW(2, 0), 1, 0)
+   CK2(ST, 24, IPOW(2, 1), 2, 0)
+   CK2(ST, 25, IPOW(2, 10), 1024, 0)
+   CK2(ST, 26, IPOW(2, 30), 1073741824, 0)
+   CK2(ST, 27, IPOW(2, 31), 0, 3)
+   CK2(ST, 28, IPOW(2, 32), 0, 3)
+   CK2(ST, 29, IPOW(3, 19), 1162261467, 0)
+   CK2(ST, 30, IPOW(3, 20), 0, 3)
+   CK2(ST, 31, IPOW(-2, 31), #X80000000, 0)
+   CK2(ST, 32, IPOW(-2, 30), 1073741824, 0)
+   CK2(ST, 33, IPOW(-2, 32), 0, 3)
+   CK2(ST, 34, IPOW(-3, 19), -1162261467, 0)
+   CK2(ST, 35, IPOW(-3, 20), 0, 3)
+   CK2(ST, 36, IPOW(0, 0), 1, 0)
+   CK2(ST, 37, IPOW(0, 5), 0, 0)
+   CK2(ST, 38, IPOW(1, 2147483647), 1, 0)
+   CK2(ST, 39, IPOW(-1, 2147483647), -1, 0)
+   CK2(ST, 40, IPOW(-1, 2147483646), 1, 0)
+   CK2(ST, 41, IPOW(10, 9), 1000000000, 0)
+   CK2(ST, 42, IPOW(10, 10), 0, 3)
+   CK2(ST, 43, IPOW(7, 0), 1, 0)
+   CK2(ST, 44, IPOW(-7, 0), 1, 0)
+   CK2(ST, 45, IPOW(2, -1), 0, 2)
+   CK2(ST, 46, IPOW(5, -3), 0, 2)
+   CK2(ST, 47, IPOW(2147483647, 1), 2147483647, 0)
+   CK2(ST, 48, IPOW(2147483647, 2), 0, 3)
+   CK2(ST, 49, IPOW(#X80000000, 1), #X80000000, 0)
+   CK2(ST, 50, IPOW(#X80000000, 2), 0, 3)
+   CK2(ST, 51, IPOW(#X80000000, 0), 1, 0)
+   CK2(ST, 52, IPOW(46340, 2), 2147395600, 0)
+   CK2(ST, 53, IPOW(46341, 2), 0, 3)
+   CK2(ST, 54, IPOW(-46341, 2), 0, 3)
+   CK2(ST, 55, IPOW(0, 2147483647), 0, 0)
+   CK2(ST, 56, IPOW(2, 2147483647), 0, 3)
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T4(ST)
+   T5(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL2 MATH2 PASS ")
+   OR WRITES("BSL2 MATH2 FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)

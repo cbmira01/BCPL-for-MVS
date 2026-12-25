@@ -1,0 +1,161 @@
+SECTION "BSLTA5"
+GET "LIBHDR"
+GET "HEADERS(BSLARR)"
+
+// Part TA5 of the BSLARR cases (the compiler workspace is limited).
+// BSL.2 test application for BSLARR. Expected vectors come from the header
+// contract and from independent Python list arithmetic over the contract
+// definitions, not from the module source. Every case starts from a known
+// 16-word area V!0..V!15 (words not listed hold 99) between two guard areas
+// and compares all 16 words and the guards afterwards. ST!0 counts
+// failures, ST!1 counts cases. Case ids are literal.
+
+MANIFEST $( MAGIC=#X5A5A5A5A $)
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL2 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+// W is a 24-word area: guards W!0..3 and W!20..23, the vector area W!4..19.
+AND INIT(W) BE
+$( FOR I = 0 TO 3 DO W!I := MAGIC
+   FOR I = 20 TO 23 DO W!I := MAGIC
+   FOR I = 4 TO 19 DO W!I := 99
+$)
+
+AND GOK(W) = VALOF
+$( FOR I = 0 TO 3 DO
+      UNLESS W!I=MAGIC DO RESULTIS FALSE
+   FOR I = 20 TO 23 DO
+      UNLESS W!I=MAGIC DO RESULTIS FALSE
+   RESULTIS TRUE
+$)
+
+// Set V!0..V!(N-1) from the table T; the other words keep INIT's 99.
+AND SETV(V, N, T) BE
+   FOR I = 0 TO N-1 DO V!I := T!I
+
+// The first N words equal T!0..T!(N-1) and the rest of the 16 are still 99.
+AND VEQ99(V, N, T) = VALOF
+$( FOR I = 0 TO N-1 DO
+      UNLESS V!I=T!I DO RESULTIS FALSE
+   FOR I = N TO 15 DO
+      UNLESS V!I=99 DO RESULTIS FALSE
+   RESULTIS TRUE
+$)
+
+AND T1(ST) BE
+$( LET W = VEC 23
+   LET V = W+4
+   LET R = 0
+   LET R2 = 0
+   INIT(W)
+   SETV(V, 4, TABLE 1, 2, 3, 4)
+   R := VECREV(V, 4)
+   R2 := RESULT2
+   CHECK(ST, 1, R=TRUE & R2=0 &
+      VEQ99(V, 4, TABLE 4, 3, 2, 1) & GOK(W))
+   INIT(W)
+   SETV(V, 3, TABLE 1, 2, 3)
+   R := VECREV(V, 1)
+   R2 := RESULT2
+   CHECK(ST, 2, R=TRUE & R2=0 &
+      VEQ99(V, 3, TABLE 1, 2, 3) & GOK(W))
+   INIT(W)
+   SETV(V, 3, TABLE 1, 2, 3)
+   R := VECREV(V, 0)
+   R2 := RESULT2
+   CHECK(ST, 3, R=TRUE & R2=0 &
+      VEQ99(V, 3, TABLE 1, 2, 3) & GOK(W))
+   INIT(W)
+   SETV(V, 3, TABLE 1, 2, 3)
+   R := VECREV(V, 2)
+   R2 := RESULT2
+   CHECK(ST, 4, R=TRUE & R2=0 &
+      VEQ99(V, 3, TABLE 2, 1, 3) & GOK(W))
+   INIT(W)
+   SETV(V, 9, TABLE 1, 2, 3, 4, 5, 6, 7, 8, 9)
+   R := VECREV(V+2, 6)
+   R2 := RESULT2
+   CHECK(ST, 5, R=TRUE & R2=0 &
+      VEQ99(V, 9, TABLE 1, 2, 8, 7, 6, 5, 4, 3, 9) & GOK(W))
+   INIT(W)
+   SETV(V, 16, TABLE 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+      13, 14, 15, 16)
+   R := VECREV(V, 16)
+   R2 := RESULT2
+   CHECK(ST, 6, R=TRUE & R2=0 &
+      VEQ99(V, 16, TABLE 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6,
+      5, 4, 3, 2, 1) & GOK(W))
+   INIT(W)
+   SETV(V, 3, TABLE 1, 2, 3)
+   R := VECREV(V, -1)
+   R2 := RESULT2
+   CHECK(ST, 7, R=FALSE & R2=2 &
+      VEQ99(V, 3, TABLE 1, 2, 3) & GOK(W))
+   INIT(W)
+   SETV(V, 16, TABLE 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14,
+      15, 16, 17, 18)
+   R := VECSWAP(V, V+8, 4)
+   R2 := RESULT2
+   CHECK(ST, 8, R=TRUE & R2=0 &
+      VEQ99(V, 16, TABLE 11, 12, 13, 14, 5, 6, 7, 8, 1, 2, 3, 4,
+      15, 16, 17, 18) & GOK(W))
+   INIT(W)
+   SETV(V, 16, TABLE 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14,
+      15, 16, 17, 18)
+   R := VECSWAP(V, V+8, 8)
+   R2 := RESULT2
+   CHECK(ST, 9, R=TRUE & R2=0 &
+      VEQ99(V, 16, TABLE 11, 12, 13, 14, 15, 16, 17, 18, 1, 2, 3,
+      4, 5, 6, 7, 8) & GOK(W))
+   INIT(W)
+   SETV(V, 16, TABLE 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14,
+      15, 16, 17, 18)
+   R := VECSWAP(V, V+8, 0)
+   R2 := RESULT2
+   CHECK(ST, 10, R=TRUE & R2=0 &
+      VEQ99(V, 16, TABLE 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14,
+      15, 16, 17, 18) & GOK(W))
+   INIT(W)
+   SETV(V, 16, TABLE 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14,
+      15, 16, 17, 18)
+   R := VECSWAP(V, V+8, 1)
+   R2 := RESULT2
+   CHECK(ST, 11, R=TRUE & R2=0 &
+      VEQ99(V, 16, TABLE 11, 2, 3, 4, 5, 6, 7, 8, 1, 12, 13, 14,
+      15, 16, 17, 18) & GOK(W))
+   INIT(W)
+   SETV(V, 8, TABLE 1, 2, 3, 4, 5, 6, 7, 8)
+   R := VECSWAP(V, V, 5)
+   R2 := RESULT2
+   CHECK(ST, 12, R=TRUE & R2=0 &
+      VEQ99(V, 8, TABLE 1, 2, 3, 4, 5, 6, 7, 8) & GOK(W))
+   INIT(W)
+   SETV(V, 16, TABLE 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14,
+      15, 16, 17, 18)
+   R := VECSWAP(V, V+8, -1)
+   R2 := RESULT2
+   CHECK(ST, 13, R=FALSE & R2=2 &
+      VEQ99(V, 16, TABLE 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14,
+      15, 16, 17, 18) & GOK(W))
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T1(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL2 ARRAYS5 PASS ")
+   OR WRITES("BSL2 ARRAYS5 FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)

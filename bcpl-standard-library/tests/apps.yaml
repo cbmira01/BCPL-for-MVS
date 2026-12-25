@@ -1,7 +1,9 @@
 # BSL test applications: each is linked with the listed library sections and must print its pass
 # line exactly once. The case count in the pass line is the number of CHECK(ST, n, ...) calls in
 # the source, counted by the build tool, not typed here.
-# march: the BSL march that owns the application (default 1).
+# march: the BSL march that owns the application (default 1). The compiler's workspace (about 13,400
+# words for tree, translator names and OCODE together; 'Region too small' when exceeded) cannot hold
+# one big test program, so the BSL.2 math and array cases are split over small programs.
 version: 1
 apps:
   - name: BSLTSTR
@@ -12,16 +14,66 @@ apps:
     source: bcpl-standard-library/tests/tcvt.bcpl
     sections: [BSLCVT]
     pass_prefix: "BSL1 CONVERSION PASS"
-  - name: BSLTMATH
+  - name: BSLTM1
     march: 2
-    source: bcpl-standard-library/tests/tmath.bcpl
+    source: bcpl-standard-library/tests/tm1.bcpl
     sections: [BSLMATH]
-    pass_prefix: "BSL2 MATH PASS"
-  - name: BSLTARR
+    pass_prefix: "BSL2 MATH1 PASS"
+  - name: BSLTM2
     march: 2
-    source: bcpl-standard-library/tests/tarr.bcpl
+    source: bcpl-standard-library/tests/tm2.bcpl
+    sections: [BSLMATH]
+    pass_prefix: "BSL2 MATH2 PASS"
+  - name: BSLTM3
+    march: 2
+    source: bcpl-standard-library/tests/tm3.bcpl
+    sections: [BSLMATH]
+    pass_prefix: "BSL2 MATH3 PASS"
+  - name: BSLTM4
+    march: 2
+    source: bcpl-standard-library/tests/tm4.bcpl
+    sections: [BSLMATH]
+    pass_prefix: "BSL2 MATH4 PASS"
+  - name: BSLTM5
+    march: 2
+    source: bcpl-standard-library/tests/tm5.bcpl
+    sections: [BSLMATH]
+    pass_prefix: "BSL2 MATH5 PASS"
+  - name: BSLTA1
+    march: 2
+    source: bcpl-standard-library/tests/ta1.bcpl
     sections: [BSLARR]
-    pass_prefix: "BSL2 ARRAYS PASS"
+    pass_prefix: "BSL2 ARRAYS1 PASS"
+  - name: BSLTA2
+    march: 2
+    source: bcpl-standard-library/tests/ta2.bcpl
+    sections: [BSLARR]
+    pass_prefix: "BSL2 ARRAYS2 PASS"
+  - name: BSLTA3
+    march: 2
+    source: bcpl-standard-library/tests/ta3.bcpl
+    sections: [BSLARR]
+    pass_prefix: "BSL2 ARRAYS3 PASS"
+  - name: BSLTA4
+    march: 2
+    source: bcpl-standard-library/tests/ta4.bcpl
+    sections: [BSLARR]
+    pass_prefix: "BSL2 ARRAYS4 PASS"
+  - name: BSLTA5
+    march: 2
+    source: bcpl-standard-library/tests/ta5.bcpl
+    sections: [BSLARR]
+    pass_prefix: "BSL2 ARRAYS5 PASS"
+  - name: BSLTA6
+    march: 2
+    source: bcpl-standard-library/tests/ta6.bcpl
+    sections: [BSLARR]
+    pass_prefix: "BSL2 ARRAYS6 PASS"
+  - name: BSLTA7
+    march: 2
+    source: bcpl-standard-library/tests/ta7.bcpl
+    sections: [BSLARR]
+    pass_prefix: "BSL2 ARRAYS7 PASS"
   - name: BSLTHDR
     march: 2
     source: bcpl-standard-library/tests/thdr.bcpl

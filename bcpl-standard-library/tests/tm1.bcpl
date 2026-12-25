@@ -1,0 +1,98 @@
+SECTION "BSLTM1"
+GET "LIBHDR"
+GET "HEADERS(BSLMATH)"
+
+// Part TM1 of the BSLMATH cases (the compiler workspace is limited).
+// BSL.2 test application for BSLMATH. Expected values come from the header
+// contract and from arithmetic done independently of the module source
+// (Python integer arithmetic over the contract definitions), not from the
+// module. ST!0 counts failures, ST!1 counts cases. Case ids are literal.
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL2 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+// Value V (computed by the caller) and the RESULT2 the routine left behind.
+AND CK2(ST, N, V, WV, WC) BE CHECK(ST, N, V=WV & RESULT2=WC)
+
+AND T1(ST) BE
+$( CHECK(ST, 1, IMIN(3, 9)=3)
+   CHECK(ST, 2, IMAX(3, 9)=9)
+   CHECK(ST, 3, IMIN(9, 3)=3)
+   CHECK(ST, 4, IMAX(9, 3)=9)
+   CHECK(ST, 5, IMIN(-5, -2)=-5)
+   CHECK(ST, 6, IMAX(-5, -2)=-2)
+   CHECK(ST, 7, IMIN(0, 0)=0)
+   CHECK(ST, 8, IMAX(0, 0)=0)
+   CHECK(ST, 9, IMIN(#X80000000, 2147483647)=#X80000000)
+   CHECK(ST, 10, IMAX(#X80000000, 2147483647)=2147483647)
+   CHECK(ST, 11, IMIN(2147483647, #X80000000)=#X80000000)
+   CHECK(ST, 12, IMAX(2147483647, #X80000000)=2147483647)
+   CHECK(ST, 13, IMIN(7, 7)=7)
+   CHECK(ST, 14, IMAX(7, 7)=7)
+   CHECK(ST, 15, IMIN(-1, 0)=-1)
+   CHECK(ST, 16, IMAX(-1, 0)=0)
+   CHECK(ST, 17, ISIGN(0)=0)
+   CHECK(ST, 18, ISIGN(5)=1)
+   CHECK(ST, 19, ISIGN(-5)=-1)
+   CHECK(ST, 20, ISIGN(2147483647)=1)
+   CHECK(ST, 21, ISIGN(#X80000000)=-1)
+$)
+
+AND T2(ST) BE
+$( CK2(ST, 22, ICLAMP(5, 0, 10), 5, 0)
+   CK2(ST, 23, ICLAMP(-3, 0, 10), 0, 0)
+   CK2(ST, 24, ICLAMP(15, 0, 10), 10, 0)
+   CK2(ST, 25, ICLAMP(0, 0, 10), 0, 0)
+   CK2(ST, 26, ICLAMP(10, 0, 10), 10, 0)
+   CK2(ST, 27, ICLAMP(4, 4, 4), 4, 0)
+   CK2(ST, 28, ICLAMP(#X80000000, -5, 5), -5, 0)
+   CK2(ST, 29, ICLAMP(2147483647, -5, 5), 5, 0)
+   CK2(ST, 30, ICLAMP(7, 9, 3), 7, 2)
+   CK2(ST, 31, ICLAMP(0, 1, -1), 0, 2)
+   CK2(ST, 32, ICLAMP(#X80000000, #X80000000, 2147483647), #X80000000, 0)
+$)
+
+AND T3(ST) BE
+$( CK2(ST, 33, IGCD(12, 18), 6, 0)
+   CK2(ST, 34, IGCD(18, 12), 6, 0)
+   CK2(ST, 35, IGCD(-12, 18), 6, 0)
+   CK2(ST, 36, IGCD(12, -18), 6, 0)
+   CK2(ST, 37, IGCD(-12, -18), 6, 0)
+   CK2(ST, 38, IGCD(0, 5), 5, 0)
+   CK2(ST, 39, IGCD(5, 0), 5, 0)
+   CK2(ST, 40, IGCD(0, 0), 0, 0)
+   CK2(ST, 41, IGCD(1, 2147483647), 1, 0)
+   CK2(ST, 42, IGCD(2147483647, 2147483647), 2147483647, 0)
+   CK2(ST, 43, IGCD(2147483647, 2147483646), 1, 0)
+   CK2(ST, 44, IGCD(#X80000000, 6), 2, 0)
+   CK2(ST, 45, IGCD(6, #X80000000), 2, 0)
+   CK2(ST, 46, IGCD(#X80000000, 0), 0, 3)
+   CK2(ST, 47, IGCD(0, #X80000000), 0, 3)
+   CK2(ST, 48, IGCD(#X80000000, #X80000000), 0, 3)
+   CK2(ST, 49, IGCD(#X80000000, 2147483647), 1, 0)
+   CK2(ST, 50, IGCD(1073741824, #X80000000), 1073741824, 0)
+   CK2(ST, 51, IGCD(46368, 28657), 1, 0)
+   CK2(ST, 52, IGCD(1071, 462), 21, 0)
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T1(ST)
+   T2(ST)
+   T3(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL2 MATH1 PASS ")
+   OR WRITES("BSL2 MATH1 FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)
