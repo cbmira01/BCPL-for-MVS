@@ -62,9 +62,14 @@ Other frozen digests: only `visits-624.json` pins compiler output. The NCC.3 and
 
 The date proof passed 18 of 18. Suite 017 passed 18/18, 018 13/13, 019 4/4 and 020 2/2. Suite 021 `native-build-cycle` failed 0 of 4 with no reason in the paste; this was its first run as a suite. Total 22m 50s, which suggests the failure came early. Coordinator summary `workarea/project-regressions/20261225T012235Z-74944-hqxwktcm`. The cause is **not yet established**; `show-ncc021-failure` (read-only) prints the suite's own summary reasons, the runner log and each job's JES summary and diagnostics. The gate's Summary line printed `rebuild=0 production=0` for stages the option had skipped; it now prints `skipped (--ncc-only)` and so on, and `--build-only` runs suite 021 alone.
 
+## Suite 021 failure: strict decoding of the printer report
+
+`show-ncc021-failure` (main e6f44d0f) showed NCCRT submitted as JOB 1896 and then `'utf-8' codec can't decode byte 0xbd in position 59187` while its report was read. NCCAPP, NCCREB and NCCMOD were never submitted and all four cases carried that one reason; JOB 1896's own result was never judged. The NCCRT report holds an IEBPTPCH dump of the library object, whose raw bytes are not UTF-8. The shared `execute` helper of `run-ncc1-startup-build` decoded subprocess output strictly; the owner-bench scripts and `judge-ncc5` already tolerated such bytes (PR 119), and suites 018 to 020 print no raw bytes, so only this path failed. `execute` now decodes with replacement. No check reads those bytes (they match ASCII text, and binary decks travel as hex dumps). The coordinator already reads logs with replacement; the receipt reader in `check_evidence` now does too. A test runs `capture` and the judge for all four jobs against reports that contain `0xBD`, `0xFF` and `0x80` and also fails without the fix. The same helper serves suites 017 to 020, so they gain the same tolerance.
+
 ## Revision notes
 - 2026-12-24 — Claude Code (Claude Sonnet 5.5): second attempt, input exposure and run combination.
 - 2026-12-24 — Claude Code (Claude Sonnet 5.5): cause of the 017 failure (job date stamp) and the date-stamp comparison.
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): translator IDR date in assembled objects.
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): third attempt, suite 021 failure extract, `--build-only`, honest Summary line.
+- 2026-12-25 — Claude Code (Claude Sonnet 5.5): suite 021 cause (strict decoding of the printer report) and fix.
 - 2026-12-24 — Claude Code (Claude Sonnet 5.5): record created.

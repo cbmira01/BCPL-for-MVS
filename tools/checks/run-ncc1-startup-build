@@ -267,7 +267,10 @@ def validate(name, plan, report, summary, folder):
 
 
 def execute(cmd, *, timeout=None):
-    return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
+    # A JES report can hold raw object bytes (IEBPTPCH dumps, for example 0xBD) that are not UTF-8; a strict
+    # decode would abort the whole campaign. They become U+FFFD, which no check reads: every check matches
+    # ASCII text, and binary decks travel as hex dumps, not as these bytes.
+    return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, errors="replace",
                           timeout=timeout, check=False)
 
 

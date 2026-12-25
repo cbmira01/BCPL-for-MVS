@@ -6,6 +6,7 @@ import runpy
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -204,3 +205,54 @@ class DateStamp(unittest.TestCase):
         direct = body + stamp(live).ljust(80, b"\x40")
         self.assertEqual(self.c.retime_object(direct, live), body + stamp(frozen).ljust(80, b"\x40"))
         self.assertEqual(self.c.yyddd(self.c.FROZEN_DATE), "26357")
+
+
+class RawBytes(unittest.TestCase):
+    """A JES report can hold non-UTF-8 bytes (found at suite 021: 0xBD in the NCCRT object dump)."""
+
+    RAW = b"\xbd\xff\x80 raw object bytes \xc2"
+
+    def setUp(self):
+        self.B = runpy.run_path(str(ROOT / "tools/checks/run-ncc1-startup-build"))
+
+    def test_execute_does_not_abort_on_non_utf8_output(self):
+        done = self.B["execute"]([sys.executable, "-c",
+                                  "import sys; sys.stdout.buffer.write(b'A\\xbdB\\xff')"])
+        self.assertEqual(done.returncode, 0)
+        self.assertEqual(done.stdout, "A\ufffdB\ufffd")
+
+    def test_capture_and_judge_all_four_jobs_with_raw_bytes(self):
+        real = self.B["execute"]
+        for job in JOBS:
+            body = T.body(job)
+            plan = {"steps": T.J.STEP.findall(body), "body": body}
+            probe = {"NCCREB": "COMPILATION SUCCESSFUL", "NCCMOD": "COMPILATION SUCCESSFUL NCC5MOD"}.get(job, "")
+            report = (f"****A  START JOB 1896 {job}\n".encode() + b"\xbd\xff raw \x80\n"
+                      + T.report(job, probe).encode() + b"\xbd\n")
+            receipt = f"JOB 1896  {job}\nBCPL {job}\n25 DEC 26  01.45.00 - 01.46.00\n\nSTEP PROGRAM RESULT\n" \
+                      + T.summary(job) + "\nJOB RESULT: SUCCESS\nHIGHEST RC: 0004\n"
+
+            def fake(cmd, **kw):
+                tool = cmd[0] if cmd[0] != "python3" else cmd[1]
+                if tool.endswith("dump-report-for-job"):
+                    data = report
+                elif tool.endswith("printer-window.py"):
+                    data = f"****A  START JOB 1896 {job}   \n".encode() + self.RAW
+                else:                                   # job-summary
+                    data = receipt.encode()
+                return real([sys.executable, "-c", f"import sys; sys.stdout.buffer.write({data!r})"])
+
+            with tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp)
+                (folder / "job.txt").write_text("1896\n")
+                seen = {}
+                with patch.dict(self.B["capture"].__globals__, execute=fake):
+                    self.B["capture"](job, plan, folder, "1896",
+                                      judge=lambda *a: seen.update(nc3.judge(*a)), limit=4)
+                self.assertEqual(seen, {nc3.GROUPS[job][0]: ("PASS", "")}, job)
+                text = (folder / "jes.report").read_text()
+                self.assertIn("\ufffd", text, job)
+                # the coordinator's own reader of the receipt tolerates raw bytes as well
+                (folder / "jes.summary").write_bytes(receipt.encode() + b"\xbd\n")
+                self.assertTrue(nc3.re.search(rf"(?m)^JOB +1896 +{job}\s*$",
+                                              (folder / "jes.summary").read_text(errors="replace")))
