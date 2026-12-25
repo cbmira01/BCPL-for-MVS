@@ -181,3 +181,26 @@ class DateStamp(unittest.TestCase):
         import json
         d = json.loads((ROOT/"native-cambridge-compiler/tests/ncc2/visits-624.json").read_text())
         self.assertEqual(d["sha256"]["OFF"]["SRCIT"], "eb31289ff9241a0013c995ef0429a2b4abdb1bd21842c0333775dd07df84bbf3")
+
+    def test_assembled_object_idr_date(self):
+        live, frozen = "  24 DEC 26", self.c.FROZEN_DATE
+        end = lambda ddd: ("\x02END".ljust(30) + "15741SC103 0201" + ddd).ljust(80).encode("cp037")
+        stamp = lambda d: b"\x0b" + d.encode("cp037")
+        body = b"T" * 80
+        raw = body + stamp(live).ljust(80, b"\x40") + end("26358")
+        out = self.c.retime_object(raw, live, assembled=True)
+        self.assertEqual(out, body + stamp(frozen).ljust(80, b"\x40") + end("26357"))
+        # a job on another date, across a year end and in a leap year, is judged by its own date
+        for day, ddd in (("  25 DEC 26", "26359"), ("   1 JAN 27", "27001"), ("  29 FEB 28", "28060")):
+            r = body + stamp(day).ljust(80, b"\x40") + end(ddd)
+            self.assertEqual(self.c.retime_object(r, day, assembled=True)[-80:], end("26357"))
+        with self.assertRaises(ValueError):
+            self.c.retime_object(raw.replace(end("26358"), end("26001")), live, assembled=True)  # not the job's date
+        with self.assertRaises(ValueError):
+            self.c.retime_object(raw + end("26358"), live, assembled=True)                        # two END records
+        with self.assertRaises(ValueError):
+            self.c.retime_object(body + stamp(live).ljust(80, b"\x40"), live, assembled=True)     # no END record
+        # a direct object has no assembler IDR and is not touched there
+        direct = body + stamp(live).ljust(80, b"\x40")
+        self.assertEqual(self.c.retime_object(direct, live), body + stamp(frozen).ljust(80, b"\x40"))
+        self.assertEqual(self.c.yyddd(self.c.FROZEN_DATE), "26357")

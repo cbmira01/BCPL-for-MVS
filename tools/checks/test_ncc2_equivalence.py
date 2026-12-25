@@ -91,12 +91,17 @@ class Equivalence(unittest.TestCase):
                         raw, pinned = card(live), card(frozen)
                         raw, pinned = raw, pinned
                     else:
-                        raw, pinned = body + stamp(live), body + stamp(frozen)
+                        end = lambda ddd: ("\x02END".ljust(30) + "15741SC103 0201" + ddd).ljust(80).encode("cp037")
+                        if key in ("OBJIT", "OBJNT"):
+                            raw, pinned = (body + stamp(live)).ljust(80, b"\x40") + end("26358"), (body + stamp(frozen)).ljust(80, b"\x40") + end("26357")
+                        else:
+                            raw, pinned = body + stamp(live), body + stamp(frozen)
                     (folder/key).write_bytes(raw)
                     pins[key] = R["R"]["digest"](pinned)
             objects = R["fresh_objects"](root)
             self.assertEqual(len(objects), 12)
             self.assertEqual(objects["L"], b"CPOBJND" + stamp(live))   # transferred unchanged, not retimed
+            self.assertEqual(objects["K"][:7], b"CPOBJNT")
             (root/"CP/OBJND").write_bytes(b"changed" + stamp(live))
             self.assertRaisesRegex(ValueError, "CP OBJND", R["fresh_objects"], root)
             (root/"CP/OBJND").write_bytes(b"CPOBJND" + stamp("  25 DEC 26"))
