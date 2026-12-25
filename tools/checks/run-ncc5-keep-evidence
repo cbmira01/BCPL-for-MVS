@@ -36,7 +36,7 @@ Every other top-level entry of `workarea/` is also hashed, so the clean rebuild 
 The NCC.1 records ask to retain their workareas for `--replay`; the owner decided on 2026-12-24 to hash them and
 accept the loss, so NCC.1 replay now means re-running at the revision each record names.
 DOC
-        git add "$dest" && git commit -q -m "NCC: keep small bench evidence and a hash manifest before the clean rebuild
+        git add "$dest" && git commit -q -m "NCC: keep small bench evidence and a hash manifest
 
 Agent: Claude Code (Claude Sonnet 5.5)
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>

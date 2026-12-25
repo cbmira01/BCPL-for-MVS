@@ -5,7 +5,8 @@ Read-only on workarea/. --plan lists what would be kept and what would be lost. 
 text files (job summaries, submit logs, revision stamps) into packaging/evidence/native-cambridge-compiler/
 and writes manifest.sha256 with size and SHA-256 of EVERY file in the selected run folders, so the large
 reports and any object or load-module content stay out of Git (public repository, redistribution rights
-unresolved) but remain identifiable. Nothing here deletes anything.
+unresolved) but remain identifiable. Nothing here deletes anything. The manifest is cumulative: rows already in it are kept
+(the newer row wins for the same path), so a later collection after a rebuild does not drop what the rebuild deleted.
 
   usage: keep-ncc-evidence [--plan | --collect] [--workarea DIR] [--dest DIR]
 """
@@ -90,7 +91,14 @@ def collect(work, dest):
         out = dest / f.relative_to(work)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_bytes(f.read_bytes())
-    (dest / "manifest.sha256").write_text("\n".join(rows) + "\n", encoding="ascii")
+    # Cumulative: a clean rebuild empties workarea/, so rows for folders that no longer exist can only come from the
+    # manifest already in Git. Keep them; for the same path the newer row wins. Rows are sorted by path.
+    merged = {}
+    old = dest / "manifest.sha256"
+    for row in (old.read_text(encoding="ascii").splitlines() if old.is_file() else []) + rows:
+        if row.strip():
+            merged[row.split(None, 3)[3]] = row
+    old.write_text("\n".join(merged[k] for k in sorted(merged)) + "\n", encoding="ascii")
     return kept, rest
 
 
@@ -109,7 +117,7 @@ def main(argv):
     print(f"run folders selected: {len(selected)}")
     print(f"small text files to copy into Git: {len(kept)}")
     print(f"files hashed only (reports, objects, larger files; stay out of Git): {len(rest)}")
-    print("other entries (hashed in the manifest only; none is copied into Git) that disappear at the clean rebuild:")
+    print("other entries (hashed in the manifest only; none is copied into Git); a clean rebuild would delete them:")
     for p in lost:
         print(f"  {size_of(p):>12}  {p.name}")
     if args.collect:
