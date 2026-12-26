@@ -1,0 +1,38 @@
+SECTION "BSLEX3"
+GET "LIBHDR"
+GET "HEADERS(BSLSORT)"
+
+// Example 3: sorting and searching. Sort ascending, remove duplicates,
+// search, find an insertion point and sort descending.
+// Link the section BSLSORT.
+
+LET SHOW(V, N) BE
+$( FOR I = 0 TO N-1 DO
+   $( WRITEN(V!I)
+      WRITES(" ")
+   $)
+   NEWLINE()
+$)
+
+AND START() BE
+$( LET V = VEC 4
+   LET N = 0
+   V!0 := 9
+   V!1 := 4
+   V!2 := 7
+   V!3 := 4
+   V!4 := 1
+   VECSORT(V, 5)
+   SHOW(V, 5)
+   N := VECUNIQ(V, 5)       // the new element count
+   WRITEN(N)
+   NEWLINE()
+   WRITEN(VECBSRCH(V, N, 7))
+   NEWLINE()
+   WRITEN(VECLOWER(V, N, 5))
+   NEWLINE()
+   VECSORTD(V, N)
+   SHOW(V, N)
+   WRITES("BSL4 EX3 DONE*N")
+   FINISH
+$)

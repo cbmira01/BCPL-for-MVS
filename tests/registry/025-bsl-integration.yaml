@@ -1,0 +1,41 @@
+tests:
+- test_no: "0001"
+  test_name: bsl4-direct
+  legacy_id: bsl4-direct
+  unit: BSL4A
+  fixture: tools/checks/run-bsl4-build
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "The six BSL sections compiled on the direct path; the two all-sections workflows (BSLTI1, BSLTI2) and the four manual examples (BSLEX1 to BSLEX4) linked with generated section tables run: the workflows print their pass lines with the counted case totals and each example prints its expected output block once"
+- test_no: "0002"
+  test_name: bsl4-text
+  legacy_id: bsl4-text
+  unit: BSL4B
+  fixture: tools/checks/run-bsl4-build
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "The same modules compiled on the text path (CBRCOMP then IFOX00); the same applications print the same results"
+- test_no: "0003"
+  test_name: bsl4-select-a
+  legacy_id: bsl4-select-a
+  unit: BSL4C
+  fixture: tools/checks/run-bsl4-build
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "Selective link, subsets 1 to 31 of the six sections (a program with its MASK set to the subset is linked with only those sections and calls one routine of each): every run prints its mask and family count"
+- test_no: "0004"
+  test_name: bsl4-select-b
+  legacy_id: bsl4-select-b
+  unit: BSL4D
+  fixture: tools/checks/run-bsl4-build
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "Selective link, subsets 32 to 63 of the six sections (the same); with the previous test all 63 non-empty subsets are covered"
+- test_no: "0005"
+  test_name: bsl4-duplicate
+  legacy_id: bsl4-duplicate
+  unit: BSL4E
+  fixture: tools/checks/run-bsl4-build
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "Duplicate export: the six sections and a section exporting G!338 to G!340 in one table; the run step ends RC 16 and prints no pass line"

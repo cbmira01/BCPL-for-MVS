@@ -202,3 +202,13 @@ generated section address tables and runs them; the pass lines carry the case to
 from the test sources. The storage-failure program takes all free storage with GETVEC and then
 releases it. Everything is job-private; nothing is installed. Run:
 `tools/tests/run-promoted-suite bsl-sorting-collections`.
+
+Suite 025 `bsl-integration` owns five identities, one per job, for BSL.4 (integration and
+acceptance): `bsl4-direct` (BSL4A) and `bsl4-text` (BSL4B) compile the six BSL sections on the
+direct and the text path and run two workflows that use all six sections together plus the four
+examples of the library manual (each prints a block that must equal its `.expected` file);
+`bsl4-select-a` (BSL4C) and `bsl4-select-b` (BSL4D) link every one of the 63 non-empty subsets of
+the six sections with a program that calls one routine of each linked family; `bsl4-duplicate`
+(BSL4E) puts a second exporter of G!338 to G!340 into the table with all six sections, and the run
+step must end RC 16 without a pass line. Everything is job-private; nothing is installed. Run:
+`tools/tests/run-promoted-suite bsl-integration`.

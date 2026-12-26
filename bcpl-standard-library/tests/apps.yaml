@@ -145,3 +145,39 @@ apps:
     source: bcpl-standard-library/tests/th3.bcpl
     sections: [BSLSTR, BSLMATH, BSLSORT, BSLCOLL]
     pass_prefix: "BSL3 HEADERS PASS"
+  # BSL.4 integration (march 4): two workflows over all six sections, and the four manual examples,
+  # which print lines compared with the .expected file beside each source (kind: example).
+  - name: BSLTI1
+    march: 4
+    source: bcpl-standard-library/tests/ti1.bcpl
+    sections: [BSLSTR, BSLCVT, BSLMATH, BSLARR, BSLSORT, BSLCOLL]
+    pass_prefix: "BSL4 INT1 PASS"
+  - name: BSLTI2
+    march: 4
+    source: bcpl-standard-library/tests/ti2.bcpl
+    sections: [BSLSTR, BSLCVT, BSLMATH, BSLARR, BSLSORT, BSLCOLL]
+    pass_prefix: "BSL4 INT2 PASS"
+  - name: BSLEX1
+    march: 4
+    kind: example
+    source: bcpl-standard-library/examples/ex1.bcpl
+    expected: bcpl-standard-library/examples/ex1.expected
+    sections: [BSLSTR, BSLCVT]
+  - name: BSLEX2
+    march: 4
+    kind: example
+    source: bcpl-standard-library/examples/ex2.bcpl
+    expected: bcpl-standard-library/examples/ex2.expected
+    sections: [BSLCVT, BSLMATH, BSLARR]
+  - name: BSLEX3
+    march: 4
+    kind: example
+    source: bcpl-standard-library/examples/ex3.bcpl
+    expected: bcpl-standard-library/examples/ex3.expected
+    sections: [BSLSORT]
+  - name: BSLEX4
+    march: 4
+    kind: example
+    source: bcpl-standard-library/examples/ex4.bcpl
+    expected: bcpl-standard-library/examples/ex4.expected
+    sections: [BSLCOLL]

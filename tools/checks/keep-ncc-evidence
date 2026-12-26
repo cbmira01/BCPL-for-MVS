@@ -8,7 +8,7 @@ reports and any object or load-module content stay out of Git (public repository
 unresolved) but remain identifiable. Nothing here deletes anything. The manifest is cumulative: rows already in it are kept
 (the newer row wins for the same path), so a later collection after a rebuild does not drop what the rebuild deleted.
 
-  usage: keep-ncc-evidence [--plan | --collect] [--workarea DIR] [--dest DIR]
+  usage: keep-ncc-evidence [--plan | --collect] [--workarea DIR] [--dest DIR] [--prefixes P1,P2]
 """
 import argparse
 import hashlib
@@ -25,8 +25,8 @@ KEEP_NAME = ("revision.txt", "summary.json")
 MAX_BYTES = 64 * 1024
 
 
-def run_folders(work):
-    return sorted(p for p in work.iterdir() if p.is_dir() and (p.name.startswith(PREFIXES) or p.name in EXTRA))
+def run_folders(work, prefixes=PREFIXES):
+    return sorted(p for p in work.iterdir() if p.is_dir() and (p.name.startswith(tuple(prefixes)) or p.name in EXTRA))
 
 
 def other_entries(work, selected):
@@ -66,9 +66,9 @@ def size_of(path):
     return sum(f.stat().st_size for f in path.rglob("*") if f.is_file()) if path.is_dir() else path.stat().st_size
 
 
-def plan(work):
+def plan(work, prefixes=PREFIXES):
     kept, rest = [], []
-    selected = set(run_folders(work))
+    selected = set(run_folders(work, prefixes))
     for folder in selected:
         for f in files_of(folder):
             (kept if keep(f) else rest).append(f)
@@ -76,8 +76,8 @@ def plan(work):
     return kept, rest, lost, sorted(selected)
 
 
-def collect(work, dest):
-    kept, rest, lost, selected = plan(work)
+def collect(work, dest, prefixes=PREFIXES):
+    kept, rest, lost, selected = plan(work, prefixes)
     dest.mkdir(parents=True, exist_ok=True)
     rows = []
     for folder in selected:
@@ -108,12 +108,15 @@ def main(argv):
     mode.add_argument("--plan", action="store_true")
     mode.add_argument("--collect", action="store_true")
     parser.add_argument("--workarea", type=Path, default=ROOT / "workarea")
+    parser.add_argument("--prefixes", default=",".join(PREFIXES),
+                        help="comma-separated run folder name prefixes to select (default: the NCC ones; BSL.4 uses bsl)")
     parser.add_argument("--dest", type=Path, default=ROOT / "packaging/evidence/native-cambridge-compiler/bench")
     args = parser.parse_args(argv[1:])
     if not args.workarea.is_dir():
         print(f"BLOCKED: no workarea at {args.workarea}")
         return 2
-    kept, rest, lost, selected = plan(args.workarea)
+    prefixes = tuple(x for x in args.prefixes.split(",") if x)
+    kept, rest, lost, selected = plan(args.workarea, prefixes)
     print(f"run folders selected: {len(selected)}")
     print(f"small text files to copy into Git: {len(kept)}")
     print(f"files hashed only (reports, objects, larger files; stay out of Git): {len(rest)}")
@@ -121,7 +124,7 @@ def main(argv):
     for p in lost:
         print(f"  {size_of(p):>12}  {p.name}")
     if args.collect:
-        collect(args.workarea, args.dest)
+        collect(args.workarea, args.dest, prefixes)
         print(f"copied and hashed into {args.dest}")
     return 0
 

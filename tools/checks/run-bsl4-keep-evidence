@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# BSL.4 owner-bench script, drafted by an agent. Read-only on workarea/ until the Y; then it copies the selected small
+# text evidence of the BSL bench runs into Git on a short-lived branch and pushes it. No fail-fast options and no
+# top-level exit. Nothing is deleted. The clean rebuild is a separate step with its own Y.
+#   usage: run-bsl4-keep-evidence [CHECKOUT]
+
+main() {
+    local root=${1:-$HOME/Source/Repos/BCPL-for-MVS} branch=claude/bsl4-bench-evidence-$(date -u +%Y%m%dT%H%M%S) dest answer rc
+    cd "$root" 2>/dev/null || { echo "BLOCKED: no checkout at $root"; return 2; }
+    [ "$(git rev-parse --abbrev-ref HEAD)" = "main" ] || { echo "BLOCKED: not on main"; return 2; }
+    git fetch -q origin main || { echo "BLOCKED: cannot fetch origin"; return 2; }
+    [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "BLOCKED: main differs from origin/main"; return 2; }
+    [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "BLOCKED: tracked files modified"; return 2; }
+    dest=packaging/evidence/bcpl-standard-library/bench
+    echo "== Plan (read-only)"
+    python3 -B tools/checks/keep-ncc-evidence --plan --prefixes bsl --dest "$dest" || return 2
+    printf 'Copy the small text files into Git on branch %s and push it? [Y to proceed, anything else skips]: ' "$branch"
+    read -r answer
+    [ "$answer" = "Y" ] || { echo "skipped; nothing changed"; return 0; }
+    git switch -q -c "$branch" || { echo "BLOCKED: cannot create $branch"; return 2; }
+    python3 -B tools/checks/keep-ncc-evidence --collect --prefixes bsl --dest "$dest"
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+        cat > "$dest/README.md" <<'DOC'
+# BSL bench evidence kept before the clean rebuild
+
+**Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-26; collected by the owner's bench script
+`tools/checks/run-bsl4-keep-evidence` on the owner's direction (BSL.4 rule I6).
+
+Small text files only (job summaries, submit logs, revision stamps) from the BSL.0 to BSL.4 bench run folders
+(`workarea/bsl*`) and the regression coordinators' folders. `manifest.sha256` lists the SHA-256 and size of every file in those
+folders, including the reports and any object or load-module content that is deliberately not committed (public
+repository, redistribution rights unresolved), and of every other top-level entry of `workarea/`, so the clean rebuild
+leaves a record of what it removed. The manifest is cumulative: a later collection keeps rows for folders the rebuild
+deleted. Evidence the closure records already quote is not repeated here.
+DOC
+        git add "$dest" && git commit -q -m "BSL: keep small bench evidence and a hash manifest
+
+Agent: Claude Code (Claude Sonnet 5.5)
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017BUf1Ffwonn2nKnTi78fLT" && git push -q -u origin "$branch"
+        echo "commit and push RC=$?"
+    fi
+    git switch -q main
+    git log --oneline -1 "$branch" 2>/dev/null
+    echo "Back on $(git rev-parse --abbrev-ref HEAD). Tell the agent the branch is pushed."
+}
+
+main "$@"

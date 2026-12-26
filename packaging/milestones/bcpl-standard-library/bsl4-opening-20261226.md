@@ -1,7 +1,7 @@
 # BSL.4 — Integration and acceptance: opening record
 
-**Status** — **OPENED by the owner, 26 December 2026** ("Proceed BSL4"). **Rules I1 to I10 below are PROPOSED and wait for the owner's confirmation** (one decision card). Until then only this record may be committed; no implementation, bench run, install, promotion, tape or release work is authorized.
-**Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-26; owner direction recorded above. Owner approval of I1 to I10: none yet.
+**Status** — **OPENED by the owner, 26 December 2026** ("Proceed BSL4"). **Rules I1 to I10 below were CONFIRMED by the owner as recommended** (decision card, 26 December 2026, the answer "Confirm I1-I10 as recommended"). The offline implementation (plan step 1) is authorized and was done; **no bench run, clean rebuild, install, promotion, tape or release work is authorized** until the owner gives each its own Y.
+**Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-26; owner direction recorded above. Owner confirmation of I1 to I10: recorded above.
 
 BSL.0 to BSL.3 are CLOSED (qualified). The library has 73 routines in six modules (sections `BSLSTR`, `BSLCVT`, `BSLMATH`, `BSLARR`, `BSLSORT`, `BSLCOLL`), registered ranges all full, and permanent suites 022, 023 and 024. Governing records: the [opening proposal](bsl-opening-proposal-20261225.md) (D1 to D10, approved; BSL.4 row: "cross-family and selective-link regression, library manual and examples, clean rebuild from Git, distribution-manifest proposal for the library payload"; exit gate "owner acceptance; qualifications recorded; release inclusion stays a separate decision"), the [BSL.3 closure](bsl3-closure-proposal-20261226.md) and the rules of BSL.1 to BSL.3, which carry over.
 
@@ -21,7 +21,7 @@ Four deliverables, no new routines and no new global numbers:
 3. **Clean rebuild from Git with the full regression** — the closing gate, run once.
 4. **Distribution proposal** — a proposal record only: payload, placement, naming, section-table handling, and what the manifest schema needs. No manifest, tape or install change.
 
-## Proposed rules I1 to I10
+## Rules I1 to I10 (confirmed)
 
 | ID | Rule | Recommendation |
 | --- | --- | --- |
@@ -59,8 +59,9 @@ Four deliverables, no new routines and no new global numbers:
 
 ## Authorization state
 
-Authorized: this record. **Not authorized until I1 to I10 are confirmed:** the offline implementation in the plan's step 1. **Never authorized by this record:** bench runs (each round needs the owner's Y), the clean rebuild, installs, promotion, tape or release work, publicity.
+Authorized: this record and, since the owner confirmed I1 to I10, the offline implementation of the plan's step 1. **Never authorized by this record:** bench runs (each round needs the owner's Y), the clean rebuild, installs, promotion, tape or release work, publicity.
 
 ## Revision notes
 
 - 2026-12-26 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-26 — Claude Code (Claude Sonnet 5.5): recorded the owner's confirmation of I1 to I10 (as recommended) and the authorization state. Implementation note on I2(d): the malformed-table rejection proved in NCC.1 is not repeated in round A; BSL4E repeats only the duplicate export, with all six sections present. Subset linking covers all 63 subsets (no sampling), split over BSL4C and BSL4D.

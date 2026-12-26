@@ -15,6 +15,8 @@ BSL2 = "bsl-math-arrays"
 BSL2_JOBS = ("BSL2A", "BSL2B")
 BSL3 = "bsl-sorting-collections"
 BSL3_JOBS = ("BSL3A", "BSL3B")
+BSL4 = "bsl-integration"
+BSL4_JOBS = ("BSL4A", "BSL4B", "BSL4C", "BSL4D", "BSL4E")
 FRAMES = tuple(f"nk-rb-{group}{i}" for group, count in zip("whbf", (2, 4, 6, 6))
                for i in range(1, count+1))
 SIZES = tuple("NC3S" + str(n) for n in (4018, 4094, 4095, 4096, 4202))
@@ -26,12 +28,14 @@ IDS = {SECTIONS: (*SIZES, *DEPS, *STATIC, "NC3NAME"),
        BUILD: ("nc5-library", "nc5-applications", "nc5-rebuild", "nc5-source-change"),
        BSL: ("bsl-direct", "bsl-text"),
        BSL2: ("bsl2-direct", "bsl2-text"),
-       BSL3: ("bsl3-direct", "bsl3-text")}
+       BSL3: ("bsl3-direct", "bsl3-text"),
+       BSL4: ("bsl4-direct", "bsl4-text", "bsl4-select-a", "bsl4-select-b", "bsl4-duplicate")}
 GROUPS = {"NC3FRAMES": FRAMES, "NC3DEPS": DEPS, "NC3STAT": STATIC, "NC4FIX": IDS[SELFCOMP],
           **{job: (key,) for job, key in zip(BUILD_JOBS, IDS[BUILD])},
           **{job: (key,) for job, key in zip(BSL_JOBS, IDS[BSL])},
           **{job: (key,) for job, key in zip(BSL2_JOBS, IDS[BSL2])},
-          **{job: (key,) for job, key in zip(BSL3_JOBS, IDS[BSL3])}}
+          **{job: (key,) for job, key in zip(BSL3_JOBS, IDS[BSL3])},
+          **{job: (key,) for job, key in zip(BSL4_JOBS, IDS[BSL4])}}
 REQUIRES = "compiler-sources rstcomp icint20g boot-obj"
 # Suite 021 runs on the installed native compiler only: no ICINT20G or RSTCOMP prerequisite.
 BUILD_REQUIRES = "cbrcomp camb-populated boot-obj"
@@ -183,6 +187,12 @@ def decks(config, out, ids):
             card = "\n".join(n["CORE"]["authenticated_job_card"](config, name, "BSL3 SUITE", True)) + "\n"
             steps = re.findall(r"(?m)^//(\w+)\s+EXEC\b", body)
             yield name, card + body, {"steps": steps, "oracle": [0, expect]}, 0
+        elif name in BSL4_JOBS:
+            build = load("run-bsl4-build")
+            body, expect = build["body"](name)
+            card = "\n".join(n["CORE"]["authenticated_job_card"](config, name, "BSL4 SUITE", True)) + "\n"
+            steps = re.findall(r"(?m)^//(\w+)\s+EXEC\b", body)
+            yield name, card + body, {"steps": steps, "oracle": [0, expect]}, 16 if name == "BSL4E" else 0
         elif name == "NC4FIX":
             fix, apps = load("run-ncc4-fixtures"), load("run-ncc2-apps")
             deck, spec = fix["tasks"](config, apps["candidate"](apps["IMAGE"]))["NC4FIX"]
@@ -253,6 +263,9 @@ def judge(name, plan, report, receipt, folder):
         return {GROUPS[name][0]: verdict(build["check"], name, plan, report, receipt, folder)}
     elif name in BSL3_JOBS:
         build = load("run-bsl3-build")
+        return {GROUPS[name][0]: verdict(build["check"], name, plan, report, receipt, folder)}
+    elif name in BSL4_JOBS:
+        build = load("run-bsl4-build")
         return {GROUPS[name][0]: verdict(build["check"], name, plan, report, receipt, folder)}
     elif name == "NC3NAME":
         static = load("run-cbr5-static")

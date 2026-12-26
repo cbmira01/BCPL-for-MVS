@@ -13,11 +13,15 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/ncc5-and-ncc-closure` | NCC.5 and Native Cambridge Compiler milestone closure records (`packaging/milestones/`) | PR pending | Owner merges |
 | Claude Code | `claude/bsl2-closure-proposal` | BSL.2 closure proposal record and milestone index line | PR pending | Owner decides closure (qualified) or asks for more |
 | Claude Code | `claude/bsl3-closure-proposal` | BSL.3 closure proposal record and milestone index line | PR pending | Owner decides closure (qualified) or asks for more |
-| Claude Code | `claude/bsl4-opening` | BSL.4 opening record (`packaging/milestones/bcpl-standard-library/`) and milestone index line | PR pending | Owner confirms I1 to I10 and merges |
+| Claude Code | `claude/bsl4-implementation` | BSL.4 offline implementation: suite 025, examples, manual, checker, scripts, evidence summary, distribution proposal | PR pending | Owner merges, then runs round A |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-26 — BSL.4 opened (PR 165 merged); rules I1 to I10 confirmed; offline implementation drafted
+
+[Opening record](../milestones/bcpl-standard-library/bsl4-opening-20261226.md). Offline only: suite 025 `bsl-integration` (five identities), `run-bsl4-build` (BSL4A to BSL4E), two all-sections workflows (`BSLTI1`, `BSLTI2`), the selective-link program and its 63 subsets, the duplicate-export job, four tested examples, the manual `docs/Guide-to-the-BCPL-Standard-Library.md`, `check_bsl_consistency.py`, `run-bsl4-round-a`, `run-bsl4-keep-evidence`, `run-bsl4-closing-gate`, an [evidence summary](../evidence/bcpl-standard-library/README.md) and a [distribution proposal](../milestones/bcpl-standard-library/bsl4-distribution-proposal-20261226.md). Agent-side checks: unit tests, deck lint, registry checks, an independent Python recomputation of the expected values. Nothing has run on MVS; the BCPL has not been compiled.
 
 ### 2026-12-26 — BSL.3 opened (PR 160 merged); rules S1 to S10 confirmed; offline implementation drafted
 

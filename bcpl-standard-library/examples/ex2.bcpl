@@ -1,0 +1,46 @@
+SECTION "BSLEX2"
+GET "LIBHDR"
+GET "HEADERS(BSLCVT)"
+GET "HEADERS(BSLMATH)"
+GET "HEADERS(BSLARR)"
+
+// Example 2: mathematics, bits and word vectors, and how an error is
+// reported: IPOW returns 0 and sets RESULT2 to BSLOVFL (3) when the result
+// does not fit in a word. Read RESULT2 right after the call.
+// Link the sections BSLCVT, BSLMATH and BSLARR.
+
+LET START() BE
+$( LET V = VEC 3
+   LET D = VEC 8
+   LET X = 0
+   WRITEN(IGCD(84, 36))
+   NEWLINE()
+   WRITEN(ILCM(21, 6))
+   NEWLINE()
+   WRITEN(IPOW(3, 4))
+   NEWLINE()
+   WRITEN(ISQRT(1000))
+   NEWLINE()
+   WRITEN(BITCOUNT(255))
+   NEWLINE()
+   ITOB(10, D, 32)
+   WRITES(D)
+   NEWLINE()
+   V!0 := 5
+   V!1 := 3
+   V!2 := 8
+   V!3 := 1
+   WRITEN(VECSUM(V, 4))
+   NEWLINE()
+   WRITEN(VECMAX(V, 4))     // the INDEX of the largest element
+   NEWLINE()
+   WRITEN(VECMIN(V, 4))
+   NEWLINE()
+   X := IPOW(2, 31)
+   WRITEN(X)
+   NEWLINE()
+   WRITEN(RESULT2)
+   NEWLINE()
+   WRITES("BSL4 EX2 DONE*N")
+   FINISH
+$)

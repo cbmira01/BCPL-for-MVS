@@ -1,0 +1,95 @@
+SECTION "BSLTI2"
+GET "LIBHDR"
+GET "HEADERS(BSLSTR)"
+GET "HEADERS(BSLCVT)"
+GET "HEADERS(BSLMATH)"
+GET "HEADERS(BSLARR)"
+GET "HEADERS(BSLSORT)"
+GET "HEADERS(BSLCOLL)"
+
+// BSL.4 integration test I2: all six library sections in a second workflow.
+// Four names are upper-cased into separate buffers, sorted with STRCMP as
+// the comparison, passed through a queue into a linked list, which is then
+// reversed; the name lengths are summed and compared with the math and bit
+// routines. Expected values are hand arithmetic: the names delta Alpha
+// charlie Bravo become DELTA ALPHA CHARLIE BRAVO (lengths 5 5 7 5, sum 22),
+// sort to ALPHA BRAVO CHARLIE DELTA (lengths 5 5 7 5), and the list built by
+// consing them in that order has DELTA first. 4294967295 = -1 as a word.
+// ST!0 counts failures, ST!1 counts cases. Case ids are literal.
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL4 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+AND CK2(ST, N, V, WV, WC) BE CHECK(ST, N, V=WV & RESULT2=WC)
+
+AND T1(ST) BE
+$( LET P = VEC 3
+   LET L = VEC 3
+   LET W = VEC 83
+   LET D = VEC 9
+   LET Q = QNEW(2)
+   LET H = 0
+   P!0 := "delta"
+   P!1 := "Alpha"
+   P!2 := "charlie"
+   P!3 := "Bravo"
+   FOR I = 0 TO 3 DO STRUPR(W + 21*I, 79, P!I)
+   CHECK(ST, 1, STRCMP(W, "DELTA")=0 & STRCMP(W + 21, "ALPHA")=0 &
+      STRCMP(W + 42, "CHARLIE")=0 & STRCMP(W + 63, "BRAVO")=0)
+   FOR I = 0 TO 3 DO P!I := W + 21*I
+   CK2(ST, 2, VECSORTBY(P, 4, STRCMP), TRUE, BSLOK)
+   CHECK(ST, 3, STRCMP(P!0, "ALPHA")=0 & STRCMP(P!1, "BRAVO")=0 &
+      STRCMP(P!2, "CHARLIE")=0 & STRCMP(P!3, "DELTA")=0)
+   FOR I = 0 TO 3 DO L!I := STRLEN(P!I)
+   CHECK(ST, 4, L!0=5 & L!1=5 & L!2=7 & L!3=5)
+   CHECK(ST, 5, VECSUM(L, 4)=22 & VECMAX(L, 4)=2 & VECMIN(L, 4)=0)
+   CHECK(ST, 6, VECCOUNT(L, 4, 5)=3 & VECFIND(L, 4, 7)=2)
+   FOR I = 0 TO 3 DO QPUT(Q, P!I)
+   CHECK(ST, 7, QSIZE(Q)=4 & STRCMP(QPEEK(Q), "ALPHA")=0)
+   FOR I = 0 TO 3 DO H := LSTCONS(QGET(Q), H)
+   CHECK(ST, 8, QSIZE(Q)=0 & LSTLEN(H)=4)
+   CHECK(ST, 9, STRCMP(LSTNTH(H, 0), "DELTA")=0 &
+      STRCMP(LSTNTH(H, 3), "ALPHA")=0)
+   H := LSTREV(H)
+   CHECK(ST, 10, STRCMP(LSTNTH(H, 0), "ALPHA")=0 &
+      STRCMP(LSTNTH(H, 2), "CHARLIE")=0)
+   CK2(ST, 11, LSTNTH(H, 4), 0, BSLINVAL)
+   CHECK(ST, 12, IMAX(VECSUM(L, 4), 20)=22 & IMIN(VECSUM(L, 4), 20)=20)
+   CK2(ST, 13, IPOW(2, 10), 1024, BSLOK)
+   CK2(ST, 14, IPOW(2, 31), 0, BSLOVFL)
+   CK2(ST, 15, ILCM(4, 6), 12, BSLOK)
+   CK2(ST, 16, BITROTL(1, 31), #X80000000, BSLOK)
+   CK2(ST, 17, BITSHR(#X80000000, 31), 1, BSLOK)
+   CK2(ST, 18, BITSHL(3, 4), 48, BSLOK)
+   CHECK(ST, 19, BITCLZ(1)=31 & BITCOUNT(-1)=32)
+   CK2(ST, 20, UDIV(-1, 2), 2147483647, BSLOK)
+   CK2(ST, 21, UREM(-1, 10), 5, BSLOK)
+   CK2(ST, 22, ATOU("4294967295"), -1, BSLOK)
+   CHECK(ST, 23, UTOA(-1, D, 19) & STRCMP(D, "4294967295")=0)
+   CHECK(ST, 24, ITOH(-1, D, 8) & STRCMP(D, "FFFFFFFF")=0)
+   CK2(ST, 25, ATOI("99999999999"), 0, BSLOVFL)
+   CK2(ST, 26, VECFILL(L, 4, 9), TRUE, BSLOK)
+   CHECK(ST, 27, VECSUM(L, 4)=36 & VECCOUNT(L, 4, 9)=4)
+   CK2(ST, 28, LSTFREE(H), TRUE, BSLOK)
+   CK2(ST, 29, QFREE(Q), TRUE, BSLOK)
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T1(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL4 INT2 PASS ")
+   OR WRITES("BSL4 INT2 FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)
