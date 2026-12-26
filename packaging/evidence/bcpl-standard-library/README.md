@@ -14,6 +14,15 @@ statements and qualifications.
 | BSL.2 | BSL2A JOB 2368 (91 steps) and BSL2B JOB 2369 (95 steps), all RC 0000; main fc48d817 | suite 023 2/2; suites 011 to 022 154/154; production 219 PASS, 1 SKIP (083), 0 FAIL with device cases | JOB 2364 (main 14c6fe0a) failed with compiler error 145 "Region too small" on the 283-case math program; tests split (PR 158) | [bsl2-closure-proposal-20261226.md](../../milestones/bcpl-standard-library/bsl2-closure-proposal-20261226.md) |
 | BSL.3 | BSL3A JOB 2967 (95 steps) and BSL3B JOB 2968 (101 steps), all RC 0000; main 80759353 | suite 024 2/2; suites 011 to 023 156/156 (32 min 30 s); production 219 PASS, 1 SKIP (083), 0 FAIL with device cases 175 and 176 (18 min 37 s) | JOB 2963 (main 5e025ba4) ABENDed S0C4 in a test helper that overran its vector; fixed (PR 163) | [bsl3-closure-proposal-20261226.md](../../milestones/bcpl-standard-library/bsl3-closure-proposal-20261226.md) |
 
+## BSL.4 round A (owner-reported, 26 December 2026)
+
+Run at main 99c01e94 with `tools/checks/run-bsl4-round-a`; offline checks RC 0 (108 tests OK), build RC 0. All five jobs PASS:
+BSL4A JOB 3564 (53 steps), BSL4B JOB 3565 (59), BSL4C JOB 3566 (203, subsets 01 to 31), BSL4D JOB 3567 (209, subsets 32 to 63),
+every step RC 0000; BSL4E JOB 3568 (23 steps) with only the run step RD at RC 0016, as intended, and no pass line.
+Largest test sections: BSLTI1 tree 4150 words and BSLTI2 tree 4127 (of 13448). Raw reports sit in the owner's
+`workarea/bsl4-build-p9dhb5k5` and `workarea/bsl4-round-a-20261226T174848Z` (untracked; the agent saw the pasted summary only).
+The first full pass of round A: no earlier BSL.4 run exists.
+
 No BSL object was installed or promoted in any march. The BSL.4 round A and closing gate append their own sections below
 when the owner reports them.
 
@@ -27,3 +36,4 @@ rebuild deletes `workarea/`. That folder does not exist until the owner runs the
 ## Revision notes
 
 - 2026-12-26 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-26 — Claude Code (Claude Sonnet 5.5): added the BSL.4 round A results.

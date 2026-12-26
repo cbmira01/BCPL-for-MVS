@@ -10,12 +10,15 @@
 #                      a rerun is reported as a rerun, not as one uninterrupted run).
 #
 #   Stage 0  gates and offline checks (read-only) ............................ always
-#   Stage 1  keep small BSL bench evidence in Git (run-bsl4-keep-evidence, own Y)  Y required, copies to a branch only
+#   Stage 1a suite 025 through the coordinator (own Y); a failure stops here, before anything destructive
+#   Stage 1  keep small BSL bench evidence in Git (run-bsl4-keep-evidence, own Y)  Y required, copies to a branch only;
+#            stage 2 is offered only when the branch is confirmed on origin (keep-evidence RC 0)
 #   Stage 2  CLEAN REBUILD: deletes everything in workarea/, purges and recreates every managed BCPL dataset on MVS,
 #            rebuilds Guide Steps 0 to 10, including the native compiler restore (Step 10)       Y required
 #   Stage 3  FULL REGRESSION (with the device cases, or the gate cannot pass): production, then promoted, NCC
 #            and BSL suites 022 to 025                                                           Y required
-#   Stage 4  keep the final summaries in Git (run-bsl4-keep-evidence, own Y)     Y required
+#   Stage 4  NOT run by this script: after the stage 1 branch is merged and pulled, run run-bsl4-keep-evidence again
+#            (own Y) to keep the post-rebuild summaries; the manifest is cumulative and would lose rows otherwise
 # Logs go to mvs-state/bsl4-closing-gate/<stamp>/ (untracked, outside workarea/, which stage 2 deletes).
 # Nothing is installed or promoted by the BSL suites; the rebuild restores what the Guide restores and nothing else.
 
@@ -78,7 +81,7 @@ campaign() {
 
 main() {
     local only=0 root dir rc offrc rb=skipped r1=skipped r2=skipped r3=skipped s a args=() dev=""
-    local why="" rbok=1
+    local why="" rbok=1 r0=skipped
     if [ "$1" = "--regression-only" ]; then only=1; why="--regression-only"; shift; fi
     root=${1:-$HOME/Source/Repos/BCPL-for-MVS}
     gates "$root" || return $?
@@ -98,13 +101,26 @@ main() {
     [ "$offrc" -eq 0 ] || { echo "STOPPED: offline checks failed; nothing was changed."; return 1; }
 
     if [ "$only" -eq 0 ]; then
-        say "Stage 1: keep small bench evidence in Git before the rebuild deletes workarea/"
-        echo "Copies selected small text files to a pushed branch and prints what would be lost. Deletes nothing."
-        tools/checks/run-bsl4-keep-evidence "$root" 2>&1 | tee "$dir/evidence-before.log"
-        r1=${PIPESTATUS[0]}; echo "evidence step RC=$r1"
-        [ "$r1" -eq 0 ] || echo "The evidence step did not complete; stage 2 is skipped."
+        say "Stage 1a: suite 025 bsl-integration through the regression coordinator, before anything destructive"
+        echo "Five job-private jobs; BSL4E's run step ends RC 16 by design. If this fails, stages 1 and 2 are skipped."
+        r0=skipped
+        if ask "Run suite 025 now?"; then
+            campaign "suite 025" "$dir/suite025.log" --suite bsl-integration; r0=$?
+        fi
+        echo "suite 025 RC=$r0"
 
-        if [ "$r1" -eq 0 ]; then
+        if [ "$r0" = 0 ]; then
+            say "Stage 1: keep small bench evidence in Git before the rebuild deletes workarea/"
+            echo "Copies selected small text files to a pushed branch and prints what would be lost. Deletes nothing."
+            echo "Only RC 0 (branch confirmed on origin) lets stage 2 be offered; 3 = you declined, 2 and 4 to 6 = failed."
+            tools/checks/run-bsl4-keep-evidence "$root" 2>&1 | tee "$dir/evidence-before.log"
+            r1=${PIPESTATUS[0]}; echo "evidence step RC=$r1"
+            [ "$r1" = 0 ] || echo "The evidence is NOT safely kept; stage 2 is skipped."
+        else
+            echo "Suite 025 did not pass or was not run: stages 1 and 2 are skipped."
+        fi
+
+        if [ "$r0" = 0 ] && [ "$r1" = 0 ]; then
             say "Stage 2: CLEAN REBUILD (destructive)"
             echo "Deletes EVERYTHING in workarea/ except .gitignore, purges and recreates every managed BCPL dataset on"
             echo "MVS, and rebuilds Guide Steps 0 to 10 (about 12 minutes plus the native restore). By design."
@@ -145,8 +161,11 @@ main() {
     echo "Coordinator summaries:"; ls -d workarea/project-regressions/*/summary.json 2>/dev/null | tail -4
     echo "Logs: $dir"
     if { [ "$r2" = 0 ] || [ "${r2#skipped (--}" != "$r2" ]; } && [ "$r3" = 0 ]; then
-        say "Stage 4: keep the final summaries in Git"
-        tools/checks/run-bsl4-keep-evidence "$root" 2>&1 | tee "$dir/evidence-after.log"
+        say "Stage 4 is a separate step (the evidence manifest is cumulative, so it needs the stage 1 branch merged first)"
+        echo "1. Merge the pull request for the stage 1 evidence branch (claude/bsl4-bench-evidence-...) on GitHub."
+        echo "2. git switch main && git pull --ff-only origin main"
+        echo "3. tools/checks/run-bsl4-keep-evidence      (own Y; keeps the post-rebuild summaries and the regression results)"
+        echo "Run it from the same checkout, before anything else writes to workarea/."
     fi
     echo "Paste the Summary lines and the regression result lines to the agent."
     git status -sb | head -2
