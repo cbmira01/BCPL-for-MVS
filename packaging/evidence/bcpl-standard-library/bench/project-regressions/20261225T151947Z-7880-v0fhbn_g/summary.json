@@ -1,0 +1,185 @@
+{
+  "schema": 1,
+  "git_head": "87a0fff7de20b1a5a217082c75e82ab8057c6e75",
+  "started_utc": "2026-12-25T15:19:47.888521+00:00",
+  "selected_suites": [
+    "bsl-strings-conversion"
+  ],
+  "scope": "historical",
+  "selectors": {
+    "suite": [
+      "bsl-strings-conversion"
+    ],
+    "test": [],
+    "family": []
+  },
+  "native_profile": null,
+  "allow_device": false,
+  "progress": true,
+  "suites": [
+    {
+      "name": "mr10",
+      "status": "NOT_SELECTED",
+      "test_count": 12
+    },
+    {
+      "name": "mr10-coroutines-supported",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "mr10-coroutines",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "mr10-probes",
+      "status": "NOT_SELECTED",
+      "test_count": 11
+    },
+    {
+      "name": "bootstrap",
+      "status": "NOT_SELECTED",
+      "test_count": 150
+    },
+    {
+      "name": "runtime-extensions",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "bcpltime",
+      "status": "NOT_SELECTED",
+      "test_count": 4
+    },
+    {
+      "name": "bcplqsam",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "coroutines",
+      "status": "NOT_SELECTED",
+      "test_count": 13
+    },
+    {
+      "name": "coroutine-contract",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "icint20g",
+      "status": "NOT_SELECTED",
+      "test_count": 9
+    },
+    {
+      "name": "icint20-interp",
+      "status": "NOT_SELECTED",
+      "test_count": 42
+    },
+    {
+      "name": "native-float",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "native-checking",
+      "status": "NOT_SELECTED",
+      "test_count": 30
+    },
+    {
+      "name": "native-compiler-build",
+      "status": "NOT_SELECTED",
+      "test_count": 8
+    },
+    {
+      "name": "native-runtime-candidate",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "native-compiler-equivalence",
+      "status": "NOT_SELECTED",
+      "test_count": 18
+    },
+    {
+      "name": "native-section-contract",
+      "status": "NOT_SELECTED",
+      "test_count": 13
+    },
+    {
+      "name": "core-runtime-diagnostics",
+      "status": "NOT_SELECTED",
+      "test_count": 4
+    },
+    {
+      "name": "native-self-compilation",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "native-build-cycle",
+      "status": "NOT_SELECTED",
+      "test_count": 4
+    },
+    {
+      "name": "bsl-strings-conversion",
+      "status": "PASS",
+      "test_count": 2,
+      "registry_cases": [
+        {
+          "identity": "022-0001",
+          "owner": "022",
+          "legacy_id": "bsl-direct",
+          "display": "022-0001 bsl-direct (bsl-direct)",
+          "unit": "BSL1A",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "022-0002",
+          "owner": "022",
+          "legacy_id": "bsl-text",
+          "display": "022-0002 bsl-text (bsl-text)",
+          "unit": "BSL1B",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        }
+      ],
+      "owner_counts": {
+        "022": {
+          "PASS": 2
+        }
+      },
+      "runner_rc": 0,
+      "counts": {
+        "PASS": 2,
+        "FAIL": 0,
+        "SKIP": 0,
+        "BLOCKED": 0,
+        "TOTAL": 2
+      },
+      "jobs": {
+        "BSL1A": "1922",
+        "BSL1B": "1923"
+      },
+      "evidence": "workarea/promoted-suites/bsl-strings-conversion/20261225T151948Z-6az3hp44",
+      "cases": [
+        {
+          "id": "bsl-direct",
+          "status": "PASS"
+        },
+        {
+          "id": "bsl-text",
+          "status": "PASS"
+        }
+      ],
+      "runner_log": "workarea/project-regressions/20261225T151947Z-7880-v0fhbn_g/bsl-strings-conversion.log"
+    }
+  ],
+  "finished_utc": "2026-12-25T15:19:52.307556+00:00",
+  "status": "PASS",
+  "elapsed_seconds": 4.421
+}

@@ -1,0 +1,190 @@
+{
+  "schema": 1,
+  "git_head": "fc48d817e9a1b36b047133a8ff6409629824af8d",
+  "started_utc": "2026-12-25T23:13:56.487447+00:00",
+  "selected_suites": [
+    "bsl-math-arrays"
+  ],
+  "scope": "historical",
+  "selectors": {
+    "suite": [
+      "bsl-math-arrays"
+    ],
+    "test": [],
+    "family": []
+  },
+  "native_profile": null,
+  "allow_device": false,
+  "progress": true,
+  "suites": [
+    {
+      "name": "mr10",
+      "status": "NOT_SELECTED",
+      "test_count": 12
+    },
+    {
+      "name": "mr10-coroutines-supported",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "mr10-coroutines",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "mr10-probes",
+      "status": "NOT_SELECTED",
+      "test_count": 11
+    },
+    {
+      "name": "bootstrap",
+      "status": "NOT_SELECTED",
+      "test_count": 150
+    },
+    {
+      "name": "runtime-extensions",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "bcpltime",
+      "status": "NOT_SELECTED",
+      "test_count": 4
+    },
+    {
+      "name": "bcplqsam",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "coroutines",
+      "status": "NOT_SELECTED",
+      "test_count": 13
+    },
+    {
+      "name": "coroutine-contract",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "icint20g",
+      "status": "NOT_SELECTED",
+      "test_count": 9
+    },
+    {
+      "name": "icint20-interp",
+      "status": "NOT_SELECTED",
+      "test_count": 42
+    },
+    {
+      "name": "native-float",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "native-checking",
+      "status": "NOT_SELECTED",
+      "test_count": 30
+    },
+    {
+      "name": "native-compiler-build",
+      "status": "NOT_SELECTED",
+      "test_count": 8
+    },
+    {
+      "name": "native-runtime-candidate",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "native-compiler-equivalence",
+      "status": "NOT_SELECTED",
+      "test_count": 18
+    },
+    {
+      "name": "native-section-contract",
+      "status": "NOT_SELECTED",
+      "test_count": 13
+    },
+    {
+      "name": "core-runtime-diagnostics",
+      "status": "NOT_SELECTED",
+      "test_count": 4
+    },
+    {
+      "name": "native-self-compilation",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "native-build-cycle",
+      "status": "NOT_SELECTED",
+      "test_count": 4
+    },
+    {
+      "name": "bsl-strings-conversion",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "bsl-math-arrays",
+      "status": "PASS",
+      "test_count": 2,
+      "registry_cases": [
+        {
+          "identity": "023-0001",
+          "owner": "023",
+          "legacy_id": "bsl2-direct",
+          "display": "023-0001 bsl2-direct (bsl2-direct)",
+          "unit": "BSL2A",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "023-0002",
+          "owner": "023",
+          "legacy_id": "bsl2-text",
+          "display": "023-0002 bsl2-text (bsl2-text)",
+          "unit": "BSL2B",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        }
+      ],
+      "owner_counts": {
+        "023": {
+          "PASS": 2
+        }
+      },
+      "runner_rc": 0,
+      "counts": {
+        "PASS": 2,
+        "FAIL": 0,
+        "SKIP": 0,
+        "BLOCKED": 0,
+        "TOTAL": 2
+      },
+      "jobs": {
+        "BSL2A": "2371",
+        "BSL2B": "2372"
+      },
+      "evidence": "workarea/promoted-suites/bsl-math-arrays/20261225T231356Z-vap5ccz1",
+      "cases": [
+        {
+          "id": "bsl2-direct",
+          "status": "PASS"
+        },
+        {
+          "id": "bsl2-text",
+          "status": "PASS"
+        }
+      ],
+      "runner_log": "workarea/project-regressions/20261225T231356Z-30788-159yyskj/bsl-math-arrays.log"
+    }
+  ],
+  "finished_utc": "2026-12-25T23:14:07.070061+00:00",
+  "status": "PASS",
+  "elapsed_seconds": 10.583
+}

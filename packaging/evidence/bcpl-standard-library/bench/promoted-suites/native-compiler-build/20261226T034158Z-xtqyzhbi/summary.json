@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "suite": "native-compiler-build",
+  "status": "PASS",
+  "counts": {
+    "PASS": 8,
+    "FAIL": 0
+  },
+  "selected_cases": [
+    "ncb-text-compile",
+    "ncb-direct-compile",
+    "ncb-link-text",
+    "ncb-link-direct",
+    "ncb-paths-agree",
+    "ncb-object-text",
+    "ncb-object-direct",
+    "ncb-object-run"
+  ],
+  "cases": [
+    {
+      "id": "ncb-text-compile",
+      "status": "PASS"
+    },
+    {
+      "id": "ncb-direct-compile",
+      "status": "PASS"
+    },
+    {
+      "id": "ncb-link-text",
+      "status": "PASS"
+    },
+    {
+      "id": "ncb-link-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "ncb-paths-agree",
+      "status": "PASS"
+    },
+    {
+      "id": "ncb-object-text",
+      "status": "PASS"
+    },
+    {
+      "id": "ncb-object-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "ncb-object-run",
+      "status": "PASS"
+    }
+  ],
+  "jobs": {
+    "CBR8RDC": 3025,
+    "CBR5OBJ": 3026
+  },
+  "finished_utc": "2026-12-26T03:43:39.594390+00:00"
+}

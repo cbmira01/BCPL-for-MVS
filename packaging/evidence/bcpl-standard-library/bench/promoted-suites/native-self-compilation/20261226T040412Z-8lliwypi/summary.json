@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "suite": "native-self-compilation",
+  "status": "PASS",
+  "counts": {
+    "PASS": 2,
+    "FAIL": 0
+  },
+  "selected_cases": [
+    "nc4-fixed-point",
+    "nc4-applications"
+  ],
+  "cases": [
+    {
+      "id": "nc4-fixed-point",
+      "status": "PASS"
+    },
+    {
+      "id": "nc4-applications",
+      "status": "PASS"
+    }
+  ],
+  "jobs": {
+    "NC4FIX": "3115"
+  },
+  "finished_utc": "2026-12-26T04:05:22.408523+00:00"
+}

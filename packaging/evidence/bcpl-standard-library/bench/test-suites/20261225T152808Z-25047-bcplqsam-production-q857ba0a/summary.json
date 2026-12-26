@@ -1,0 +1,234 @@
+{
+  "schema": 1,
+  "suite": "bcplqsam",
+  "profile": "production",
+  "git_head": "87a0fff7de20b1a5a217082c75e82ab8057c6e75",
+  "started_utc": "2026-12-25T15:28:08.446320+00:00",
+  "native_qsam": "source-selected (163\u2013176)",
+  "native_qsam_faults": "private source diagnostic (198\u2013200), both profiles",
+  "native_coroutines": "source-selected candidate (177\u2013189), read-only BOOT_OBJ",
+  "cases": [
+    {
+      "id": "163",
+      "directory": "163-qsam-query-capabilities",
+      "requires": [
+        "boot-obj",
+        "bcplqsam-source"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-163/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-163/runner.log"
+    },
+    {
+      "id": "164",
+      "directory": "164-qsam-negative-contract",
+      "requires": [
+        "boot-obj",
+        "bcplqsam-source"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-164/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-164/runner.log"
+    },
+    {
+      "id": "165",
+      "directory": "165-qsam-output-lifecycle",
+      "requires": [
+        "boot-obj",
+        "bcplqsam-source"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-165/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-165/runner.log"
+    },
+    {
+      "id": "166",
+      "directory": "166-qsam-sixteen-finish",
+      "requires": [
+        "boot-obj",
+        "bcplqsam-source"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-166/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-166/runner.log"
+    },
+    {
+      "id": "167",
+      "directory": "167-qsam-sixteen-stop",
+      "requires": [
+        "boot-obj",
+        "bcplqsam-source"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-167/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-167/runner.log"
+    },
+    {
+      "id": "168",
+      "directory": "168-qsam-fixed-full",
+      "requires": [
+        "boot-obj",
+        "bcplqsam-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-168/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-168/runner.log"
+    },
+    {
+      "id": "169",
+      "directory": "169-qsam-stop-flush",
+      "requires": [
+        "boot-obj",
+        "bcplqsam-source"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-169/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-169/runner.log"
+    },
+    {
+      "id": "170",
+      "directory": "170-qsam-demo-interoperability",
+      "requires": [
+        "boot-obj",
+        "bcplqsam-source",
+        "bcpldemo-installed",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-170/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-170/runner.log"
+    },
+    {
+      "id": "171",
+      "directory": "171-qsam-v-read",
+      "requires": [
+        "boot-obj",
+        "bcplqsam-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-171/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-171/runner.log"
+    },
+    {
+      "id": "172",
+      "directory": "172-qsam-v-write",
+      "requires": [
+        "boot-obj",
+        "bcplqsam-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-172/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-172/runner.log"
+    },
+    {
+      "id": "173",
+      "directory": "173-qsam-vb-read",
+      "requires": [
+        "boot-obj",
+        "bcplqsam-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-173/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-173/runner.log"
+    },
+    {
+      "id": "174",
+      "directory": "174-qsam-vb-write",
+      "requires": [
+        "boot-obj",
+        "bcplqsam-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-174/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-174/runner.log"
+    },
+    {
+      "id": "175",
+      "directory": "175-qsam-fb80-sysout-punch",
+      "requires": [
+        "boot-obj",
+        "bcplqsam-source",
+        "jes-punch"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-175/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-175/runner.log"
+    },
+    {
+      "id": "176",
+      "directory": "176-qsam-fba133-sysout-printer",
+      "requires": [
+        "boot-obj",
+        "bcplqsam-source",
+        "jes-printer"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-176/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-176/runner.log"
+    },
+    {
+      "id": "198",
+      "directory": "198-qsam-open-rollback",
+      "requires": [
+        "boot-obj",
+        "bcplqsam-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-198/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-198/runner.log"
+    },
+    {
+      "id": "199",
+      "directory": "199-qsam-real-getmain-refusal",
+      "requires": [
+        "boot-obj",
+        "bcplqsam-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-199/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-199/runner.log"
+    },
+    {
+      "id": "200",
+      "directory": "200-qsam-combined-rollback-quarantine",
+      "requires": [
+        "boot-obj",
+        "bcplqsam-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-200/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152808Z-25047-bcplqsam-production-q857ba0a/case-200/runner.log"
+    }
+  ],
+  "counts": {
+    "PASS": 17,
+    "FAIL": 0,
+    "SKIP": 0,
+    "BLOCKED": 0
+  }
+}

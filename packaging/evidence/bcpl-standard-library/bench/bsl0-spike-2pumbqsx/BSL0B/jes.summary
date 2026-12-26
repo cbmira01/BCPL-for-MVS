@@ -1,0 +1,23 @@
+JOB 1907  BSL0B
+BSL0 SPIKE
+25 DEC 26  13.10.46 - 13.10.46
+
+STEP       PROGRAM      RESULT
+HDR0       IEBGENER     RC=0000
+HDR1       IEBGENER     RC=0000
+HDR2       IEBGENER     RC=0000
+HDR3       IEBGENER     RC=0000
+CMD        CBRCOMP      RC=0000
+CMX        CBRCOMP      RC=0000
+CAP        CBRCOMP      RC=0000
+ATD        IFOX00       RC=0000
+LD         IEWL         RC=0000
+MKRD       IEBGENER     RC=0000
+RD         PGM=*.DD     RC=0016
+
+JOB RESULT: SUCCESS
+HIGHEST RC: 0016
+
+Resources:
+  Cards:     153
+  SYSOUT:    606 records

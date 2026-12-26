@@ -1,0 +1,195 @@
+{
+  "schema": 1,
+  "git_head": "8075935318dcbb4386f2751e3a9995897f7d5fef",
+  "started_utc": "2026-12-26T03:30:27.969683+00:00",
+  "selected_suites": [
+    "bsl-sorting-collections"
+  ],
+  "scope": "historical",
+  "selectors": {
+    "suite": [
+      "bsl-sorting-collections"
+    ],
+    "test": [],
+    "family": []
+  },
+  "native_profile": null,
+  "allow_device": false,
+  "progress": true,
+  "suites": [
+    {
+      "name": "mr10",
+      "status": "NOT_SELECTED",
+      "test_count": 12
+    },
+    {
+      "name": "mr10-coroutines-supported",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "mr10-coroutines",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "mr10-probes",
+      "status": "NOT_SELECTED",
+      "test_count": 11
+    },
+    {
+      "name": "bootstrap",
+      "status": "NOT_SELECTED",
+      "test_count": 150
+    },
+    {
+      "name": "runtime-extensions",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "bcpltime",
+      "status": "NOT_SELECTED",
+      "test_count": 4
+    },
+    {
+      "name": "bcplqsam",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "coroutines",
+      "status": "NOT_SELECTED",
+      "test_count": 13
+    },
+    {
+      "name": "coroutine-contract",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "icint20g",
+      "status": "NOT_SELECTED",
+      "test_count": 9
+    },
+    {
+      "name": "icint20-interp",
+      "status": "NOT_SELECTED",
+      "test_count": 42
+    },
+    {
+      "name": "native-float",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "native-checking",
+      "status": "NOT_SELECTED",
+      "test_count": 30
+    },
+    {
+      "name": "native-compiler-build",
+      "status": "NOT_SELECTED",
+      "test_count": 8
+    },
+    {
+      "name": "native-runtime-candidate",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "native-compiler-equivalence",
+      "status": "NOT_SELECTED",
+      "test_count": 18
+    },
+    {
+      "name": "native-section-contract",
+      "status": "NOT_SELECTED",
+      "test_count": 13
+    },
+    {
+      "name": "core-runtime-diagnostics",
+      "status": "NOT_SELECTED",
+      "test_count": 4
+    },
+    {
+      "name": "native-self-compilation",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "native-build-cycle",
+      "status": "NOT_SELECTED",
+      "test_count": 4
+    },
+    {
+      "name": "bsl-strings-conversion",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "bsl-math-arrays",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "bsl-sorting-collections",
+      "status": "PASS",
+      "test_count": 2,
+      "registry_cases": [
+        {
+          "identity": "024-0001",
+          "owner": "024",
+          "legacy_id": "bsl3-direct",
+          "display": "024-0001 bsl3-direct (bsl3-direct)",
+          "unit": "BSL3A",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "024-0002",
+          "owner": "024",
+          "legacy_id": "bsl3-text",
+          "display": "024-0002 bsl3-text (bsl3-text)",
+          "unit": "BSL3B",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        }
+      ],
+      "owner_counts": {
+        "024": {
+          "PASS": 2
+        }
+      },
+      "runner_rc": 0,
+      "counts": {
+        "PASS": 2,
+        "FAIL": 0,
+        "SKIP": 0,
+        "BLOCKED": 0,
+        "TOTAL": 2
+      },
+      "jobs": {
+        "BSL3A": "2970",
+        "BSL3B": "2971"
+      },
+      "evidence": "workarea/promoted-suites/bsl-sorting-collections/20261226T033028Z-z9wjvjqg",
+      "cases": [
+        {
+          "id": "bsl3-direct",
+          "status": "PASS"
+        },
+        {
+          "id": "bsl3-text",
+          "status": "PASS"
+        }
+      ],
+      "runner_log": "workarea/project-regressions/20261226T033027Z-81936-8lwajcyq/bsl-sorting-collections.log"
+    }
+  ],
+  "finished_utc": "2026-12-26T03:30:40.304519+00:00",
+  "status": "PASS",
+  "elapsed_seconds": 12.335
+}

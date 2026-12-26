@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "suite": "bsl-sorting-collections",
+  "status": "PASS",
+  "counts": {
+    "PASS": 2,
+    "FAIL": 0
+  },
+  "selected_cases": [
+    "bsl3-direct",
+    "bsl3-text"
+  ],
+  "cases": [
+    {
+      "id": "bsl3-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "bsl3-text",
+      "status": "PASS"
+    }
+  ],
+  "jobs": {
+    "BSL3A": "2970",
+    "BSL3B": "2971"
+  },
+  "finished_utc": "2026-12-26T03:30:40.291175+00:00"
+}

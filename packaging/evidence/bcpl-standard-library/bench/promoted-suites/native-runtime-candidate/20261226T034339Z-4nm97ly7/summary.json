@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "suite": "native-runtime-candidate",
+  "status": "PASS",
+  "counts": {
+    "PASS": 17,
+    "FAIL": 0
+  },
+  "selected_cases": [
+    "nr-blib",
+    "nr-compblib",
+    "nr-fb80",
+    "nr-skiprec-member",
+    "nr-coroutine-switch",
+    "nr-coroutine-overflow",
+    "nr-coroutine-probe",
+    "nr-registrar",
+    "nr-date",
+    "nr-exec-parm",
+    "nr-exec-parm-stack",
+    "nr-aptovec",
+    "nr-aptovec-coroutine",
+    "nr-abort-spie",
+    "nr-abort-estae",
+    "nr-wrap",
+    "nr-debugint"
+  ],
+  "cases": [
+    {
+      "id": "nr-blib",
+      "status": "PASS"
+    },
+    {
+      "id": "nr-compblib",
+      "status": "PASS"
+    },
+    {
+      "id": "nr-fb80",
+      "status": "PASS"
+    },
+    {
+      "id": "nr-skiprec-member",
+      "status": "PASS"
+    },
+    {
+      "id": "nr-coroutine-switch",
+      "status": "PASS"
+    },
+    {
+      "id": "nr-coroutine-overflow",
+      "status": "PASS"
+    },
+    {
+      "id": "nr-coroutine-probe",
+      "status": "PASS"
+    },
+    {
+      "id": "nr-registrar",
+      "status": "PASS"
+    },
+    {
+      "id": "nr-date",
+      "status": "PASS"
+    },
+    {
+      "id": "nr-exec-parm",
+      "status": "PASS"
+    },
+    {
+      "id": "nr-exec-parm-stack",
+      "status": "PASS"
+    },
+    {
+      "id": "nr-aptovec",
+      "status": "PASS"
+    },
+    {
+      "id": "nr-aptovec-coroutine",
+      "status": "PASS"
+    },
+    {
+      "id": "nr-abort-spie",
+      "status": "PASS"
+    },
+    {
+      "id": "nr-abort-estae",
+      "status": "PASS"
+    },
+    {
+      "id": "nr-wrap",
+      "status": "PASS"
+    },
+    {
+      "id": "nr-debugint",
+      "status": "PASS"
+    }
+  ],
+  "jobs": {},
+  "finished_utc": "2026-12-26T03:44:53.400264+00:00"
+}

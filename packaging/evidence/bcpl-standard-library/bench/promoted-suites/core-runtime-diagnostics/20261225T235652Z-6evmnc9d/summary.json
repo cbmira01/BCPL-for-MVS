@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "suite": "core-runtime-diagnostics",
+  "status": "PASS",
+  "counts": {
+    "PASS": 4,
+    "FAIL": 0
+  },
+  "selected_cases": [
+    "NC3DEBUG",
+    "NC3FULL",
+    "NC1BOUND",
+    "NC3STATD"
+  ],
+  "cases": [
+    {
+      "id": "NC3DEBUG",
+      "status": "PASS"
+    },
+    {
+      "id": "NC3FULL",
+      "status": "PASS"
+    },
+    {
+      "id": "NC1BOUND",
+      "status": "PASS"
+    },
+    {
+      "id": "NC3STATD",
+      "status": "PASS"
+    }
+  ],
+  "jobs": {
+    "NC3DEBUG": "2512",
+    "NC3FULL": "2513",
+    "NC1BOUND": "2514",
+    "NC3STATD": "2515"
+  },
+  "finished_utc": "2026-12-25T23:57:59.126498+00:00"
+}

@@ -1,0 +1,225 @@
+{
+  "schema": 1,
+  "suite": "icint20-interp",
+  "status": "PASS",
+  "counts": {
+    "PASS": 42,
+    "FAIL": 0
+  },
+  "selected_cases": [
+    "ii-packstring-probe",
+    "ii-runtime-minimum-local",
+    "ii-packing",
+    "ii-bytes",
+    "ii-relocation",
+    "ii-exit-zero",
+    "ii-stop-zero",
+    "ii-stop-one",
+    "ii-stop-negative",
+    "ii-stop-negative-two",
+    "ii-stop-4096",
+    "ii-stop-maximum",
+    "ii-stop-minimum",
+    "ii-unsupported",
+    "ii-bad-global",
+    "ii-bad-global-operand",
+    "ii-bad-label",
+    "ii-unresolved-label",
+    "ii-unresolved-eof",
+    "ii-duplicate-label",
+    "ii-bad-byte",
+    "ii-numeric-overflow",
+    "ii-missing-operand",
+    "ii-apt-valid",
+    "ii-nested-call",
+    "ii-packing-255",
+    "ii-recursion",
+    "ii-string37",
+    "ii-string37-input",
+    "ii-missing-dd",
+    "ii-apt-bad",
+    "ii-frame-bad",
+    "ii-store-bad",
+    "ii-byte-bad",
+    "ii-byte-edge",
+    "ii-mapstore-high",
+    "ii-cap-exact",
+    "ii-cap-reserve",
+    "ii-cap-overflow",
+    "ii-fail-prog",
+    "ii-fail-close-app",
+    "ii-fail-close-fault"
+  ],
+  "cases": [
+    {
+      "id": "ii-packstring-probe",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-runtime-minimum-local",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-packing",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-bytes",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-relocation",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-exit-zero",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-stop-zero",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-stop-one",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-stop-negative",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-stop-negative-two",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-stop-4096",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-stop-maximum",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-stop-minimum",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-unsupported",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-bad-global",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-bad-global-operand",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-bad-label",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-unresolved-label",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-unresolved-eof",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-duplicate-label",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-bad-byte",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-numeric-overflow",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-missing-operand",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-apt-valid",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-nested-call",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-packing-255",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-recursion",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-string37",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-string37-input",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-missing-dd",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-apt-bad",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-frame-bad",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-store-bad",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-byte-bad",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-byte-edge",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-mapstore-high",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-cap-exact",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-cap-reserve",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-cap-overflow",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-fail-prog",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-fail-close-app",
+      "status": "PASS"
+    },
+    {
+      "id": "ii-fail-close-fault",
+      "status": "PASS"
+    }
+  ],
+  "jobs": {},
+  "finished_utc": "2026-12-26T03:40:34.554500+00:00"
+}

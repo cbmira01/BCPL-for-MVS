@@ -1,0 +1,25 @@
+JOB 3026  CBR5OBJ
+CAMBRIDGE COMPILE
+26 DEC 26  04.43.28 - 04.43.30
+
+STEP       PROGRAM      RESULT
+ASM        IFOX00       RC=0000
+LKED       IEWL         RC=0000
+TEXT       PGM=*.DD     RC=0000
+DIRECT     PGM=*.DD     RC=0000
+ASAPP      IFOX00       RC=0000
+HEXASM     IFOX00       RC=0000
+HEXLINK    IEWL         RC=0000
+HEXT       PGM=*.DD     RC=0000
+HEXD       PGM=*.DD     RC=0000
+LINKT      IEWL         RC=0000
+RUNT       PGM=*.DD     RC=0000
+LINKD      IEWL         RC=0000
+RUND       PGM=*.DD     RC=0000
+
+JOB RESULT: SUCCESS
+HIGHEST RC: 0000
+
+Assembler:
+  Statements flagged: 0
+  Highest severity:   0

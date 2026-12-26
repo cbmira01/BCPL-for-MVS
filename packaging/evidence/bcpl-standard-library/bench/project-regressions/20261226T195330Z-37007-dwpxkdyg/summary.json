@@ -1,0 +1,245 @@
+{
+  "schema": 1,
+  "git_head": "8e318f360f3694a63262a2e364731337dd782f46",
+  "started_utc": "2026-12-26T19:53:30.599757+00:00",
+  "selected_suites": [
+    "bsl-integration"
+  ],
+  "scope": "historical",
+  "selectors": {
+    "suite": [
+      "bsl-integration"
+    ],
+    "test": [],
+    "family": []
+  },
+  "native_profile": null,
+  "allow_device": false,
+  "progress": true,
+  "suites": [
+    {
+      "name": "mr10",
+      "status": "NOT_SELECTED",
+      "test_count": 12
+    },
+    {
+      "name": "mr10-coroutines-supported",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "mr10-coroutines",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "mr10-probes",
+      "status": "NOT_SELECTED",
+      "test_count": 11
+    },
+    {
+      "name": "bootstrap",
+      "status": "NOT_SELECTED",
+      "test_count": 150
+    },
+    {
+      "name": "runtime-extensions",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "bcpltime",
+      "status": "NOT_SELECTED",
+      "test_count": 4
+    },
+    {
+      "name": "bcplqsam",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "coroutines",
+      "status": "NOT_SELECTED",
+      "test_count": 13
+    },
+    {
+      "name": "coroutine-contract",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "icint20g",
+      "status": "NOT_SELECTED",
+      "test_count": 9
+    },
+    {
+      "name": "icint20-interp",
+      "status": "NOT_SELECTED",
+      "test_count": 42
+    },
+    {
+      "name": "native-float",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "native-checking",
+      "status": "NOT_SELECTED",
+      "test_count": 30
+    },
+    {
+      "name": "native-compiler-build",
+      "status": "NOT_SELECTED",
+      "test_count": 8
+    },
+    {
+      "name": "native-runtime-candidate",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "native-compiler-equivalence",
+      "status": "NOT_SELECTED",
+      "test_count": 18
+    },
+    {
+      "name": "native-section-contract",
+      "status": "NOT_SELECTED",
+      "test_count": 13
+    },
+    {
+      "name": "core-runtime-diagnostics",
+      "status": "NOT_SELECTED",
+      "test_count": 4
+    },
+    {
+      "name": "native-self-compilation",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "native-build-cycle",
+      "status": "NOT_SELECTED",
+      "test_count": 4
+    },
+    {
+      "name": "bsl-strings-conversion",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "bsl-math-arrays",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "bsl-sorting-collections",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "bsl-integration",
+      "status": "PASS",
+      "test_count": 5,
+      "registry_cases": [
+        {
+          "identity": "025-0001",
+          "owner": "025",
+          "legacy_id": "bsl4-direct",
+          "display": "025-0001 bsl4-direct (bsl4-direct)",
+          "unit": "BSL4A",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "025-0002",
+          "owner": "025",
+          "legacy_id": "bsl4-text",
+          "display": "025-0002 bsl4-text (bsl4-text)",
+          "unit": "BSL4B",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "025-0003",
+          "owner": "025",
+          "legacy_id": "bsl4-select-a",
+          "display": "025-0003 bsl4-select-a (bsl4-select-a)",
+          "unit": "BSL4C",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "025-0004",
+          "owner": "025",
+          "legacy_id": "bsl4-select-b",
+          "display": "025-0004 bsl4-select-b (bsl4-select-b)",
+          "unit": "BSL4D",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "025-0005",
+          "owner": "025",
+          "legacy_id": "bsl4-duplicate",
+          "display": "025-0005 bsl4-duplicate (bsl4-duplicate)",
+          "unit": "BSL4E",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        }
+      ],
+      "owner_counts": {
+        "025": {
+          "PASS": 5
+        }
+      },
+      "runner_rc": 0,
+      "counts": {
+        "PASS": 5,
+        "FAIL": 0,
+        "SKIP": 0,
+        "BLOCKED": 0,
+        "TOTAL": 5
+      },
+      "jobs": {
+        "BSL4A": "3570",
+        "BSL4B": "3571",
+        "BSL4C": "3572",
+        "BSL4D": "3573",
+        "BSL4E": "3574"
+      },
+      "evidence": "workarea/promoted-suites/bsl-integration/20261226T195330Z-vlmaoe0k",
+      "cases": [
+        {
+          "id": "bsl4-direct",
+          "status": "PASS"
+        },
+        {
+          "id": "bsl4-text",
+          "status": "PASS"
+        },
+        {
+          "id": "bsl4-select-a",
+          "status": "PASS"
+        },
+        {
+          "id": "bsl4-select-b",
+          "status": "PASS"
+        },
+        {
+          "id": "bsl4-duplicate",
+          "status": "PASS"
+        }
+      ],
+      "runner_log": "workarea/project-regressions/20261226T195330Z-37007-dwpxkdyg/bsl-integration.log"
+    }
+  ],
+  "finished_utc": "2026-12-26T19:54:06.620350+00:00",
+  "status": "PASS",
+  "elapsed_seconds": 36.023
+}

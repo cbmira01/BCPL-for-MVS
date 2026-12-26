@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "suite": "native-section-contract",
+  "status": "PASS",
+  "counts": {
+    "PASS": 13,
+    "FAIL": 0
+  },
+  "selected_cases": [
+    "NC3S4018",
+    "NC3S4094",
+    "NC3S4095",
+    "NC3S4096",
+    "NC3S4202",
+    "ns-names",
+    "ns-repeat",
+    "ns-distinct",
+    "ns-multi",
+    "ns-bridge",
+    "ns-decl",
+    "ns-missing",
+    "NC3NAME"
+  ],
+  "cases": [
+    {
+      "id": "NC3S4018",
+      "status": "PASS"
+    },
+    {
+      "id": "NC3S4094",
+      "status": "PASS"
+    },
+    {
+      "id": "NC3S4095",
+      "status": "PASS"
+    },
+    {
+      "id": "NC3S4096",
+      "status": "PASS"
+    },
+    {
+      "id": "NC3S4202",
+      "status": "PASS"
+    },
+    {
+      "id": "ns-names",
+      "status": "PASS"
+    },
+    {
+      "id": "ns-repeat",
+      "status": "PASS"
+    },
+    {
+      "id": "ns-distinct",
+      "status": "PASS"
+    },
+    {
+      "id": "ns-multi",
+      "status": "PASS"
+    },
+    {
+      "id": "ns-bridge",
+      "status": "PASS"
+    },
+    {
+      "id": "ns-decl",
+      "status": "PASS"
+    },
+    {
+      "id": "ns-missing",
+      "status": "PASS"
+    },
+    {
+      "id": "NC3NAME",
+      "status": "PASS"
+    }
+  ],
+  "jobs": {
+    "NC3S4018": "2504",
+    "NC3S4094": "2505",
+    "NC3S4095": "2506",
+    "NC3S4096": "2507",
+    "NC3S4202": "2508",
+    "NC3DEPS": "2509",
+    "NC3STAT": "2510",
+    "NC3NAME": "2511"
+  },
+  "finished_utc": "2026-12-25T23:56:52.235751+00:00"
+}
