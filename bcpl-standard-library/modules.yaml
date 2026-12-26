@@ -7,7 +7,8 @@
 #   headers:  GET header members a client uses, with source paths
 #   exports:  routines the module registers, with the global each one owns
 # march: the BSL march that built the module (default 1). run-bsl1-build builds the march 1 modules
-# and applications only; run-bsl2-build builds every module and the march 2 applications.
+# and applications only; run-bsl2-build builds the march 1 and 2 modules and the march 2 applications;
+# run-bsl3-build builds every module and the march 3 applications.
 version: 1
 families:
   - strings
@@ -94,3 +95,46 @@ modules:
       - {name: VECSUM, global: 398}
       - {name: VECMIN, global: 399}
       - {name: VECMAX, global: 400}
+  - name: BSLSORT
+    family: sorting
+    march: 3
+    source: bcpl-standard-library/src/bslsort.bcpl
+    status: candidate
+    headers:
+      - {member: BSLSORT, source: bcpl-standard-library/include/bslsort}
+    exports:
+      - {name: VECSORT, global: 362}
+      - {name: VECSORTD, global: 363}
+      - {name: VECSORTBY, global: 364}
+      - {name: VECISSORT, global: 365}
+      - {name: VECBSRCH, global: 366}
+      - {name: VECLOWER, global: 367}
+      - {name: VECUPPER, global: 368}
+      - {name: VECUNIQ, global: 369}
+  - name: BSLCOLL
+    family: collections
+    march: 3
+    source: bcpl-standard-library/src/bslcoll.bcpl
+    status: candidate
+    headers:
+      - {member: BSLCOLL, source: bcpl-standard-library/include/bslcoll}
+    exports:
+      - {name: XVNEW, global: 371}
+      - {name: XVFREE, global: 372}
+      - {name: XVPUSH, global: 373}
+      - {name: XVPOP, global: 374}
+      - {name: XVPEEK, global: 375}
+      - {name: XVGET, global: 376}
+      - {name: XVSET, global: 377}
+      - {name: XVSIZE, global: 378}
+      - {name: QNEW, global: 379}
+      - {name: QFREE, global: 380}
+      - {name: QPUT, global: 381}
+      - {name: QGET, global: 382}
+      - {name: QPEEK, global: 383}
+      - {name: QSIZE, global: 384}
+      - {name: LSTCONS, global: 385}
+      - {name: LSTFREE, global: 386}
+      - {name: LSTLEN, global: 387}
+      - {name: LSTNTH, global: 388}
+      - {name: LSTREV, global: 389}

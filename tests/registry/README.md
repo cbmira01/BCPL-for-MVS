@@ -192,3 +192,13 @@ is about 13,400 words, so the cases are split over small programs), links them w
 section address tables and runs them; the pass lines carry the case totals counted from the
 test sources. Everything is job-private; nothing is installed. Run:
 `tools/tests/run-promoted-suite bsl-math-arrays`.
+
+Suite 024 `bsl-sorting-collections` owns two identities, one per job, for BSL.3 (sorting,
+searching and collections): `bsl3-direct` (BSL3A) compiles the six BSL sections on the direct
+path and `bsl3-text` (BSL3B) on the text path. Each job builds thirteen test applications (six
+for sorting and searching, four for the dynamic vector, queue, list and storage failure, two
+cross-family programs and one that includes every BSL header together), links them with
+generated section address tables and runs them; the pass lines carry the case totals counted
+from the test sources. The storage-failure program takes all free storage with GETVEC and then
+releases it. Everything is job-private; nothing is installed. Run:
+`tools/tests/run-promoted-suite bsl-sorting-collections`.

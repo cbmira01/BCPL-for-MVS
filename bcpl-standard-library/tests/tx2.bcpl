@@ -1,0 +1,122 @@
+SECTION "BSLTX2"
+GET "LIBHDR"
+GET "HEADERS(BSLSTR)"
+GET "HEADERS(BSLCVT)"
+GET "HEADERS(BSLSORT)"
+GET "HEADERS(BSLCOLL)"
+
+// Cross-family test X2: strings and conversion used with sorting and
+// collections. Numbers are parsed with ATOI, sorted, formatted with ITOA and
+// joined with STRCAT; strings travel through a queue and are sorted with
+// STRCMP itself as the comparison. Expected text is by hand.
+// ST!0 counts failures, ST!1 counts cases. Case ids are literal.
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL3 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+// By length, then alphabetically.
+AND CLEN(A, B) = VALOF
+$( LET X = STRLEN(A)
+   LET Y = STRLEN(B)
+   IF X~=Y DO RESULTIS (X<Y) -> -1, 1
+   RESULTIS STRCMP(A, B)
+$)
+
+// B holds "V0,V1,..." for the first N words of V (a string of up to 79
+// characters; D is scratch for one number).
+AND JOIN(V, N, B, D, SEP) BE
+$( STRCPY(B, 79, "")
+   FOR I = 0 TO N-1 DO
+   $( ITOA(V!I, D, 19)
+      STRCAT(B, 79, D)
+      IF I<N-1 DO STRCAT(B, 79, SEP)
+   $)
+$)
+
+AND T1(ST) BE
+$( LET V = VEC 7
+   LET D = VEC 4
+   LET B = VEC 20
+   LET H = XVNEW(0)
+   LET Q = QNEW(0)
+   LET L = 0
+   LET OK = TRUE
+   V!0 := ATOI("42")
+   V!1 := ATOI("-7")
+   V!2 := ATOI("1000")
+   V!3 := ATOI("0")
+   V!4 := ATOI("13")
+   V!5 := ATOI("-250")
+   CHECK(ST, 1, V!0=42 & V!1=-7 & V!2=1000 & V!3=0 & V!4=13 & V!5=-250)
+   JOIN(V, 6, B, D, ",")
+   CHECK(ST, 2, STRCMP(B, "42,-7,1000,0,13,-250")=0)
+   VECSORT(V, 6)
+   JOIN(V, 6, B, D, ",")
+   CHECK(ST, 3, STRCMP(B, "-250,-7,0,13,42,1000")=0)
+   CHECK(ST, 4, STRLEN(B)=20)
+   VECSORTD(V, 6)
+   JOIN(V, 6, B, D, " ")
+   CHECK(ST, 5, STRCMP(B, "1000 42 13 0 -7 -250")=0)
+   // numbers through a dynamic vector and a list
+   OK := TRUE
+   OK := OK & XVPUSH(H, ATOI("100"))
+   OK := OK & XVPUSH(H, ATOI("-3"))
+   OK := OK & XVPUSH(H, ATOI("77"))
+   FOR I = 0 TO 2 DO L := LSTCONS(XVPOP(H), L)
+   CHECK(ST, 6, OK & LSTLEN(L)=3 & XVSIZE(H)=0)
+   FOR I = 0 TO 2 DO V!I := LSTNTH(L, I)
+   JOIN(V, 3, B, D, "/")
+   CHECK(ST, 7, STRCMP(B, "100/-3/77")=0)
+   ITOH(255, D, 19)
+   CHECK(ST, 8, STRCMP(D, "FF")=0)
+   CHECK(ST, 9, BTOI("1010")=10 & ATOU("4294967295")=-1)
+   // strings through a queue
+   QPUT(Q, "GAMMA")
+   QPUT(Q, "ALPHA")
+   QPUT(Q, "BETA")
+   CHECK(ST, 10, STRCMP(QGET(Q), "GAMMA")=0)
+   CHECK(ST, 11, STRCMP(QPEEK(Q), "ALPHA")=0 & QSIZE(Q)=2)
+   CHECK(ST, 12, STRCMP(QGET(Q), "ALPHA")=0)
+   CHECK(ST, 13, STRCMP(QGET(Q), "BETA")=0)
+   CHECK(ST, 14, QSIZE(Q)=0)
+   // sorting strings: STRCMP itself is the comparison
+   V!0 := "PEAR"
+   V!1 := "APPLE"
+   V!2 := "FIG"
+   V!3 := "KIWI"
+   V!4 := "FIGS"
+   V!5 := "BANANA"
+   VECSORTBY(V, 6, STRCMP)
+   CHECK(ST, 15, STRCMP(V!0, "APPLE")=0 & STRCMP(V!1, "BANANA")=0 &
+      STRCMP(V!2, "FIG")=0)
+   CHECK(ST, 16, STRCMP(V!3, "FIGS")=0 & STRCMP(V!4, "KIWI")=0 &
+      STRCMP(V!5, "PEAR")=0)
+   VECSORTBY(V, 6, CLEN)
+   CHECK(ST, 17, STRCMP(V!0, "FIG")=0 & STRCMP(V!1, "FIGS")=0 &
+      STRCMP(V!2, "KIWI")=0)
+   CHECK(ST, 18, STRCMP(V!3, "PEAR")=0 & STRCMP(V!4, "APPLE")=0 &
+      STRCMP(V!5, "BANANA")=0)
+   XVFREE(H)
+   QFREE(Q)
+   LSTFREE(L)
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T1(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL3 CROSS2 PASS ")
+   OR WRITES("BSL3 CROSS2 FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)

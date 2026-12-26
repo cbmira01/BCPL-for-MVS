@@ -1,0 +1,63 @@
+// BSLCOLL - BCPL Standard Library, collections: dynamic vector (also the
+// stack), queue and singly linked list.
+// Include after LIBHDR:  GET "HEADERS(BSLCOLL)"
+// Link the section BSLCOLL and list it in the program's section table.
+//
+// Elements are single 32-bit words, interpreted by the caller (an integer or
+// a pointer). The library never looks inside an element, never frees one and
+// never copies what it points to.
+//
+// OWNERSHIP. XVNEW, QNEW and LSTCONS allocate with GETVEC. The matching
+// XVFREE, QFREE and LSTFREE release everything the library allocated for
+// that collection and nothing else. A handle is an opaque word; its layout is
+// private. After the free call the handle is invalid. The library does not
+// detect a double free or a stale handle.
+//
+// RESULT2. Every routine sets RESULT2 right before it returns: BSLOK;
+// BSLEMPTY (pop, get or peek on an empty collection); BSLINVAL (a bad
+// argument or an index out of range); BSLNOMEM (GETVEC returned 0). Because
+// 0 is also a legal element value, a caller that stores 0 must test RESULT2,
+// not the returned value. When BSLNOMEM is set the collection is left exactly
+// as it was before the call.
+//
+// DYNAMIC VECTOR (also the stack: XVPUSH and XVPOP are push and pop)
+//   XVNEW(CAP)          new empty vector with room for CAP elements (0 means
+//                       8); the handle, or 0 with BSLNOMEM, or with BSLINVAL
+//                       when CAP<0
+//   XVFREE(H)           release it; TRUE (H=0 is a no-op)
+//   XVPUSH(H, X)        append X, doubling the capacity when full; the handle
+//                       stays the same; TRUE, or FALSE with BSLNOMEM
+//   XVPOP(H)            remove and return the last element; 0 with BSLEMPTY
+//   XVPEEK(H)           return the last element; 0 with BSLEMPTY
+//   XVGET(H, I)         element I (0-based); 0 with BSLINVAL if out of range
+//   XVSET(H, I, X)      replace element I; TRUE, or FALSE with BSLINVAL
+//   XVSIZE(H)           number of elements
+//
+// QUEUE (first in, first out; a ring that doubles when full)
+//   QNEW(CAP), QFREE(H), QSIZE(H)   as XVNEW, XVFREE, XVSIZE
+//   QPUT(H, X)          append at the tail; TRUE, or FALSE with BSLNOMEM
+//   QGET(H)             remove and return the head; 0 with BSLEMPTY
+//   QPEEK(H)            return the head; 0 with BSLEMPTY
+//
+// SINGLY LINKED LIST (the empty list is 0; a list is the handle of its
+// first node)
+//   LSTCONS(X, L)       new list whose first element is X followed by L; the
+//                       new list, or 0 with BSLNOMEM (then L is untouched;
+//                       test RESULT2, since 0 is also the empty list)
+//   LSTLEN(L)           number of elements
+//   LSTNTH(L, I)        element I (0 is the first); 0 with BSLINVAL if I<0
+//                       or past the end
+//   LSTREV(L)           reverse by relinking, no allocation; the new first
+//                       node (the old L is no longer the head)
+//   LSTFREE(L)          release every node of the list; TRUE
+
+GLOBAL $(
+XVNEW:371; XVFREE:372; XVPUSH:373; XVPOP:374; XVPEEK:375; XVGET:376
+XVSET:377; XVSIZE:378
+QNEW:379; QFREE:380; QPUT:381; QGET:382; QPEEK:383; QSIZE:384
+LSTCONS:385; LSTFREE:386; LSTLEN:387; LSTNTH:388; LSTREV:389
+$)
+
+MANIFEST $(
+BSLOK=0; BSLEMPTY=1; BSLINVAL=2; BSLNOMEM=4
+$)

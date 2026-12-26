@@ -12,11 +12,15 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | --- | --- | --- | --- | --- |
 | Claude Code | `claude/ncc5-and-ncc-closure` | NCC.5 and Native Cambridge Compiler milestone closure records (`packaging/milestones/`) | PR pending | Owner merges |
 | Claude Code | `claude/bsl2-closure-proposal` | BSL.2 closure proposal record and milestone index line | PR pending | Owner decides closure (qualified) or asks for more |
-| Claude Code | `claude/bsl3-opening` | BSL.3 opening record (`packaging/milestones/bcpl-standard-library/`) | PR pending | Owner confirms S1 to S10 |
+| Claude Code | `claude/bsl3-implementation` | BSL.3 modules BSLSORT and BSLCOLL, headers, tests, suite 024, round A and B scripts, registry rows | PR pending | Owner merges, then runs round A |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-26 — BSL.3 opened (PR 160 merged); rules S1 to S10 confirmed; offline implementation drafted
+
+[Opening record](../milestones/bcpl-standard-library/bsl3-opening-20261226.md). Offline only: headers `BSLSORT` and `BSLCOLL`, sections `BSLSORT` (8 routines, G!362-G!369) and `BSLCOLL` (19, G!371-G!389), thirteen test applications (six sorting and searching with 158 cases, four collections with 154, two cross-family with 37, one all-headers with 15), `run-bsl3-build`, suite 024, `run-bsl3-round-a` and `run-bsl3-round-b`, registry rows. Agent-side checks: unit tests, deck lint, and a Python model of the heapsort, the bounds and the queue ring (not evidence about the BCPL source, which has not been compiled). Nothing has run on MVS.
 
 ### 2026-12-26 — BSL.2 bench rounds passed; CLOSED (qualified) by the owner
 

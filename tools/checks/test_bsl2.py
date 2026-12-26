@@ -46,7 +46,9 @@ def tasks():
 
 
 def all_modules():
-    return yaml.safe_load((LIB / "modules.yaml").read_text("ascii"))["modules"]
+    """The march 1 and 2 modules (BSL.3 modules are tested by test_bsl3)."""
+    rows = yaml.safe_load((LIB / "modules.yaml").read_text("ascii"))["modules"]
+    return [m for m in rows if m.get("march", 1) <= 2]
 
 
 def summary(plan, bad=None):

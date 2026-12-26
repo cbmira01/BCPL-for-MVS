@@ -41,8 +41,9 @@ CHECKS = re.compile(r"\b(?:CHECK|CK2)\(ST, \d+,")
 
 
 def manifest():
-    """Every module: the compatibility program needs the march 1 sections too."""
-    return yaml.safe_load((LIB / "modules.yaml").read_text("ascii"))["modules"]
+    """The march 1 and 2 modules: the compatibility program needs the march 1 sections too."""
+    rows = yaml.safe_load((LIB / "modules.yaml").read_text("ascii"))["modules"]
+    return [m for m in rows if m.get("march", 1) <= 2]
 
 
 def apps():

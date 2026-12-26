@@ -1,0 +1,113 @@
+SECTION "BSLTC2"
+GET "LIBHDR"
+GET "HEADERS(BSLCOLL)"
+
+// Part TC2: the queue (QNEW, QFREE, QPUT, QGET, QPEEK, QSIZE), including
+// wrap-around of the ring and growth while the head is not at index 0.
+// BSL.3 test application for BSLCOLL. Expected values come from the header
+// contract. ST!0 counts failures, ST!1 counts cases. Case ids are literal;
+// the loops only accumulate a flag that one case then checks.
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL3 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+AND CK2(ST, N, V, WV, WC) BE CHECK(ST, N, V=WV & RESULT2=WC)
+
+AND T1(ST) BE
+$( LET Q = QNEW(4)
+   LET R2 = RESULT2
+   LET OK = TRUE
+   LET X = 0
+   CHECK(ST, 1, Q~=0 & R2=BSLOK)
+   CK2(ST, 2, QSIZE(Q), 0, BSLOK)
+   CK2(ST, 3, QGET(Q), 0, BSLEMPTY)
+   CK2(ST, 4, QPEEK(Q), 0, BSLEMPTY)
+   CK2(ST, 5, QPUT(Q, 1), TRUE, BSLOK)
+   CK2(ST, 6, QPUT(Q, 2), TRUE, BSLOK)
+   CK2(ST, 7, QPUT(Q, 3), TRUE, BSLOK)
+   CK2(ST, 8, QSIZE(Q), 3, BSLOK)
+   CK2(ST, 9, QPEEK(Q), 1, BSLOK)
+   CK2(ST, 10, QSIZE(Q), 3, BSLOK)
+   CK2(ST, 11, QGET(Q), 1, BSLOK)
+   CK2(ST, 12, QGET(Q), 2, BSLOK)
+   CK2(ST, 13, QSIZE(Q), 1, BSLOK)
+   // the head is now at index 2 of 4: these three wrap around
+   CK2(ST, 14, QPUT(Q, 4), TRUE, BSLOK)
+   CK2(ST, 15, QPUT(Q, 5), TRUE, BSLOK)
+   CK2(ST, 16, QPUT(Q, 6), TRUE, BSLOK)
+   CK2(ST, 17, QSIZE(Q), 4, BSLOK)
+   CK2(ST, 18, QPEEK(Q), 3, BSLOK)
+   // full with the head not at 0: this put doubles the ring
+   CK2(ST, 19, QPUT(Q, 7), TRUE, BSLOK)
+   CK2(ST, 20, QSIZE(Q), 5, BSLOK)
+   CK2(ST, 21, QGET(Q), 3, BSLOK)
+   CK2(ST, 22, QGET(Q), 4, BSLOK)
+   CK2(ST, 23, QGET(Q), 5, BSLOK)
+   CK2(ST, 24, QGET(Q), 6, BSLOK)
+   CK2(ST, 25, QGET(Q), 7, BSLOK)
+   CK2(ST, 26, QGET(Q), 0, BSLEMPTY)
+   CK2(ST, 27, QSIZE(Q), 0, BSLOK)
+   // growth from 4 to 64 in order
+   FOR I = 1 TO 50 DO OK := OK & QPUT(Q, I)
+   CHECK(ST, 28, OK & RESULT2=BSLOK & QSIZE(Q)=50)
+   OK := TRUE
+   FOR I = 1 TO 50 DO
+   $( X := QGET(Q)
+      OK := OK & X=I & RESULT2=BSLOK
+   $)
+   CHECK(ST, 29, OK)
+   CK2(ST, 30, QSIZE(Q), 0, BSLOK)
+   // steady state: three words in the queue, one in and one out, 100 times
+   QPUT(Q, 1)
+   QPUT(Q, 2)
+   QPUT(Q, 3)
+   OK := TRUE
+   FOR I = 4 TO 103 DO
+   $( QPUT(Q, I)
+      X := QGET(Q)
+      OK := OK & X=I-3 & RESULT2=BSLOK
+   $)
+   CHECK(ST, 31, OK)
+   CK2(ST, 32, QSIZE(Q), 3, BSLOK)
+   CK2(ST, 33, QGET(Q), 101, BSLOK)
+   CK2(ST, 34, QFREE(Q), TRUE, BSLOK)
+   // zero and the extreme words are ordinary elements
+   Q := QNEW(0)
+   R2 := RESULT2
+   CHECK(ST, 35, Q~=0 & R2=BSLOK)
+   QPUT(Q, 0)
+   QPUT(Q, #X80000000)
+   QPUT(Q, 2147483647)
+   CK2(ST, 36, QGET(Q), 0, BSLOK)
+   CK2(ST, 37, QGET(Q), #X80000000, BSLOK)
+   CK2(ST, 38, QGET(Q), 2147483647, BSLOK)
+   // default capacity 8: twenty words survive two doublings
+   OK := TRUE
+   FOR I = 1 TO 20 DO OK := OK & QPUT(Q, 100+I)
+   CHECK(ST, 39, OK & QSIZE(Q)=20)
+   CK2(ST, 40, QPEEK(Q), 101, BSLOK)
+   CK2(ST, 41, QFREE(Q), TRUE, BSLOK)
+   CK2(ST, 42, QFREE(0), TRUE, BSLOK)
+   Q := QNEW(-1)
+   CK2(ST, 43, Q, 0, BSLINVAL)
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T1(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL3 COLL2 PASS ")
+   OR WRITES("BSL3 COLL2 FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)

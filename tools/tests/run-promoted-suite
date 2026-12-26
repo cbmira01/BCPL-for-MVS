@@ -26,6 +26,11 @@ Suites (cases in tests/registry; none takes --profile):
                           conversion sections for the all-headers program) built on the installed
                           native compiler (direct and text paths), linked with generated section
                           tables and run as test applications. Job-private; nothing installed.
+  bsl-sorting-collections BSL.3: the BSLSORT and BSLCOLL library sections (and the earlier BSL
+                          sections for the cross-family programs) built on the installed native
+                          compiler (direct and text paths), linked with generated section tables
+                          and run as test applications, including a storage-failure program.
+                          Job-private; nothing installed.
   native-compiler-build   the restored compiler's 11 sections compiled on both paths,
                           statically linked into a job-private CBRCOMP (never run), and
                           the CBR.5 named-section object-deck and run checks.
@@ -114,6 +119,7 @@ FIXTURE_SCRIPTS = {
     nc3.BUILD: ("tools/checks/judge-ncc5", "tools/checks/prepare-ncc5.py"),
     nc3.BSL: ("tools/checks/run-bsl1-build", "tools/checks/bsl_table.py"),
     nc3.BSL2: ("tools/checks/run-bsl2-build", "tools/checks/bsl_table.py"),
+    nc3.BSL3: ("tools/checks/run-bsl3-build", "tools/checks/bsl_table.py"),
     "icint20-interp": ("tools/checks/run-icint20-panel",),
     "native-float": ("tools/checks/run-cbr6-probe", "tools/checks/run-cbr6-native"),
     "native-checking": ("tools/checks/run-cbr7-native", "tools/checks/run-cbr7-round-b",

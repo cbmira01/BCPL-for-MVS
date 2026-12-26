@@ -577,6 +577,41 @@ Assigned inside the approved family ranges in the order of `bcpl-standard-librar
 | VECMAX | 400 | Arrays | BSLARR | assigned, not installed |
 
 
+### BSL.3 routine numbers (sorting, searching and collections)
+
+Assigned inside the approved family ranges in the order of `bcpl-standard-library/modules.yaml`, before any header or code is published (allocation control, rule 2), after the owner confirmed rules S1 to S10 of the [BSL.3 opening record](../milestones/bcpl-standard-library/bsl3-opening-20261226.md). Both ranges are filled exactly (8 of 8 and 19 of 19); a further routine needs a reserve number or a new approved range. Nothing is installed or promoted.
+
+| Routine | Global | Family | Section | Status |
+|---|---:|---|---|---|
+| VECSORT | 362 | Sorting and searching | BSLSORT | assigned, not installed |
+| VECSORTD | 363 | Sorting and searching | BSLSORT | assigned, not installed |
+| VECSORTBY | 364 | Sorting and searching | BSLSORT | assigned, not installed |
+| VECISSORT | 365 | Sorting and searching | BSLSORT | assigned, not installed |
+| VECBSRCH | 366 | Sorting and searching | BSLSORT | assigned, not installed |
+| VECLOWER | 367 | Sorting and searching | BSLSORT | assigned, not installed |
+| VECUPPER | 368 | Sorting and searching | BSLSORT | assigned, not installed |
+| VECUNIQ | 369 | Sorting and searching | BSLSORT | assigned, not installed |
+| XVNEW | 371 | Collections (dynamic vector) | BSLCOLL | assigned, not installed |
+| XVFREE | 372 | Collections (dynamic vector) | BSLCOLL | assigned, not installed |
+| XVPUSH | 373 | Collections (dynamic vector) | BSLCOLL | assigned, not installed |
+| XVPOP | 374 | Collections (dynamic vector) | BSLCOLL | assigned, not installed |
+| XVPEEK | 375 | Collections (dynamic vector) | BSLCOLL | assigned, not installed |
+| XVGET | 376 | Collections (dynamic vector) | BSLCOLL | assigned, not installed |
+| XVSET | 377 | Collections (dynamic vector) | BSLCOLL | assigned, not installed |
+| XVSIZE | 378 | Collections (dynamic vector) | BSLCOLL | assigned, not installed |
+| QNEW | 379 | Collections (queue) | BSLCOLL | assigned, not installed |
+| QFREE | 380 | Collections (queue) | BSLCOLL | assigned, not installed |
+| QPUT | 381 | Collections (queue) | BSLCOLL | assigned, not installed |
+| QGET | 382 | Collections (queue) | BSLCOLL | assigned, not installed |
+| QPEEK | 383 | Collections (queue) | BSLCOLL | assigned, not installed |
+| QSIZE | 384 | Collections (queue) | BSLCOLL | assigned, not installed |
+| LSTCONS | 385 | Collections (list) | BSLCOLL | assigned, not installed |
+| LSTFREE | 386 | Collections (list) | BSLCOLL | assigned, not installed |
+| LSTLEN | 387 | Collections (list) | BSLCOLL | assigned, not installed |
+| LSTNTH | 388 | Collections (list) | BSLCOLL | assigned, not installed |
+| LSTREV | 389 | Collections (list) | BSLCOLL | assigned, not installed |
+
+
 ## Allocation control
 
 1. Compare the historical `LIBHDR` and compiler `CGHDR` tables, active native runtime symbols, any MR10-local symbols participating in the actual link, and existing project assignments.
@@ -605,3 +640,4 @@ The **new slot allocations above are authoritative for this project** even thoug
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): recorded the owner-approved BSL family ranges (73 numbers plus 18 reserve).
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): assigned the BSL.1 routine numbers G!312-G!319 and G!338-G!349 inside the approved family ranges (no installation).
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): assigned the BSL.2 routine numbers G!434-G!449 and G!391-G!400 inside the approved family ranges (no installation).
+- 2026-12-26 — Claude Code (Claude Sonnet 5.5): assigned the BSL.3 routine numbers G!362-G!369 and G!371-G!389 inside the approved family ranges (no installation).

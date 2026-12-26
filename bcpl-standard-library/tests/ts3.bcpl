@@ -1,0 +1,128 @@
+SECTION "BSLTS3"
+GET "LIBHDR"
+GET "HEADERS(BSLSORT)"
+
+// Part TS3: VECSORTBY with CUD and CODD.
+// BSL.3 test application for BSLSORT. Expected vectors are computed from the
+// header contract with independent Python list arithmetic, not from the
+// module source. Every case starts from a known 16-word area V!0..V!15 (words
+// not listed hold 99) between two guard areas and compares all 16 words and
+// the guards afterwards. ST!0 counts failures, ST!1 counts cases. Case ids
+// are literal.
+
+MANIFEST $( MAGIC=#X5A5A5A5A $)
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL3 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+// W is a 24-word area: guards W!0..3 and W!20..23, the vector area W!4..19.
+AND INIT(W) BE
+$( FOR I = 0 TO 3 DO W!I := MAGIC
+   FOR I = 20 TO 23 DO W!I := MAGIC
+   FOR I = 4 TO 19 DO W!I := 99
+$)
+
+AND GOK(W) = VALOF
+$( FOR I = 0 TO 3 DO
+      UNLESS W!I=MAGIC DO RESULTIS FALSE
+   FOR I = 20 TO 23 DO
+      UNLESS W!I=MAGIC DO RESULTIS FALSE
+   RESULTIS TRUE
+$)
+
+AND SETV(V, N, T) BE
+   FOR I = 0 TO N-1 DO V!I := T!I
+
+// Unsigned comparison of two words: -1, 0 or 1.
+AND UC(A, B) = VALOF
+$( IF A=B DO RESULTIS 0
+   IF (A<0)=(B<0) DO RESULTIS (A<B) -> -1, 1
+   RESULTIS (A<0) -> 1, -1
+$)
+
+// Comparison routines, all total orders on the words they are given.
+// CUD: unsigned, descending. CODD: odd words first, each group ascending.
+// CABS: by absolute value, then signed. CBIG: ascending, returning the
+// extreme words as its negative and positive results. CZERO: always equal.
+AND CUD(A, B) = UC(B, A)
+
+AND CODD(A, B) = VALOF
+$( IF (A&1)~=(B&1) DO RESULTIS ((A&1)=1) -> -1, 1
+   RESULTIS (A<B) -> -1, ((A>B) -> 1, 0)
+$)
+
+// T!0..T!(N-1) is the input, T!N..T!(2N-1) the expected result. OP selects
+// the comparison: 3 with CUD, 4 with CODD.
+AND CS(W, OP, N, T) = VALOF
+$( LET V = W+4
+   LET R = FALSE
+   LET R2 = 0
+   INIT(W)
+   SETV(V, N, T)
+   IF OP=3 DO R := VECSORTBY(V, N, CUD)
+   IF OP=4 DO R := VECSORTBY(V, N, CODD)
+   R2 := RESULT2
+   FOR I = 0 TO N-1 DO
+      UNLESS V!I=T!(N+I) DO RESULTIS FALSE
+   FOR I = N TO 15 DO
+      UNLESS V!I=99 DO RESULTIS FALSE
+   RESULTIS R=TRUE & R2=BSLOK & GOK(W)
+$)
+
+AND T1(ST) BE
+$( LET W = VEC 23
+   CHECK(ST, 1, CS(W, 3, 3, TABLE 3, 1, 2, 3, 2, 1))
+   CHECK(ST, 2, CS(W, 3, 5, TABLE 5, -5, 5, -5, 0, -5, -5, 5, 5, 0))
+   CHECK(ST, 3, CS(W, 3, 5, TABLE 2147483647, #X80000000, 0, -1, 1, -1,
+      #X80000000, 2147483647, 1, 0))
+   CHECK(ST, 4, CS(W, 3, 10, TABLE 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 10, 9, 8,
+      7, 6, 5, 4, 3, 2, 1))
+   CHECK(ST, 5, CS(W, 3, 8, TABLE -7, 8, -9, 10, 11, -12, 13, 14, -7, -9,
+      -12, 14, 13, 11, 10, 8))
+   CHECK(ST, 6, CS(W, 3, 5, TABLE -2147483647, 2147483647, -2147483647, 1,
+      -1, -1, -2147483647, -2147483647, 2147483647, 1))
+   CHECK(ST, 7, CS(W, 3, 16, TABLE -10, -6, -16, -11, 34, 8, 26, -23, 14,
+      13, -17, 39, -28, -2, 2, 19, -2, -6, -10, -11, -16, -17, -23, -28, 39,
+      34, 26, 19, 14, 13, 8, 2))
+   CHECK(ST, 8, CS(W, 3, 13, TABLE 24, 38, -33, 28, 6, 27, 16, -6, -28, 3,
+      4, 9, 32, -6, -28, -33, 38, 32, 28, 27, 24, 16, 9, 6, 4, 3))
+   CHECK(ST, 9, CS(W, 3, 1, TABLE 0, 0))
+   CHECK(ST, 10, CS(W, 3, 0, TABLE 0))
+   CHECK(ST, 11, CS(W, 4, 3, TABLE 3, 1, 2, 1, 3, 2))
+   CHECK(ST, 12, CS(W, 4, 5, TABLE 5, -5, 5, -5, 0, -5, -5, 5, 5, 0))
+   CHECK(ST, 13, CS(W, 4, 5, TABLE 2147483647, #X80000000, 0, -1, 1, -1, 1,
+      2147483647, #X80000000, 0))
+   CHECK(ST, 14, CS(W, 4, 10, TABLE 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 1, 3, 5,
+      7, 9, 2, 4, 6, 8, 10))
+   CHECK(ST, 15, CS(W, 4, 8, TABLE -7, 8, -9, 10, 11, -12, 13, 14, -9, -7,
+      11, 13, -12, 8, 10, 14))
+   CHECK(ST, 16, CS(W, 4, 5, TABLE -2147483647, 2147483647, -2147483647, 1,
+      -1, -2147483647, -2147483647, -1, 1, 2147483647))
+   CHECK(ST, 17, CS(W, 4, 16, TABLE -10, -6, -16, -11, 34, 8, 26, -23, 14,
+      13, -17, 39, -28, -2, 2, 19, -23, -17, -11, 13, 19, 39, -28, -16, -10,
+      -6, -2, 2, 8, 14, 26, 34))
+   CHECK(ST, 18, CS(W, 4, 13, TABLE 24, 38, -33, 28, 6, 27, 16, -6, -28, 3,
+      4, 9, 32, -33, 3, 9, 27, -28, -6, 4, 6, 16, 24, 28, 32, 38))
+   CHECK(ST, 19, CS(W, 4, 1, TABLE 0, 0))
+   CHECK(ST, 20, CS(W, 4, 0, TABLE 0))
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T1(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL3 SORT3 PASS ")
+   OR WRITES("BSL3 SORT3 FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)

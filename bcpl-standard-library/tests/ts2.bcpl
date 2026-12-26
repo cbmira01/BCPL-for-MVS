@@ -1,0 +1,181 @@
+SECTION "BSLTS2"
+GET "LIBHDR"
+GET "HEADERS(BSLSORT)"
+
+// Part TS2: VECSORTD (descending) cases.
+// BSL.3 test application for BSLSORT. Expected vectors are computed from the
+// header contract with independent Python list arithmetic, not from the
+// module source. Every case starts from a known 16-word area V!0..V!15 (words
+// not listed hold 99) between two guard areas and compares all 16 words and
+// the guards afterwards. ST!0 counts failures, ST!1 counts cases. Case ids
+// are literal.
+
+MANIFEST $( MAGIC=#X5A5A5A5A $)
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL3 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+// W is a 24-word area: guards W!0..3 and W!20..23, the vector area W!4..19.
+AND INIT(W) BE
+$( FOR I = 0 TO 3 DO W!I := MAGIC
+   FOR I = 20 TO 23 DO W!I := MAGIC
+   FOR I = 4 TO 19 DO W!I := 99
+$)
+
+AND GOK(W) = VALOF
+$( FOR I = 0 TO 3 DO
+      UNLESS W!I=MAGIC DO RESULTIS FALSE
+   FOR I = 20 TO 23 DO
+      UNLESS W!I=MAGIC DO RESULTIS FALSE
+   RESULTIS TRUE
+$)
+
+AND SETV(V, N, T) BE
+   FOR I = 0 TO N-1 DO V!I := T!I
+
+// T!0..T!(N-1) is the input, T!N..T!(2N-1) the expected result. OP 1 runs
+// VECSORT, OP 2 VECSORTD. All 16 words, the result and RESULT2 are checked.
+AND CS(W, OP, N, T) = VALOF
+$( LET V = W+4
+   LET R = FALSE
+   LET R2 = 0
+   INIT(W)
+   SETV(V, N, T)
+   IF OP=1 DO R := VECSORT(V, N)
+   IF OP=2 DO R := VECSORTD(V, N)
+   R2 := RESULT2
+   FOR I = 0 TO N-1 DO
+      UNLESS V!I=T!(N+I) DO RESULTIS FALSE
+   FOR I = N TO 15 DO
+      UNLESS V!I=99 DO RESULTIS FALSE
+   RESULTIS R=TRUE & R2=BSLOK & GOK(W)
+$)
+
+// 100 elements between guards. KIND 1 pseudo-random, 2 ascending, 3
+// descending, 4 all equal, 5 sawtooth. After the sort OP (1 ascending, 2
+// descending) the order, the sum, the exclusive-or of all words and the
+// guards are checked.
+AND BIG(OP, KIND) = VALOF
+$( LET W = VEC 107
+   LET B = W+4
+   LET S1 = 0
+   LET S2 = 0
+   LET X1 = 0
+   LET X2 = 0
+   LET SEED = 12345
+   LET R = FALSE
+   FOR I = 0 TO 3 DO
+   $( W!I := MAGIC
+      W!(104+I) := MAGIC
+   $)
+   FOR I = 0 TO 99 DO
+   $( SEED := (SEED*75 + 74) REM 65537
+      IF KIND=1 DO B!I := SEED - 30000
+      IF KIND=2 DO B!I := 3*I - 100
+      IF KIND=3 DO B!I := 100 - 3*I
+      IF KIND=4 DO B!I := 7
+      IF KIND=5 DO B!I := (I REM 10) - 5
+      S1 := S1 + B!I
+      X1 := X1 NEQV B!I
+   $)
+   TEST OP=1 THEN R := VECSORT(B, 100) OR R := VECSORTD(B, 100)
+   FOR I = 0 TO 99 DO
+   $( S2 := S2 + B!I
+      X2 := X2 NEQV B!I
+   $)
+   FOR I = 0 TO 98 DO
+   $( IF OP=1 & B!I>B!(I+1) DO RESULTIS FALSE
+      IF OP=2 & B!I<B!(I+1) DO RESULTIS FALSE
+   $)
+   FOR I = 0 TO 3 DO
+      UNLESS W!I=MAGIC & W!(104+I)=MAGIC DO RESULTIS FALSE
+   RESULTIS R=TRUE & RESULT2=BSLOK & S1=S2 & X1=X2
+$)
+
+// A negative count: the result, RESULT2 BSLINVAL and an untouched area.
+// OP 1 VECSORT, 2 VECSORTD, 3 VECISSORT, 4 VECBSRCH, 5 VECLOWER, 6 VECUPPER,
+// 7 VECUNIQ.
+AND NEG(W, OP, WANT) = VALOF
+$( LET V = W+4
+   LET R = 0
+   INIT(W)
+   IF OP=1 DO R := VECSORT(V, -1)
+   IF OP=2 DO R := VECSORTD(V, -1)
+   IF OP=3 DO R := VECISSORT(V, -1)
+   IF OP=4 DO R := VECBSRCH(V, -3, 5)
+   IF OP=5 DO R := VECLOWER(V, -1, 5)
+   IF OP=6 DO R := VECUPPER(V, -2, 5)
+   IF OP=7 DO R := VECUNIQ(V, -1)
+   IF R~=WANT \/ RESULT2~=BSLINVAL DO RESULTIS FALSE
+   FOR I = 0 TO 15 DO
+      UNLESS V!I=99 DO RESULTIS FALSE
+   RESULTIS GOK(W)
+$)
+
+AND T1(ST) BE
+$( LET W = VEC 23
+   CHECK(ST, 1, CS(W, 2, 0, TABLE 0))
+   CHECK(ST, 2, CS(W, 2, 1, TABLE 5, 5))
+   CHECK(ST, 3, CS(W, 2, 2, TABLE 2, 1, 2, 1))
+   CHECK(ST, 4, CS(W, 2, 2, TABLE 1, 2, 2, 1))
+   CHECK(ST, 5, CS(W, 2, 2, TABLE -3, -3, -3, -3))
+   CHECK(ST, 6, CS(W, 2, 3, TABLE 1, 2, 3, 3, 2, 1))
+   CHECK(ST, 7, CS(W, 2, 3, TABLE 1, 3, 2, 3, 2, 1))
+   CHECK(ST, 8, CS(W, 2, 3, TABLE 2, 1, 3, 3, 2, 1))
+   CHECK(ST, 9, CS(W, 2, 3, TABLE 2, 3, 1, 3, 2, 1))
+   CHECK(ST, 10, CS(W, 2, 3, TABLE 3, 1, 2, 3, 2, 1))
+   CHECK(ST, 11, CS(W, 2, 3, TABLE 3, 2, 1, 3, 2, 1))
+   CHECK(ST, 12, CS(W, 2, 4, TABLE 7, 7, 7, 7, 7, 7, 7, 7))
+   CHECK(ST, 13, CS(W, 2, 6, TABLE 4, 4, 1, 1, 4, 1, 4, 4, 4, 1, 1, 1))
+   CHECK(ST, 14, CS(W, 2, 5, TABLE 2147483647, #X80000000, 0, -1, 1,
+      2147483647, 1, 0, -1, #X80000000))
+   CHECK(ST, 15, CS(W, 2, 4, TABLE #X80000000, #X80000000, 2147483647,
+      2147483647, 2147483647, 2147483647, #X80000000, #X80000000))
+   CHECK(ST, 16, CS(W, 2, 5, TABLE -5, -1, -9, -2, -7, -1, -2, -5, -7, -9))
+   CHECK(ST, 17, CS(W, 2, 10, TABLE 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 10, 9, 8,
+      7, 6, 5, 4, 3, 2, 1))
+   CHECK(ST, 18, CS(W, 2, 10, TABLE 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 9, 8,
+      7, 6, 5, 4, 3, 2, 1))
+   CHECK(ST, 19, CS(W, 2, 8, TABLE 15, 12, -28, 20, -3, 12, -13, 10, 20, 15,
+      12, 12, 10, -3, -13, -28))
+   CHECK(ST, 20, CS(W, 2, 11, TABLE 7, 17, -17, 21, 7, -22, 2, 15, 1, -28,
+      -21, 21, 17, 15, 7, 7, 2, 1, -17, -21, -22, -28))
+   CHECK(ST, 21, CS(W, 2, 15, TABLE 15, 24, 14, 0, 3, 25, 23, 5, -12, -14,
+      -2, -12, 5, 25, 21, 25, 25, 24, 23, 21, 15, 14, 5, 5, 3, 0, -2, -12,
+      -12, -14))
+   CHECK(ST, 22, CS(W, 2, 16, TABLE -22, -16, 30, 16, -11, 9, 25, -25, -11,
+      -24, 19, -10, -8, 17, 9, -29, 30, 25, 19, 17, 16, 9, 9, -8, -10, -11,
+      -11, -16, -22, -24, -25, -29))
+   CHECK(ST, 23, CS(W, 2, 16, TABLE 11, -7, -30, -17, -6, 17, 9, -22, 1,
+      -18, 10, 25, -30, -11, -21, -1, 25, 17, 11, 10, 9, 1, -1, -6, -7, -11,
+      -17, -18, -21, -22, -30, -30))
+   CHECK(ST, 24, CS(W, 2, 12, TABLE 0, 1, 1, 0, 2147483647, 0, #X80000000,
+      -256, #X80000000, 255, #X80000000, -256, 2147483647, 255, 1, 1, 0, 0,
+      0, -256, -256, #X80000000, #X80000000, #X80000000))
+   CHECK(ST, 25, BIG(2, 1))
+   CHECK(ST, 26, BIG(2, 2))
+   CHECK(ST, 27, BIG(2, 3))
+   CHECK(ST, 28, BIG(2, 4))
+   CHECK(ST, 29, BIG(2, 5))
+   CHECK(ST, 30, NEG(W, 2, FALSE))
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T1(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL3 SORT2 PASS ")
+   OR WRITES("BSL3 SORT2 FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)

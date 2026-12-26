@@ -1,0 +1,40 @@
+// BSLSORT - BCPL Standard Library, sorting and searching word vectors.
+// Include after LIBHDR:  GET "HEADERS(BSLSORT)"
+// Link the section BSLSORT and list it in the program's section table.
+// A vector is the BCPL word vector V!0 .. V!(N-1) with N elements, compared
+// as signed 32-bit words. N=0 is legal and does nothing. A negative N sets
+// RESULT2 to BSLINVAL and nothing is read or written. No routine allocates
+// or writes outside V!0..V!(N-1). Every routine sets RESULT2 (BSLOK or
+// BSLINVAL); read it right after the call.
+//
+// The sorts work in place (heapsort) and are NOT stable: equal elements may
+// change their relative order. Use a comparison that is a total order when
+// the result must be reproducible.
+//
+//   VECSORT(V, N)           ascending; TRUE, or FALSE if N<0
+//   VECSORTD(V, N)          descending; TRUE, or FALSE if N<0
+//   VECSORTBY(V, N, CMP)    order given by CMP(A, B): negative when A sorts
+//                           before B, zero when equal, positive when A sorts
+//                           after B. CMP is called with element values, never
+//                           with an index. CMP=0 is BSLINVAL. TRUE or FALSE.
+//   VECISSORT(V, N)         TRUE when V is in ascending (non-decreasing)
+//                           order; FALSE otherwise or if N<0
+//   VECBSRCH(V, N, X)       index of an element equal to X in an ascending
+//                           vector (the first one), or -1
+//   VECLOWER(V, N, X)       the first index whose element is >= X in an
+//                           ascending vector, 0..N (N when none); -1 if N<0
+//   VECUPPER(V, N, X)       the first index whose element is > X, 0..N; -1
+//                           if N<0
+//   VECUNIQ(V, N)           in an ascending vector, keep the first of each
+//                           run of equal elements, closing up the vector;
+//                           returns the new element count, 0 if N<=0. Words
+//                           from the new count to N-1 are unspecified.
+
+GLOBAL $(
+VECSORT:362; VECSORTD:363; VECSORTBY:364; VECISSORT:365
+VECBSRCH:366; VECLOWER:367; VECUPPER:368; VECUNIQ:369
+$)
+
+MANIFEST $(
+BSLOK=0; BSLINVAL=2
+$)

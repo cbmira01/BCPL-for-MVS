@@ -1,0 +1,127 @@
+SECTION "BSLSORT"
+GET "LIBHDR"
+GET "HEADERS(BSLSORT)"
+
+// BSLSORT - sorting and searching word vectors. See the header for the
+// contract. Helper routines are private to this section; their names start
+// with SO so they do not meet the private names of the other BSL sections.
+
+// TRUE when A sorts after B. CMP=0 compares signed words; DIR is 1 for the
+// ascending sense and -1 for the descending one.
+LET SOAFTER(CMP, DIR, A, B) = VALOF
+$( LET C = 0
+   TEST CMP=0
+   THEN $( TEST A<B
+           THEN C := -1
+           OR C := (A>B) -> 1, 0
+        $)
+   OR C := CMP(A, B)
+   RESULTIS (DIR>0) -> C>0, C<0
+$)
+
+// Sift the element at I down a heap of V!0..V!(N-1) whose root sorts last.
+AND SOSIFT(V, I, N, CMP, DIR) BE
+$( LET K = 2*I + 1
+   LET T = 0
+   WHILE K<N DO
+   $( IF K+1<N DO
+         IF SOAFTER(CMP, DIR, V!(K+1), V!K) DO K := K+1
+      UNLESS SOAFTER(CMP, DIR, V!K, V!I) DO RETURN
+      T := V!I
+      V!I := V!K
+      V!K := T
+      I := K
+      K := 2*I + 1
+   $)
+$)
+
+AND SOSORT(V, N, CMP, DIR) = VALOF
+$( LET T = 0
+   IF N<0 DO
+   $( RESULT2 := BSLINVAL
+      RESULTIS FALSE
+   $)
+   FOR I = N/2 - 1 TO 0 BY -1 DO SOSIFT(V, I, N, CMP, DIR)
+   FOR E = N-1 TO 1 BY -1 DO
+   $( T := V!0
+      V!0 := V!E
+      V!E := T
+      SOSIFT(V, 0, E, CMP, DIR)
+   $)
+   RESULT2 := BSLOK
+   RESULTIS TRUE
+$)
+
+// First index whose element is >= X (UP false) or > X (UP true).
+AND SOBOUND(V, N, X, UP) = VALOF
+$( LET LO = 0
+   LET HI = N
+   LET M = 0
+   LET GO = FALSE
+   IF N<0 DO
+   $( RESULT2 := BSLINVAL
+      RESULTIS -1
+   $)
+   WHILE LO<HI DO
+   $( M := LO + (HI-LO)/2
+      TEST UP
+      THEN GO := V!M<=X
+      OR GO := V!M<X
+      TEST GO
+      THEN LO := M+1
+      OR HI := M
+   $)
+   RESULT2 := BSLOK
+   RESULTIS LO
+$)
+
+AND VECSORT(V, N) = SOSORT(V, N, 0, 1)
+
+AND VECSORTD(V, N) = SOSORT(V, N, 0, -1)
+
+AND VECSORTBY(V, N, CMP) = VALOF
+$( IF CMP=0 DO
+   $( RESULT2 := BSLINVAL
+      RESULTIS FALSE
+   $)
+   RESULTIS SOSORT(V, N, CMP, 1)
+$)
+
+AND VECISSORT(V, N) = VALOF
+$( IF N<0 DO
+   $( RESULT2 := BSLINVAL
+      RESULTIS FALSE
+   $)
+   RESULT2 := BSLOK
+   FOR I = 1 TO N-1 DO
+      IF V!(I-1)>V!I DO RESULTIS FALSE
+   RESULTIS TRUE
+$)
+
+AND VECLOWER(V, N, X) = SOBOUND(V, N, X, FALSE)
+
+AND VECUPPER(V, N, X) = SOBOUND(V, N, X, TRUE)
+
+AND VECBSRCH(V, N, X) = VALOF
+$( LET I = SOBOUND(V, N, X, FALSE)
+   IF N<0 DO RESULTIS -1
+   IF I<N DO
+      IF V!I=X DO RESULTIS I
+   RESULTIS -1
+$)
+
+AND VECUNIQ(V, N) = VALOF
+$( LET W = 0
+   IF N<0 DO
+   $( RESULT2 := BSLINVAL
+      RESULTIS 0
+   $)
+   RESULT2 := BSLOK
+   IF N>0 DO W := 1
+   FOR I = 1 TO N-1 DO
+      UNLESS V!(W-1)=V!I DO
+      $( V!W := V!I
+         W := W+1
+      $)
+   RESULTIS W
+$)
