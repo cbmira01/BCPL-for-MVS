@@ -11,11 +11,15 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Agent | Branch or `main` | Task / files | PR | Next step |
 | --- | --- | --- | --- | --- |
 | Claude Code | `claude/ncc5-and-ncc-closure` | NCC.5 and Native Cambridge Compiler milestone closure records (`packaging/milestones/`) | PR pending | Owner merges |
-| Claude Code | `claude/bsl2-implementation` | BSL.2 offline implementation: `bcpl-standard-library/`, suite 023 (`tests/registry/`, `tools/tests/`), `tools/checks/*bsl2*`, `check_bsl_names.py`, registry rows | PR pending | Owner merges, then runs round A (`run-bsl2-round-a`) |
+| Claude Code | `claude/bsl2-closure-proposal` | BSL.2 closure proposal record and milestone index line | PR pending | Owner decides closure (qualified) or asks for more |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-26 — BSL.2 bench rounds passed; closure proposed
+
+Owner-reported at main fc48d817: round A BSL2A JOB 2368 (91 steps) and BSL2B JOB 2369 (95 steps) all RC 0000 after the PR 158 test split (the first run, JOB 2364, hit the compiler workspace limit); round B: suite 023 2/2, suites 011 to 022 154/154, production 219 PASS / 1 SKIP (083) / 0 FAIL with device cases. Record: [closure proposal](../milestones/bcpl-standard-library/bsl2-closure-proposal-20261226.md). Not closed; the owner decides. Next: the owner's closure decision; BSL.3 needs a separate yes.
 
 ### 2026-12-25 — BSL.2 opened (PR 156 merged); rules M1 to M10 confirmed; offline implementation drafted
 
