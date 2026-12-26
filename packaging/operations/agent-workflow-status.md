@@ -12,7 +12,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | --- | --- | --- | --- | --- |
 | Claude Code | `claude/ncc5-and-ncc-closure` | NCC.5 and Native Cambridge Compiler milestone closure records (`packaging/milestones/`) | PR pending | Owner merges |
 | Claude Code | `claude/bsl2-closure-proposal` | BSL.2 closure proposal record and milestone index line | PR pending | Owner decides closure (qualified) or asks for more |
-| Claude Code | `claude/bsl3-implementation` | BSL.3 modules BSLSORT and BSLCOLL, headers, tests, suite 024, round A and B scripts, registry rows | PR pending | Owner merges, then runs round A |
+| Claude Code | `claude/bsl3-closure-proposal` | BSL.3 closure proposal record and milestone index line | PR pending | Owner decides closure (qualified) or asks for more |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
@@ -21,6 +21,10 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 ### 2026-12-26 — BSL.3 opened (PR 160 merged); rules S1 to S10 confirmed; offline implementation drafted
 
 [Opening record](../milestones/bcpl-standard-library/bsl3-opening-20261226.md). Offline only: headers `BSLSORT` and `BSLCOLL`, sections `BSLSORT` (8 routines, G!362-G!369) and `BSLCOLL` (19, G!371-G!389), thirteen test applications (six sorting and searching with 158 cases, four collections with 154, two cross-family with 37, one all-headers with 15), `run-bsl3-build`, suite 024, `run-bsl3-round-a` and `run-bsl3-round-b`, registry rows. Agent-side checks: unit tests, deck lint, and a Python model of the heapsort, the bounds and the queue ring (not evidence about the BCPL source, which has not been compiled). Nothing has run on MVS.
+
+### 2026-12-26 — BSL.3 bench rounds passed (owner-reported); closed (qualified) by the owner
+
+Round A first run (BSL3A JOB 2963, main 5e025ba4) ABENDed S0C4 in BSLTS4 (a test helper overran its vector; PR 163). Rerun at main 80759353: BSL3A JOB 2967 (95 steps) and BSL3B JOB 2968 (101 steps) all RC 0000; round B: suite 024 2/2, suites 011 to 023 156/156, production 219 PASS / 1 SKIP (083) / 0 FAIL with device cases. Record: [closure proposal](../milestones/bcpl-standard-library/bsl3-closure-proposal-20261226.md). The owner closed BSL.3 (qualified, eleven qualifications) by card on 26 December. Next: BSL.4 needs a separate owner yes.
 
 ### 2026-12-26 — BSL.2 bench rounds passed; CLOSED (qualified) by the owner
 
