@@ -1,0 +1,65 @@
+SECTION "BSLTH3"
+GET "LIBHDR"
+GET "HEADERS(BSLCHR)"
+GET "HEADERS(BSLSTR)"
+GET "HEADERS(BSLCVT)"
+GET "HEADERS(BSLMATH)"
+GET "HEADERS(BSLARR)"
+GET "HEADERS(BSLSORT)"
+GET "HEADERS(BSLCOLL)"
+
+// BSL.3 header compatibility test. One program includes every BSL header
+// together, so the repeated BSLOK, BSLEMPTY, BSLINVAL and BSLOVFL constants
+// (same names and values in several headers) and the new BSLNOMEM must
+// compile, and one routine from each of four library sections must run
+// (the other headers declare globals that are never called). Expected values
+// are hand arithmetic. ST!0 counts failures, ST!1 counts cases. Case ids are
+// literal.
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL3 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+AND CK2(ST, N, V, WV, WC) BE CHECK(ST, N, V=WV & RESULT2=WC)
+
+AND T1(ST) BE
+$( LET V = VEC 7
+   LET H = XVNEW(2)
+   CHECK(ST, 1, BSLOK=0 & BSLEMPTY=1 & BSLINVAL=2 & BSLOVFL=3 & BSLNOMEM=4)
+   CHECK(ST, 2, STRLEN("HELLO")=5)
+   CK2(ST, 3, UDIV(7, 2), 3, BSLOK)
+   CK2(ST, 4, UDIV(7, 0), 0, BSLINVAL)
+   CK2(ST, 5, IPOW(2, 31), 0, BSLOVFL)
+   V!0 := 3
+   V!1 := 1
+   V!2 := 2
+   CK2(ST, 6, VECSORT(V, 3), TRUE, BSLOK)
+   CHECK(ST, 7, V!0=1 & V!1=2 & V!2=3)
+   CK2(ST, 8, VECBSRCH(V, 3, 2), 1, BSLOK)
+   CK2(ST, 9, VECSORT(V, -1), FALSE, BSLINVAL)
+   CK2(ST, 10, XVPOP(H), 0, BSLEMPTY)
+   CK2(ST, 11, XVPUSH(H, 9), TRUE, BSLOK)
+   CK2(ST, 12, XVGET(H, 0), 9, BSLOK)
+   CK2(ST, 13, XVGET(H, 1), 0, BSLINVAL)
+   CK2(ST, 14, XVNEW(5000000), 0, BSLNOMEM)
+   CK2(ST, 15, XVFREE(H), TRUE, BSLOK)
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T1(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL3 HEADERS PASS ")
+   OR WRITES("BSL3 HEADERS FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)

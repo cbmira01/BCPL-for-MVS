@@ -1,0 +1,132 @@
+SECTION "BSLTS6"
+GET "LIBHDR"
+GET "HEADERS(BSLSORT)"
+
+// Part TS6: VECISSORT, VECUNIQ and negative counts.
+// BSL.3 test application for BSLSORT. Expected vectors are computed from the
+// header contract with independent Python list arithmetic, not from the
+// module source. Every case starts from a known 16-word area V!0..V!15 (words
+// not listed hold 99) between two guard areas and compares all 16 words and
+// the guards afterwards. ST!0 counts failures, ST!1 counts cases. Case ids
+// are literal.
+
+MANIFEST $( MAGIC=#X5A5A5A5A $)
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL3 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+// W is a 24-word area: guards W!0..3 and W!20..23, the vector area W!4..19.
+AND INIT(W) BE
+$( FOR I = 0 TO 3 DO W!I := MAGIC
+   FOR I = 20 TO 23 DO W!I := MAGIC
+   FOR I = 4 TO 19 DO W!I := 99
+$)
+
+AND GOK(W) = VALOF
+$( FOR I = 0 TO 3 DO
+      UNLESS W!I=MAGIC DO RESULTIS FALSE
+   FOR I = 20 TO 23 DO
+      UNLESS W!I=MAGIC DO RESULTIS FALSE
+   RESULTIS TRUE
+$)
+
+AND SETV(V, N, T) BE
+   FOR I = 0 TO N-1 DO V!I := T!I
+// VECISSORT of T!0..T!(N-1): WANT is TRUE or FALSE, the vector is unchanged.
+AND ISS(W, N, WANT, T) = VALOF
+$( LET V = W+4
+   LET R = 0
+   INIT(W)
+   SETV(V, N, T)
+   R := VECISSORT(V, N)
+   IF R~=WANT \/ RESULT2~=BSLOK DO RESULTIS FALSE
+   FOR I = 0 TO N-1 DO
+      UNLESS V!I=T!I DO RESULTIS FALSE
+   FOR I = N TO 15 DO
+      UNLESS V!I=99 DO RESULTIS FALSE
+   RESULTIS GOK(W)
+$)
+
+// VECUNIQ of T!0..T!(N-1): the count K, then the first K words equal
+// T!N..T!(N+K-1). Words K..N-1 are unspecified; the rest must be untouched.
+AND UQ(W, N, K, T) = VALOF
+$( LET V = W+4
+   LET R = 0
+   INIT(W)
+   SETV(V, N, T)
+   R := VECUNIQ(V, N)
+   IF R~=K \/ RESULT2~=BSLOK DO RESULTIS FALSE
+   FOR I = 0 TO K-1 DO
+      UNLESS V!I=T!(N+I) DO RESULTIS FALSE
+   FOR I = N TO 15 DO
+      UNLESS V!I=99 DO RESULTIS FALSE
+   RESULTIS GOK(W)
+$)
+
+// A negative count: the result, RESULT2 BSLINVAL and an untouched area.
+// OP 1 VECSORT, 2 VECSORTD, 3 VECISSORT, 4 VECBSRCH, 5 VECLOWER, 6 VECUPPER,
+// 7 VECUNIQ.
+AND NEG(W, OP, WANT) = VALOF
+$( LET V = W+4
+   LET R = 0
+   INIT(W)
+   IF OP=1 DO R := VECSORT(V, -1)
+   IF OP=2 DO R := VECSORTD(V, -1)
+   IF OP=3 DO R := VECISSORT(V, -1)
+   IF OP=4 DO R := VECBSRCH(V, -3, 5)
+   IF OP=5 DO R := VECLOWER(V, -1, 5)
+   IF OP=6 DO R := VECUPPER(V, -2, 5)
+   IF OP=7 DO R := VECUNIQ(V, -1)
+   IF R~=WANT \/ RESULT2~=BSLINVAL DO RESULTIS FALSE
+   FOR I = 0 TO 15 DO
+      UNLESS V!I=99 DO RESULTIS FALSE
+   RESULTIS GOK(W)
+$)
+
+AND T1(ST) BE
+$( LET W = VEC 23
+   CHECK(ST, 1, ISS(W, 0, TRUE, TABLE 0))
+   CHECK(ST, 2, ISS(W, 1, TRUE, TABLE 1))
+   CHECK(ST, 3, ISS(W, 4, TRUE, TABLE 1, 2, 2, 3))
+   CHECK(ST, 4, ISS(W, 3, FALSE, TABLE 1, 3, 2))
+   CHECK(ST, 5, ISS(W, 3, FALSE, TABLE 3, 2, 1))
+   CHECK(ST, 6, ISS(W, 3, TRUE, TABLE 5, 5, 5))
+   CHECK(ST, 7, ISS(W, 3, TRUE, TABLE #X80000000, -1, 2147483647))
+   CHECK(ST, 8, ISS(W, 2, FALSE, TABLE 2147483647, #X80000000))
+   CHECK(ST, 9, ISS(W, 16, FALSE, TABLE 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+      11, 12, 13, 12, 15))
+   CHECK(ST, 10, UQ(W, 6, 3, TABLE 1, 1, 2, 2, 3, 3, 1, 2, 3))
+   CHECK(ST, 11, UQ(W, 3, 3, TABLE 1, 2, 3, 1, 2, 3))
+   CHECK(ST, 12, UQ(W, 4, 1, TABLE 4, 4, 4, 4, 4))
+   CHECK(ST, 13, UQ(W, 1, 1, TABLE 7, 7))
+   CHECK(ST, 14, UQ(W, 5, 3, TABLE #X80000000, #X80000000, 0, 2147483647,
+      2147483647, #X80000000, 0, 2147483647))
+   CHECK(ST, 15, UQ(W, 16, 8, TABLE -3, -3, -3, 0, 0, 5, 9, 9, 9, 9, 10, 10,
+      11, 12, 12, 13, -3, 0, 5, 9, 10, 11, 12, 13))
+   CHECK(ST, 16, UQ(W, 0, 0, TABLE 0))
+   CHECK(ST, 17, NEG(W, 3, FALSE))
+   CHECK(ST, 18, NEG(W, 4, -1))
+   CHECK(ST, 19, NEG(W, 5, -1))
+   CHECK(ST, 20, NEG(W, 6, -1))
+   CHECK(ST, 21, NEG(W, 7, 0))
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T1(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL3 SORT6 PASS ")
+   OR WRITES("BSL3 SORT6 FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)

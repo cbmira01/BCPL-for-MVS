@@ -1,0 +1,101 @@
+SECTION "BSLTX1"
+GET "LIBHDR"
+GET "HEADERS(BSLSORT)"
+GET "HEADERS(BSLCOLL)"
+GET "HEADERS(BSLARR)"
+GET "HEADERS(BSLMATH)"
+
+// Cross-family test X1: sorting and searching, collections, arrays and
+// mathematics used together. The words are the powers of three 3^0..3^9,
+// built with IPOW (sum 29524); the expected orders are hand arithmetic.
+// ST!0 counts failures, ST!1 counts cases. Case ids are literal.
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL3 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+// Order by remainder modulo 7, then by value (unsigned arithmetic from the
+// mathematics section).
+AND CMOD7(A, B) = VALOF
+$( LET X = UREM(A, 7)
+   LET Y = UREM(B, 7)
+   IF X~=Y DO RESULTIS (X<Y) -> -1, 1
+   RESULTIS (A<B) -> -1, ((A>B) -> 1, 0)
+$)
+
+// The first 10 words of W equal the table T.
+AND EQT(W, T) = VECCMP(W, T, 10)=0
+
+AND T1(ST) BE
+$( LET V = VEC 15
+   LET W = VEC 15
+   LET U = VEC 15
+   LET H = XVNEW(0)
+   LET Q = QNEW(0)
+   LET L = 0
+   LET OK = TRUE
+   FOR I = 0 TO 9 DO V!I := IPOW(3, I)
+   CHECK(ST, 1, V!0=1 & V!9=19683 & VECISSORT(V, 10))
+   CHECK(ST, 2, VECSUM(V, 10)=29524)
+   FOR I = 0 TO 9 DO OK := OK & XVPUSH(H, V!I)
+   CHECK(ST, 3, OK & XVSIZE(H)=10)
+   FOR I = 0 TO 9 DO W!I := XVPOP(H)
+   CHECK(ST, 4, W!0=19683 & W!9=1 & ~VECISSORT(W, 10))
+   CHECK(ST, 5, VECCMP(V, W, 10)<0)
+   VECREV(W, 10)
+   CHECK(ST, 6, VECCMP(V, W, 10)=0)
+   VECSORTD(W, 10)
+   CHECK(ST, 7, W!0=19683 & VECMAX(W, 10)=0 & VECMIN(W, 10)=9)
+   VECSORT(W, 10)
+   CHECK(ST, 8, VECCMP(V, W, 10)=0 & VECSUM(W, 10)=29524)
+   CHECK(ST, 9, VECBSRCH(W, 10, 729)=6 & VECBSRCH(W, 10, 28)=-1)
+   CHECK(ST, 10, VECLOWER(W, 10, 10)=3 & VECUPPER(W, 10, 27)=4)
+   CHECK(ST, 11, VECFIND(W, 10, 243)=VECBSRCH(W, 10, 243))
+   // through a queue
+   FOR I = 0 TO 9 DO OK := OK & QPUT(Q, W!I)
+   FOR I = 0 TO 9 DO U!I := QGET(Q)
+   CHECK(ST, 12, OK & VECCMP(U, W, 10)=0 & QSIZE(Q)=0)
+   // through a list, then reversed and sorted again
+   FOR I = 9 TO 0 BY -1 DO L := LSTCONS(W!I, L)
+   OK := TRUE
+   FOR I = 0 TO 9 DO OK := OK & (LSTNTH(L, I)=W!I)
+   CHECK(ST, 13, OK & LSTLEN(L)=10)
+   L := LSTREV(L)
+   FOR I = 0 TO 9 DO U!I := LSTNTH(L, I)
+   CHECK(ST, 14, U!0=19683 & U!9=1)
+   VECSORT(U, 10)
+   CHECK(ST, 15, VECCMP(U, W, 10)=0)
+   // mathematics: the square root of each square is the word itself
+   FOR I = 0 TO 9 DO U!I := ISQRT(V!I*V!I)
+   CHECK(ST, 16, VECCMP(U, V, 10)=0)
+   // a caller comparison built on UREM
+   VECCOPY(W, V, 10)
+   VECSORTBY(W, 10, CMOD7)
+   CHECK(ST, 17, EQT(W, TABLE 1, 729, 9, 6561, 3, 2187, 81, 243, 27, 19683))
+   CHECK(ST, 18, VECCOUNT(W, 10, 729)=1 & VECSUM(W, 10)=29524)
+   // distinct sorted words stay distinct: no run to remove
+   VECSORT(W, 10)
+   CHECK(ST, 19, VECUNIQ(W, 10)=10)
+   XVFREE(H)
+   QFREE(Q)
+   LSTFREE(L)
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T1(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL3 CROSS1 PASS ")
+   OR WRITES("BSL3 CROSS1 FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)

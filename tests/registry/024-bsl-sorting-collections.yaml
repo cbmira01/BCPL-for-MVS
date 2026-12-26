@@ -1,0 +1,17 @@
+tests:
+- test_no: "0001"
+  test_name: bsl3-direct
+  legacy_id: bsl3-direct
+  unit: BSL3A
+  fixture: tools/checks/run-bsl3-build
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "BSLSTR, BSLCVT, BSLMATH, BSLARR, BSLSORT and BSLCOLL compiled on the direct path; thirteen test applications (six sorting and searching, four collections including the storage-failure program, two cross-family and one all-headers program) linked with generated section tables run and print their pass lines with the counted case totals"
+- test_no: "0002"
+  test_name: bsl3-text
+  legacy_id: bsl3-text
+  unit: BSL3B
+  fixture: tools/checks/run-bsl3-build
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "The same modules compiled on the text path (CBRCOMP then IFOX00); the same applications print the same pass lines"

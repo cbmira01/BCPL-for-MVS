@@ -1,0 +1,238 @@
+SECTION "BSLCOLL"
+GET "LIBHDR"
+GET "HEADERS(BSLCOLL)"
+
+// BSLCOLL - collections: dynamic vector (and stack), queue and singly linked
+// list. See the header for the contract. Helper routines are private to this
+// section; their names start with CX.
+//
+// Private layout (not a contract). A dynamic vector or queue handle H points
+// at a descriptor: H!0 the data block, H!1 the element count, H!2 the
+// capacity, and for a queue H!3 the index of the head. A list node holds its
+// element in word 0 and the next node (0 at the end) in word 1.
+
+// New descriptor of WORDS words with a data block of CAP words (CAP>0, or 0
+// for the default of 8). Returns 0 and sets RESULT2 when the request fails.
+LET CXNEW(CAP, WORDS) = VALOF
+$( LET H = 0
+   LET P = 0
+   IF CAP<0 DO
+   $( RESULT2 := BSLINVAL
+      RESULTIS 0
+   $)
+   IF CAP=0 DO CAP := 8
+   H := GETVEC(WORDS-1)
+   IF H=0 DO
+   $( RESULT2 := BSLNOMEM
+      RESULTIS 0
+   $)
+   P := GETVEC(CAP-1)
+   IF P=0 DO
+   $( FREEVEC(H)
+      RESULT2 := BSLNOMEM
+      RESULTIS 0
+   $)
+   H!0 := P
+   H!1 := 0
+   H!2 := CAP
+   IF WORDS>3 DO H!3 := 0
+   RESULT2 := BSLOK
+   RESULTIS H
+$)
+
+AND CXFREE(H) = VALOF
+$( IF H~=0 DO
+   $( FREEVEC(H!0)
+      FREEVEC(H)
+   $)
+   RESULT2 := BSLOK
+   RESULTIS TRUE
+$)
+
+// Make room for one more element: double the data block when full, copying
+// the elements in order from the head (HEAD is 0 for a dynamic vector).
+// TRUE on success; FALSE with BSLNOMEM and the descriptor untouched.
+AND CXROOM(H, HEAD) = VALOF
+$( LET CAP = H!2
+   LET N = H!1
+   LET P = H!0
+   LET Q = 0
+   LET K = 0
+   IF N<CAP DO RESULTIS TRUE
+   IF CAP>=#X10000000 DO
+   $( RESULT2 := BSLNOMEM
+      RESULTIS FALSE
+   $)
+   Q := GETVEC(2*CAP-1)
+   IF Q=0 DO
+   $( RESULT2 := BSLNOMEM
+      RESULTIS FALSE
+   $)
+   K := HEAD
+   FOR I = 0 TO N-1 DO
+   $( Q!I := P!K
+      K := K+1
+      IF K=CAP DO K := 0
+   $)
+   FREEVEC(P)
+   H!0 := Q
+   H!2 := 2*CAP
+   RESULTIS TRUE
+$)
+
+AND XVNEW(CAP) = CXNEW(CAP, 3)
+
+AND XVFREE(H) = CXFREE(H)
+
+AND XVPUSH(H, X) = VALOF
+$( LET P = 0
+   UNLESS CXROOM(H, 0) DO RESULTIS FALSE
+   P := H!0
+   P!(H!1) := X
+   H!1 := H!1 + 1
+   RESULT2 := BSLOK
+   RESULTIS TRUE
+$)
+
+AND XVPEEK(H) = VALOF
+$( LET P = H!0
+   IF H!1=0 DO
+   $( RESULT2 := BSLEMPTY
+      RESULTIS 0
+   $)
+   RESULT2 := BSLOK
+   RESULTIS P!(H!1 - 1)
+$)
+
+AND XVPOP(H) = VALOF
+$( LET X = XVPEEK(H)
+   IF RESULT2=BSLOK DO H!1 := H!1 - 1
+   RESULTIS X
+$)
+
+AND XVGET(H, I) = VALOF
+$( LET P = H!0
+   IF I<0 \/ I>=H!1 DO
+   $( RESULT2 := BSLINVAL
+      RESULTIS 0
+   $)
+   RESULT2 := BSLOK
+   RESULTIS P!I
+$)
+
+AND XVSET(H, I, X) = VALOF
+$( LET P = H!0
+   IF I<0 \/ I>=H!1 DO
+   $( RESULT2 := BSLINVAL
+      RESULTIS FALSE
+   $)
+   P!I := X
+   RESULT2 := BSLOK
+   RESULTIS TRUE
+$)
+
+AND XVSIZE(H) = VALOF
+$( RESULT2 := BSLOK
+   RESULTIS H!1
+$)
+
+AND QNEW(CAP) = CXNEW(CAP, 4)
+
+AND QFREE(H) = CXFREE(H)
+
+AND QSIZE(H) = XVSIZE(H)
+
+AND QPUT(H, X) = VALOF
+$( LET FULL = (H!1=H!2)
+   LET P = 0
+   LET K = 0
+   UNLESS CXROOM(H, H!3) DO RESULTIS FALSE
+   IF FULL DO H!3 := 0
+   K := H!3 + H!1
+   IF K>=H!2 DO K := K - H!2
+   P := H!0
+   P!K := X
+   H!1 := H!1 + 1
+   RESULT2 := BSLOK
+   RESULTIS TRUE
+$)
+
+AND QPEEK(H) = VALOF
+$( LET P = H!0
+   IF H!1=0 DO
+   $( RESULT2 := BSLEMPTY
+      RESULTIS 0
+   $)
+   RESULT2 := BSLOK
+   RESULTIS P!(H!3)
+$)
+
+AND QGET(H) = VALOF
+$( LET X = QPEEK(H)
+   IF RESULT2=BSLOK DO
+   $( H!3 := H!3 + 1
+      IF H!3=H!2 DO H!3 := 0
+      H!1 := H!1 - 1
+   $)
+   RESULTIS X
+$)
+
+AND LSTCONS(X, L) = VALOF
+$( LET N = GETVEC(1)
+   IF N=0 DO
+   $( RESULT2 := BSLNOMEM
+      RESULTIS 0
+   $)
+   N!0 := X
+   N!1 := L
+   RESULT2 := BSLOK
+   RESULTIS N
+$)
+
+AND LSTLEN(L) = VALOF
+$( LET C = 0
+   WHILE L~=0 DO
+   $( C := C+1
+      L := L!1
+   $)
+   RESULT2 := BSLOK
+   RESULTIS C
+$)
+
+AND LSTNTH(L, I) = VALOF
+$( IF I>=0 DO
+      WHILE L~=0 DO
+      $( IF I=0 DO
+         $( RESULT2 := BSLOK
+            RESULTIS L!0
+         $)
+         I := I-1
+         L := L!1
+      $)
+   RESULT2 := BSLINVAL
+   RESULTIS 0
+$)
+
+AND LSTREV(L) = VALOF
+$( LET R = 0
+   LET NX = 0
+   WHILE L~=0 DO
+   $( NX := L!1
+      L!1 := R
+      R := L
+      L := NX
+   $)
+   RESULT2 := BSLOK
+   RESULTIS R
+$)
+
+AND LSTFREE(L) = VALOF
+$( LET NX = 0
+   WHILE L~=0 DO
+   $( NX := L!1
+      FREEVEC(L)
+      L := NX
+   $)
+   RESULT2 := BSLOK
+   RESULTIS TRUE
+$)

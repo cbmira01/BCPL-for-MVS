@@ -1,0 +1,140 @@
+SECTION "BSLTC4"
+GET "LIBHDR"
+GET "HEADERS(BSLCOLL)"
+
+// Part TC4: storage failure. GETVEC refuses a request above 4,194,299
+// words, and returns 0 when MVS has no storage left. Every allocating
+// routine must then return its failure value with BSLNOMEM and leave the
+// collection exactly as it was; after the storage comes back the same calls
+// must succeed.
+// BSL.3 test application for BSLCOLL. ST!0 counts failures, ST!1 counts
+// cases. Case ids are literal. While the storage is taken nothing is
+// written: results are kept in variables and checked after it is released.
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL3 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+AND CK2(ST, N, V, WV, WC) BE CHECK(ST, N, V=WV & RESULT2=WC)
+
+// Take every block GETVEC will give: blocks of 4096, 256, 16, 4 and 1 words
+// in turn, chained through their first word. Returns the chain.
+AND HOG() = VALOF
+$( LET CH = 0
+   LET P = 0
+   LET UPB = TABLE 4095, 255, 15, 3, 0
+   FOR S = 0 TO 4 DO
+   $( LET N = 0
+      P := GETVEC(UPB!S)
+      WHILE P~=0 & N<6000 DO
+      $( P!0 := CH
+         CH := P
+         N := N+1
+         P := GETVEC(UPB!S)
+      $)
+   $)
+   RESULTIS CH
+$)
+
+AND FREEHOG(CH) BE
+$( LET NX = 0
+   WHILE CH~=0 DO
+   $( NX := CH!0
+      FREEVEC(CH)
+      CH := NX
+   $)
+$)
+
+AND T1(ST) BE
+$( LET H = XVNEW(2)
+   LET Q = QNEW(2)
+   LET L = LSTCONS(5, 0)
+   LET CH = 0
+   LET Z = 0
+   LET RA = 0
+   LET XA = 0
+   LET RB = 0
+   LET XB = 0
+   LET RC = 0
+   LET XC = 0
+   LET RD = 0
+   LET XD = 0
+   LET RE = 0
+   LET XE = 0
+   LET G = 0
+   XVPUSH(H, 1)
+   XVPUSH(H, 2)
+   QPUT(Q, 7)
+   QPUT(Q, 8)
+   QGET(Q)
+   QPUT(Q, 9)
+   CK2(ST, 1, XVNEW(5000000), 0, BSLNOMEM)
+   CK2(ST, 2, QNEW(5000000), 0, BSLNOMEM)
+   CHECK(ST, 3, H~=0 & Q~=0 & L~=0)
+   // take all storage; the vector and the queue are full, so a push grows
+   CH := HOG()
+   Z := GETVEC(0)
+   RA := XVPUSH(H, 3)
+   XA := RESULT2
+   RB := QPUT(Q, 10)
+   XB := RESULT2
+   RC := LSTCONS(6, L)
+   XC := RESULT2
+   RD := XVNEW(2)
+   XD := RESULT2
+   RE := QNEW(2)
+   XE := RESULT2
+   FREEHOG(CH)
+   IF Z~=0 DO FREEVEC(Z)
+   CHECK(ST, 4, CH~=0 & Z=0)
+   CHECK(ST, 5, RA=FALSE & XA=BSLNOMEM)
+   CHECK(ST, 6, RB=FALSE & XB=BSLNOMEM)
+   CHECK(ST, 7, RC=0 & XC=BSLNOMEM)
+   CHECK(ST, 8, RD=0 & XD=BSLNOMEM)
+   CHECK(ST, 9, RE=0 & XE=BSLNOMEM)
+   // nothing changed
+   CK2(ST, 10, XVSIZE(H), 2, BSLOK)
+   CK2(ST, 11, XVGET(H, 0), 1, BSLOK)
+   CK2(ST, 12, XVGET(H, 1), 2, BSLOK)
+   CK2(ST, 13, QSIZE(Q), 2, BSLOK)
+   CK2(ST, 14, QPEEK(Q), 8, BSLOK)
+   CK2(ST, 15, LSTLEN(L), 1, BSLOK)
+   CK2(ST, 16, LSTNTH(L, 0), 5, BSLOK)
+   // the storage is back: the same calls now succeed
+   CK2(ST, 17, XVPUSH(H, 3), TRUE, BSLOK)
+   CK2(ST, 18, QPUT(Q, 10), TRUE, BSLOK)
+   CK2(ST, 19, XVSIZE(H), 3, BSLOK)
+   CK2(ST, 20, XVGET(H, 2), 3, BSLOK)
+   CK2(ST, 21, QGET(Q), 8, BSLOK)
+   CK2(ST, 22, QGET(Q), 9, BSLOK)
+   CK2(ST, 23, QGET(Q), 10, BSLOK)
+   G := LSTCONS(6, L)
+   CHECK(ST, 24, G~=0 & RESULT2=BSLOK & LSTLEN(G)=2)
+   CK2(ST, 25, LSTNTH(G, 0), 6, BSLOK)
+   CK2(ST, 26, LSTFREE(G), TRUE, BSLOK)
+   CK2(ST, 27, XVFREE(H), TRUE, BSLOK)
+   CK2(ST, 28, QFREE(Q), TRUE, BSLOK)
+   // freed storage can be taken again: a new 2000-word vector
+   H := XVNEW(2000)
+   CHECK(ST, 29, H~=0 & RESULT2=BSLOK)
+   CK2(ST, 30, XVFREE(H), TRUE, BSLOK)
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T1(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL3 COLL4 PASS ")
+   OR WRITES("BSL3 COLL4 FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)

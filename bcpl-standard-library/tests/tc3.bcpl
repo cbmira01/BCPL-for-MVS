@@ -1,0 +1,99 @@
+SECTION "BSLTC3"
+GET "LIBHDR"
+GET "HEADERS(BSLCOLL)"
+
+// Part TC3: the singly linked list (LSTCONS, LSTLEN, LSTNTH, LSTREV,
+// LSTFREE).
+// BSL.3 test application for BSLCOLL. Expected values come from the header
+// contract. ST!0 counts failures, ST!1 counts cases. Case ids are literal;
+// the loops only accumulate a flag that one case then checks.
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL3 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+AND CK2(ST, N, V, WV, WC) BE CHECK(ST, N, V=WV & RESULT2=WC)
+
+AND T1(ST) BE
+$( LET L = 0
+   LET M = 0
+   LET R2 = 0
+   LET OK = TRUE
+   LET S = 0
+   CK2(ST, 1, LSTLEN(0), 0, BSLOK)
+   CK2(ST, 2, LSTNTH(0, 0), 0, BSLINVAL)
+   CK2(ST, 3, LSTREV(0), 0, BSLOK)
+   CK2(ST, 4, LSTFREE(0), TRUE, BSLOK)
+   L := LSTCONS(30, 0)
+   R2 := RESULT2
+   CHECK(ST, 5, L~=0 & R2=BSLOK)
+   L := LSTCONS(20, L)
+   L := LSTCONS(10, L)
+   CK2(ST, 6, LSTLEN(L), 3, BSLOK)
+   CK2(ST, 7, LSTNTH(L, 0), 10, BSLOK)
+   CK2(ST, 8, LSTNTH(L, 1), 20, BSLOK)
+   CK2(ST, 9, LSTNTH(L, 2), 30, BSLOK)
+   CK2(ST, 10, LSTNTH(L, 3), 0, BSLINVAL)
+   CK2(ST, 11, LSTNTH(L, -1), 0, BSLINVAL)
+   L := LSTREV(L)
+   CK2(ST, 12, LSTLEN(L), 3, BSLOK)
+   CK2(ST, 13, LSTNTH(L, 0), 30, BSLOK)
+   CK2(ST, 14, LSTNTH(L, 1), 20, BSLOK)
+   CK2(ST, 15, LSTNTH(L, 2), 10, BSLOK)
+   L := LSTREV(L)
+   CK2(ST, 16, LSTNTH(L, 0), 10, BSLOK)
+   CK2(ST, 17, LSTNTH(L, 2), 30, BSLOK)
+   CK2(ST, 18, LSTFREE(L), TRUE, BSLOK)
+   // zero, negative and extreme words are ordinary elements
+   L := LSTCONS(0, 0)
+   L := LSTCONS(#X80000000, L)
+   L := LSTCONS(2147483647, L)
+   CK2(ST, 19, LSTNTH(L, 0), 2147483647, BSLOK)
+   CK2(ST, 20, LSTNTH(L, 1), #X80000000, BSLOK)
+   CK2(ST, 21, LSTNTH(L, 2), 0, BSLOK)
+   CK2(ST, 22, LSTLEN(L), 3, BSLOK)
+   CK2(ST, 23, LSTFREE(L), TRUE, BSLOK)
+   // a one-element list reversed is the same list
+   L := LSTCONS(7, 0)
+   M := LSTREV(L)
+   CHECK(ST, 24, M=L & LSTLEN(M)=1)
+   CK2(ST, 25, LSTNTH(M, 0), 7, BSLOK)
+   CK2(ST, 26, LSTFREE(M), TRUE, BSLOK)
+   // a long list: 200 words, front is the last one consed
+   L := 0
+   FOR I = 1 TO 200 DO L := LSTCONS(I, L)
+   CK2(ST, 27, LSTLEN(L), 200, BSLOK)
+   CK2(ST, 28, LSTNTH(L, 0), 200, BSLOK)
+   CK2(ST, 29, LSTNTH(L, 199), 1, BSLOK)
+   CK2(ST, 30, LSTNTH(L, 200), 0, BSLINVAL)
+   S := 0
+   FOR I = 0 TO 199 DO S := S + LSTNTH(L, I)
+   CHECK(ST, 31, S=20100)
+   L := LSTREV(L)
+   CK2(ST, 32, LSTNTH(L, 0), 1, BSLOK)
+   CK2(ST, 33, LSTNTH(L, 199), 200, BSLOK)
+   CK2(ST, 34, LSTLEN(L), 200, BSLOK)
+   OK := TRUE
+   FOR I = 0 TO 199 DO OK := OK & (LSTNTH(L, I)=I+1)
+   CHECK(ST, 35, OK)
+   CK2(ST, 36, LSTFREE(L), TRUE, BSLOK)
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T1(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL3 COLL3 PASS ")
+   OR WRITES("BSL3 COLL3 FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)

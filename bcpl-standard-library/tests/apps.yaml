@@ -3,7 +3,8 @@
 # the source, counted by the build tool, not typed here.
 # march: the BSL march that owns the application (default 1). The compiler's workspace (about 13,400
 # words for tree, translator names and OCODE together; 'Region too small' when exceeded) cannot hold
-# one big test program, so the BSL.2 math and array cases are split over small programs.
+# one big test program, so the BSL.2 math and array cases and the BSL.3 sorting and collection
+# cases are split over small programs.
 version: 1
 apps:
   - name: BSLTSTR
@@ -79,3 +80,68 @@ apps:
     source: bcpl-standard-library/tests/thdr.bcpl
     sections: [BSLSTR, BSLCVT, BSLMATH, BSLARR]
     pass_prefix: "BSL2 HEADERS PASS"
+  - name: BSLTS1
+    march: 3
+    source: bcpl-standard-library/tests/ts1.bcpl
+    sections: [BSLSORT]
+    pass_prefix: "BSL3 SORT1 PASS"
+  - name: BSLTS2
+    march: 3
+    source: bcpl-standard-library/tests/ts2.bcpl
+    sections: [BSLSORT]
+    pass_prefix: "BSL3 SORT2 PASS"
+  - name: BSLTS3
+    march: 3
+    source: bcpl-standard-library/tests/ts3.bcpl
+    sections: [BSLSORT]
+    pass_prefix: "BSL3 SORT3 PASS"
+  - name: BSLTS4
+    march: 3
+    source: bcpl-standard-library/tests/ts4.bcpl
+    sections: [BSLSORT]
+    pass_prefix: "BSL3 SORT4 PASS"
+  - name: BSLTS5
+    march: 3
+    source: bcpl-standard-library/tests/ts5.bcpl
+    sections: [BSLSORT]
+    pass_prefix: "BSL3 SORT5 PASS"
+  - name: BSLTS6
+    march: 3
+    source: bcpl-standard-library/tests/ts6.bcpl
+    sections: [BSLSORT]
+    pass_prefix: "BSL3 SORT6 PASS"
+  - name: BSLTC1
+    march: 3
+    source: bcpl-standard-library/tests/tc1.bcpl
+    sections: [BSLCOLL]
+    pass_prefix: "BSL3 COLL1 PASS"
+  - name: BSLTC2
+    march: 3
+    source: bcpl-standard-library/tests/tc2.bcpl
+    sections: [BSLCOLL]
+    pass_prefix: "BSL3 COLL2 PASS"
+  - name: BSLTC3
+    march: 3
+    source: bcpl-standard-library/tests/tc3.bcpl
+    sections: [BSLCOLL]
+    pass_prefix: "BSL3 COLL3 PASS"
+  - name: BSLTC4
+    march: 3
+    source: bcpl-standard-library/tests/tc4.bcpl
+    sections: [BSLCOLL]
+    pass_prefix: "BSL3 COLL4 PASS"
+  - name: BSLTX1
+    march: 3
+    source: bcpl-standard-library/tests/tx1.bcpl
+    sections: [BSLSORT, BSLCOLL, BSLARR, BSLMATH]
+    pass_prefix: "BSL3 CROSS1 PASS"
+  - name: BSLTX2
+    march: 3
+    source: bcpl-standard-library/tests/tx2.bcpl
+    sections: [BSLSTR, BSLCVT, BSLSORT, BSLCOLL]
+    pass_prefix: "BSL3 CROSS2 PASS"
+  - name: BSLTH3
+    march: 3
+    source: bcpl-standard-library/tests/th3.bcpl
+    sections: [BSLSTR, BSLMATH, BSLSORT, BSLCOLL]
+    pass_prefix: "BSL3 HEADERS PASS"

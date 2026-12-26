@@ -1,0 +1,108 @@
+SECTION "BSLTC1"
+GET "LIBHDR"
+GET "HEADERS(BSLCOLL)"
+
+// Part TC1: the dynamic vector and the stack use of it (XVNEW, XVFREE,
+// XVPUSH, XVPOP, XVPEEK, XVGET, XVSET, XVSIZE).
+// BSL.3 test application for BSLCOLL. Expected values come from the header
+// contract. ST!0 counts failures, ST!1 counts cases. Case ids are literal;
+// the loops only accumulate a flag that one case then checks.
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL3 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+AND CK2(ST, N, V, WV, WC) BE CHECK(ST, N, V=WV & RESULT2=WC)
+
+AND T1(ST) BE
+$( LET H = XVNEW(2)
+   LET R2 = RESULT2
+   LET G = 0
+   LET OK = TRUE
+   LET X = 0
+   CHECK(ST, 1, H~=0 & R2=BSLOK)
+   CK2(ST, 2, XVSIZE(H), 0, BSLOK)
+   CK2(ST, 3, XVPOP(H), 0, BSLEMPTY)
+   CK2(ST, 4, XVPEEK(H), 0, BSLEMPTY)
+   CK2(ST, 5, XVGET(H, 0), 0, BSLINVAL)
+   CK2(ST, 6, XVPUSH(H, 10), TRUE, BSLOK)
+   CK2(ST, 7, XVPUSH(H, 20), TRUE, BSLOK)
+   CK2(ST, 8, XVPUSH(H, 30), TRUE, BSLOK)
+   CK2(ST, 9, XVSIZE(H), 3, BSLOK)
+   CK2(ST, 10, XVGET(H, 0), 10, BSLOK)
+   CK2(ST, 11, XVGET(H, 1), 20, BSLOK)
+   CK2(ST, 12, XVGET(H, 2), 30, BSLOK)
+   CK2(ST, 13, XVGET(H, 3), 0, BSLINVAL)
+   CK2(ST, 14, XVGET(H, -1), 0, BSLINVAL)
+   CK2(ST, 15, XVPEEK(H), 30, BSLOK)
+   CK2(ST, 16, XVSIZE(H), 3, BSLOK)
+   CK2(ST, 17, XVSET(H, 1, 99), TRUE, BSLOK)
+   CK2(ST, 18, XVGET(H, 1), 99, BSLOK)
+   CK2(ST, 19, XVSET(H, 3, 5), FALSE, BSLINVAL)
+   CK2(ST, 20, XVSET(H, -1, 5), FALSE, BSLINVAL)
+   CK2(ST, 21, XVSIZE(H), 3, BSLOK)
+   CK2(ST, 22, XVPOP(H), 30, BSLOK)
+   CK2(ST, 23, XVPOP(H), 99, BSLOK)
+   CK2(ST, 24, XVPOP(H), 10, BSLOK)
+   CK2(ST, 25, XVPOP(H), 0, BSLEMPTY)
+   CK2(ST, 26, XVSIZE(H), 0, BSLOK)
+   // growth: 2 doubles to 4, 8, 16, 32, 64
+   FOR I = 1 TO 40 DO OK := OK & XVPUSH(H, I*I)
+   CHECK(ST, 27, OK & RESULT2=BSLOK)
+   CK2(ST, 28, XVSIZE(H), 40, BSLOK)
+   OK := TRUE
+   FOR I = 0 TO 39 DO OK := OK & (XVGET(H, I)=(I+1)*(I+1))
+   CHECK(ST, 29, OK)
+   OK := TRUE
+   FOR I = 40 TO 1 BY -1 DO
+   $( X := XVPOP(H)
+      OK := OK & X=I*I & RESULT2=BSLOK
+   $)
+   CHECK(ST, 30, OK)
+   CK2(ST, 31, XVSIZE(H), 0, BSLOK)
+   // zero, and the extreme words, are ordinary elements
+   CK2(ST, 32, XVPUSH(H, 0), TRUE, BSLOK)
+   CK2(ST, 33, XVPOP(H), 0, BSLOK)
+   XVPUSH(H, #X80000000)
+   XVPUSH(H, 2147483647)
+   CK2(ST, 34, XVPOP(H), 2147483647, BSLOK)
+   CK2(ST, 35, XVPOP(H), #X80000000, BSLOK)
+   CK2(ST, 36, XVFREE(H), TRUE, BSLOK)
+   // default capacity and a second, independent vector
+   H := XVNEW(0)
+   R2 := RESULT2
+   G := XVNEW(3)
+   CHECK(ST, 37, H~=0 & R2=BSLOK & G~=0 & G~=H)
+   OK := TRUE
+   FOR I = 1 TO 12 DO OK := OK & XVPUSH(H, I)
+   FOR I = 1 TO 5 DO OK := OK & XVPUSH(G, -I)
+   CHECK(ST, 38, OK & XVSIZE(H)=12 & XVSIZE(G)=5)
+   CK2(ST, 39, XVGET(H, 11), 12, BSLOK)
+   CK2(ST, 40, XVGET(G, 4), -5, BSLOK)
+   XVSET(H, 0, 77)
+   CK2(ST, 41, XVGET(G, 0), -1, BSLOK)
+   CK2(ST, 42, XVFREE(H), TRUE, BSLOK)
+   CK2(ST, 43, XVFREE(G), TRUE, BSLOK)
+   CK2(ST, 44, XVFREE(0), TRUE, BSLOK)
+   H := XVNEW(-1)
+   CK2(ST, 45, H, 0, BSLINVAL)
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T1(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL3 COLL1 PASS ")
+   OR WRITES("BSL3 COLL1 FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)
