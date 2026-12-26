@@ -4,6 +4,16 @@
 # top-level exit. Nothing is deleted. The clean rebuild is a separate step with its own Y.
 #   usage: run-bsl4-keep-evidence [CHECKOUT]
 
+# Return codes: 0 the evidence branch is committed and confirmed on origin; 3 the owner declined the Y (nothing
+# changed); 2 blocked or failed before anything was committed; 4 the copy failed; 5 the commit failed;
+# 6 the push failed or the branch is not on origin. Anything but 0 means the evidence is NOT safely kept: a caller
+# must not go on to delete workarea/.
+back_to_main() {
+    git reset -q 2>/dev/null
+    [ -z "$1" ] || git checkout -q -- "$1" 2>/dev/null
+    git switch -q main
+}
+
 main() {
     local root=${1:-$HOME/Source/Repos/BCPL-for-MVS} branch=claude/bsl4-bench-evidence-$(date -u +%Y%m%dT%H%M%S) dest answer rc
     cd "$root" 2>/dev/null || { echo "BLOCKED: no checkout at $root"; return 2; }
@@ -16,12 +26,15 @@ main() {
     python3 -B tools/checks/keep-ncc-evidence --plan --prefixes bsl --dest "$dest" || return 2
     printf 'Copy the small text files into Git on branch %s and push it? [Y to proceed, anything else skips]: ' "$branch"
     read -r answer
-    [ "$answer" = "Y" ] || { echo "skipped; nothing changed"; return 0; }
+    [ "$answer" = "Y" ] || { echo "DECLINED: nothing changed and the evidence is NOT kept"; return 3; }
     git switch -q -c "$branch" || { echo "BLOCKED: cannot create $branch"; return 2; }
     python3 -B tools/checks/keep-ncc-evidence --collect --prefixes bsl --dest "$dest"
     rc=$?
-    if [ "$rc" -eq 0 ]; then
-        cat > "$dest/README.md" <<'DOC'
+    if [ "$rc" -ne 0 ]; then
+        echo "FAILED: the copy step returned $rc; the evidence is NOT kept"
+        back_to_main "$dest"; return 4
+    fi
+    cat > "$dest/README.md" <<'DOC'
 # BSL bench evidence kept before the clean rebuild
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-26; collected by the owner's bench script
@@ -34,16 +47,26 @@ repository, redistribution rights unresolved), and of every other top-level entr
 leaves a record of what it removed. The manifest is cumulative: a later collection keeps rows for folders the rebuild
 deleted. Evidence the closure records already quote is not repeated here.
 DOC
-        git add "$dest" && git commit -q -m "BSL: keep small bench evidence and a hash manifest
+    git add "$dest" && git commit -q -m "BSL: keep small bench evidence and a hash manifest
 
 Agent: Claude Code (Claude Sonnet 5.5)
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_017BUf1Ffwonn2nKnTi78fLT" && git push -q -u origin "$branch"
-        echo "commit and push RC=$?"
+Claude-Session: https://claude.ai/code/session_017BUf1Ffwonn2nKnTi78fLT"
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+        echo "FAILED: git add or commit returned $rc; the evidence is NOT kept"
+        back_to_main "$dest"; return 5
     fi
-    git switch -q main
-    git log --oneline -1 "$branch" 2>/dev/null
-    echo "Back on $(git rev-parse --abbrev-ref HEAD). Tell the agent the branch is pushed."
+    git push -q -u origin "$branch"
+    rc=$?
+    if [ "$rc" -ne 0 ] || ! git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+        echo "FAILED: the push returned $rc or the branch is not on origin; the evidence is NOT safely kept"
+        back_to_main ""; return 6
+    fi
+    git log --oneline -1 "$branch"
+    back_to_main ""
+    echo "KEPT: branch $branch is on origin. Back on $(git rev-parse --abbrev-ref HEAD). Open and merge its pull request."
+    return 0
 }
 
 main "$@"

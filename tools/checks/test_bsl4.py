@@ -1,6 +1,9 @@
 """Offline BSL.4 tests: integration decks, selective-link coverage, test sources, examples, manual
 consistency, suite 025 dispatch and verdicts. No MVS."""
-import hashlib
+import os
+import shutil
+import stat
+import subprocess
 import importlib.machinery
 import importlib.util
 import math
@@ -295,6 +298,107 @@ class EvidenceSelection(unittest.TestCase):
             kept, rest, lost, selected = keep.plan(work, ("bsl",))
             self.assertEqual(len(kept), 2)
             self.assertEqual(sorted(p.name for p in lost), ["ncc5-round-b-z", "other"])
+
+
+class KeepEvidenceScript(unittest.TestCase):
+    """run-bsl4-keep-evidence must return 0 only when the branch is confirmed on origin; every other
+    outcome is nonzero and leaves the checkout on main with nothing staged (the closing gate uses the code
+    to decide whether the clean rebuild may be offered)."""
+
+    SCRIPT = ROOT / "tools/checks/run-bsl4-keep-evidence"
+
+    def git(self, cwd, *args):
+        return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout
+
+    def repo(self, tmp, stub=None):
+        origin, work = Path(tmp) / "origin.git", Path(tmp) / "work"
+        self.git(tmp, "init", "-q", "--bare", "-b", "main", str(origin))
+        (work / "tools/checks").mkdir(parents=True)
+        self.git(work, "init", "-q", "-b", "main")
+        self.git(work, "config", "user.email", "t@example.invalid")
+        self.git(work, "config", "user.name", "t")
+        tool = work / "tools/checks/keep-ncc-evidence"
+        if stub:
+            tool.write_text(stub)
+        else:
+            shutil.copy(ROOT / "tools/checks/keep-ncc-evidence", tool)
+        tool.chmod(tool.stat().st_mode | stat.S_IXUSR)
+        (work / ".gitignore").write_text("workarea/\n")
+        self.git(work, "add", "-A")
+        self.git(work, "commit", "-q", "-m", "init")
+        self.git(work, "remote", "add", "origin", str(origin))
+        self.git(work, "push", "-q", "-u", "origin", "main")
+        (work / "workarea/bsl4-build-x").mkdir(parents=True)
+        (work / "workarea/bsl4-build-x/jes.summary").write_text("RC=0000\n")
+        return work, origin
+
+    def run_script(self, work, answer):
+        return subprocess.run(["bash", str(self.SCRIPT), str(work)], input=answer, capture_output=True, text=True)
+
+    def assert_safe(self, work):
+        self.assertEqual(self.git(work, "rev-parse", "--abbrev-ref", "HEAD").strip(), "main")
+        self.assertEqual(self.git(work, "diff", "--cached", "--name-only").strip(), "")
+
+    def remote_branches(self, origin):
+        return [b for b in self.git(origin, "branch", "--list").split() if b.startswith("claude/")]
+
+    def test_success_returns_zero_and_the_branch_is_on_origin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work, origin = self.repo(tmp)
+            r = self.run_script(work, "Y\n")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(len(self.remote_branches(origin)), 1)
+            self.assert_safe(work)
+            branch = self.remote_branches(origin)[0]
+            self.assertIn("packaging/evidence/bcpl-standard-library/bench/manifest.sha256",
+                          self.git(origin, "ls-tree", "-r", "--name-only", branch))
+
+    def test_declined_is_distinct_and_changes_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work, origin = self.repo(tmp)
+            r = self.run_script(work, "n\n")
+            self.assertEqual(r.returncode, 3, r.stdout)
+            self.assertIn("NOT kept", r.stdout)
+            self.assertEqual(self.remote_branches(origin), [])
+            self.assert_safe(work)
+
+    def test_failed_copy_is_nonzero(self):
+        stub = ("#!/usr/bin/env python3\nimport sys\n"
+                "sys.exit(0 if '--plan' in sys.argv else 1)\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            work, origin = self.repo(tmp, stub)
+            r = self.run_script(work, "Y\n")
+            self.assertEqual(r.returncode, 4, r.stdout)
+            self.assertEqual(self.remote_branches(origin), [])
+            self.assert_safe(work)
+
+    def test_failed_commit_is_nonzero_and_nothing_stays_staged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work, origin = self.repo(tmp)
+            hook = work / ".git/hooks/pre-commit"
+            hook.write_text("#!/bin/sh\nexit 1\n")
+            hook.chmod(0o755)
+            r = self.run_script(work, "Y\n")
+            self.assertEqual(r.returncode, 5, r.stdout)
+            self.assertEqual(self.remote_branches(origin), [])
+            self.assert_safe(work)
+
+    def test_failed_push_is_nonzero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work, origin = self.repo(tmp)
+            self.git(work, "config", "remote.origin.pushurl", str(Path(tmp) / "missing.git"))
+            r = self.run_script(work, "Y\n")
+            self.assertEqual(r.returncode, 6, r.stdout)
+            self.assertIn("NOT safely kept", r.stdout)
+            self.assertEqual(self.remote_branches(origin), [])
+            self.assert_safe(work)
+
+    def test_gate_offers_the_rebuild_only_after_suite_025_and_the_evidence_pass(self):
+        gate = (ROOT / "tools/checks/run-bsl4-closing-gate").read_text()
+        self.assertIn('if [ "$r0" = 0 ] && [ "$r1" = 0 ]; then\n            say "Stage 2', gate)
+        self.assertIn("--suite bsl-integration", gate)
+        self.assertLess(gate.index("Stage 1a:"), gate.index("run-bsl4-keep-evidence \"$root\""))
+        self.assertLess(gate.index("run-bsl4-keep-evidence \"$root\""), gate.index("rebuild-from-source"))
 
 
 class Registration(unittest.TestCase):
