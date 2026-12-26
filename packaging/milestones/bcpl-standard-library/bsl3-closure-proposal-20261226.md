@@ -1,6 +1,6 @@
 # BSL.3 — Closure proposal (sorting, searching and collections)
 
-**Status** — **PROPOSED for the owner's decision, 26 December 2026.** Not accepted. Acceptance would be CLOSED (qualified) with the qualifications below; BSL.4 would not open with it.
+**Status** — **CLOSED (qualified) by the owner, 26 December 2026** (card answer "Close BSL.3 (qualified)" to the proposal below). The eleven qualifications stand. BSL.4 is not opened; it needs a separate owner decision.
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-26; owner direction in the [BSL.3 opening record](bsl3-opening-20261226.md) (rules S1 to S10 confirmed by the owner)
 
 ## What was delivered
@@ -44,3 +44,4 @@ BSL.4 (integration and acceptance, per D1) opens only on a separate owner decisi
 ## Revision notes
 
 - 2026-12-26 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-26 — Claude Code (Claude Sonnet 5.5): recorded the owner's closure of BSL.3 (qualified).
