@@ -19,6 +19,10 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 ## Completed work log
 
+### 2026-12-26 — BSL.4 round A passed (owner-reported); PR 166 merged
+
+Round A at main 99c01e94: BSL4A JOB 3564, BSL4B 3565, BSL4C 3566, BSL4D 3567 all PASS with every step RC 0000 (all 63 subsets run); BSL4E JOB 3568 PASS, only the run step RC 0016 as intended. Recorded in the [evidence summary](../evidence/bcpl-standard-library/README.md). The closing gate (clean rebuild, evidence, full regression with suite 025) is next and needs the owner's own Y per stage; the gate script no longer runs stage 4 itself (the evidence manifest is cumulative).
+
 ### 2026-12-26 — BSL.4 opened (PR 165 merged); rules I1 to I10 confirmed; offline implementation drafted
 
 [Opening record](../milestones/bcpl-standard-library/bsl4-opening-20261226.md). Offline only: suite 025 `bsl-integration` (five identities), `run-bsl4-build` (BSL4A to BSL4E), two all-sections workflows (`BSLTI1`, `BSLTI2`), the selective-link program and its 63 subsets, the duplicate-export job, four tested examples, the manual `docs/Guide-to-the-BCPL-Standard-Library.md`, `check_bsl_consistency.py`, `run-bsl4-round-a`, `run-bsl4-keep-evidence`, `run-bsl4-closing-gate`, an [evidence summary](../evidence/bcpl-standard-library/README.md) and a [distribution proposal](../milestones/bcpl-standard-library/bsl4-distribution-proposal-20261226.md). Agent-side checks: unit tests, deck lint, registry checks, an independent Python recomputation of the expected values. Nothing has run on MVS; the BCPL has not been compiled.

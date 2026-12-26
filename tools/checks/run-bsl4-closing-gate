@@ -15,7 +15,8 @@
 #            rebuilds Guide Steps 0 to 10, including the native compiler restore (Step 10)       Y required
 #   Stage 3  FULL REGRESSION (with the device cases, or the gate cannot pass): production, then promoted, NCC
 #            and BSL suites 022 to 025                                                           Y required
-#   Stage 4  keep the final summaries in Git (run-bsl4-keep-evidence, own Y)     Y required
+#   Stage 4  NOT run by this script: after the stage 1 branch is merged and pulled, run run-bsl4-keep-evidence again
+#            (own Y) to keep the post-rebuild summaries; the manifest is cumulative and would lose rows otherwise
 # Logs go to mvs-state/bsl4-closing-gate/<stamp>/ (untracked, outside workarea/, which stage 2 deletes).
 # Nothing is installed or promoted by the BSL suites; the rebuild restores what the Guide restores and nothing else.
 
@@ -145,8 +146,11 @@ main() {
     echo "Coordinator summaries:"; ls -d workarea/project-regressions/*/summary.json 2>/dev/null | tail -4
     echo "Logs: $dir"
     if { [ "$r2" = 0 ] || [ "${r2#skipped (--}" != "$r2" ]; } && [ "$r3" = 0 ]; then
-        say "Stage 4: keep the final summaries in Git"
-        tools/checks/run-bsl4-keep-evidence "$root" 2>&1 | tee "$dir/evidence-after.log"
+        say "Stage 4 is a separate step (the evidence manifest is cumulative, so it needs the stage 1 branch merged first)"
+        echo "1. Merge the pull request for the stage 1 evidence branch (claude/bsl4-bench-evidence-...) on GitHub."
+        echo "2. git switch main && git pull --ff-only origin main"
+        echo "3. tools/checks/run-bsl4-keep-evidence      (own Y; keeps the post-rebuild summaries and the regression results)"
+        echo "Run it from the same checkout, before anything else writes to workarea/."
     fi
     echo "Paste the Summary lines and the regression result lines to the agent."
     git status -sb | head -2
