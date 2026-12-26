@@ -197,6 +197,14 @@ suites:
   runner: tools/tests/run-promoted-suite
   engine: native
   profiles: [job-private]
+- suite_no: "025"
+  suite_name: bsl-integration
+  label: BCPL Standard Library integration and selective link (BSL.4)
+  family: native-cambridge-compiler
+  tests: 025-bsl-integration.yaml
+  runner: tools/tests/run-promoted-suite
+  engine: native
+  profiles: [job-private]
 selections:
   mr10: owned
   mr10-coroutines-supported: owned
@@ -268,6 +276,7 @@ selections:
   bsl-strings-conversion: owned
   bsl-math-arrays: owned
   bsl-sorting-collections: owned
+  bsl-integration: owned
 units:
   NC3FRAMES:
     adapter: native-checking
@@ -337,6 +346,36 @@ units:
     requires: [cbrcomp, camb-populated, boot-obj]
   BSL3B:
     adapter: bsl-sorting-collections
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [cbrcomp, camb-populated, boot-obj]
+  BSL4A:
+    adapter: bsl-integration
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [cbrcomp, camb-populated, boot-obj]
+  BSL4B:
+    adapter: bsl-integration
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [cbrcomp, camb-populated, boot-obj]
+  BSL4C:
+    adapter: bsl-integration
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [cbrcomp, camb-populated, boot-obj]
+  BSL4D:
+    adapter: bsl-integration
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [cbrcomp, camb-populated, boot-obj]
+  BSL4E:
+    adapter: bsl-integration
     runner: tools/tests/run-promoted-suite
     engine: native
     profiles: [job-private]

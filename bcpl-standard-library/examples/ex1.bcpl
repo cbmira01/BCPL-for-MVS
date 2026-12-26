@@ -1,0 +1,34 @@
+SECTION "BSLEX1"
+GET "LIBHDR"
+GET "HEADERS(BSLSTR)"
+GET "HEADERS(BSLCVT)"
+
+// Example 1: strings and conversion. Trim and upper-case a string, measure
+// and search it, then convert numbers to text and back.
+// Link the sections BSLSTR and BSLCVT.
+
+LET START() BE
+$( LET B = VEC 20          // room for 79 characters
+   LET D = VEC 4           // room for 19 characters
+   STRCPY(B, 79, "  Hello, World  ")
+   STRTRIM(B, 79, B)       // the destination may be the source
+   WRITES(B)
+   NEWLINE()
+   STRUPR(B, 79, B)
+   WRITES(B)
+   NEWLINE()
+   WRITEN(STRLEN(B))
+   NEWLINE()
+   WRITEN(STRSTR(B, "WORLD"))
+   NEWLINE()
+   ITOA(-2024, D, 19)
+   WRITES(D)
+   NEWLINE()
+   ITOH(255, D, 19)
+   WRITES(D)
+   NEWLINE()
+   WRITEN(ATOI("-17") + 1)
+   NEWLINE()
+   WRITES("BSL4 EX1 DONE*N")
+   FINISH
+$)

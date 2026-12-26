@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""BSL.4 round A: integration of the six BSL sections on the installed native compiler. Five private
+jobs, all job-private temporary datasets; nothing is installed or promoted.
+
+  BSL4A  modules on the direct path; the two all-sections workflows (BSLTI1, BSLTI2) and the four
+         manual examples (BSLEX1 to BSLEX4), linked with generated section address tables and run.
+  BSL4B  the same modules on the text path (CBRCOMP then IFOX00); the same applications.
+  BSL4C  selective link, subsets 1 to 31 of the six sections: for each subset the program
+         bcpl-standard-library/tests/tsel.bcpl (its MASK line set to the subset) is compiled, linked
+         with only those sections and run; it calls one routine of each linked family.
+  BSL4D  selective link, subsets 32 to 63 (the same).  Together C and D cover all 63 non-empty subsets.
+  BSL4E  duplicate export: all six sections and the spike section BSLSPKX (which exports G!338 to
+         G!340 as BSLSTR does) in one table; the run step must end RC 16 and print no pass line.
+
+Inputs are the repository files named in bcpl-standard-library/modules.yaml and tests/apps.yaml
+(march 4), inlined into the decks. The pass line of a workflow carries the CHECK and CK2 count of its
+source; an example must print its .expected file as a contiguous block, once; a selective-link run
+must print 'BSL4 SEL PASS <mask> <number of families linked>'.
+
+Not repeated here: the malformed-table rejection proved in NCC.1 (BSL.4 rule I2(d) names it; this
+round A does not re-run it, see the BSL.4 PR).
+
+Offline use (no argument) checks and prints the plan. --run submits (needs the owner's Y at the
+bench) after a read-only check that the compiler and NCC objects are installed. --replay DIR
+judges saved reports offline."""
+from pathlib import Path
+import re
+import runpy
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+B3 = runpy.run_path(str(ROOT / "tools/checks/run-bsl3-build"))
+P5, B, N, require, panel = B3["P5"], B3["B"], B3["N"], B3["require"], B3["panel"]
+TABLE, LIB, SHARED = B3["TABLE"], B3["LIB"], B3["SHARED"]
+text_of, add_header, table_step, isolate, lint = (B3[k] for k in ("text_of", "add_header", "table_step",
+                                                                  "isolate", "lint"))
+FAILURES, CHECKS, HEADERS_DD = B3["FAILURES"], B3["CHECKS"], B3["HEADERS_DD"]
+SECTIONS = ["BSLSTR", "BSLCVT", "BSLMATH", "BSLARR", "BSLSORT", "BSLCOLL"]    # bit 1, 2, 4, 8, 16, 32
+TSEL = "bcpl-standard-library/tests/tsel.bcpl"
+DUPSRC = "bcpl-standard-library/spike/bslspkx.bcpl"
+MASKLINE = "MANIFEST $( MASK = 63 $)"
+SELPASS = "BSL4 SEL PASS"
+JOBS = {"BSL4A": ("apps", True), "BSL4B": ("apps", False), "BSL4C": ("select", range(1, 32)),
+        "BSL4D": ("select", range(32, 64)), "BSL4E": ("dup", True)}
+RC16 = {"BSL4E": {"RD"}}          # steps that must end with return code 16
+
+
+def manifest():
+    mods = yaml.safe_load((LIB / "modules.yaml").read_text("ascii"))["modules"]
+    require([m["name"] for m in mods] == SECTIONS, "modules.yaml order differs from the subset bit order")
+    return mods
+
+
+def apps():
+    rows = yaml.safe_load((LIB / "tests/apps.yaml").read_text("ascii"))["apps"]
+    return [a for a in rows if a.get("march", 1) == 4]
+
+
+def compile_text(step, text, obj, direct):
+    """Application-style native compile of source text, with the BSL headers library added."""
+    deck = P5["native"](step, f"//SYSIN    DD DATA,DLM=Z9\n{text}Z9\n", obj=obj, direct=direct, application=True)
+    require("//LIBHDR   DD" in deck, "no LIBHDR statement to anchor the HEADERS DD")
+    return deck.replace("//LIBHDR   DD", HEADERS_DD + "//LIBHDR   DD", 1)
+
+
+def prelude(job, direct, title):
+    """Banner, headers library and one compile per module. Returns the text, the object names and the
+    compile step that each section's applications depend on."""
+    mods = manifest()
+    t = P5["banner"](job, [f"BSL.4 INTEGRATION, {title}, " + ("DIRECT" if direct else "TEXT") + " PATH.",
+                           "NEEDS CBRCOMP AND NCCLIB. PRIVATE TEMPORARY DATASETS ONLY."])
+    t = t.replace("NCC.5 MVS-ONLY JOB BODY - DSPAL SUBMIT CAMB_JCL " + job, "BSL.4 PRIVATE JOB")
+    t += P5["stage_headers"]()
+    n = 0
+    for m in mods:
+        for h in m["headers"]:
+            t += add_header(f"HD{n}", h["member"], h["source"])
+            n += 1
+    objs, order = {}, {}
+    for i, m in enumerate(mods):
+        objs[m["name"]] = f"&&OM{i}"
+        order[m["name"]] = f"CM{i}"
+        t += compile_text(f"CM{i}", text_of(m["source"]), objs[m["name"]], direct)
+    return t, objs, order
+
+
+def body_apps(job, direct):
+    t, objs, order = prelude(job, direct, "WORKFLOWS AND EXAMPLES")
+    expect = {}
+    for i, a in enumerate(apps()):
+        block = compile_text(f"CA{i}", text_of(a["source"]), f"&&OA{i}", True)
+        block += table_step(f"TB{i}", a["sections"])
+        link_objs = [f"&&OA{i}"] + [objs[s] for s in a["sections"]] + [f"&&OTB{i}"]
+        block += P5["link"](f"LK{i}", link_objs, a["name"], a["name"], ("NCCLIB", *SHARED), space="(1024,(100,20,1))")
+        block += P5["marker"](f"RN{i}") + P5["run"](f"RN{i}", f"LK{i}") + P5["marker"](f"EN{i}")
+        t += isolate(block, [order[s] for s in a["sections"]])
+        if a.get("kind") == "example":
+            lines = (ROOT / a["expected"]).read_text("ascii").splitlines()
+            expect[f"RN{i}"] = [row.strip() for row in lines if row.strip()]
+        else:
+            expect[f"RN{i}"] = f'{a["pass_prefix"]} {len(CHECKS.findall(text_of(a["source"])))}'
+    return t, expect
+
+
+def subset_sections(mask):
+    return [s for i, s in enumerate(SECTIONS) if (mask >> i) & 1]
+
+
+def body_select(job, direct, masks):
+    t, objs, order = prelude(job, direct, f"SELECTIVE LINK, SUBSETS {masks[0]} TO {masks[-1]}")
+    source = text_of(TSEL)
+    require(source.count(MASKLINE) == 1, "tsel.bcpl lost its MASK line")
+    expect = {}
+    for mask in masks:
+        k = f"{mask:02d}"
+        secs = subset_sections(mask)
+        text = source.replace(MASKLINE, f"MANIFEST $( MASK = {mask} $)")
+        block = compile_text(f"CS{k}", text, f"&&OS{k}", True)
+        block += table_step(f"TS{k}", secs)
+        link_objs = [f"&&OS{k}"] + [objs[s] for s in secs] + [f"&&OTS{k}"]
+        block += P5["link"](f"LS{k}", link_objs, "BSLTSEL", "BSLTSEL", ("NCCLIB", *SHARED), space="(1024,(100,20,1))")
+        block += P5["marker"](f"RS{k}") + P5["run"](f"RS{k}", f"LS{k}") + P5["marker"](f"ES{k}")
+        t += isolate(block, [order[s] for s in secs])
+        expect[f"RS{k}"] = f"{SELPASS} {mask} {len(secs)}"
+    return t, expect
+
+
+def body_dup(job, direct):
+    t, objs, order = prelude(job, direct, "DUP EXPORT, RUN RC 16")
+    t += compile_text("CDX", text_of(DUPSRC), "&&ODX", True)
+    text = text_of(TSEL)
+    t += compile_text("CDA", text, "&&ODA", True)
+    table = SECTIONS + ["BSLSPKX"]
+    t += table_step("TDD", table)
+    link_objs = ["&&ODA"] + [objs[s] for s in SECTIONS] + ["&&ODX", "&&OTDD"]
+    t += P5["link"]("LDD", link_objs, "BSLTSEL", "BSLTSEL", ("NCCLIB", *SHARED), space="(1024,(100,20,1))")
+    t += P5["marker"]("RD") + P5["run"]("RD", "LDD")
+    return t, {"RD": None}
+
+
+def body(job):
+    kind, arg = JOBS[job]
+    if kind == "apps":
+        return body_apps(job, arg)
+    if kind == "select":
+        return body_select(job, True, list(arg))
+    return body_dup(job, arg)
+
+
+def prepare(config):
+    tasks = {}
+    for name in JOBS:
+        text, expect = body(name)
+        deck = N["start"](config, name).replace("NCC1 PRIVATE", "BSL4 BUILD") + text + "//\n"
+        steps = lint(name, deck)
+        tasks[name] = deck, dict(steps=steps, oracle=[16, expect], limit=16)
+    return tasks
+
+
+def contiguous(rows, wanted):
+    return sum(rows[i:i + len(wanted)] == wanted for i in range(len(rows) - len(wanted) + 1))
+
+
+def check(name, plan, report, receipt, folder):
+    _, expect = plan["oracle"]
+    seen = B["RC"].findall(receipt)
+    wanted = [(s, "0016" if s in RC16.get(name, ()) else "0000") for s in plan["steps"]]
+    require("ABEND:" not in receipt and seen == wanted, f"{name}: step results differ from the expected codes")
+    require("IEW0461" not in report and "$UNRESOLVED" not in report, f"{name}: unresolved link")
+    require("BSL4 FAIL" not in report and "BSL4 SEL FAIL" not in report, f"{name}: a test case failed (see BSL4 FAIL lines)")
+    segments = B["MAP"]["A"]["segments"](report)
+    for label, spec in expect.items():
+        rows = [r.strip() for r in segments.get(label, "").splitlines() if r.strip()]
+        if spec is None:
+            require(not [r for r in rows if r.startswith(SELPASS)], f"{name}: {label} printed a pass line despite duplicate exports")
+        elif isinstance(spec, str):
+            require(rows.count(spec) == 1, f"{name}: {label} lacks exactly one '{spec}'")
+        else:
+            require(contiguous(rows, spec) == 1, f"{name}: {label} lacks its expected output block once ({spec[0]!r} ...)")
+    print(f"PASS {name} ({len(plan['steps'])} steps)", flush=True)
+
+
+def judge(name, plan, report, receipt, folder):
+    B3["sizes"](name, report)
+    try:
+        check(name, plan, report, receipt, folder)
+    except (RuntimeError, ValueError) as error:
+        print(f"FAIL {name}: {error}", flush=True)
+        FAILURES.append(f"{name}: {error}")
+        try:
+            segments = B["MAP"]["A"]["segments"](report)
+            bad = [label for label, spec in plan["oracle"][1].items()
+                   if spec is None or segments.get(label, "").strip() == "" or
+                   (isinstance(spec, str) and spec not in segments.get(label, ""))]
+            for label in bad[:12]:
+                print(f"--- {name} {label} output ---\n{segments.get(label, '(no segment)').rstrip()}", flush=True)
+        except (KeyError, ValueError):
+            print(report[-3000:], flush=True)
+        for row in report.splitlines():
+            if "IEW0" in row or "BSL4 FAIL" in row or "BSL4 SEL FAIL" in row:
+                print("  " + row.strip(), flush=True)
+        print(f"--- {name} compiler and step messages (report lines around a failure) ---", flush=True)
+        for row in B3["failure_lines"](report, receipt):
+            print("  " + row, flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        panel(prepare, judge, "BSL.4 build", "bsl4-build-", __doc__, march="BSL.4", before_run=B3["installed"])
+        if FAILURES:
+            raise ValueError("; ".join(FAILURES))
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL BSL.4 build: {error}")

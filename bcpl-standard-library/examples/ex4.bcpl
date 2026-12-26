@@ -1,0 +1,48 @@
+SECTION "BSLEX4"
+GET "LIBHDR"
+GET "HEADERS(BSLCOLL)"
+
+// Example 4: collections. A stack, a queue and a linked list of integers,
+// and the empty-stack case: XVPOP returns 0 and sets RESULT2 to BSLEMPTY (1),
+// because 0 is also a legal element. Every collection is freed by its owner.
+// Link the section BSLCOLL.
+
+LET START() BE
+$( LET S = XVNEW(0)
+   LET Q = QNEW(0)
+   LET L = 0
+   LET E = XVNEW(0)
+   LET X = 0
+   XVPUSH(S, 1)
+   XVPUSH(S, 2)
+   XVPUSH(S, 3)
+   WRITEN(XVPOP(S))         // last in, first out
+   NEWLINE()
+   WRITEN(XVSIZE(S))
+   NEWLINE()
+   QPUT(Q, 10)
+   QPUT(Q, 20)
+   QPUT(Q, 30)
+   WRITEN(QGET(Q))          // first in, first out
+   NEWLINE()
+   WRITEN(QSIZE(Q))
+   NEWLINE()
+   L := LSTCONS(3, L)
+   L := LSTCONS(2, L)
+   L := LSTCONS(1, L)       // the list is now 1 2 3
+   WRITEN(LSTLEN(L))
+   NEWLINE()
+   WRITEN(LSTNTH(L, 1))
+   NEWLINE()
+   X := XVPOP(E)            // E is empty
+   WRITEN(X)
+   NEWLINE()
+   WRITEN(RESULT2)
+   NEWLINE()
+   XVFREE(S)
+   QFREE(Q)
+   LSTFREE(L)
+   XVFREE(E)
+   WRITES("BSL4 EX4 DONE*N")
+   FINISH
+$)

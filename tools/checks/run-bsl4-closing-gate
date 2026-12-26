@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+# BSL.4 closing gate (rules I6 and I7): evidence kept, one clean rebuild, then one full regression that
+# includes suites 022 to 025. Drafted by an agent, run by the owner. No fail-fast options and no top-level exit:
+# every step reports its return code and a failed gate skips what depends on it. Each MVS-changing stage needs
+# its own upper-case Y.
+#
+#   usage: run-bsl4-closing-gate [--regression-only] [CHECKOUT]
+#   --regression-only  skip the evidence and rebuild stages (use after a rebuild that passed, e.g. when only the
+#                      regression needs another try; the record then names every run the result combines, and
+#                      a rerun is reported as a rerun, not as one uninterrupted run).
+#
+#   Stage 0  gates and offline checks (read-only) ............................ always
+#   Stage 1  keep small BSL bench evidence in Git (run-bsl4-keep-evidence, own Y)  Y required, copies to a branch only
+#   Stage 2  CLEAN REBUILD: deletes everything in workarea/, purges and recreates every managed BCPL dataset on MVS,
+#            rebuilds Guide Steps 0 to 10, including the native compiler restore (Step 10)       Y required
+#   Stage 3  FULL REGRESSION (with the device cases, or the gate cannot pass): production, then promoted, NCC
+#            and BSL suites 022 to 025                                                           Y required
+#   Stage 4  keep the final summaries in Git (run-bsl4-keep-evidence, own Y)     Y required
+# Logs go to mvs-state/bsl4-closing-gate/<stamp>/ (untracked, outside workarea/, which stage 2 deletes).
+# Nothing is installed or promoted by the BSL suites; the rebuild restores what the Guide restores and nothing else.
+
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+PRODUCTION="mr10 mr10-coroutines-supported bootstrap runtime-extensions bcpltime bcplqsam coroutines coroutine-contract"
+PROMOTED="icint20g icint20-interp native-float native-checking native-compiler-build native-runtime-candidate native-compiler-equivalence native-section-contract core-runtime-diagnostics native-self-compilation native-build-cycle bsl-strings-conversion bsl-math-arrays bsl-sorting-collections bsl-integration"
+
+say() { printf '\n== %s\n' "$*"; }
+
+ask() {
+    local answer
+    printf '%s [Y to proceed, anything else skips]: ' "$1"
+    read -r answer
+    [ "$answer" = "Y" ]
+}
+
+gates() {
+    local root=$1 branch
+    cd "$root" 2>/dev/null || { echo "BLOCKED: no checkout at $root"; return 2; }
+    branch=$(git rev-parse --abbrev-ref HEAD)
+    if [ "$branch" != main ]; then
+        echo "BLOCKED: on branch '$branch'. Run: git switch main && git pull --ff-only origin main"
+        return 2
+    fi
+    git fetch -q origin main || { echo "BLOCKED: cannot fetch origin"; return 2; }
+    if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+        echo "BLOCKED: main is not at origin/main. Run: git pull --ff-only origin main"
+        return 2
+    fi
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        echo "BLOCKED: modified tracked files"; return 2
+    fi
+    echo "main at $(git rev-parse --short HEAD), clean"
+}
+
+offline() {
+    local rc=0
+    tools/tests/check-registry || rc=1
+    tools/tests/run-project-regressions --check || rc=1
+    for s in bsl-strings-conversion bsl-math-arrays bsl-sorting-collections bsl-integration; do
+        tools/tests/run-promoted-suite "$s" --check || rc=1
+    done
+    python3 -B tools/checks/check_bsl_names.py || rc=1
+    python3 -B tools/checks/check_bsl_consistency.py || rc=1
+    ( cd tools/checks && python3 -B -m unittest test_bsl4 test_bsl3 test_bsl2 test_bsl1 test_ncc5_restore test_ncc5_prepare \
+        test_ncc5_judge test_ncc5_install test_registry_ncc5 test_rebuild_from_source test_reconstruction_run \
+        test_reconstruction_integration ) || rc=1
+    tools/datasets/dspal status --probe || rc=1
+    return $rc
+}
+
+campaign() {
+    local label=$1 log=$2 rc; shift 2
+    echo "---- $label" | tee -a "$log"
+    tools/tests/run-project-regressions --run "$@" --progress 2>&1 | tee -a "$log"
+    rc=${PIPESTATUS[0]}
+    echo "$label: RC=$rc" | tee -a "$log"
+    return "$rc"
+}
+
+main() {
+    local only=0 root dir rc offrc rb=skipped r1=skipped r2=skipped r3=skipped s a args=() dev=""
+    local why="" rbok=1
+    if [ "$1" = "--regression-only" ]; then only=1; why="--regression-only"; shift; fi
+    root=${1:-$HOME/Source/Repos/BCPL-for-MVS}
+    gates "$root" || return $?
+    dir="$root/mvs-state/bsl4-closing-gate/$STAMP"
+    mkdir -p "$dir" || { echo "BLOCKED: cannot create $dir"; return 2; }
+    git rev-parse HEAD > "$dir/revision.txt"
+    echo "Logs: $dir"
+    if [ -e FETCH_HEAD ]; then
+        echo "-- stray FETCH_HEAD in the checkout root (read-only probe):"
+        ls -l FETCH_HEAD; echo "git dir: $(git rev-parse --git-dir)"; git config --get-regexp 'fetch|pull|core.fetch' | head -5
+        head -c 300 FETCH_HEAD; echo
+    fi
+
+    say "Stage 0: offline checks (read-only)"
+    offline 2>&1 | tee "$dir/offline.log"; offrc=${PIPESTATUS[0]}
+    echo "offline checks RC=$offrc"
+    [ "$offrc" -eq 0 ] || { echo "STOPPED: offline checks failed; nothing was changed."; return 1; }
+
+    if [ "$only" -eq 0 ]; then
+        say "Stage 1: keep small bench evidence in Git before the rebuild deletes workarea/"
+        echo "Copies selected small text files to a pushed branch and prints what would be lost. Deletes nothing."
+        tools/checks/run-bsl4-keep-evidence "$root" 2>&1 | tee "$dir/evidence-before.log"
+        r1=${PIPESTATUS[0]}; echo "evidence step RC=$r1"
+        [ "$r1" -eq 0 ] || echo "The evidence step did not complete; stage 2 is skipped."
+
+        if [ "$r1" -eq 0 ]; then
+            say "Stage 2: CLEAN REBUILD (destructive)"
+            echo "Deletes EVERYTHING in workarea/ except .gitignore, purges and recreates every managed BCPL dataset on"
+            echo "MVS, and rebuilds Guide Steps 0 to 10 (about 12 minutes plus the native restore). By design."
+            echo "workarea/ now holds:"; du -sk workarea/* 2>/dev/null | sort -rn | head -12
+            if ask "Run the clean rebuild now?"; then
+                tools/reconstruction/rebuild-from-source --unattended --batch-populate 2>&1 | tee "$dir/rebuild.log"
+                rb=${PIPESTATUS[0]}
+                echo "clean rebuild RC=$rb"
+            fi
+        fi
+    else
+        rb="skipped ($why)"; echo "Stages 1 and 2 skipped ($why)"
+    fi
+
+    [ "$only" -eq 1 ] || [ "$rb" = 0 ] || rbok=0
+    if [ "$rbok" -ne 1 ]; then
+        echo "The clean rebuild did not pass or was skipped (RC=$rb): stage 3 is skipped."
+    else
+        say "Stage 3: FULL REGRESSION (submits MVS jobs)"
+        echo "Production selection: $PRODUCTION"
+        echo "Promoted, NCC and BSL selection: $PROMOTED"
+        echo "The two BCPLQSAM printer and punch cases (175, 176) are BLOCKED without --allow-device, and a regression"
+        echo "with BLOCKED cases cannot pass the gate. Y below therefore includes the JES output-device cases."
+        if ask "Run the full regression now, WITH the device cases (--allow-device)?"; then
+            r2=0; dev="--allow-device"
+        fi
+        if [ "$r2" = 0 ]; then
+            for s in $PRODUCTION; do args+=(--suite "$s"); done
+            campaign "production" "$dir/regression.log" "${args[@]}" --profile production $dev; r2=$?
+            args=(); for s in $PROMOTED; do args+=(--suite "$s"); done
+            campaign "promoted, NCC and BSL" "$dir/regression.log" "${args[@]}"; r3=$?
+            [ "$r2" = 0 ] || [ "${r2#skipped}" != "$r2" ] || echo "production selection RC=$r2 (see $dir/regression.log)"
+        fi
+    fi
+
+    say "Summary"
+    echo "offline=$offrc evidence=$r1 rebuild=$rb production=$r2 promoted=$r3  (0 = passed, skipped = not run)"
+    echo "Coordinator summaries:"; ls -d workarea/project-regressions/*/summary.json 2>/dev/null | tail -4
+    echo "Logs: $dir"
+    if { [ "$r2" = 0 ] || [ "${r2#skipped (--}" != "$r2" ]; } && [ "$r3" = 0 ]; then
+        say "Stage 4: keep the final summaries in Git"
+        tools/checks/run-bsl4-keep-evidence "$root" 2>&1 | tee "$dir/evidence-after.log"
+    fi
+    echo "Paste the Summary lines and the regression result lines to the agent."
+    git status -sb | head -2
+}
+
+main "$@"

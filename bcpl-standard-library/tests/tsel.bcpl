@@ -1,0 +1,66 @@
+SECTION "BSLTSEL"
+GET "LIBHDR"
+GET "HEADERS(BSLSTR)"
+GET "HEADERS(BSLCVT)"
+GET "HEADERS(BSLMATH)"
+GET "HEADERS(BSLARR)"
+GET "HEADERS(BSLSORT)"
+GET "HEADERS(BSLCOLL)"
+
+// BSL.4 selective-link test. MASK (1 to 63) names the library sections linked
+// with this program: 1 BSLSTR, 2 BSLCVT, 4 BSLMATH, 8 BSLARR, 16 BSLSORT,
+// 32 BSLCOLL. The build job replaces the MASK line below with the subset's
+// value, compiles, links only those sections and runs; the program calls one
+// routine of each family named by MASK and none of the others, then prints
+// the mask and the number of checks that ran. The routine results are small
+// hand values: STRLEN("ABC")=3, ATOI("12")=12, IMAX(3, 9)=9, VECSUM of
+// 1 2 3 = 6, VECISSORT of 1 2 3 = TRUE, XVSIZE after two pushes = 2.
+
+MANIFEST $( MASK = 63 $)
+
+LET BIT(K) = (MASK / K) REM 2 = 1
+
+AND START() BE
+$( LET V = VEC 2
+   LET F = 0
+   LET N = 0
+   V!0 := 1
+   V!1 := 2
+   V!2 := 3
+   IF BIT(1) DO
+   $( N := N + 1
+      UNLESS STRLEN("ABC")=3 DO F := F + 1
+   $)
+   IF BIT(2) DO
+   $( N := N + 1
+      UNLESS ATOI("12")=12 DO F := F + 1
+   $)
+   IF BIT(4) DO
+   $( N := N + 1
+      UNLESS IMAX(3, 9)=9 DO F := F + 1
+   $)
+   IF BIT(8) DO
+   $( N := N + 1
+      UNLESS VECSUM(V, 3)=6 DO F := F + 1
+   $)
+   IF BIT(16) DO
+   $( N := N + 1
+      UNLESS VECISSORT(V, 3) DO F := F + 1
+   $)
+   IF BIT(32) DO
+   $( LET H = XVNEW(0)
+      N := N + 1
+      XVPUSH(H, 5)
+      XVPUSH(H, 6)
+      UNLESS XVSIZE(H)=2 DO F := F + 1
+      XVFREE(H)
+   $)
+   TEST F=0
+   THEN WRITES("BSL4 SEL PASS ")
+   OR WRITES("BSL4 SEL FAIL ")
+   WRITEN(MASK)
+   WRITES(" ")
+   WRITEN(N)
+   NEWLINE()
+   FINISH
+$)

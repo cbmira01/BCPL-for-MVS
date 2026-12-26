@@ -1,0 +1,29 @@
+# BCPL Standard Library bench evidence (owner-reported)
+
+**Status** — Evidence summary. Every row is a result the owner reported from the bench; the agent did not see the raw
+reports (they sit untracked in the owner's `workarea/`). The closure records quoted in the last column hold the full
+statements and qualifications.
+**Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-26; BSL.4 rule I6 (owner confirmation of 26 December 2026)
+
+## Summary of the bench runs, BSL.0 to BSL.3
+
+| March | Round A (job-private builds) | Round B and regressions | History kept | Record |
+| --- | --- | --- | --- | --- |
+| BSL.0 | BSL0A JOB 1906 (26 steps, all RC 0); BSL0B JOB 1907 (duplicate export, run step RC 16 as intended); main 97c2cf3f | none (spike only) | | [bsl0-closure-proposal-20261225.md](../../milestones/bcpl-standard-library/bsl0-closure-proposal-20261225.md) |
+| BSL.1 | BSL1A JOB 1919 (21 steps) and BSL1B JOB 1920 (23 steps), all RC 0000; main 94f6c67d | suite 022 2/2 PASS at main 87a0fff7; production 219 PASS, 1 expected SKIP (083), 0 FAIL | JOB 1915 built and ran clean but the judge mislabelled a segment (PR 152) | [bsl1-closure-proposal-20261225.md](../../milestones/bcpl-standard-library/bsl1-closure-proposal-20261225.md) |
+| BSL.2 | BSL2A JOB 2368 (91 steps) and BSL2B JOB 2369 (95 steps), all RC 0000; main fc48d817 | suite 023 2/2; suites 011 to 022 154/154; production 219 PASS, 1 SKIP (083), 0 FAIL with device cases | JOB 2364 (main 14c6fe0a) failed with compiler error 145 "Region too small" on the 283-case math program; tests split (PR 158) | [bsl2-closure-proposal-20261226.md](../../milestones/bcpl-standard-library/bsl2-closure-proposal-20261226.md) |
+| BSL.3 | BSL3A JOB 2967 (95 steps) and BSL3B JOB 2968 (101 steps), all RC 0000; main 80759353 | suite 024 2/2; suites 011 to 023 156/156 (32 min 30 s); production 219 PASS, 1 SKIP (083), 0 FAIL with device cases 175 and 176 (18 min 37 s) | JOB 2963 (main 5e025ba4) ABENDed S0C4 in a test helper that overran its vector; fixed (PR 163) | [bsl3-closure-proposal-20261226.md](../../milestones/bcpl-standard-library/bsl3-closure-proposal-20261226.md) |
+
+No BSL object was installed or promoted in any march. The BSL.4 round A and closing gate append their own sections below
+when the owner reports them.
+
+## What the closing gate keeps
+
+`tools/checks/run-bsl4-keep-evidence` copies small text files (job summaries, submit logs, revision stamps) of the
+`workarea/bsl*` run folders into `packaging/evidence/bcpl-standard-library/bench/` and writes `manifest.sha256`
+there (SHA-256 and size of every file in those folders and of every other top-level `workarea/` entry), before the clean
+rebuild deletes `workarea/`. That folder does not exist until the owner runs the script.
+
+## Revision notes
+
+- 2026-12-26 — Claude Code (Claude Sonnet 5.5): created.

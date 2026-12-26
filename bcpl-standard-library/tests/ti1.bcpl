@@ -1,0 +1,92 @@
+SECTION "BSLTI1"
+GET "LIBHDR"
+GET "HEADERS(BSLSTR)"
+GET "HEADERS(BSLCVT)"
+GET "HEADERS(BSLMATH)"
+GET "HEADERS(BSLARR)"
+GET "HEADERS(BSLSORT)"
+GET "HEADERS(BSLCOLL)"
+
+// BSL.4 integration test I1: all six library sections in one program. Text
+// is parsed with ATOI into a dynamic vector, copied to a vector, sorted,
+// made unique, searched, summed, measured with the math routines and
+// formatted back with the conversion and string routines. Expected values
+// are hand arithmetic: the input 17 -4 17 250 0 -4 99 sorts to
+// -4 -4 0 17 17 99 250 and has the unique form -4 0 17 99 250, whose sum is
+// 362 = #X16A = 101101010 binary (five one bits), and 19*19 = 361 <= 362.
+// ST!0 counts failures, ST!1 counts cases. Case ids are literal.
+
+LET CHECK(ST, N, OK) BE
+$( ST!1 := ST!1 + 1
+   UNLESS OK DO
+   $( WRITES("BSL4 FAIL ")
+      WRITEN(N)
+      NEWLINE()
+      ST!0 := ST!0 + 1
+   $)
+$)
+
+AND CK2(ST, N, V, WV, WC) BE CHECK(ST, N, V=WV & RESULT2=WC)
+
+AND T1(ST) BE
+$( LET V = VEC 7
+   LET W = VEC 7
+   LET D = VEC 9
+   LET B = VEC 20
+   LET H = XVNEW(0)
+   CHECK(ST, 1, XVPUSH(H, ATOI("17")) & XVPUSH(H, ATOI("-4")) &
+      XVPUSH(H, ATOI("17")) & XVPUSH(H, ATOI("250")))
+   CHECK(ST, 2, XVPUSH(H, ATOI("0")) & XVPUSH(H, ATOI("-4")) &
+      XVPUSH(H, ATOI("99")))
+   CHECK(ST, 3, XVSIZE(H)=7)
+   CHECK(ST, 4, XVGET(H, 0)=17 & XVGET(H, 1)=-4 & XVGET(H, 6)=99)
+   FOR I = 0 TO 6 DO V!I := XVGET(H, I)
+   CK2(ST, 5, VECSORT(V, 7), TRUE, BSLOK)
+   CHECK(ST, 6, V!0=-4 & V!1=-4 & V!2=0 & V!3=17 & V!4=17 & V!5=99 &
+      V!6=250)
+   CK2(ST, 7, VECISSORT(V, 7), TRUE, BSLOK)
+   CK2(ST, 8, VECUNIQ(V, 7), 5, BSLOK)
+   CHECK(ST, 9, V!0=-4 & V!1=0 & V!2=17 & V!3=99 & V!4=250)
+   CK2(ST, 10, VECBSRCH(V, 5, 99), 3, BSLOK)
+   CK2(ST, 11, VECBSRCH(V, 5, 5), -1, BSLOK)
+   CK2(ST, 12, VECLOWER(V, 5, 18), 3, BSLOK)
+   CK2(ST, 13, VECUPPER(V, 5, 17), 3, BSLOK)
+   CHECK(ST, 14, VECSUM(V, 5)=362)
+   CK2(ST, 15, ISQRT(362), 19, BSLOK)
+   CK2(ST, 16, IGCD(V!2, V!3), 1, BSLOK)
+   CK2(ST, 17, IGCD(250, 100), 50, BSLOK)
+   CHECK(ST, 18, IMAX(V!0, V!4)=250 & IMIN(V!0, V!4)=-4)
+   CHECK(ST, 19, ITOA(VECSUM(V, 5), D, 19) & STRCMP(D, "362")=0)
+   STRCPY(B, 79, "SUM=")
+   STRCAT(B, 79, D)
+   CHECK(ST, 20, STRCMP(B, "SUM=362")=0 & STRLEN(B)=7)
+   CHECK(ST, 21, ITOH(362, D, 8) & STRCMP(D, "16A")=0)
+   CK2(ST, 22, HTOI(D), 362, BSLOK)
+   CHECK(ST, 23, ITOB(362, D, 32) & STRCMP(D, "101101010")=0)
+   CK2(ST, 24, BTOI(D), 362, BSLOK)
+   CHECK(ST, 25, BITCOUNT(362)=5)
+   CK2(ST, 26, VECCOPY(W, V, 5), TRUE, BSLOK)
+   CK2(ST, 27, VECREV(W, 5), TRUE, BSLOK)
+   CHECK(ST, 28, W!0=250 & W!1=99 & W!2=17 & W!3=0 & W!4=-4)
+   CHECK(ST, 29, VECCMP(V, W, 5)=-1 & VECCMP(W, W, 5)=0)
+   CHECK(ST, 30, VECMAX(W, 5)=0 & VECMIN(W, 5)=4)
+   CHECK(ST, 31, STRSTR("alpha,beta,gamma", "beta")=7 &
+      STRCHR("a,b", ',')=2)
+   CHECK(ST, 32, STRUPR(B, 79, "Mixed 9x") & STRCMP(B, "MIXED 9X")=0)
+   CK2(ST, 33, ATOI("12x"), 0, BSLINVAL)
+   CK2(ST, 34, XVPOP(H), 99, BSLOK)
+   CK2(ST, 35, XVFREE(H), TRUE, BSLOK)
+$)
+
+AND START() BE
+$( LET ST = VEC 1
+   ST!0 := 0
+   ST!1 := 0
+   T1(ST)
+   TEST ST!0=0
+   THEN WRITES("BSL4 INT1 PASS ")
+   OR WRITES("BSL4 INT1 FAIL ")
+   WRITEN(ST!1)
+   NEWLINE()
+   FINISH
+$)
