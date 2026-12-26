@@ -97,11 +97,18 @@ INLINE = re.compile(r"(?m)^(//\w+\s+EXEC .*?),COND=\(0,NE\)")
 OWN = re.compile(r"(?m)^//             COND=\(0,NE\)")
 
 
+# JCL allows eight return code tests, and (per the owner-bench manual reading) seven when EVEN or
+# ONLY is also coded; stay at seven so the converter cannot reject the job.
+MAXTESTS = 7
+
+
 def cond_lines(deps):
-    """COND=((0,NE,S1),(0,NE,S2),...) over at most 8 steps, wrapped inside 71 columns."""
-    require(1 <= len(deps) <= 8, f"COND over {len(deps)} steps")
-    items = [f"(0,NE,{d})" for d in deps]
-    many = len(items) > 1
+    """COND=((0,NE,S1),(0,NE,S2),...,EVEN) over at most 8 steps, wrapped inside 71 columns. EVEN lets
+    a step run after an earlier step ABENDed (BSL.3 round A: an S0C4 in one test program flushed every
+    later application); its own failed dependencies still bypass it."""
+    require(1 <= len(deps) <= MAXTESTS, f"COND over {len(deps)} steps")
+    items = [f"(0,NE,{d})" for d in deps] + ["EVEN"]
+    many = True
     lines, cur = [], "//             COND=" + ("(" if many else "")
     for i, item in enumerate(items):
         piece = item + ("," if i < len(items) - 1 else "")
@@ -119,7 +126,13 @@ def isolate(block, sections):
     for chunk in re.split(r"(?m)^(?=//\w+\s+EXEC\b)", block):
         name = EXEC.match(chunk)
         if name:
-            text = cond_lines(list(sections) + chain)
+            deps = list(sections) + chain
+            if len(deps) > MAXTESTS:
+                # keep every section test and the latest chain steps: if the first chain step failed,
+                # the steps after it are bypassed by their own tests, so dropping it loses nothing but
+                # an end marker that would run after a bypass.
+                deps = list(sections) + chain[len(deps) - MAXTESTS:]
+            text = cond_lines(deps)
             if INLINE.search(chunk):
                 chunk = INLINE.sub(lambda m: m[1] + ",\n" + text, chunk, count=1)
             else:
@@ -213,6 +226,27 @@ def check(name, plan, report, receipt, folder):
 
 
 FAILURES = []
+
+_COLLECT = B["collect"]
+
+
+def collect_all(name, deck, plan, config, folder, *, judge=None, limit=8):
+    """Like the shared collect, but an ABEND (job-summary RC not 0) does not stop the run: the saved
+    report is judged anyway, so the application output and compiler sizes are printed, and the
+    next job is still submitted. The failure is recorded and fails the script at the end."""
+    try:
+        _COLLECT(name, deck, plan, config, folder, judge=judge, limit=limit)
+    except (RuntimeError, ValueError) as error:
+        report, summary = folder / "jes.report", folder / "jes.summary"
+        if not (report.exists() and summary.exists()):
+            raise
+        print(f"NOTE {name}: {error}; judging the saved report", flush=True)
+        judge(name, plan, report.read_text(), summary.read_text(), folder)
+        if not any(f.startswith(f"{name}:") for f in FAILURES):
+            FAILURES.append(f"{name}: {error}")
+
+
+B["collect"] = collect_all
 
 
 def failure_lines(report, receipt, width=3, limit=160):

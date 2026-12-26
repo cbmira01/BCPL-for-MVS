@@ -255,6 +255,62 @@ class TestSourceTests(unittest.TestCase):
                 if len(body) == 2:
                     self.assertIn("GOK(W)", body[1].split("\nAND ", 1)[0], f"{name} {helper}")
 
+    def test_no_function_writes_past_its_vector(self):
+        """BSL.3 round A: BIG(W) in BSLTS4 wrote 60 words into a 16-word area (V=W+4 of a VEC 23) and
+        ended with S0C4. In every function of every test, a literal loop bound or index applied to a
+        vector declared as VEC n or as W+4 (16 words) must fit that vector."""
+        for a in S.apps():
+            text = (ROOT / a["source"]).read_text("ascii")
+            for fn in re.split(r"(?m)^(?=AND |LET )", text):
+                size = {}
+                for name, n in re.findall(r"LET (\w+) = VEC (\d+)", fn):
+                    size[name] = int(n) + 1
+                own = re.search(r"LET W = VEC (\d+)", fn)
+                for name in re.findall(r"LET (\w+) = W\+4", fn):
+                    size[name] = int(own[1]) + 1 - 4 if own else 16
+                for name, cap in size.items():
+                    for hi in re.findall(rf"FOR I = 0 TO (\d+) DO[^\n]*\b{name}!I\s*:=", fn):
+                        self.assertLessEqual(int(hi) + 1, cap, f"{a['name']}: {name} is {cap} words")
+                    for k in re.findall(rf"\b{name}!(\d+)\s*:=", fn):
+                        self.assertLess(int(k), cap, f"{a['name']}: {name}!{k}")
+                    for hi in re.findall(rf"FOR I = 0 TO (\d+) DO\s*\n?\s*\$\([^$]*?\b{name}!I\s*:=", fn):
+                        self.assertLessEqual(int(hi) + 1, cap, f"{a['name']}: {name} is {cap} words")
+
+    def test_an_abend_does_not_stop_the_script_before_judging(self):
+        """collect_all judges the saved report when the shared collect raises on the job-summary RC,
+        and records the failure; without a saved report the error is re-raised."""
+        import tempfile
+        calls = []
+        def failing(name, deck, plan, config, folder, *, judge=None, limit=8):
+            folder.mkdir(exist_ok=True)
+            (folder / "jes.report").write_text("R")
+            (folder / "jes.summary").write_text("S")
+            raise RuntimeError("job-summary RC 1")
+        def judge(name, plan, report, receipt, folder):
+            calls.append((name, report, receipt))
+        before = list(S.FAILURES)
+        S.FAILURES.clear()
+        old = S._COLLECT
+        S._COLLECT = failing
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                S.collect_all("BSL3A", "d", {}, None, Path(tmp) / "a", judge=judge)
+                self.assertEqual(calls, [("BSL3A", "R", "S")])
+                self.assertEqual(S.FAILURES, ["BSL3A: job-summary RC 1"])
+                def early(name, deck, plan, config, folder, *, judge=None, limit=8):
+                    raise RuntimeError("submission unconfirmed")
+                S._COLLECT = early
+                with self.assertRaises(RuntimeError):
+                    S.collect_all("BSL3B", "d", {}, None, Path(tmp) / "b", judge=judge)
+        finally:
+            S._COLLECT = old
+            S.FAILURES[:] = before
+
+    def test_every_step_may_run_after_an_abend_of_another_application(self):
+        deck, plan = tasks()["BSL3A"]
+        for step in ("CA4", "TB4", "LK4", "RN4", "MKEN4"):
+            self.assertRegex(deck.split(f"//{step} ", 1)[1].split("\n//SYS")[0], r"EVEN\)")
+
     def test_storage_failure_program_writes_nothing_while_storage_is_taken(self):
         text = source("tc4")
         taken = text.split("CH := HOG()", 1)[1].split("FREEHOG(CH)", 1)[0]
@@ -331,7 +387,7 @@ class IsolationTests(unittest.TestCase):
                     conds[head[1]] = re.findall(r"\(0,NE,(\w+)\)", exec_text)
             self.assertEqual(len(S.apps()) * 6, len(conds))
             for step, deps in conds.items():
-                self.assertTrue(1 <= len(deps) <= 8, (step, deps))
+                self.assertTrue(1 <= len(deps) <= 7, (step, deps))     # seven tests plus EVEN
                 self.assertEqual(len(deps), len(set(deps)))
                 for dep in deps:
                     self.assertIn(dep, steps)
@@ -342,6 +398,7 @@ class IsolationTests(unittest.TestCase):
             self.assertEqual(conds["CA0"], ["CM4"])           # BSLSORT is the fifth module
             self.assertEqual(conds["CA6"], ["CM5"])           # BSLCOLL is the sixth
             self.assertEqual(conds["CA10"], ["CM4", "CM5", "CM3", "CM2"])
+            self.assertEqual(conds["MKEN10"], ["CM4", "CM5", "CM3", "CM2", "TB10", "LK10", "RN10"])
 
     def test_a_failing_compile_leaves_the_other_applications_runnable(self):
         deck, plan = tasks()["BSL3A"]

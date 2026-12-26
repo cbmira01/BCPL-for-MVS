@@ -101,8 +101,8 @@ $( LET V = W+4
 $)
 
 // 60 pseudo-random words sorted by CUD: unsigned descending, same sum.
-AND BIG(W) = VALOF
-$( LET V = W+4
+AND BIG() = VALOF
+$( LET V = VEC 63
    LET S1 = 0
    LET S2 = 0
    LET SEED = 4321
@@ -176,7 +176,7 @@ $( LET W = VEC 23
    CHECK(ST, 22, PERM(W, 1, TABLE 8))
    CHECK(ST, 23, BAD(W, -1, 0))
    CHECK(ST, 24, BAD(W, 3, 0))
-   CHECK(ST, 25, BIG(W))
+   CHECK(ST, 25, BIG())
 $)
 
 AND START() BE
