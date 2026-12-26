@@ -9,8 +9,9 @@
 //
 // OWNERSHIP. XVNEW, QNEW and LSTCONS allocate with GETVEC. The matching
 // XVFREE, QFREE and LSTFREE release everything the library allocated for
-// that collection and nothing else. A handle is an opaque word; its layout is
-// private. After the free call the handle is invalid. The library does not
+// that collection and nothing else. An XV or Q handle is an opaque word; its
+// layout is private (a list node is the exception, see below). After the
+// free call the handle is invalid. The library does not
 // detect a double free or a stale handle.
 //
 // RESULT2. Every routine sets RESULT2 right before it returns: BSLOK;
@@ -40,7 +41,11 @@
 //   QPEEK(H)            return the head; 0 with BSLEMPTY
 //
 // SINGLY LINKED LIST (the empty list is 0; a list is the handle of its
-// first node)
+// first node). The node layout is PUBLIC: L!0 is the element and L!1 is the
+// rest of the list (0 ends it), so a program may walk a list with L:=L!1 and
+// may read L!0. Do not store into L!1 of a node you did not cons. A node
+// removed by hand is the caller's to release with FREEVEC(L), and LSTFREE on
+// a node also releases every node after it.
 //   LSTCONS(X, L)       new list whose first element is X followed by L; the
 //                       new list, or 0 with BSLNOMEM (then L is untouched;
 //                       test RESULT2, since 0 is also the empty list)
