@@ -255,6 +255,32 @@ class TestSourceTests(unittest.TestCase):
                 if len(body) == 2:
                     self.assertIn("GOK(W)", body[1].split("\nAND ", 1)[0], f"{name} {helper}")
 
+    def test_no_function_writes_past_its_vector(self):
+        """BSL.3 round A: BIG(W) in BSLTS4 wrote 60 words into a 16-word area (V=W+4 of a VEC 23) and
+        ended with S0C4. In every function of every test, a literal loop bound or index applied to a
+        vector declared as VEC n or as W+4 (16 words) must fit that vector."""
+        for a in S.apps():
+            text = (ROOT / a["source"]).read_text("ascii")
+            for fn in re.split(r"(?m)^(?=AND |LET )", text):
+                size = {}
+                for name, n in re.findall(r"LET (\w+) = VEC (\d+)", fn):
+                    size[name] = int(n) + 1
+                own = re.search(r"LET W = VEC (\d+)", fn)
+                for name in re.findall(r"LET (\w+) = W\+4", fn):
+                    size[name] = int(own[1]) + 1 - 4 if own else 16
+                for name, cap in size.items():
+                    for hi in re.findall(rf"FOR I = 0 TO (\d+) DO[^\n]*\b{name}!I\s*:=", fn):
+                        self.assertLessEqual(int(hi) + 1, cap, f"{a['name']}: {name} is {cap} words")
+                    for k in re.findall(rf"\b{name}!(\d+)\s*:=", fn):
+                        self.assertLess(int(k), cap, f"{a['name']}: {name}!{k}")
+                    for hi in re.findall(rf"FOR I = 0 TO (\d+) DO\s*\n?\s*\$\([^$]*?\b{name}!I\s*:=", fn):
+                        self.assertLessEqual(int(hi) + 1, cap, f"{a['name']}: {name} is {cap} words")
+
+    def test_every_step_may_run_after_an_abend_of_another_application(self):
+        deck, plan = tasks()["BSL3A"]
+        for step in ("CA4", "TB4", "LK4", "RN4", "MKEN4"):
+            self.assertRegex(deck.split(f"//{step} ", 1)[1].split("\n//SYS")[0], r"EVEN\)")
+
     def test_storage_failure_program_writes_nothing_while_storage_is_taken(self):
         text = source("tc4")
         taken = text.split("CH := HOG()", 1)[1].split("FREEHOG(CH)", 1)[0]

@@ -98,10 +98,12 @@ OWN = re.compile(r"(?m)^//             COND=\(0,NE\)")
 
 
 def cond_lines(deps):
-    """COND=((0,NE,S1),(0,NE,S2),...) over at most 8 steps, wrapped inside 71 columns."""
+    """COND=((0,NE,S1),(0,NE,S2),...,EVEN) over at most 8 steps, wrapped inside 71 columns. EVEN lets
+    a step run after an earlier step ABENDed (BSL.3 round A: an S0C4 in one test program flushed every
+    later application); its own failed dependencies still bypass it."""
     require(1 <= len(deps) <= 8, f"COND over {len(deps)} steps")
-    items = [f"(0,NE,{d})" for d in deps]
-    many = len(items) > 1
+    items = [f"(0,NE,{d})" for d in deps] + ["EVEN"]
+    many = True
     lines, cur = [], "//             COND=" + ("(" if many else "")
     for i, item in enumerate(items):
         piece = item + ("," if i < len(items) - 1 else "")
