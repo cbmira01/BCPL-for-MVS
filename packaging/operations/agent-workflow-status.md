@@ -17,9 +17,9 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 ## Completed work log
 
-### 2026-12-26 — BSL.2 bench rounds passed; closure proposed
+### 2026-12-26 — BSL.2 bench rounds passed; CLOSED (qualified) by the owner
 
-Owner-reported at main fc48d817: round A BSL2A JOB 2368 (91 steps) and BSL2B JOB 2369 (95 steps) all RC 0000 after the PR 158 test split (the first run, JOB 2364, hit the compiler workspace limit); round B: suite 023 2/2, suites 011 to 022 154/154, production 219 PASS / 1 SKIP (083) / 0 FAIL with device cases. Record: [closure proposal](../milestones/bcpl-standard-library/bsl2-closure-proposal-20261226.md). Not closed; the owner decides. Next: the owner's closure decision; BSL.3 needs a separate yes.
+Owner-reported at main fc48d817: round A BSL2A JOB 2368 (91 steps) and BSL2B JOB 2369 (95 steps) all RC 0000 after the PR 158 test split (the first run, JOB 2364, hit the compiler workspace limit); round B: suite 023 2/2, suites 011 to 022 154/154, production 219 PASS / 1 SKIP (083) / 0 FAIL with device cases. Record: [closure proposal](../milestones/bcpl-standard-library/bsl2-closure-proposal-20261226.md). The owner closed BSL.2 (qualified, seven qualifications) by card on 26 December. Next: BSL.3 needs a separate owner yes.
 
 ### 2026-12-25 — BSL.2 opened (PR 156 merged); rules M1 to M10 confirmed; offline implementation drafted
 
