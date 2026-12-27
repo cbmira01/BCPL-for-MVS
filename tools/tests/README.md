@@ -497,8 +497,9 @@ Keep the whole evidence directory on failure. Judge suites separately.
   leaves the last three NOT_RUN. The corrected case is 002-0005.
 - Preserve the registrar receipts for 194–197. Use BCPLTIME for 160 and 161.
 
-Use `run-project-regressions` for routine work. The [RTR.3 driver](../checks/run-rtr3-bench)
-reproduces a specific historical comparison and needs its own bench approval.
+Use `run-project-regressions` for routine work. The RTR.3 bench driver and its test were
+retired in the Cleanup milestone (2026-12-27); they remain in Git history and the
+[RTR.3 bench record](../../packaging/milestones/regression-test-registry/rtr3-bench-20261215.md).
 
 ## NCC.3 carried checks
 

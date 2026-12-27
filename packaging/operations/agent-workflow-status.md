@@ -1500,6 +1500,10 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-23 — ChatGPT Codex (GPT-6) reconciled Batch F receipts and qualifications.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded qualified closure of NCC.3.
 
+### 2026-12-27 — Cleanup: last two unit-test failures resolved
+
+Per Cal: BSL suites excluded in the NCC.5 gate test; RTR.3 bench tool and test retired. Agent-checked full unit run: 1457 tests OK. [Findings](../milestones/cleanup/unit-test-failures-20261227.md).
+
 ### 2026-12-27 — Cleanup: failing unit tests investigated
 
 Full unit run is 6 failures and 2 errors (not 4 and 1); all eight are stale test expectations, same in GitHub Actions. Six fixed in a PR; two need an owner choice. [Findings](../milestones/cleanup/unit-test-failures-20261227.md).
