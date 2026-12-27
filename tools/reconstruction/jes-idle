@@ -64,27 +64,41 @@ class Observation:
     unrecognized: tuple[str, ...] = ()
 
 
-def _one_second_after(before: str, after: str) -> bool:
-    """Accept precisely a one-second echo timestamp shift, including midnight."""
-    def seconds(value: str) -> int | None:
-        try:
-            hour, minute, second = map(int, value.split(':'))
-        except ValueError:
-            return None
-        if not (0 <= hour < 24 and 0 <= minute < 60 and 0 <= second < 60):
-            return None
-        return hour * 3600 + minute * 60 + second
+def _clock_seconds(value: str) -> int | None:
+    try:
+        hour, minute, second = map(int, value.split(':'))
+    except ValueError:
+        return None
+    if not (0 <= hour < 24 and 0 <= minute < 60 and 0 <= second < 60):
+        return None
+    return hour * 3600 + minute * 60 + second
 
-    first, second = seconds(before), seconds(after)
-    return first is not None and second is not None and (second - first) % 86400 == 1
+
+def _within_one_second(times: list[str]) -> bool:
+    """True when every timestamp lies in one window of at most one second.
+
+    Midnight is handled: 23:59:59 and 00:00:00 are one second apart.
+    """
+    values = [_clock_seconds(t) for t in times]
+    if any(v is None for v in values):
+        return False
+    base = values[0]
+    offsets = [((v - base + 43200) % 86400) - 43200 for v in values]
+    return max(offsets) - min(offsets) <= 1
 
 
 def recognized_tk5_echoes(before: list[str]) -> bool:
     """Recognize zero, one or two exact Hercules/console $DA echo pairs.
 
     A real TK5 capture (2026-11-06) showed two identical HHC00013I
-    envelopes with the second typed $DA echoed one second later.
-    Permit only that bounded rollover; never ignore unrelated lines.
+    envelopes with the second typed $DA echoed one second later. The
+    Hercules and typed echoes of one command may also straddle a clock
+    tick in either order (Cleanup C7, 2026-12-27: the earlier refusals of
+    2026-12-10 and the BSL.4 gate had exactly four extra lines).
+    Accept only: the same console and command in every Hercules echo, the
+    typed echoes being the same command, all timestamps of the echo lines
+    within one second of each other, and no echo earlier than its cause. Any other line, and any other
+    count of echo lines, blocks.
     """
     if not before:
         return True
@@ -93,27 +107,32 @@ def recognized_tk5_echoes(before: list[str]) -> bool:
     if len(before) not in (2, 4):
         return False
 
-    pairs = []
+    sent_matches = []
+    times = []
     for i in range(0, len(before), 2):
         sent = TK5_HERCULES_ECHO.fullmatch(before[i])
         echoed = TK5_TYPED_ECHO.fullmatch(before[i + 1])
         if not sent or not echoed:
             return False
-        pairs.append((sent, echoed))
-
-    first_sent, first_echo = pairs[0]
-    if first_sent.group('time') != first_echo.group('time'):
+        sent_matches.append(sent)
+        times.extend((sent.group('time'), echoed.group('time')))
+    # Same console in every Hercules echo; the command text is fixed by the pattern.
+    if len({m.group('console').upper() for m in sent_matches}) != 1:
         return False
-    if len(pairs) == 1:
-        return True
-
-    second_sent, second_echo = pairs[1]
-    if before[0] != before[2]:  # exact command, console and Hercules timestamp
+    if not _within_one_second(times):
         return False
-    first_time = first_echo.group('time')
-    second_time = second_echo.group('time')
-    return (second_time == first_time or
-            _one_second_after(first_time, second_time))
+    if len(sent_matches) == 1 and len(set(times)) != 1:
+        return False  # a lone pair keeps the original exact same-second rule
+    # Causality: a typed echo never precedes the Hercules line for the same
+    # command, and the second command never precedes the first.
+    secs = [_clock_seconds(t) for t in times]
+    pairs = [(secs[i], secs[i + 1]) for i in range(0, len(secs), 2)]
+    if any((echo - sent) % 86400 > 1 for sent, echo in pairs):
+        return False
+    for (sent1, echo1), (sent2, echo2) in zip(pairs, pairs[1:]):
+        if (sent2 - sent1) % 86400 > 1 or (echo2 - echo1) % 86400 > 1:
+            return False
+    return True
 
 
 def unrecognized_lines(lines: list[str]) -> tuple[str, ...]:
@@ -248,6 +267,14 @@ def main(argv: list[str] | None = None) -> int:
             print("Two fresh idle responses observed; this is not exclusive control of JES submissions.")
             print("This idle result alone does not authorize reconstruction; --run requires a fresh interactive scoped approval.")
             return 0
+        # Always show what the console returned when the check refuses, so a
+        # refusal can be diagnosed from the log (Cleanup C7). These are the
+        # lines captured after the $DA inquiry only.
+        for i, delta in enumerate(raw_deltas, 1):
+            captured = [line for line in delta.splitlines() if line.strip()]
+            print(f"Console lines captured for sample {i} ({len(captured)}):")
+            for line in captured:
+                print("    | " + line.rstrip())
         if opts.diagnose:
             print("DIAGNOSTIC ONLY — raw console content may contain sensitive data.")
             for i, delta in enumerate(raw_deltas, 1):

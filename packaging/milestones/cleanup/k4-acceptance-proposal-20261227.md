@@ -13,13 +13,13 @@
 | C4 empty docs | Done: ten placeholders deleted, live references repointed. | K.1 record. |
 | C5 stale MVS datasets | Done: audit tool, 281 datasets deleted, managed 30 of 30, no leftovers; 23 release source sets deliberately kept. | [K.3 record](k3-stale-dataset-families-20261227.md) (owner-reported run). |
 | C6 log-file search scheme | Done in the MR10 runners, suite 011 to 016 runners and dspal: guarded printer cursor. Production list about 17 percent faster; suites 011 to 025 unchanged. | [K.2 record](k2-log-scanning-and-idle-20261227.md) (owner-reported run). |
-| C7 test 194 | **Instrumented, not proven.** `jes-idle` now prints every unrecognized console line; the idle check was clear in the bench run, so the original cause is still unseen. | K.2 record. |
+| C7 test 194 | **Likely cause fixed; original lines never captured.** The idle check refused an idle system when the two `$DA` echo pairs straddled a clock tick in some orders (it required the second Hercules line to match the first exactly). `jes-idle` now accepts both echoes when all their timestamps lie within one second and no echo precedes its cause; any other line, another console, a wider spread or an active job still blocks. On any refusal it prints every captured console line, including in the plain `--live` call. The cause is inferred from the code and the four extra lines recorded on 2026-12-10 and in the BSL.4 gate; the real lines were never saved. | [C7 fix record](c7-idle-echo-fix-20261227.md); offline tests (agent-checked). |
 
 Regression after the changes: 23 of 23 suites passed (production with device cases, 011 to 025; the only skip is bootstrap 083), owner-reported at main a3b7d06d. The K.1 follow-up (library manual move, probe deletions) is covered by offline checks only; no further bench run was made after it.
 
 ## Qualifications proposed for a CLOSED (qualified) status
 
-1. C7 closes unproven: the cause of the test 194 refusal is unknown until it recurs.
+1. C7: likely cause fixed, original lines never captured; the diagnosis is inferred, not proven, and the fix has had only offline tests and (once run) the bench check recorded in the C7 record.
 2. The time gain is indicative only: one run each, rounded references, estimated start-up.
 3. The K.1 follow-up changes are offline-checked; the last bench regression predates them. They touch documentation, one doc path in `check_bsl_consistency.py`, and unused tools.
 4. `run-dev-probes` and `dev_probe_extras.py` still read job summaries without a cursor.
@@ -35,4 +35,5 @@ The release milestone stays separate and unopened (rule K8).
 
 ## Revision notes
 
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): reworded C7 after the idle-echo fix.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): created.
