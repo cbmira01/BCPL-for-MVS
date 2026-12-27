@@ -1,0 +1,86 @@
+JOB 3102  NC2RUN
+NCC2 PRIVATE
+26 DEC 26  05.00.46 - 05.00.52
+
+STEP       PROGRAM      RESULT
+STGNEW     IEBGENER     RC=0000
+ASAPT      IFOX00       RC=0000
+ASIO       IFOX00       RC=0000
+ASMAIN     IFOX00       RC=0000
+ASSEC      IFOX00       RC=0000
+ASLEV      IFOX00       RC=0000
+ASEMPTY    IFOX00       RC=0000
+CBLIB      ICINT20G     RC=0000
+ASREAD     IFOX00       RC=0000
+ASCOPY     IFOX00       RC=0000
+LCOPY      IEWL         RC=0000
+PUTA       PGM=*.DD     RC=0000
+PUTB       PGM=*.DD     RC=0000
+PUTC       PGM=*.DD     RC=0000
+PUTD       PGM=*.DD     RC=0000
+PUTE       PGM=*.DD     RC=0000
+PUTF       PGM=*.DD     RC=0000
+PUTG       PGM=*.DD     RC=0000
+PUTH       PGM=*.DD     RC=0000
+PUTI       PGM=*.DD     RC=0000
+PUTJ       PGM=*.DD     RC=0000
+PUTK       PGM=*.DD     RC=0000
+PUTL       PGM=*.DD     RC=0000
+MKDUMPS    IEBGENER     RC=0000
+HEXASM     IFOX00       RC=0000
+HEXLINK    IEWL         RC=0000
+HEXA       PGM=*.DD     RC=0000
+HEXB       PGM=*.DD     RC=0000
+HEXC       PGM=*.DD     RC=0000
+HEXD       PGM=*.DD     RC=0000
+HEXE       PGM=*.DD     RC=0000
+HEXF       PGM=*.DD     RC=0000
+HEXG       PGM=*.DD     RC=0000
+HEXH       PGM=*.DD     RC=0000
+HEXI       PGM=*.DD     RC=0000
+HEXJ       PGM=*.DD     RC=0000
+HEXK       PGM=*.DD     RC=0000
+HEXL       PGM=*.DD     RC=0000
+MKAPPA     IEBGENER     RC=0000
+LAPPA      IEWL         RC=0000
+RAPPA      PGM=*.DD     RC=0000
+MKAPPB     IEBGENER     RC=0000
+LAPPB      IEWL         RC=0000
+RAPPB      PGM=*.DD     RC=0000
+MKAPPC     IEBGENER     RC=0000
+LAPPC      IEWL         RC=0000
+RAPPC      PGM=*.DD     RC=0000
+MKAPPD     IEBGENER     RC=0000
+LAPPD      IEWL         RC=0000
+RAPPD      PGM=*.DD     RC=0000
+MKAPPE     IEBGENER     RC=0000
+LAPPE      IEWL         RC=0000
+RAPPE      PGM=*.DD     RC=0000
+MKAPPF     IEBGENER     RC=0000
+LAPPF      IEWL         RC=0000
+RAPPF      PGM=*.DD     RC=0000
+MKAPPG     IEBGENER     RC=0000
+LAPPG      IEWL         RC=0000
+RAPPG      PGM=*.DD     RC=0000
+MKAPPH     IEBGENER     RC=0000
+LAPPH      IEWL         RC=0000
+RAPPH      PGM=*.DD     RC=0000
+MKAPPI     IEBGENER     RC=0000
+LAPPI      IEWL         RC=0000
+RAPPI      PGM=*.DD     RC=0000
+MKAPPJ     IEBGENER     RC=0000
+LAPPJ      IEWL         RC=0000
+RAPPJ      PGM=*.DD     RC=0000
+MKAPPK     IEBGENER     RC=0000
+LAPPK      IEWL         RC=0000
+RAPPK      PGM=*.DD     RC=0000
+MKAPPL     IEBGENER     RC=0000
+LAPPL      IEWL         RC=0000
+RAPPL      PGM=*.DD     RC=0000
+
+JOB RESULT: SUCCESS
+HIGHEST RC: 0000
+
+Assembler:
+  Statements flagged: 0
+  Highest severity:   0

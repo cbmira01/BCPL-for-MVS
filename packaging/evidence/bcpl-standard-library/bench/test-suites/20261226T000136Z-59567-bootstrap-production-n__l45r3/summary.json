@@ -1,0 +1,1669 @@
+{
+  "schema": 1,
+  "suite": "bootstrap",
+  "profile": "production",
+  "git_head": "fc48d817e9a1b36b047133a8ff6409629824af8d",
+  "started_utc": "2026-12-26T00:01:36.616667+00:00",
+  "native_qsam": "source-selected (163\u2013176)",
+  "native_qsam_faults": "private source diagnostic (198\u2013200), both profiles",
+  "native_coroutines": "source-selected candidate (177\u2013189), read-only BOOT_OBJ",
+  "cases": [
+    {
+      "id": "00",
+      "directory": "00-most-degenerate-bcpl-program",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-00/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-00/runner.log"
+    },
+    {
+      "id": "01",
+      "directory": "01-one-procedure-call",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-01/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-01/runner.log"
+    },
+    {
+      "id": "02",
+      "directory": "02-local-zero-test",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-02/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-02/runner.log"
+    },
+    {
+      "id": "03",
+      "directory": "03-single-character-output",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-03/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-03/runner.log"
+    },
+    {
+      "id": "04",
+      "directory": "04-string-output",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-04/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-04/runner.log"
+    },
+    {
+      "id": "05",
+      "directory": "05-variable-value-output",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-05/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-05/runner.log"
+    },
+    {
+      "id": "06",
+      "directory": "06-mutable-local-readback",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-06/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-06/runner.log"
+    },
+    {
+      "id": "07",
+      "directory": "07-global-state-visibility",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-07/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-07/runner.log"
+    },
+    {
+      "id": "08",
+      "directory": "08-local-vector-store-load",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-08/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-08/runner.log"
+    },
+    {
+      "id": "09",
+      "directory": "09-vector-nonzero-subscript",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-09/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-09/runner.log"
+    },
+    {
+      "id": "10",
+      "directory": "10-vector-variable-subscript",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-10/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-10/runner.log"
+    },
+    {
+      "id": "11",
+      "directory": "11-vector-procedure-argument",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-11/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-11/runner.log"
+    },
+    {
+      "id": "12",
+      "directory": "12-vector-callee-mutation",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-12/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-12/runner.log"
+    },
+    {
+      "id": "13",
+      "directory": "13-two-argument-linkage",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-13/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-13/runner.log"
+    },
+    {
+      "id": "14",
+      "directory": "14-three-argument-linkage",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-14/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-14/runner.log"
+    },
+    {
+      "id": "15",
+      "directory": "15-four-argument-linkage",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-15/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-15/runner.log"
+    },
+    {
+      "id": "16",
+      "directory": "16-function-return-value",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-16/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-16/runner.log"
+    },
+    {
+      "id": "17",
+      "directory": "17-nested-calls",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-17/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-17/runner.log"
+    },
+    {
+      "id": "18",
+      "directory": "18-recursion",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-18/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-18/runner.log"
+    },
+    {
+      "id": "19",
+      "directory": "19-local-scalars-across-call",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-19/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-19/runner.log"
+    },
+    {
+      "id": "20",
+      "directory": "20-pointer-return",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-20/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-20/runner.log"
+    },
+    {
+      "id": "21",
+      "directory": "21-pointer-store-reload",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-21/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-21/runner.log"
+    },
+    {
+      "id": "22",
+      "directory": "22-signed-arithmetic",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-22/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-22/runner.log"
+    },
+    {
+      "id": "23",
+      "directory": "23-control-flow",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-23/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-23/runner.log"
+    },
+    {
+      "id": "24",
+      "directory": "24-callable-global-through-g",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-24/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-24/runner.log"
+    },
+    {
+      "id": "25",
+      "directory": "25-separately-compiled-bcpl-library",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-25/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-25/runner.log"
+    },
+    {
+      "id": "26",
+      "directory": "26-separately-assembled-native-through-g",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-26/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-26/runner.log"
+    },
+    {
+      "id": "27",
+      "directory": "27-getvec",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-27/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-27/runner.log"
+    },
+    {
+      "id": "28",
+      "directory": "28-freevec",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-28/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-28/runner.log"
+    },
+    {
+      "id": "29",
+      "directory": "29-multiple-allocations",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-29/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-29/runner.log"
+    },
+    {
+      "id": "30",
+      "directory": "30-getvec-failure",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-30/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-30/runner.log"
+    },
+    {
+      "id": "31",
+      "directory": "31-dynamic-vector-across-calls",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-31/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-31/runner.log"
+    },
+    {
+      "id": "32",
+      "directory": "32-dynamic-pointer-return",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-32/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-32/runner.log"
+    },
+    {
+      "id": "33",
+      "directory": "33-caller-base-after-function-return",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-33/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-33/runner.log"
+    },
+    {
+      "id": "34",
+      "directory": "34-valof-resultis",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-34/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-34/runner.log"
+    },
+    {
+      "id": "35",
+      "directory": "35-conditional-resultis",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-35/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-35/runner.log"
+    },
+    {
+      "id": "36",
+      "directory": "36-nested-valof-resultis",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-36/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-36/runner.log"
+    },
+    {
+      "id": "37",
+      "directory": "37-multiple-exported-globals",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-37/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-37/runner.log"
+    },
+    {
+      "id": "38",
+      "directory": "38-putbyte-getbyte-roundtrip",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-38/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-38/runner.log"
+    },
+    {
+      "id": "39",
+      "directory": "39-freevec-storage-release",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-39/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-39/runner.log"
+    },
+    {
+      "id": "40",
+      "directory": "40-static-scalar-persistence",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-40/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-40/runner.log"
+    },
+    {
+      "id": "41",
+      "directory": "41-table-constant-vector",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-41/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-41/runner.log"
+    },
+    {
+      "id": "42",
+      "directory": "42-manifest-constant-expression",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-42/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-42/runner.log"
+    },
+    {
+      "id": "43",
+      "directory": "43-label-goto",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-43/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-43/runner.log"
+    },
+    {
+      "id": "44",
+      "directory": "44-address-indirection",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-44/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-44/runner.log"
+    },
+    {
+      "id": "45",
+      "directory": "45-shifts-bitwise",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-45/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-45/runner.log"
+    },
+    {
+      "id": "46",
+      "directory": "46-multiply-divide-rem",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-46/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-46/runner.log"
+    },
+    {
+      "id": "47",
+      "directory": "47-multiple-assignment",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-47/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-47/runner.log"
+    },
+    {
+      "id": "48",
+      "directory": "48-stack-check-emission",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-48/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-48/runner.log"
+    },
+    {
+      "id": "49",
+      "directory": "49-checked-procedure-entry",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-49/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-49/runner.log"
+    },
+    {
+      "id": "50",
+      "directory": "50-stack-frame-size",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-50/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-50/runner.log"
+    },
+    {
+      "id": "51",
+      "directory": "51-checked-recursion",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-51/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-51/runner.log"
+    },
+    {
+      "id": "52",
+      "directory": "52-controlled-stack-overflow",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-52/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-52/runner.log"
+    },
+    {
+      "id": "053",
+      "directory": "053-basic-writef",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-053/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-053/runner.log"
+    },
+    {
+      "id": "054",
+      "directory": "054-writef-integer",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-054/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-054/runner.log"
+    },
+    {
+      "id": "055",
+      "directory": "055-writef-character-string",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-055/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-055/runner.log"
+    },
+    {
+      "id": "056",
+      "directory": "056-writef-field-width",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-056/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-056/runner.log"
+    },
+    {
+      "id": "057",
+      "directory": "057-writef-hex-width",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-057/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-057/runner.log"
+    },
+    {
+      "id": "058",
+      "directory": "058-writef-octal-width",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-058/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-058/runner.log"
+    },
+    {
+      "id": "059",
+      "directory": "059-normal-format-string-transport",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-059/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-059/runner.log"
+    },
+    {
+      "id": "060",
+      "directory": "060-writef-alpha-width",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-060/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-060/runner.log"
+    },
+    {
+      "id": "061",
+      "directory": "061-writef-unknown-conversion",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-061/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-061/runner.log"
+    },
+    {
+      "id": "062",
+      "directory": "062-writef-skip-argument",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-062/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-062/runner.log"
+    },
+    {
+      "id": "063",
+      "directory": "063-writef-hex-alpha-width",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-063/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-063/runner.log"
+    },
+    {
+      "id": "064",
+      "directory": "064-writef-octal-alpha-width",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-064/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-064/runner.log"
+    },
+    {
+      "id": "065",
+      "directory": "065-historical-blib-writes",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-065/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-065/runner.log"
+    },
+    {
+      "id": "066",
+      "directory": "066-historical-blib-writen",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-066/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-066/runner.log"
+    },
+    {
+      "id": "067",
+      "directory": "067-full-historical-blib-link",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-067/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-067/runner.log"
+    },
+    {
+      "id": "068",
+      "directory": "068-historical-blib-formatted-output",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-068/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-068/runner.log"
+    },
+    {
+      "id": "069",
+      "directory": "069-independent-blib-object",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-069/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-069/runner.log"
+    },
+    {
+      "id": "070",
+      "directory": "070-blib-unpackstring-object",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-070/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-070/runner.log"
+    },
+    {
+      "id": "071",
+      "directory": "071-blib-packstring-inplace-object",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-071/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-071/runner.log"
+    },
+    {
+      "id": "072",
+      "directory": "072-blib-writed-width-object",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-072/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-072/runner.log"
+    },
+    {
+      "id": "073",
+      "directory": "073-blib-writehex-width-object",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-073/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-073/runner.log"
+    },
+    {
+      "id": "074",
+      "directory": "074-blib-writeo-object",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-074/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-074/runner.log"
+    },
+    {
+      "id": "075",
+      "directory": "075-blib-writef-mixed-object",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-075/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-075/runner.log"
+    },
+    {
+      "id": "076",
+      "directory": "076-blib-writef-argument-diagnostic",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-076/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-076/runner.log"
+    },
+    {
+      "id": "077",
+      "directory": "077-address-of-formal-argument-vector",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-077/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-077/runner.log"
+    },
+    {
+      "id": "078",
+      "directory": "078-fourth-formal-argument-vector",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-078/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-078/runner.log"
+    },
+    {
+      "id": "079",
+      "directory": "079-long-formal-argument-vector",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-079/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-079/runner.log"
+    },
+    {
+      "id": "080",
+      "directory": "080-long-formal-vector-nested-calls",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-080/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-080/runner.log"
+    },
+    {
+      "id": "081",
+      "directory": "081-writef-nested-local-argument-cursor",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-081/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-081/runner.log"
+    },
+    {
+      "id": "082",
+      "directory": "082-outstanding-vectors-at-termination",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-082/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-082/runner.log"
+    },
+    {
+      "id": "083",
+      "directory": "083-instrumented-storage-reclamation",
+      "requires": [
+        "boot-obj"
+      ],
+      "status": "SKIP",
+      "detail": "historical source-only instrumentation (installed BOOT_OBJ)"
+    },
+    {
+      "id": "084",
+      "directory": "084-finish-explicit-close-probe",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-084/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-084/runner.log"
+    },
+    {
+      "id": "085",
+      "directory": "085-finish-close-empty-output",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-085/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-085/runner.log"
+    },
+    {
+      "id": "086",
+      "directory": "086-stop-zero-completion",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-086/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-086/runner.log"
+    },
+    {
+      "id": "087",
+      "directory": "087-stop-nonzero-completion",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-087/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-087/runner.log"
+    },
+    {
+      "id": "088",
+      "directory": "088-stop-outstanding-vectors",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-088/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-088/runner.log"
+    },
+    {
+      "id": "089",
+      "directory": "089-stop-buffered-nonzero",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-089/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-089/runner.log"
+    },
+    {
+      "id": "090",
+      "directory": "090-high-global-capacity",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-090/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-090/runner.log"
+    },
+    {
+      "id": "091",
+      "directory": "091-aptovec-nested-call",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-091/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-091/runner.log"
+    },
+    {
+      "id": "092",
+      "directory": "092-large-aptovec",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-092/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-092/runner.log"
+    },
+    {
+      "id": "093",
+      "directory": "093-aptovec-stack-overflow",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-093/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-093/runner.log"
+    },
+    {
+      "id": "094",
+      "directory": "094-selected-input-first-character",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-094/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-094/runner.log"
+    },
+    {
+      "id": "095",
+      "directory": "095-selected-input-record-boundary",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-095/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-095/runner.log"
+    },
+    {
+      "id": "096",
+      "directory": "096-selected-input-eof",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-096/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-096/runner.log"
+    },
+    {
+      "id": "097",
+      "directory": "097-selected-input-unrdch",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-097/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-097/runner.log"
+    },
+    {
+      "id": "098",
+      "directory": "098-endread-reopen",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-098/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-098/runner.log"
+    },
+    {
+      "id": "099",
+      "directory": "099-unrdch-after-eof",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-099/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-099/runner.log"
+    },
+    {
+      "id": "100",
+      "directory": "100-blank-input-record",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-100/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-100/runner.log"
+    },
+    {
+      "id": "101",
+      "directory": "101-two-open-output-destinations",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-101/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-101/runner.log"
+    },
+    {
+      "id": "102",
+      "directory": "102-alternate-output-records",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-102/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-102/runner.log"
+    },
+    {
+      "id": "103",
+      "directory": "103-endwrite-flush-close",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-103/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-103/runner.log"
+    },
+    {
+      "id": "104",
+      "directory": "104-input-selected-handle",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-104/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-104/runner.log"
+    },
+    {
+      "id": "105",
+      "directory": "105-output-selected-handle",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-105/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-105/runner.log"
+    },
+    {
+      "id": "106",
+      "directory": "106-switch-buffered-output",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-106/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-106/runner.log"
+    },
+    {
+      "id": "107",
+      "directory": "107-two-input-cursors",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-107/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-107/runner.log"
+    },
+    {
+      "id": "108",
+      "directory": "108-findparm-stream",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-108/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-108/runner.log"
+    },
+    {
+      "id": "109",
+      "directory": "109-wrapoutput-record",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-109/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-109/runner.log"
+    },
+    {
+      "id": "110",
+      "directory": "110-default-output-newline",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-110/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-110/runner.log"
+    },
+    {
+      "id": "111",
+      "directory": "111-consecutive-output-newlines",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-111/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-111/runner.log"
+    },
+    {
+      "id": "112",
+      "directory": "112-exact-output-record-limit",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-112/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-112/runner.log"
+    },
+    {
+      "id": "113",
+      "directory": "113-overlong-output-rejected",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-113/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-113/runner.log"
+    },
+    {
+      "id": "114",
+      "directory": "114-interleaved-stream-records",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-114/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-114/runner.log"
+    },
+    {
+      "id": "115",
+      "directory": "115-output-close-reopen",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-115/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-115/runner.log"
+    },
+    {
+      "id": "116",
+      "directory": "116-unknown-stream-names",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-116/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-116/runner.log"
+    },
+    {
+      "id": "117",
+      "directory": "117-independent-input-eof",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-117/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-117/runner.log"
+    },
+    {
+      "id": "118",
+      "directory": "118-close-input-preserves-other",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-118/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-118/runner.log"
+    },
+    {
+      "id": "119",
+      "directory": "119-termination-flushes-both",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-119/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-119/runner.log"
+    },
+    {
+      "id": "120",
+      "directory": "120-stackhwm-initialized",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-120/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-120/runner.log"
+    },
+    {
+      "id": "121",
+      "directory": "121-savearea-blib-consumers",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-121/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-121/runner.log"
+    },
+    {
+      "id": "122",
+      "directory": "122-freebase-vector-list-experiment",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-122/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-122/runner.log"
+    },
+    {
+      "id": "123",
+      "directory": "123-freebase-auto-publication",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-123/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-123/runner.log"
+    },
+    {
+      "id": "124",
+      "directory": "124-dynamic-dd-selected-output",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-124/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-124/runner.log"
+    },
+    {
+      "id": "125",
+      "directory": "125-dynamic-dd-two-input-streams",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-125/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-125/runner.log"
+    },
+    {
+      "id": "126",
+      "directory": "126-dynamic-dd-twelve-input-streams",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-126/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-126/runner.log"
+    },
+    {
+      "id": "127",
+      "directory": "127-dynamic-dd-duplicate-find-contract",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-127/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-127/runner.log"
+    },
+    {
+      "id": "128",
+      "directory": "128-dynamic-dd-finish-drain",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-128/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-128/runner.log"
+    },
+    {
+      "id": "129",
+      "directory": "129-dynamic-dd-stop-drain",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-129/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-129/runner.log"
+    },
+    {
+      "id": "130",
+      "directory": "130-dynamic-dd-sixteen-input-streams",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-130/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-130/runner.log"
+    },
+    {
+      "id": "131",
+      "directory": "131-dynamic-dd-output-reopen-identity",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-131/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-131/runner.log"
+    },
+    {
+      "id": "132",
+      "directory": "132-dynamic-dd-input-reopen-identity",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-132/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-132/runner.log"
+    },
+    {
+      "id": "133",
+      "directory": "133-dynamic-dd-mixed-stream-interleaving",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-133/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-133/runner.log"
+    },
+    {
+      "id": "134",
+      "directory": "134-dynamic-dd-invalid-name-preservation",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-134/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-134/runner.log"
+    },
+    {
+      "id": "135",
+      "directory": "135-dynamic-dd-fault-descriptor32",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-135/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-135/runner.log"
+    },
+    {
+      "id": "136",
+      "directory": "136-dynamic-dd-fault-buffer268",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-136/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-136/runner.log"
+    },
+    {
+      "id": "137",
+      "directory": "137-dynamic-dd-fault-handle16",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-137/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-137/runner.log"
+    },
+    {
+      "id": "138",
+      "directory": "138-dynamic-dd-open-denial-before-svc19",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-138/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-138/runner.log"
+    },
+    {
+      "id": "139",
+      "directory": "139-dynamic-dd-resource-accounting",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-139/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-139/runner.log"
+    },
+    {
+      "id": "140",
+      "directory": "140-dynamic-dd-finish-accounting",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-140/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-140/runner.log"
+    },
+    {
+      "id": "141",
+      "directory": "141-dynamic-dd-stop-accounting",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-141/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-141/runner.log"
+    },
+    {
+      "id": "142",
+      "directory": "142-dynamic-dd-fault32-counted",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-142/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-142/runner.log"
+    },
+    {
+      "id": "143",
+      "directory": "143-dynamic-dd-fault268-counted",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-143/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-143/runner.log"
+    },
+    {
+      "id": "144",
+      "directory": "144-dynamic-dd-fault16-counted",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-144/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-144/runner.log"
+    },
+    {
+      "id": "145",
+      "directory": "145-dynamic-dd-open-denial-counted",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-145/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-145/runner.log"
+    },
+    {
+      "id": "190",
+      "directory": "190-native-logical-newline",
+      "requires": [
+        "boot-obj",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-190/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-190/runner.log"
+    },
+    {
+      "id": "191",
+      "directory": "191-cambridge-option-replay",
+      "requires": [
+        "boot-obj",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-191/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-191/runner.log"
+    },
+    {
+      "id": "192",
+      "directory": "192-cambridge-source-lookahead",
+      "requires": [
+        "boot-obj",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-192/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-192/runner.log"
+    },
+    {
+      "id": "193",
+      "directory": "193-bcplio-stream-guards",
+      "requires": [
+        "boot-obj"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-193/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261226T000136Z-59567-bootstrap-production-n__l45r3/case-193/runner.log"
+    }
+  ],
+  "counts": {
+    "PASS": 149,
+    "FAIL": 0,
+    "SKIP": 1,
+    "BLOCKED": 0
+  }
+}

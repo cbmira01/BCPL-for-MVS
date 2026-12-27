@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "suite": "native-build-cycle",
+  "status": "FAIL",
+  "counts": {
+    "PASS": 0,
+    "FAIL": 4
+  },
+  "selected_cases": [
+    "nc5-library",
+    "nc5-applications",
+    "nc5-rebuild",
+    "nc5-source-change"
+  ],
+  "cases": [
+    {
+      "id": "nc5-library",
+      "status": "FAIL",
+      "reason": "NCCRT incomplete campaign: 'utf-8' codec can't decode byte 0xbd in position 59187: invalid start byte"
+    },
+    {
+      "id": "nc5-applications",
+      "status": "FAIL",
+      "reason": "NCCRT incomplete campaign: 'utf-8' codec can't decode byte 0xbd in position 59187: invalid start byte"
+    },
+    {
+      "id": "nc5-rebuild",
+      "status": "FAIL",
+      "reason": "NCCRT incomplete campaign: 'utf-8' codec can't decode byte 0xbd in position 59187: invalid start byte"
+    },
+    {
+      "id": "nc5-source-change",
+      "status": "FAIL",
+      "reason": "NCCRT incomplete campaign: 'utf-8' codec can't decode byte 0xbd in position 59187: invalid start byte"
+    }
+  ],
+  "jobs": {
+    "NCCRT": "1896"
+  },
+  "finished_utc": "2026-12-25T01:45:19.280014+00:00"
+}

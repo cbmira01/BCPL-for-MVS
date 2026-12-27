@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "suite": "bcpltime",
+  "profile": "production",
+  "git_head": "87a0fff7de20b1a5a217082c75e82ab8057c6e75",
+  "started_utc": "2026-12-25T15:27:57.453313+00:00",
+  "native_qsam": "source-selected (163\u2013176)",
+  "native_qsam_faults": "private source diagnostic (198\u2013200), both profiles",
+  "native_coroutines": "source-selected candidate (177\u2013189), read-only BOOT_OBJ",
+  "cases": [
+    {
+      "id": "159",
+      "directory": "159-bcpltime-alone",
+      "requires": [
+        "boot-obj",
+        "bcx",
+        "bcpltime"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152757Z-24583-bcpltime-production-4m7v5g1l/case-159/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152757Z-24583-bcpltime-production-4m7v5g1l/case-159/runner.log"
+    },
+    {
+      "id": "160",
+      "directory": "160-bcpldemo-bcpltime",
+      "requires": [
+        "boot-obj",
+        "bcx",
+        "bcpltime",
+        "bcpldemo"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152757Z-24583-bcpltime-production-4m7v5g1l/case-160/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152757Z-24583-bcpltime-production-4m7v5g1l/case-160/runner.log"
+    },
+    {
+      "id": "161",
+      "directory": "161-bcpltime-first",
+      "requires": [
+        "boot-obj",
+        "bcx",
+        "bcpltime",
+        "bcpldemo"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152757Z-24583-bcpltime-production-4m7v5g1l/case-161/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152757Z-24583-bcpltime-production-4m7v5g1l/case-161/runner.log"
+    },
+    {
+      "id": "162",
+      "directory": "162-bcpltime-upgrade",
+      "requires": [
+        "boot-obj",
+        "bcx",
+        "bcpltime",
+        "bcpldemo"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261225T152757Z-24583-bcpltime-production-4m7v5g1l/case-162/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261225T152757Z-24583-bcpltime-production-4m7v5g1l/case-162/runner.log"
+    }
+  ],
+  "counts": {
+    "PASS": 4,
+    "FAIL": 0,
+    "SKIP": 0,
+    "BLOCKED": 0
+  }
+}

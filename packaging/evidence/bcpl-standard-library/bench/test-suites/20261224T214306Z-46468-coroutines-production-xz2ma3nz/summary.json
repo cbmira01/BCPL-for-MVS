@@ -1,0 +1,187 @@
+{
+  "schema": 1,
+  "suite": "coroutines",
+  "profile": "production",
+  "git_head": "8bcb06402384658bc8c01d02289e536a42c366b5",
+  "started_utc": "2026-12-24T21:43:06.850815+00:00",
+  "native_qsam": "source-selected (163\u2013176)",
+  "native_qsam_faults": "private source diagnostic (198\u2013200), both profiles",
+  "native_coroutines": "source-selected candidate (177\u2013189), read-only BOOT_OBJ",
+  "cases": [
+    {
+      "id": "177",
+      "directory": "177-co2-native-changeco",
+      "requires": [
+        "boot-obj",
+        "coroutine-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-177/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-177/runner.log"
+    },
+    {
+      "id": "178",
+      "directory": "178-co2-repeated-continuations",
+      "requires": [
+        "boot-obj",
+        "coroutine-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-178/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-178/runner.log"
+    },
+    {
+      "id": "179",
+      "directory": "179-co3-first-lifecycle",
+      "requires": [
+        "boot-obj",
+        "coroutine-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-179/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-179/runner.log"
+    },
+    {
+      "id": "180",
+      "directory": "180-co3-parent-chain",
+      "requires": [
+        "boot-obj",
+        "coroutine-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-180/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-180/runner.log"
+    },
+    {
+      "id": "181",
+      "directory": "181-co3-delete-reuse",
+      "requires": [
+        "boot-obj",
+        "coroutine-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-181/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-181/runner.log"
+    },
+    {
+      "id": "182",
+      "directory": "182-co4-bounded-stress",
+      "requires": [
+        "boot-obj",
+        "coroutine-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-182/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-182/runner.log"
+    },
+    {
+      "id": "183",
+      "directory": "183-co4-safe-negative",
+      "requires": [
+        "boot-obj",
+        "coroutine-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-183/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-183/runner.log"
+    },
+    {
+      "id": "184",
+      "directory": "184-co4-stack",
+      "requires": [
+        "boot-obj",
+        "coroutine-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-184/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-184/runner.log"
+    },
+    {
+      "id": "185",
+      "directory": "185-co4-churn",
+      "requires": [
+        "boot-obj",
+        "coroutine-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-185/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-185/runner.log"
+    },
+    {
+      "id": "186",
+      "directory": "186-co4-busy",
+      "requires": [
+        "boot-obj",
+        "coroutine-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-186/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-186/runner.log"
+    },
+    {
+      "id": "187",
+      "directory": "187-co4-limits",
+      "requires": [
+        "boot-obj",
+        "coroutine-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-187/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-187/runner.log"
+    },
+    {
+      "id": "188",
+      "directory": "188-co4-deny",
+      "requires": [
+        "boot-obj",
+        "coroutine-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-188/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-188/runner.log"
+    },
+    {
+      "id": "189",
+      "directory": "189-co4-account",
+      "requires": [
+        "boot-obj",
+        "coroutine-source",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-189/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214306Z-46468-coroutines-production-xz2ma3nz/case-189/runner.log"
+    }
+  ],
+  "counts": {
+    "PASS": 13,
+    "FAIL": 0,
+    "SKIP": 0,
+    "BLOCKED": 0
+  }
+}

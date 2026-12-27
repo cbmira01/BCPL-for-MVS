@@ -1,0 +1,234 @@
+{
+  "schema": 1,
+  "suite": "runtime-extensions",
+  "profile": "production",
+  "git_head": "8bcb06402384658bc8c01d02289e536a42c366b5",
+  "started_utc": "2026-12-24T21:41:15.685737+00:00",
+  "native_qsam": "source-selected (163\u2013176)",
+  "native_qsam_faults": "private source diagnostic (198\u2013200), both profiles",
+  "native_coroutines": "source-selected candidate (177\u2013189), read-only BOOT_OBJ",
+  "cases": [
+    {
+      "id": "146",
+      "directory": "146-optional-empty",
+      "requires": [
+        "boot-obj",
+        "bcx"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-146/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-146/runner.log"
+    },
+    {
+      "id": "147",
+      "directory": "147-bcpldemo-query-size",
+      "requires": [
+        "boot-obj",
+        "bcx",
+        "bcpldemo"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-147/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-147/runner.log"
+    },
+    {
+      "id": "148",
+      "directory": "148-bcpldemo-query-fields",
+      "requires": [
+        "boot-obj",
+        "bcx",
+        "bcpldemo"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-148/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-148/runner.log"
+    },
+    {
+      "id": "149",
+      "directory": "149-bcpldemo-query-short",
+      "requires": [
+        "boot-obj",
+        "bcx",
+        "bcpldemo"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-149/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-149/runner.log"
+    },
+    {
+      "id": "150",
+      "directory": "150-bcpldemo-query-invalid",
+      "requires": [
+        "boot-obj",
+        "bcx",
+        "bcpldemo"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-150/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-150/runner.log"
+    },
+    {
+      "id": "151",
+      "directory": "151-bcpldemo-getvalues",
+      "requires": [
+        "boot-obj",
+        "bcx",
+        "bcpldemo"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-151/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-151/runner.log"
+    },
+    {
+      "id": "152",
+      "directory": "152-bcpldemo-getvalues-short",
+      "requires": [
+        "boot-obj",
+        "bcx",
+        "bcpldemo"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-152/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-152/runner.log"
+    },
+    {
+      "id": "153",
+      "directory": "153-bcpldemo-getvalues-invalid",
+      "requires": [
+        "boot-obj",
+        "bcx",
+        "bcpldemo"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-153/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-153/runner.log"
+    },
+    {
+      "id": "154",
+      "directory": "154-bcpldemo-unsupported-op",
+      "requires": [
+        "boot-obj",
+        "bcx",
+        "bcpldemo"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-154/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-154/runner.log"
+    },
+    {
+      "id": "155",
+      "directory": "155-bcpldemo-repeat-calls",
+      "requires": [
+        "boot-obj",
+        "bcx",
+        "bcpldemo"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-155/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-155/runner.log"
+    },
+    {
+      "id": "156",
+      "directory": "156-optional-select-only",
+      "requires": [
+        "boot-obj",
+        "bcx",
+        "bcpldemo"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-156/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-156/runner.log"
+    },
+    {
+      "id": "157",
+      "directory": "157-optional-upgrade-required",
+      "requires": [
+        "boot-obj",
+        "bcx",
+        "bcpldemo"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-157/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-157/runner.log"
+    },
+    {
+      "id": "158",
+      "directory": "158-optional-exclusion",
+      "requires": [
+        "boot-obj",
+        "bcx",
+        "bcpldemo"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-158/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-158/runner.log"
+    },
+    {
+      "id": "194",
+      "directory": "194-registrar-multiple-dependencies",
+      "requires": [
+        "boot-obj",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-194/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-194/runner.log"
+    },
+    {
+      "id": "195",
+      "directory": "195-registrar-dependency-ordinal",
+      "requires": [
+        "boot-obj",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-195/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-195/runner.log"
+    },
+    {
+      "id": "196",
+      "directory": "196-registrar-structural-preflight",
+      "requires": [
+        "boot-obj",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-196/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-196/runner.log"
+    },
+    {
+      "id": "197",
+      "directory": "197-registrar-dependency-versions",
+      "requires": [
+        "boot-obj",
+        "temporary-datasets"
+      ],
+      "return_code": 0,
+      "runner_log": "workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-197/runner.log",
+      "status": "PASS",
+      "detail": "native runner RC=0; log=workarea/test-suites/20261224T214115Z-42484-runtime-extensions-production-1t6p1bwf/case-197/runner.log"
+    }
+  ],
+  "counts": {
+    "PASS": 17,
+    "FAIL": 0,
+    "SKIP": 0,
+    "BLOCKED": 0
+  }
+}

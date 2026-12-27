@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "suite": "bsl-math-arrays",
+  "status": "PASS",
+  "counts": {
+    "PASS": 2,
+    "FAIL": 0
+  },
+  "selected_cases": [
+    "bsl2-direct",
+    "bsl2-text"
+  ],
+  "cases": [
+    {
+      "id": "bsl2-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "bsl2-text",
+      "status": "PASS"
+    }
+  ],
+  "jobs": {
+    "BSL2A": "3122",
+    "BSL2B": "3123"
+  },
+  "finished_utc": "2026-12-26T04:05:50.108465+00:00"
+}

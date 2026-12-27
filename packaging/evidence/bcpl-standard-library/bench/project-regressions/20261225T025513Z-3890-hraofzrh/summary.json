@@ -1,0 +1,210 @@
+{
+  "schema": 1,
+  "git_head": "f9e00cc06326efda878867721a921724c0d3e754",
+  "started_utc": "2026-12-25T02:55:13.114437+00:00",
+  "selected_suites": [
+    "native-build-cycle"
+  ],
+  "scope": "historical",
+  "selectors": {
+    "suite": [
+      "native-build-cycle"
+    ],
+    "test": [],
+    "family": []
+  },
+  "native_profile": null,
+  "allow_device": false,
+  "progress": true,
+  "suites": [
+    {
+      "name": "mr10",
+      "status": "NOT_SELECTED",
+      "test_count": 12
+    },
+    {
+      "name": "mr10-coroutines-supported",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "mr10-coroutines",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "mr10-probes",
+      "status": "NOT_SELECTED",
+      "test_count": 11
+    },
+    {
+      "name": "bootstrap",
+      "status": "NOT_SELECTED",
+      "test_count": 150
+    },
+    {
+      "name": "runtime-extensions",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "bcpltime",
+      "status": "NOT_SELECTED",
+      "test_count": 4
+    },
+    {
+      "name": "bcplqsam",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "coroutines",
+      "status": "NOT_SELECTED",
+      "test_count": 13
+    },
+    {
+      "name": "coroutine-contract",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "icint20g",
+      "status": "NOT_SELECTED",
+      "test_count": 9
+    },
+    {
+      "name": "icint20-interp",
+      "status": "NOT_SELECTED",
+      "test_count": 42
+    },
+    {
+      "name": "native-float",
+      "status": "NOT_SELECTED",
+      "test_count": 5
+    },
+    {
+      "name": "native-checking",
+      "status": "NOT_SELECTED",
+      "test_count": 30
+    },
+    {
+      "name": "native-compiler-build",
+      "status": "NOT_SELECTED",
+      "test_count": 8
+    },
+    {
+      "name": "native-runtime-candidate",
+      "status": "NOT_SELECTED",
+      "test_count": 17
+    },
+    {
+      "name": "native-compiler-equivalence",
+      "status": "NOT_SELECTED",
+      "test_count": 18
+    },
+    {
+      "name": "native-section-contract",
+      "status": "NOT_SELECTED",
+      "test_count": 13
+    },
+    {
+      "name": "core-runtime-diagnostics",
+      "status": "NOT_SELECTED",
+      "test_count": 4
+    },
+    {
+      "name": "native-self-compilation",
+      "status": "NOT_SELECTED",
+      "test_count": 2
+    },
+    {
+      "name": "native-build-cycle",
+      "status": "PASS",
+      "test_count": 4,
+      "registry_cases": [
+        {
+          "identity": "021-0001",
+          "owner": "021",
+          "legacy_id": "nc5-library",
+          "display": "021-0001 nc5-library (nc5-library)",
+          "unit": "NCCRT",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "021-0002",
+          "owner": "021",
+          "legacy_id": "nc5-applications",
+          "display": "021-0002 nc5-applications (nc5-applications)",
+          "unit": "NCCAPP",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "021-0003",
+          "owner": "021",
+          "legacy_id": "nc5-rebuild",
+          "display": "021-0003 nc5-rebuild (nc5-rebuild)",
+          "unit": "NCCREB",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        },
+        {
+          "identity": "021-0004",
+          "owner": "021",
+          "legacy_id": "nc5-source-change",
+          "display": "021-0004 nc5-source-change (nc5-source-change)",
+          "unit": "NCCMOD",
+          "policy": "standard",
+          "requested": true,
+          "status": "PASS"
+        }
+      ],
+      "owner_counts": {
+        "021": {
+          "PASS": 4
+        }
+      },
+      "runner_rc": 0,
+      "counts": {
+        "PASS": 4,
+        "FAIL": 0,
+        "SKIP": 0,
+        "BLOCKED": 0,
+        "TOTAL": 4
+      },
+      "jobs": {
+        "NCCRT": "1898",
+        "NCCAPP": "1899",
+        "NCCREB": "1900",
+        "NCCMOD": "1901"
+      },
+      "evidence": "workarea/promoted-suites/native-build-cycle/20261225T025513Z-pb35158u",
+      "cases": [
+        {
+          "id": "nc5-library",
+          "status": "PASS"
+        },
+        {
+          "id": "nc5-applications",
+          "status": "PASS"
+        },
+        {
+          "id": "nc5-rebuild",
+          "status": "PASS"
+        },
+        {
+          "id": "nc5-source-change",
+          "status": "PASS"
+        }
+      ],
+      "runner_log": "workarea/project-regressions/20261225T025513Z-3890-hraofzrh/native-build-cycle.log"
+    }
+  ],
+  "finished_utc": "2026-12-25T02:55:26.636608+00:00",
+  "status": "PASS",
+  "elapsed_seconds": 13.524
+}

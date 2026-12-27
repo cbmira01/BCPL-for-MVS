@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "suite": "bsl-integration",
+  "status": "PASS",
+  "counts": {
+    "PASS": 5,
+    "FAIL": 0
+  },
+  "selected_cases": [
+    "bsl4-direct",
+    "bsl4-text",
+    "bsl4-select-a",
+    "bsl4-select-b",
+    "bsl4-duplicate"
+  ],
+  "cases": [
+    {
+      "id": "bsl4-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "bsl4-text",
+      "status": "PASS"
+    },
+    {
+      "id": "bsl4-select-a",
+      "status": "PASS"
+    },
+    {
+      "id": "bsl4-select-b",
+      "status": "PASS"
+    },
+    {
+      "id": "bsl4-duplicate",
+      "status": "PASS"
+    }
+  ],
+  "jobs": {
+    "BSL4A": "3570",
+    "BSL4B": "3571",
+    "BSL4C": "3572",
+    "BSL4D": "3573",
+    "BSL4E": "3574"
+  },
+  "finished_utc": "2026-12-26T19:54:06.601210+00:00"
+}

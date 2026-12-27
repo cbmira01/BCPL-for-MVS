@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "suite": "native-build-cycle",
+  "status": "PASS",
+  "counts": {
+    "PASS": 4,
+    "FAIL": 0
+  },
+  "selected_cases": [
+    "nc5-library",
+    "nc5-applications",
+    "nc5-rebuild",
+    "nc5-source-change"
+  ],
+  "cases": [
+    {
+      "id": "nc5-library",
+      "status": "PASS"
+    },
+    {
+      "id": "nc5-applications",
+      "status": "PASS"
+    },
+    {
+      "id": "nc5-rebuild",
+      "status": "PASS"
+    },
+    {
+      "id": "nc5-source-change",
+      "status": "PASS"
+    }
+  ],
+  "jobs": {
+    "NCCRT": "2517",
+    "NCCAPP": "2518",
+    "NCCREB": "2519",
+    "NCCMOD": "2520"
+  },
+  "finished_utc": "2026-12-25T23:59:24.442724+00:00"
+}

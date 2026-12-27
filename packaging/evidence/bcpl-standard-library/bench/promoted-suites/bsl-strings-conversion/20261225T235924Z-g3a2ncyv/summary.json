@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "suite": "bsl-strings-conversion",
+  "status": "PASS",
+  "counts": {
+    "PASS": 2,
+    "FAIL": 0
+  },
+  "selected_cases": [
+    "bsl-direct",
+    "bsl-text"
+  ],
+  "cases": [
+    {
+      "id": "bsl-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "bsl-text",
+      "status": "PASS"
+    }
+  ],
+  "jobs": {
+    "BSL1A": "2521",
+    "BSL1B": "2522"
+  },
+  "finished_utc": "2026-12-25T23:59:28.283691+00:00"
+}

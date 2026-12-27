@@ -1,0 +1,169 @@
+{
+  "schema": 1,
+  "suite": "native-checking",
+  "status": "PASS",
+  "counts": {
+    "PASS": 30,
+    "FAIL": 0
+  },
+  "selected_cases": [
+    "nk-c-text",
+    "nk-c-direct",
+    "nk-k-text",
+    "nk-k-direct",
+    "nk-p-text",
+    "nk-p-direct",
+    "nk-ck-text",
+    "nk-ck-direct",
+    "nk-cp-text",
+    "nk-cp-direct",
+    "nk-plain-direct",
+    "nk-frames-agree",
+    "nk-rb-w1",
+    "nk-rb-w2",
+    "nk-rb-h1",
+    "nk-rb-h2",
+    "nk-rb-h3",
+    "nk-rb-h4",
+    "nk-rb-b1",
+    "nk-rb-b2",
+    "nk-rb-b3",
+    "nk-rb-b4",
+    "nk-rb-b5",
+    "nk-rb-b6",
+    "nk-rb-f1",
+    "nk-rb-f2",
+    "nk-rb-f3",
+    "nk-rb-f4",
+    "nk-rb-f5",
+    "nk-rb-f6"
+  ],
+  "cases": [
+    {
+      "id": "nk-c-text",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-c-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-k-text",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-k-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-p-text",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-p-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-ck-text",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-ck-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-cp-text",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-cp-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-plain-direct",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-frames-agree",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-rb-w1",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-rb-w2",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-rb-h1",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-rb-h2",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-rb-h3",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-rb-h4",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-rb-b1",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-rb-b2",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-rb-b3",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-rb-b4",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-rb-b5",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-rb-b6",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-rb-f1",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-rb-f2",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-rb-f3",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-rb-f4",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-rb-f5",
+      "status": "PASS"
+    },
+    {
+      "id": "nk-rb-f6",
+      "status": "PASS"
+    }
+  ],
+  "jobs": {
+    "CBR7NAT": 1783,
+    "NC3FRMD": "1784",
+    "NC3FRMT": "1785"
+  },
+  "finished_utc": "2026-12-24T21:51:47.022992+00:00"
+}
