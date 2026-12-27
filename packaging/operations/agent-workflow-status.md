@@ -1500,6 +1500,10 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-23 — ChatGPT Codex (GPT-6) reconciled Batch F receipts and qualifications.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded qualified closure of NCC.3.
 
+### 2026-12-27 — Cleanup C7: idle-check echo fix prepared (owner approved the change)
+
+`jes-idle` accepts the two `$DA` echo pairs when they straddle a clock tick (all timestamps within one second) and prints every captured line on any refusal. Likely cause of the test 194 refusals; original lines never captured. [C7 record](../milestones/cleanup/c7-idle-echo-fix-20261227.md). Offline only; bench rerun pending.
+
 ### 2026-12-27 — Cleanup K.1 follow-ups done; K.4 opened as a proposal (not closed)
 
 Owner "Yes": library manual moved to `docs/product/Reference-for-the-BCPL-Standard-Library.md`, five unused probes deleted, test 069 to 075 READMEs noted, recipient script kept as a known gap ([K.1 record](../milestones/cleanup/k1-repo-and-documents-20261227.md)). [K.4 acceptance proposal](../milestones/cleanup/k4-acceptance-proposal-20261227.md) lists item results and nine qualifications; closure awaits the owner. Offline checks only since the last bench run.

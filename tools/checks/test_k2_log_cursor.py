@@ -207,5 +207,51 @@ class JesIdleTest(unittest.TestCase):
         self.assertIn("BLOCKED", err.getvalue())
 
 
+    def echo_block(self, a, b, c, e, console="0:0009"):
+        sent = "16:36:%02d HHC00013I '/' input entered for console " + console + ": \"$DA\"\n"
+        typed = "16:36:%02d $DA\n"
+        return (sent % a) + (typed % b) + (sent % c) + (typed % e)
+
+    def test_two_echo_pairs_within_one_second_are_clear_in_every_order(self):
+        for ticks in ((36, 36, 36, 36), (36, 36, 36, 37), (36, 36, 37, 37), (36, 37, 36, 37)):
+            o = self.idle.parse_delta(self.echo_block(*ticks) + self.REPLY)
+            self.assertEqual(o.state, "CLEAR", ticks)
+
+    def test_echoes_spread_over_two_seconds_still_block(self):
+        for ticks in ((36, 37, 37, 38), (36, 36, 36, 38), (36, 38, 38, 38), (37, 37, 36, 36), (36, 36, 36, 35)):
+            o = self.idle.parse_delta(self.echo_block(*ticks) + self.REPLY)
+            self.assertEqual(o.state, "UNKNOWN", ticks)
+
+    def test_different_console_or_extra_line_still_blocks(self):
+        mixed = self.echo_block(36, 36, 36, 36).replace("0:0009", "0:000A", 1)
+        self.assertEqual(self.idle.parse_delta(mixed + self.REPLY).state, "UNKNOWN")
+        extra = self.echo_block(36, 36, 36, 36) + "16:36:36 IEF403I X - STARTED\n"
+        self.assertEqual(self.idle.parse_delta(extra + self.REPLY).state, "UNKNOWN")
+
+    def test_midnight_rollover_is_one_second(self):
+        sent = "%s HHC00013I '/' input entered for console 0:0009: \"$DA\"\n"
+        block = (sent % "23:59:59") + "23:59:59 $DA\n" + (sent % "00:00:00") + "00:00:00 $DA\n"
+        self.assertEqual(self.idle.parse_delta(block + self.REPLY).state, "CLEAR")
+
+    def test_active_job_blocks_even_with_clean_echoes(self):
+        o = self.idle.parse_delta(self.echo_block(36, 36, 36, 36) + "16:36:37 $HASP608 JOB 12 RUNNING\n")
+        self.assertEqual(o.state, "ACTIVE")
+
+    def test_refusal_prints_every_captured_line_in_plain_live_mode(self):
+        import contextlib
+        import io
+        text = self.echo_block(36, 37, 37, 38) + self.REPLY
+        fake = SimpleNamespace(capture=lambda cmd, timeout, settle: (0, text))
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(self.idle, "load_mvs_console", return_value=fake), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = self.idle.main(["--live"])
+        self.assertEqual(rc, 2)
+        self.assertIn("Console lines captured for sample 1 (5):", out.getvalue())
+        self.assertIn("|", out.getvalue())
+        for line in text.splitlines():
+            self.assertIn(line.rstrip(), out.getvalue())
+        self.assertNotIn("Raw JES2", out.getvalue())
+
 if __name__ == "__main__":
     unittest.main()

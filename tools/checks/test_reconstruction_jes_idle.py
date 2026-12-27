@@ -180,7 +180,6 @@ class TestParse(unittest.TestCase):
             good.replace('19:39:20 $DA', '19:39:21 $DA'),
             good.replace('19:39:20 $DA', '19:39:18 $DA'),
             good.replace('19:39:20 $DA', '19:39:20 $DQ'),
-            good.replace('19:39:19 $DA\n', '19:39:20 $DA\n', 1),
             good.replace('0:0009: "$DA"\n19:39:20 $DA',
                          '0:000A: "$DA"\n19:39:20 $DA'),
             good.replace('19:39:20 $DA\n', '19:39:20 $DA\nUNRELATED\n'),
@@ -191,6 +190,12 @@ class TestParse(unittest.TestCase):
         for delta in bad:
             with self.subTest(delta=delta):
                 self.assertNotEqual('CLEAR', mod.parse_delta(delta).state)
+        # Owner-approved relaxation, 2026-12-27 (Cleanup C7): both echoes of one
+        # command may straddle a clock tick in either order, so long as all echo
+        # timestamps lie within one second. The first typed echo one second
+        # after its Hercules line is therefore accepted when two pairs follow.
+        straddle = good.replace('19:39:19 $DA\n', '19:39:20 $DA\n', 1)
+        self.assertEqual('CLEAR', mod.parse_delta(straddle).state)
 
     def test_tk5_rollover_across_midnight(self):
         delta = (

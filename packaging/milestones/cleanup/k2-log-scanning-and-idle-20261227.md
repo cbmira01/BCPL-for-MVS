@@ -49,7 +49,13 @@ Reading, with what is measured and what is inferred:
 
 This run also served as the regression after the K.3 deletions: no suite needed a deleted dataset.
 
+## Correction (27 December 2026)
+
+The expectation above that `jes-idle` would now show the lines behind a test 194 refusal was wrong for the echo-timing case: each echo line is recognized on its own, so nothing extra was printed. See the [C7 fix record](c7-idle-echo-fix-20261227.md).
+
 ## Revision notes
+
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): added the C7 correction.
 
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): recorded the owner-reported bench result.
 
