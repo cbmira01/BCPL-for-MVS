@@ -35,14 +35,25 @@ OLD_NAMES = {"ASM", "BCPLDEMO", "DEVOBJ", "INTCODE", "JCL", "LANGDEMO", "LIBRARY
              "OBJ", "REGRESS", "SOURCE", "TEST"}
 # Release producer source sets named in tools/distribution/create-release.
 RELEASE_SOURCE = re.compile(r"^HERC02\.BCPL\.TA\d+R\d+S\.")
+INSTALL_TRIALS = {"R4CB", "R4MR", "R4NT", "T7CB", "T7MR", "T7NT",      # rc4 install and TA.7 acceptance
+                  "TA2INS", "TA2R3I",                                      # rc2 and rc3 TA.2 installs
+                  "TA3N1", "TA3N2", "TA3N3",                               # rc3 TA.3 recipient profiles
+                  "X5CB", "X5MR", "X5NT"}                                  # post-release integration harness
+STAGING_COPIES = {"TA2RB", "TA2STG", "X5ST"}      # BTnnnn tape staging and readback copies
+TAPE_TESTS = {"TA1A", "TA1B", "TA4R1", "TPTEST", "TPOBJ"}
 FAMILIES = [  # (key, description, third-qualifier test, note shown at the prompt)
-    ("trial-install", "trial installs from the rc4 and tooltest1 tapes (R4xx, T7xx)",
-     lambda q: re.fullmatch(r"[RT]\d[A-Z]{2}", q[2]) is not None and len(q) > 3,
-     "Recreatable from tape BC0004 or BC0005, which stay on the host."),
-    ("tape-test", "tape round-trip tests (TA1A, TA4R1, TPTEST, TPOBJ)",
-     lambda q: re.fullmatch(r"TA1A|TA4R1|TPTEST|TPOBJ", q[2]) is not None,
+    ("install-trials", "tape-install trials and acceptance copies (R4xx, T7xx, TA2INS, TA2R3I, TA3N1-3, X5CB/X5MR/X5NT)",
+     lambda q: q[2] in INSTALL_TRIALS and len(q) > 3,
+     "Recreatable from tapes BC0002 to BC0005, which stay on the host. No tool or test reads them; "
+     "the producers that create such sets require them to be absent first."),
+    ("tape-staging", "tape staging and readback copies (TA2RB, TA2STG, X5ST: BT0001 to BT0021)",
+     lambda q: q[2] in STAGING_COPIES and len(q) == 4 and re.fullmatch(r"BT\d{4}", q[3]) is not None,
+     "Intermediate copies made on the way to the tapes; the tapes stay on the host. ta2-stage-jcl "
+     "needs the TA2STG namespace to be empty before it stages again."),
+    ("tape-test", "tape round-trip tests (TA1A, TA1B, TA4R1, TPTEST, TPOBJ)",
+     lambda q: q[2] in TAPE_TESTS,
      "Recreatable from the test tapes on the host. The legacy BCPL_TAPE_OBJECT_PDS override "
-     "of prepare-runtime-pds-regression.py names TPOBJ.RESTORE; it is not used by the suites."),
+     "of prepare-runtime-pds-regression.py names TPOBJ.RESTORE; no suite uses it."),
     ("native-old", "October bootstrap NATIVE.* builds",
      lambda q: q[2] == "NATIVE",
      "Superseded by the managed BOOT.* datasets, which the rebuild recreates from Git."),

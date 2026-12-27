@@ -8,17 +8,18 @@
 
 15 online volumes were listed (WORK01 is empty, SPOOL0 holds only `SYS1.HASPCKPT` and `SYS1.HASPACE`). 330 datasets were classed leftover: 304 under `HERC02.BCPL.`, 25 `SMF.DAILY.*` and 1 `TK5.ED-LISS.*`. The last two are system or TK5-site data and are now classed unknown, not leftover. The tool deletes only `HERC02.BCPL.*`.
 
-## Families
+## Families (second revision, after the first delete run stopped on 171 unplaced names)
 
-| Family | Created | Origin | Used by live tools, tests or guides? | Recreate? | Recommendation |
-| --- | --- | --- | --- | --- | --- |
-| trial-install: `R4CB`, `R4MR`, `R4NT` | 2026-11-23 | RC4 tape install profiles (TA.3 acceptance); named in `docs/product/How-to-Install-BCPL-from-Tape.md` as examples of the target prefix | No tool reads them. Guides use the prefixes only as documented examples | Yes: tape BC0004 (`bcpl-0.1.0-rc4-BC0004.aws`) is still in `/tk5/tape`, and the installer is in the repo | Delete |
-| trial-install: `T7CB`, `T7MR`, `T7NT` | 2026-11-24 | TA.7 clean-namespace acceptance, tape BC0004 | Only TA.7 records (history) | Yes, same tape | Delete |
-| tape-test: `TA1A.*`, `TA4R1.*`, `TPTEST.*`, `TPOBJ.*` | 2026-10/11 | TA.1 to TA.4 tape round-trip research, scratch-PDS and object tests (TP01 to TP04, TO03, TO04 JCL) | Only those JCL members and tests under `packaging/distribution/create-tape/`, which build their own datasets | Yes: tapes `pdstest`, `objtest`, `ta1-a`, `ta1-b` are still on the host | Delete |
-| native-old: `NATIVE.*` | 2026-10-19 | October bootstrap builds (`bootstrap-toolchain/jcl/history/`) | History JCL only; `check-bcplmain-canonical.py` reads JCL text, not the datasets | Superseded by the managed `BOOT.*` datasets, rebuilt from Git | Delete |
-| old-naming: `ASM`, `BCPLDEMO`, `DEVOBJ`, `INTCODE`, `JCL`, `LANGDEMO`, `LIBRARY`, `LOAD`, `REGRESS`, `SOURCE`, `TEST` | 2026-10-06 to 10-13 | Pre-M3 namespace; the config says they were kept on purpose | `check-native-bootstrap-jcl.py` rejects `SOURCE`, `INTCODE`, `LOAD` as old names; `BCPL.JCL` and `BCPL.SOURCE` appear only in guides and briefings | Partly: from Git history and archived early-workflow notes, not byte for byte | Owner decision; recommend delete |
-| old-naming: `OBJ`, `ASM` (moved into the family above after review) | 2026-10-06 to 10-08 | Pre-M3 | The registered suites do **not** read them: `run-test.sh` defaults `BCPL_RUNTIME_PDS` to 1, and that path builds its JCL through `prepare-runtime-pds-regression.py`, which takes `BOOT_OBJ` from `config/dspal.yaml`. `prepare-stage2.py` replaces the `BCPL.ASM(BCMWIP)` input inline. Only the legacy `BCPL_RUNTIME_PDS=0` reproduction mode (tests 122 and 123 READMEs) and the `tools/checks/prepare-runtime-object-*` probes read `HERC02.BCPL.OBJ(BLIB)`; they could no longer run | Not byte for byte | Same owner decision as the other old names |
-| release source sets `TA2R3S.*`, `TA3R4S.*` | Nov | Named by `tools/distribution/create-release` as producer sources | Release tooling | By the release flow | Never deleted by the tool |
+The first run on 27 December printed 304 leftovers under `HERC02.BCPL.`: 110 placed in the four original families, 23 protected release sets and 171 unplaced. Nothing was deleted. All 304 are now accounted for; exact prefixes are used, never `TA*` or `X5*`.
+
+| Family (own Y) | Prefixes | Origin | Used by live tools, tests or guides? | Recreate? |
+| --- | --- | --- | --- | --- |
+| install-trials | `R4CB R4MR R4NT` (rc4 install profiles), `T7CB T7MR T7NT` (TA.7), `TA2INS` (rc2), `TA2R3I` (rc3), `TA3N1 TA3N2 TA3N3` (rc3 recipient profiles), `X5CB X5MR X5NT` (post-release integration harness) | TA.2, TA.3, TA.7 and the post-release audit installed the tape profiles into these namespaces | No file under `tools/`, `tests/` or `config/` names them. Records and guides use them as examples. The producers require such targets to be absent before they run | Yes: tapes BC0002 to BC0005 are on the host |
+| tape-staging | `TA2RB`, `TA2STG`, `X5ST`; only `BT0001` to `BT0021` names | Staging and readback copies made on the way to the tapes | `ta2-stage-jcl` and `ta2-target-preflight` name the TA2STG namespace but need it empty before staging; nothing reads the copies | Yes, from the tapes or the producer scripts |
+| tape-test | `TA1A TA1B TA4R1 TPTEST TPOBJ` | TA.1 to TA.4 research | Only the TA.1 to TA.4 records and JCL; legacy `BCPL_TAPE_OBJECT_PDS` override names `TPOBJ.RESTORE`, unused by suites | Yes, from the test tapes |
+| native-old | `NATIVE.*` | October bootstrap builds | History JCL only | Superseded by managed `BOOT.*` |
+| old-naming | `ASM BCPLDEMO DEVOBJ INTCODE JCL LANGDEMO LIBRARY LOAD OBJ REGRESS SOURCE TEST` | Pre-M3 namespace, **kept on purpose** per the config comment | Registered suites do not read them: `run-test.sh` defaults `BCPL_RUNTIME_PDS` to 1 and takes `BOOT_OBJ` from `config/dspal.yaml`; `prepare-stage2.py` replaces the `BCPL.ASM(BCMWIP)` input inline. Only the legacy `BCPL_RUNTIME_PDS=0` mode and the `tools/checks/prepare-runtime-object-*` probes read `OBJ(BLIB)` | Not byte for byte |
+| **protected** release sources | `TA2R3S.BT0001-21`, `TA3R4S.BT0001-2` | RC3 and RC4 producer sources | **Needed:** `tools/distribution/create-release` in `reuse-rc4` mode requires `HERC02.BCPL.TA2R3S.BT0004` to `BT0021` to exist, and `test_release.py` names `TA3R4S`. The tooling does not recreate them (it reuses the accepted prepared payload) | Only by repeating the RC3 and RC4 preparation | Never deleted by the tool |
 
 ## Tool and rule K4
 
@@ -30,5 +31,6 @@ No build from an untouched TK5 is recorded. `/tk5/dasd` (all volumes, the catalo
 
 ## Revision notes
 
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): second revision: 171 unplaced names assigned to the install-trials and tape-staging families or tape-test by exact prefix; protected sets explained.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): K.3 opened by the owner; OBJ and ASM moved to old-naming after reading the runner; release source sets protected; tool changed to one run.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): created.
