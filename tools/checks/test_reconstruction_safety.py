@@ -159,7 +159,9 @@ class DatasetContractTests(unittest.TestCase):
         manifest = mod.command_manifest(inv)
         a = mod.canonical_digest(manifest)
         self.assertEqual(a, mod.canonical_digest(manifest))
-        self.assertEqual(len(manifest["operations"]), 34)
+        # 34 operations through Guide Step 9, plus the four Step 10 operations added by NCC.5
+        # (restore the native compiler; verify its load library, objects and procedures).
+        self.assertEqual(len(manifest["operations"]), 38)
         commands = [' '.join(op.command) for op in mod.OPERATIONS]
         for forbidden in ('run-regression', 'run-project-regressions', 'run-suite',
                           'git tag', 'release', 'resume'):

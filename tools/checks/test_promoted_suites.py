@@ -37,15 +37,24 @@ def decks():
         SCOPE["load"] = LOAD
 
 
+# The five suites this runner was first written for. The runner has since gained the
+# NCC, core-diagnostics and BSL suites (NCC.3 to BSL.4); the older assertions below are
+# scoped to the original five, and the later suites are checked by their own tests.
+ORIGINAL = ("icint20-interp", "native-float", "native-checking",
+            "native-compiler-build", "native-runtime-candidate")
+
+
 class Manifests(unittest.TestCase):
     def test_every_suite_checks(self):
         for suite in RUN["IDS"]:
             self.assertEqual(RUN["checker"](suite), list(RUN["IDS"][suite]), suite)
 
     def test_case_counts(self):
-        self.assertEqual({k: len(v) for k, v in RUN["IDS"].items()},
-                         {"icint20-interp": 42, "native-float": 5, "native-checking": 12,
+        # native-checking grew from 12 to 30 cases in NCC.3 (registry suite 014 owns 30).
+        self.assertEqual({k: len(RUN["IDS"][k]) for k in ORIGINAL},
+                         {"icint20-interp": 42, "native-float": 5, "native-checking": 30,
                           "native-compiler-build": 8, "native-runtime-candidate": 17})
+        self.assertTrue(set(ORIGINAL) <= set(RUN["IDS"]))
 
     def test_ids_unique_and_prefixed(self):
         prefixes = {"icint20-interp": "ii-", "native-float": "nf-", "native-checking": "nk-",
@@ -53,8 +62,10 @@ class Manifests(unittest.TestCase):
         seen = set()
         for suite, ids in RUN["IDS"].items():
             for case in ids:
-                self.assertTrue(case.startswith(prefixes[suite]) and case not in seen, case)
+                self.assertNotIn(case, seen, case)  # unique across every promoted suite
                 seen.add(case)
+                if suite in prefixes:
+                    self.assertTrue(case.startswith(prefixes[suite]), case)
 
     def test_retired_paths_are_not_named(self):
         for suite in RUN["IDS"]:
@@ -131,7 +142,8 @@ class Judging(unittest.TestCase):
         self.assertEqual(RUN["checking_case_id"]("N", "D"), "nk-plain-direct")
         self.assertEqual(RUN["checking_case_id"]("CK", "T"), "nk-ck-text")
         ids = [RUN["checking_case_id"](label, arm) for _, arm, _, label, _, _ in ns["cases"]()]
-        self.assertEqual(ids + ["nk-frames-agree"], list(RUN["IDS"]["native-checking"]))
+        # the original twelve cases lead the list; NCC.3 appended the nk-rb-* cases after them
+        self.assertEqual(ids + ["nk-frames-agree"], list(RUN["IDS"]["native-checking"])[:12])
 
 
 class ObjectJudging(unittest.TestCase):
@@ -164,8 +176,11 @@ class Coordinator(unittest.TestCase):
     COORD = runpy.run_path(str(ROOT / "tools/tests/run-project-regressions"))
 
     def test_registered_with_the_runner_identities(self):
-        self.assertEqual(self.COORD["SUITES"][-6:-1], tuple(RUN["IDS"]))
+        suites = self.COORD["SUITES"]
+        first = suites.index(ORIGINAL[0])
+        self.assertEqual(suites[first:first + len(ORIGINAL)], ORIGINAL)  # registered together, in order
         for suite, ids in RUN["IDS"].items():
+            self.assertIn(suite, suites)
             self.assertEqual(self.COORD["promoted_cases"](suite), list(ids))
             self.assertEqual(self.COORD["suite_command"](suite, {}, None, False)[-3:],
                              [str(ROOT / "tools/tests/run-promoted-suite"), suite, "--run"])
