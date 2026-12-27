@@ -18,7 +18,7 @@ The owner ran the tool and answered Y for all five families: 281 datasets delete
 
 ## K.1 and K.2 started (27 December 2026 EST)
 
-The owner answered "Agree, proceed" to starting K.1 and K.2. K.1 is prepared in the [K.1 record](k1-repo-and-documents-20261227.md) (not yet merged); K.2 is prepared in the [K.2 record](k2-log-scanning-and-idle-20261227.md) (not yet run on the bench). K.4 is not open.
+The owner answered "Agree, proceed" to starting K.1 and K.2. K.1 is prepared in the [K.1 record](k1-repo-and-documents-20261227.md) (merged, PR 180); K.2 is prepared in the [K.2 record](k2-log-scanning-and-idle-20261227.md) (not yet run on the bench). K.4 is not open.
 
 ## Revision notes
 
