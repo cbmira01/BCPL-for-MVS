@@ -117,7 +117,9 @@ class Coordinator(unittest.TestCase):
 
     def test_suite_registered_last_with_matching_identities(self):
         self.assertIn("icint20g", self.COORD["SUITES"])
-        self.assertEqual(self.COORD["SUITES"][-7], "icint20g")  # five promoted suites and NCC follow it
+        suites = self.COORD["SUITES"]
+        # the five original promoted suites follow it directly (later NCC and BSL suites come after them)
+        self.assertEqual(suites[suites.index("icint20g") + 1], "icint20-interp")
         self.assertEqual(list(self.COORD["ICINT20G_CASES"]), list(RUN["IDS"]))
         self.assertEqual(self.COORD["suite_command"]("icint20g", {}, None, False)[-2:],
                          [str(ROOT / "tools/tests/run-icint20g-regression"), "--run"])

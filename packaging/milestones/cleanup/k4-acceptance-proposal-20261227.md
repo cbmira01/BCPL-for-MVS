@@ -25,7 +25,7 @@ Regression after the changes: 23 of 23 suites passed (production with device cas
 4. `run-dev-probes` and `dev_probe_extras.py` still read job summaries without a cursor.
 5. Known gap F4: `scripts/ta3-rc4-recipient` is linked by an evidence record but absent.
 6. The 82 broken links inside archive and milestone records are history and unfixed.
-7. Pre-existing unit-test failures on `main` (4 failures, 1 error) are untouched.
+7. Pre-existing unit-test failures on `main`: 6 failures and 2 errors in 1459 tests (the DR.5 offline-verification workflow has been red on `main` since at least 25 December; the same 8 reproduce locally). Earlier text here said 4 and 1: that was a subset run, a miscount. See the [unit-test findings](unit-test-failures-20261227.md): six are stale expectations fixed in the follow-up PR; two (NCC.5 closing gate selection, RTR.3 bench) wait for an owner choice.
 8. Optional: no disk backup of `/tk5/dasd` was confirmed before the K.3 deletions.
 9. The fresh-container idea was discussed and not done: no build from an untouched TK5 is recorded (a release-milestone matter).
 
