@@ -33,8 +33,13 @@ Regression after the changes: 23 of 23 suites passed (production with device cas
 
 The release milestone stays separate and unopened (rule K8).
 
+## Outcome
+
+Accepted by the owner on 2026-12-27 as CLOSED (qualified); see the [closure record](cleanup-closure-20261227.md).
+
 ## Revision notes
 
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): recorded the outcome.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): added the C7 bench check.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): reworded C7 after the idle-echo fix.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): created.
