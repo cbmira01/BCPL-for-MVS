@@ -29,8 +29,13 @@ The first run on 27 December printed 304 leftovers under `HERC02.BCPL.`: 110 pla
 
 No build from an untouched TK5 is recorded. `/tk5/dasd` (all volumes, the catalog, JES history) lives only in the container's writable layer; `mvs-state/dasd.usr` is empty. The tape files in `mvs-state/tape` are host files and survive a container removal. The only change to stock TK5 in the repo is `unattended/mode`=CONSOLE in the Dockerfile; the HERC02 batch password is in the gitignored `config/dspal.local.yaml`.
 
+## Hardening after the second stopped run
+
+The second `delete` run stopped before any prompt because the script called `jes-idle` without `--live`; the usage error (exit 2, the same code as a busy system) was reported as a busy JES. Now the verdict comes from the output: only "Two fresh idle responses observed" is clear; `BLOCKED:` is busy or unclear and is shown and retried four times at 20-second intervals, never passed; anything else (a usage or tool error) stops at once. The check also runs again after each Y. Delete jobs are batches of at most 40 datasets (the very first is a one-dataset canary, which proves HERC02 may scratch these RACF-marked names before the rest), with a 300-second job wait instead of the default 120. `tools/mvs/test_cleanup_flow.py` runs the real `main`, argument parsing, parsers, classifier and JCL generator against a fake MVS for: all Y; one family declined; a wrong answer; a non-zero RC partway; a managed dataset missing afterwards; a busy JES. It also runs the real `jes-idle` command line. Not testable offline: RACF permission on the real datasets (the canary job covers it), and the real console text of a busy JES.
+
 ## Revision notes
 
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): hardening: idle verdict from output with retries, batches with a canary, end-to-end offline tests.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): second revision: 171 unplaced names assigned to the install-trials and tape-staging families or tape-test by exact prefix; protected sets explained.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): K.3 opened by the owner; OBJ and ASM moved to old-naming after reading the runner; release source sets protected; tool changed to one run.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): created.
