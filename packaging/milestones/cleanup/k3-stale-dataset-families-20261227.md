@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-27; owner direction: widen C5 to an audit of the whole MVS filesystem
 
-**Status** — K.3 OPENED by the owner on 27 December 2026 ("Let's delete the leftovers"). Nothing has been deleted yet; each family needs its own upper-case Y inside the tool run. Source: the owner's audit run of 27 December 2026 (JOBs 4322 to 4324, folder `mvs-audit-20261227T024714Z`); exact counts come from `tools/mvs/cleanup-datasets.py plan`.
+**Status** — K.3 RUN by the owner on 27 December 2026 EST (owner-reported); 281 datasets deleted, all five families approved by the owner's own upper-case Y. Formal K.3 closure is not requested; it folds into the Cleanup milestone's final acceptance. Source: the owner's audit run of 27 December 2026 (JOBs 4322 to 4324, folder `mvs-audit-20261227T024714Z`); exact counts come from `tools/mvs/cleanup-datasets.py plan`.
 
 ## Findings from the audit
 
@@ -29,12 +29,29 @@ The first run on 27 December printed 304 leftovers under `HERC02.BCPL.`: 110 pla
 
 No build from an untouched TK5 is recorded. `/tk5/dasd` (all volumes, the catalog, JES history) lives only in the container's writable layer; `mvs-state/dasd.usr` is empty. The tape files in `mvs-state/tape` are host files and survive a container removal. The only change to stock TK5 in the repo is `unattended/mode`=CONSOLE in the Dockerfile; the HERC02 batch password is in the gitignored `config/dspal.local.yaml`.
 
+## Result (owner-reported, 27 December 2026 EST)
+
+Run at `main` cf3c724a with `tools/mvs/cleanup-datasets.py delete` (the third attempt; the first two stopped before any prompt, see below). Audit folder before: `workarea/mvs-audit-20261227T050331Z` (`k3-deleted.txt` lists every name); after: `workarea/mvs-audit-20261227T050842Z`. JES idle check clear before each family.
+
+| Family | Deleted | JOBs |
+| --- | ---: | --- |
+| install-trials | 210 | 4335 (one-dataset canary), 4336 to 4341 |
+| tape-staging | 44 | 4342, 4343 |
+| tape-test | 9 | 4344 |
+| native-old | 6 | 4345 |
+| old-naming | 12 | 4346 |
+
+Verification audit (JOBs 4347 to 4349): managed datasets 30 of 30, none lost; no deleted name still present; no leftovers remaining; 23 release source sets (`TA2R3S`, `TA3R4S`) left in place; 0 unfamilied. Distinguish: this evidence is the tool's own output as reported by the owner; the tool's offline tests passed before the run. Not run: the regression suites after the deletion. Suite 005 should be unaffected (the runner uses the managed `BOOT_OBJ`), but that reading of the source is not a test result; a later regression gate of the Cleanup milestone should confirm it.
+
+Follow-ups (not done here): `config/dspal.yaml` comment about the pre-M3 datasets corrected; legacy probes that hardcode `HERC02.BCPL.OBJ` (`tools/checks/prepare-runtime-object-*`, `prepare-installed-runtime-consumer.py`, `prepare-stackhwm-pds-probe.py`) and the READMEs of tests 070 to 075 that describe `OBJ(BLIB)` can no longer run as written and belong to the K.1 document and tool sweep. The 23 protected release source sets stay until the release work decides.
+
 ## Hardening after the second stopped run
 
 The second `delete` run stopped before any prompt because the script called `jes-idle` without `--live`; the usage error (exit 2, the same code as a busy system) was reported as a busy JES. Now the verdict comes from the output: only "Two fresh idle responses observed" is clear; `BLOCKED:` is busy or unclear and is shown and retried four times at 20-second intervals, never passed; anything else (a usage or tool error) stops at once. The check also runs again after each Y. Delete jobs are batches of at most 40 datasets (the very first is a one-dataset canary, which proves HERC02 may scratch these RACF-marked names before the rest), with a 300-second job wait instead of the default 120. `tools/mvs/test_cleanup_flow.py` runs the real `main`, argument parsing, parsers, classifier and JCL generator against a fake MVS for: all Y; one family declined; a wrong answer; a non-zero RC partway; a managed dataset missing afterwards; a busy JES. It also runs the real `jes-idle` command line. Not testable offline: RACF permission on the real datasets (the canary job covers it), and the real console text of a busy JES.
 
 ## Revision notes
 
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): recorded the owner-reported K.3 result and follow-ups.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): hardening: idle verdict from output with retries, batches with a canary, end-to-end offline tests.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): second revision: 171 unplaced names assigned to the install-trials and tape-staging families or tape-test by exact prefix; protected sets explained.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): K.3 opened by the owner; OBJ and ASM moved to old-naming after reading the runner; release source sets protected; tool changed to one run.

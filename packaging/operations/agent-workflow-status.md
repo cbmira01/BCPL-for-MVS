@@ -1500,6 +1500,10 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-23 — ChatGPT Codex (GPT-6) reconciled Batch F receipts and qualifications.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded qualified closure of NCC.3.
 
+### 2026-12-27 — Cleanup K.3 run (owner-reported); 281 stale datasets deleted
+
+Run of `tools/mvs/cleanup-datasets.py delete` at main cf3c724a: install-trials 210, tape-staging 44, tape-test 9, native-old 6, old-naming 12 (JOBs 4335 to 4346); verification audit managed 30 of 30, nothing lost, 23 release source sets protected, 0 unfamilied. Regression suites not run after the deletion. Next: the owner decides whether to start K.1 and K.2. See the [K.3 record](../milestones/cleanup/k3-stale-dataset-families-20261227.md).
+
 ### 2026-12-27 — Cleanup milestone opened (owner decision card); MVS dataset audit tool drafted
 
 Cleanup opened with K.0 ([record](../milestones/cleanup/milestone-cleanup.md), PRs 171, 172). C5 widened by the owner to an audit of the whole MVS filesystem. `tools/mvs/audit-datasets.py` (collect on the bench, classify offline) is read-only and unrun; its parsers are checked only against synthetic text, not real IDCAMS or IEHLIST output.

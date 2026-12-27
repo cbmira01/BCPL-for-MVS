@@ -12,6 +12,11 @@ On 27 December 2026 the owner confirmed by decision card ("Y, open as recommende
 
 The owner decided to delete the stale `HERC02.BCPL.*` leftovers in place ("Let's delete the leftovers") rather than recreate the MVS container. K.3 is open under the [family proposal](k3-stale-dataset-families-20261227.md). Each family is deleted only after its own upper-case Y in `tools/mvs/cleanup-datasets.py delete`; the old pre-M3 names, which the configuration says were kept on purpose, are a separate family with their own Y. **Exception to K4:** `dspal rm` removes one PDS member and `purgebcpl` only managed datasets, so whole-dataset removal of unmanaged names uses this tool, with the Y per family and the listing kept. Nothing is deleted until the owner runs the tool.
 
+## K.3 result (27 December 2026 EST, owner-reported)
+
+The owner ran the tool and answered Y for all five families: 281 datasets deleted (JOBs 4335 to 4346), then a verification audit showed managed 30 of 30, nothing lost, no leftovers and 23 protected release sets. Details and follow-ups in the [K.3 record](k3-stale-dataset-families-20261227.md). K.3 is not formally closed; that is part of the milestone's final acceptance. K.1, K.2 and K.4 are not open.
+
 ## Revision notes
 
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): recorded the K.3 result.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): created; recorded the K.3 go-ahead and the K4 exception.
