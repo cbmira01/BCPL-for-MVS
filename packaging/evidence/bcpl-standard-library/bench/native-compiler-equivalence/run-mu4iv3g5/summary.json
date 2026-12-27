@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "suite": "native-compiler-equivalence",
+  "revision": "8e318f360f3694a63262a2e364731337dd782f46",
+  "jobs": {
+    "NC2CGB": "4156",
+    "NC2ENTRY": "4157",
+    "NC2WORDS": "4158",
+    "NC2FLOAT": "4159",
+    "NC2STORE": "4160",
+    "NC2SECTS": "4161",
+    "NC2CHARS": "4162",
+    "NC2FRONT": "4163",
+    "NC2TRANS": "4164",
+    "NC2GEN": "4165",
+    "NC2LIB": "4166",
+    "NC2CHK": "4167",
+    "NC2COUNT": "4168",
+    "NC2BOTH": "4169",
+    "NC2OVC": "4170",
+    "NC2OVCK": "4171",
+    "NC2SITES": "4172",
+    "NC2RUN": "4173"
+  },
+  "status": "PASS",
+  "cases": [
+    {
+      "id": "NCCEMPTY",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2WORDS",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2FLOAT",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2STORE",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2SECTS",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2CHARS",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2FRONT",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2TRANS",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2GEN",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2LIB",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2CHK",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2COUNT",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2BOTH",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2OVC",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2OVCK",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2VISIT-OFF",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2VISIT-P",
+      "status": "PASS"
+    },
+    {
+      "id": "NC2VISIT-CP",
+      "status": "PASS"
+    }
+  ]
+}
