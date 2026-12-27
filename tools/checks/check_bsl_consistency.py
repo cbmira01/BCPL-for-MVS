@@ -4,7 +4,7 @@
 Reads bcpl-standard-library/modules.yaml and checks that
   - every module's source starts with its SECTION and defines every exported routine,
   - the Global Number Registry has a row for every export, with the same number,
-  - every export has a reference row in the library manual (docs/Guide-to-the-BCPL-Standard-Library.md),
+  - every export has a reference row in the library manual (docs/product/Reference-for-the-BCPL-Standard-Library.md),
   - every example source is shown in the manual, character for character, after
     '<!-- example: PATH -->' in a fenced block, and its '.expected' file the same way after
     '<!-- output: PATH -->',
@@ -34,10 +34,10 @@ def problems(root=ROOT):
     mods = yaml.safe_load((lib / "modules.yaml").read_text("ascii"))["modules"]
     names = {m["name"] for m in mods}
     registry = (root / "packaging/architecture/global-number-registry.md").read_text("utf-8")
-    manual_path = root / "docs/Guide-to-the-BCPL-Standard-Library.md"
+    manual_path = root / "docs/product/Reference-for-the-BCPL-Standard-Library.md"
     manual = manual_path.read_text("utf-8") if manual_path.is_file() else ""
     if not manual:
-        bad.append("the library manual docs/Guide-to-the-BCPL-Standard-Library.md is missing")
+        bad.append("the library manual docs/product/Reference-for-the-BCPL-Standard-Library.md is missing")
     for m in mods:
         src = (root / m["source"]).read_text("ascii")
         if not src.lstrip().startswith(f'SECTION "{m["name"]}"'):

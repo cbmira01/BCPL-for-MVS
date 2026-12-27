@@ -29,10 +29,19 @@ On 27 December 2026 the owner answered "Agree, proceed" to starting K.1 and K.2.
 
 The BSL line in `packaging/milestones/README.md` was reviewed and is current.
 
+## Findings decided by the owner (27 December 2026, "Yes")
+
+- F1 done: the Standard Library manual moved to `docs/product/Reference-for-the-BCPL-Standard-Library.md` (text unchanged, relative links adjusted; `docs/README.md`, the BSL README, `check_bsl_consistency.py` and `test_bsl4.py` follow). Historical records that name the old path were left as written.
+- F2 done: deleted `prepare-installed-runtime-consumer.py`, `prepare-runtime-object-install.py`, `prepare-runtime-object-library.py` and `prepare-runtime-object-link-probe.py`, plus `prepare-runtime-object-execution-probe.py`, which could no longer run without the link probe (a consequence the owner's yes did not name explicitly). `runtime-object-promotion.md` carries a revision note.
+- F3 done: a note was added to the READMEs of tests 069 and 070 to 075 (072 never mentioned the old object); the fixture oracles are untouched.
+- F4: kept as a known gap. `ta3-rc4-tape-resident-recipient-run-20261123.md` links `scripts/ta3-rc4-recipient`, which is not in the tree; the record is unchanged evidence.
+- F5, F6: no action (archive and milestone records are history; `FETCH_HEAD` was removed in the K.2 bench run).
+
 ## Evidence
 
 Checked by the agent, offline: `python3 -I tools/checks/check_docs.py` prints 0 findings; `python3 -B -m unittest tools/checks/test_check_docs.py` passes (6 tests). Nothing was run on the bench.
 
 ## Revision notes
 
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): recorded the owner's decisions on F1 to F4.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): created.

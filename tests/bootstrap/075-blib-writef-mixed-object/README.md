@@ -31,3 +31,5 @@ BCPLMAIN is recompiled or changed.
 ## Validation after G!76 binding correction
 
 **PASS** — user reran `tools/native/run-regression 75 76` after runtime commit `ab1d993`; the two tests passed, 0 failures. The originally observed third-argument truncation originated in BCPLMAIN's provisional `WRITEST` shadowing the imported historical BLIB G!76 binding. The corrected BCPLMAIN preserves BLIB's entry and uses bootstrap WRITEST only when G!76 remains unset. No CG370 or BLIB change was needed.
+
+> **Note (Cleanup K.1, 2026-12-27).** `HERC02.BCPL.OBJ` was deleted in K.3. The registered run uses the managed `BOOT_OBJ` through the `OBJ` DD (`BCPL_RUNTIME_PDS` defaults to 1); only the legacy `BCPL_RUNTIME_PDS=0` mode read the old dataset. The description above is kept as the historical oracle.

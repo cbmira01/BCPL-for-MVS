@@ -33,6 +33,8 @@
 
 - [Reference for System Extensions](product/Reference-for-System-Extensions.md) — normative for approved QUERY, registration/finalization, selection macros and package APIs.
 
+- [Reference for the BCPL Standard Library](product/Reference-for-the-BCPL-Standard-Library.md) — candidate library (not installed); conventions, use on MVS and a reference row for each routine.
+
 ## Project manuals
 
 ### How-to guides
@@ -69,7 +71,7 @@
 
 - **Release creation:** [Release candidate review and gates](project/How-to-Create-a-Release-Candidate.md), [canonical execution guide](../tools/distribution/How-to-Create-a-Release-Candidate.md).
 
-- **BCPL Standard Library (candidate, not installed):** [Guide to the BCPL Standard Library](Guide-to-the-BCPL-Standard-Library.md) — strings, conversion, mathematics, vectors, sorting and collections, with tested examples.
+- **BCPL Standard Library (candidate, not installed):** [Reference for the BCPL Standard Library](product/Reference-for-the-BCPL-Standard-Library.md) — strings, conversion, mathematics, vectors, sorting and collections, with tested examples.
 
 - **MVS programming environment:** [Consolidated explanation](project/Explanation-of-the-MVS-Programming-Environment.md), [original programmer orientation briefings](#programmer-orientation-briefings).
 

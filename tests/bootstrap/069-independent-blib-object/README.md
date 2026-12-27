@@ -187,3 +187,5 @@ TOTAL 1
 
 **Note:** This describes the expected integrated-run result, *not a new
 observed JOB*. The already observed successful GO is JOB 2425.
+
+> **Note (Cleanup K.1, 2026-12-27).** `HERC02.BCPL.OBJ` was deleted in K.3. The registered run uses the managed `BOOT_OBJ` through the `OBJ` DD (`BCPL_RUNTIME_PDS` defaults to 1); only the legacy `BCPL_RUNTIME_PDS=0` mode read the old dataset. The description above is kept as the historical oracle.

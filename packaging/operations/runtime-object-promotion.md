@@ -264,3 +264,7 @@ that password or grant broader DATASET access. Check ASMMEM and
 PUTMEM RC=0000 and the installed regression panel before acceptance.
 The prior instructions to use `bash tools/mvs/submit-jcl` for this
 production write are **superseded**.
+
+## Revision notes
+
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): Cleanup K.1 removed five unused host tools that this record describes (`prepare-runtime-object-install.py`, `prepare-runtime-object-link-probe.py`, `prepare-runtime-object-execution-probe.py`, and two others that hardcoded the unmanaged `HERC02.BCPL.OBJ`, deleted in K.3). They remain in Git history before the K.1 follow-up commit. The record above is unchanged historical evidence.

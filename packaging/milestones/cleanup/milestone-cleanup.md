@@ -24,8 +24,13 @@ The owner answered "Agree, proceed" to starting K.1 and K.2. K.1 is prepared in 
 
 The K.2 gate passed 23 of 23 suites with the device cases (only the expected bootstrap 083 skip), and removed the stray `FETCH_HEAD`. Production list 12m 24s net against about 15m; suites 011 to 025 35m 48s against about 36m, so the log-cursor gain shows only in production ([K.2 record](k2-log-scanning-and-idle-20261227.md)). The run also confirms the K.3 deletions broke nothing. Open before acceptance: owner decisions on K.1 findings F1 to F4; C7 (test 194) is instrumented but unproven, since the idle check was clear; K.4 is not open.
 
+## K.1 follow-ups and K.4 (27 December 2026 EST)
+
+The owner answered "Yes" to the follow-ups (library manual moved to Diataxis form, four old probes deleted, test READMEs noted, the missing recipient script kept as a known gap) and to opening K.4. K.4 is open as an [acceptance proposal](k4-acceptance-proposal-20261227.md); **the milestone is not closed** and its closure needs the owner's separate approval.
+
 ## Revision notes
 
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): recorded the K.1 follow-ups and the K.4 opening.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): recorded the K.2 bench result.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): recorded the K.1 and K.2 start.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): recorded the K.3 result.
