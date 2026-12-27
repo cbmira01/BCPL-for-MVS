@@ -1,6 +1,6 @@
 # Cleanup C7 — idle-check echo fix
 
-**Status** — Prepared on branch `claude/cleanup-idle-echo-fix`; offline tests pass; bench confirmation pending the owner's run.
+**Status** — Merged (PR 184); owner's bench check passed, with no refusal to exercise the new rule.
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-27; owner direction: "OK, make the change you propose" (27 December 2026).
 
 ## Finding
@@ -20,6 +20,14 @@ The real console lines were never saved, so the cause is inferred.
 
 Agent-checked offline: `test_reconstruction_jes_idle.py` and `test_k2_log_cursor.py` (70 tests with the cleanup flow tests) pass. Not run on MVS.
 
+## Bench check (owner-reported, 27 December 2026)
+
+At main d51ec23f the owner ran `tools/reconstruction/jes-idle --live` and then `run-project-regressions --run --suite runtime-extensions --profile production --progress`. The idle check returned two CLEAR samples (17:41:47 and 17:41:49, each a plain `$HASP000 NO ACTIVE JOBS` reply), rc 0. The suite passed 17 of 17 in 0m 50s, including the registrar cases 194 to 197 (the cases that follow the idle check). Evidence on the bench: `workarea/project-regressions/20261227T174157Z-52371-huuo_ahw`.
+
+What this does and does not show: the new code ran and still accepts a clean idle system. No refusal occurred, so the one-second straddle case was not seen live; it is covered only by the offline tests. The original cause stays inferred, since the lines of the two earlier refusals were never captured.
+
 ## Revision notes
+
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): recorded the owner-reported bench check.
 
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): created.
