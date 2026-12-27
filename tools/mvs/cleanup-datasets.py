@@ -22,6 +22,7 @@ and removes its catalog entry in one command.
 from __future__ import annotations
 
 import argparse
+import copy
 import importlib.util
 import re
 import subprocess
@@ -118,6 +119,59 @@ def delete_deck(core, config, dsns: list[str], tag: str, managed: set[str]) -> s
     return "\n".join(lines) + "\n"
 
 
+CHUNK = 40            # datasets per delete job: short jobs, well inside the JES wait
+JOB_WAIT_SECONDS = 300
+IDLE_ATTEMPTS = 4
+IDLE_WAIT_SECONDS = 20
+
+
+def run_idle_check() -> tuple[str, str]:
+    """('clear'|'busy'|'tool-error', text) from tools/reconstruction/jes-idle --live.
+
+    jes-idle exits 2 both for an unclear system and for a usage error, so the
+    verdict comes from its output: only the line it prints when two fresh idle
+    responses were seen counts as clear; its own 'BLOCKED:' message means the
+    system is busy or unclear; anything else is a tool error.
+    """
+    cp = subprocess.run([sys.executable, str(ROOT / "tools/reconstruction/jes-idle"), "--live", "--diagnose"],
+                        cwd=ROOT, text=True, capture_output=True, check=False)
+    return classify_idle(cp.returncode, cp.stdout or "", cp.stderr or "")
+
+
+def classify_idle(rc: int, out: str, err: str) -> tuple[str, str]:
+    text = out + err
+    if rc == 0 and "Two fresh idle responses observed" in out:
+        return "clear", text
+    if "BLOCKED:" in text:
+        return "busy", text
+    return "tool-error", text
+
+
+def wait_for_idle(attempts: int = IDLE_ATTEMPTS, wait: float = IDLE_WAIT_SECONDS, sleep=time.sleep) -> bool:
+    """True only on a clear answer.  Unclear answers are shown and retried; a tool error stops at once."""
+    for i in range(1, attempts + 1):
+        verdict, text = run_idle_check()
+        if verdict == "clear":
+            print("JES idle check: clear")
+            return True
+        print(f"JES idle check {i}/{attempts}: {verdict}\n" + "\n".join("  " + l for l in text.splitlines()[:40]))
+        if verdict == "tool-error":
+            return False
+        if i < attempts:
+            sleep(wait)
+    return False
+
+
+def chunks(names: list[str], first_one: bool):
+    """Delete-job batches; with first_one the very first job is a single-dataset canary."""
+    rest = list(names)
+    if first_one and rest:
+        yield rest[:1]
+        rest = rest[1:]
+    for i in range(0, len(rest), CHUNK):
+        yield rest[i:i + CHUNK]
+
+
 def collect() -> Path | None:
     before = set((ROOT / "workarea").glob("mvs-audit-*"))
     rc = subprocess.run([sys.executable, str(ROOT / "tools/mvs/audit-datasets.py"), "collect"], cwd=ROOT).returncode
@@ -179,9 +233,8 @@ def main() -> int:
         return 0
 
     core.require_reader_ready(config)
-    idle = subprocess.run([sys.executable, str(ROOT / "tools/reconstruction/jes-idle")], cwd=ROOT)
-    if idle.returncode != 0:
-        print("JES is not shown idle; nothing deleted. Wait for running jobs and rerun.", file=sys.stderr)
+    if not wait_for_idle():
+        print("JES is not shown clear (or the idle tool failed); nothing deleted. Rerun when quiet.", file=sys.stderr)
         return 6
     _job0, _, inv_before = core.managed_inventory(config)
     existed = {k for k, v in inv_before.items() if v is not None}
@@ -199,14 +252,22 @@ def main() -> int:
         if input(f"\nDelete these {len(names)} datasets of family '{key}'? Type Y: ").strip() != "Y":
             print(f"skipped {key}")
             continue
-        try:
-            job, _ = core.submit_and_wait(config, delete_deck(core, config, names, key, managed), max_rc=0)
-        except Exception as exc:  # first unexpected return code ends the run
-            print(f"STOP: {exc}", file=sys.stderr)
-            return 7
-        print(f"deleted {len(names)} ({key}) in JOB {job}")
-        done += names
-        log.write_text("\n".join(done) + "\n")
+        if not wait_for_idle():
+            print("JES is not shown clear; nothing more deleted.", file=sys.stderr)
+            return 6
+        job_config = copy.deepcopy(config)
+        job_config["runtime"]["completion_timeout"] = JOB_WAIT_SECONDS
+        for part in chunks(names, first_one=not done):
+            try:
+                job, _ = core.submit_and_wait(job_config, delete_deck(core, job_config, part, key, managed), max_rc=0)
+            except Exception as exc:  # first unexpected return code ends the run
+                print(f"STOP: {exc}", file=sys.stderr)
+                if done:
+                    log.write_text("\n".join(done) + "\n")
+                return 7
+            print(f"deleted {len(part)} ({key}) in JOB {job}")
+            done += part
+            log.write_text("\n".join(done) + "\n")
 
     print("\n--- verification: fresh audit ---")
     time.sleep(3)
@@ -214,7 +275,11 @@ def main() -> int:
     if folder2 is None:
         print("verification collect failed; check the system by hand", file=sys.stderr)
         return 8
-    rows2, classified2 = audit_folder(audit, core, config, folder2)
+    try:
+        rows2, classified2 = audit_folder(audit, core, config, folder2)
+    except RuntimeError as exc:
+        print(f"verification audit incomplete: {exc}; check the system by hand", file=sys.stderr)
+        return 8
     present = {r["dsn"] for r in rows2}
     mine = sorted(managed & present)
     fams2, release2, unc2, nofam2 = select(classified2, managed)
