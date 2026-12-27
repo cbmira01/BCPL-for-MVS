@@ -1,6 +1,6 @@
 # BSL.4 — Closure proposal (integration and acceptance; closes the BSL milestone)
 
-**Status** — **PROPOSAL.** Not accepted. Closing BSL.4 closes the BCPL Standard Library milestone (qualified); it does not open the release milestone.
+**Status** — **CLOSED (qualified) by the owner, 27 December 2026** (card answer "Close BSL.4 (qualified)" to the proposal below). The qualifications below stand. This closes the BCPL Standard Library milestone (qualified); the release milestone is not opened and needs a separate owner decision.
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-27; owner direction in the [BSL.4 opening record](bsl4-opening-20261226.md) (rules I1 to I10 confirmed by the owner)
 
 ## What was delivered
@@ -56,3 +56,4 @@ The BSL milestone is closed (qualified). Release work is not authorized by this 
 
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): created.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): corrected run 2 revision to 85afaad3 from its summary; added the post-gate evidence keep.
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): recorded the owner's closure of BSL.4 (qualified) and of the BSL milestone.

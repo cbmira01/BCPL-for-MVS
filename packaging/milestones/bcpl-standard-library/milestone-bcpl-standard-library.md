@@ -86,3 +86,4 @@ Counts and cohort are proposals; BSL.0 may split or merge marches with owner app
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): initial proposal.
 - 2026-12-14 — Claude Code (Claude Sonnet 5.5): sequencing note (Native Cambridge Compiler first).
 - 2026-12-25 — Claude Code (Claude Sonnet 5.5): pointer to the opening proposal; text above left as the 14 December record.
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): the owner closed BSL.4 and the BSL milestone (qualified) on 27 December 2026; see [bsl4-closure-proposal-20261227.md](bsl4-closure-proposal-20261227.md). The Status line above is the original proposal text and is not rewritten.
