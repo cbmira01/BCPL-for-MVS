@@ -268,7 +268,8 @@ def run(prepare_only):
     job = G["CBR3"]["submit"](jcl, JOB)
     report = G["CBR3"]["ic"]["wait_for_job_report"](job, 1200, 0.5)
     (out / "jes.report").write_text(report)
-    summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "8", str(job)],
+    summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "8", str(job),
+                              *G["CBR3"]["ic"]["cursor_args"](job)],
                              capture_output=True, text=True)
     receipt = summary.stdout + summary.stderr
     (out / "jes.summary").write_text(receipt)

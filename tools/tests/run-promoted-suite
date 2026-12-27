@@ -211,7 +211,8 @@ def run_deck(out, ns, name, deck, *, timeout):
     JOBS.append((name, job))
     report = ic["wait_for_job_report"](job, timeout, 1.0)
     (out / f"{name}.report").write_text(report)
-    summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "0", str(job)],
+    summary = subprocess.run(["tools/mvs/job-summary", "--verbose", "--max-rc", "0", str(job),
+                              *ic["cursor_args"](job)],
                              capture_output=True, text=True)
     receipt = summary.stdout + summary.stderr
     (out / f"{name}.summary").write_text(receipt)

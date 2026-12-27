@@ -58,6 +58,10 @@ class Observation:
     state: str  # CLEAR, ACTIVE, or UNKNOWN
     reason: str
     evidence: tuple[str, ...]
+    # Cleanup K.2 (test 194): every console line that is not a known idle reply
+    # or command echo, so a refusal can be diagnosed from the log. Recording a
+    # line never makes the state more permissive.
+    unrecognized: tuple[str, ...] = ()
 
 
 def _one_second_after(before: str, after: str) -> bool:
@@ -112,6 +116,18 @@ def recognized_tk5_echoes(before: list[str]) -> bool:
             _one_second_after(first_time, second_time))
 
 
+def unrecognized_lines(lines: list[str]) -> tuple[str, ...]:
+    """Lines that are neither an accepted idle reply nor a fixed command echo."""
+    known = []
+    for line in lines:
+        if (TK5_CLEAR.fullmatch(line) or CLEAR.search(line)
+                or TK5_TYPED_ECHO.fullmatch(line) or TK5_HERCULES_ECHO.fullmatch(line)
+                or CMD_ECHO.search(line)):
+            continue
+        known.append(line)
+    return tuple(known)
+
+
 def parse_delta(delta: str, transport_rc: int = 0) -> Observation:
     """Classify only a *fresh* delta returned by mvs-console.capture('/$DA').
 
@@ -122,16 +138,17 @@ def parse_delta(delta: str, transport_rc: int = 0) -> Observation:
         return Observation("UNKNOWN", "console transport failed", ())
     lines = [line.strip() for line in delta.splitlines() if line.strip()]
     messages = tuple(line for line in lines if HASP.search(line))
+    other = unrecognized_lines(lines)
     if not lines:
         return Observation("UNKNOWN", "no console messages captured", ())
     if any(INCOMPLETE.search(line) for line in lines):
-        return Observation("UNKNOWN", "JES2 reported an incomplete active-job list", messages)
+        return Observation("UNKNOWN", "JES2 reported an incomplete active-job list", messages, other)
     if any(ERROR.search(line) for line in lines):
-        return Observation("UNKNOWN", "console inquiry was rejected or unrecognized", messages)
+        return Observation("UNKNOWN", "console inquiry was rejected or unrecognized", messages, other)
     if any(ACTIVITY.search(line) for line in lines):
-        return Observation("UNKNOWN", "concurrent JES2 job activity observed", messages)
+        return Observation("UNKNOWN", "concurrent JES2 job activity observed", messages, other)
     if any(ACTIVE.search(line) for line in lines):
-        return Observation("ACTIVE", "active batch job reported", messages)
+        return Observation("ACTIVE", "active batch job reported", messages, other)
     hasp = [line for line in lines if HASP.search(line)]
     clear = [line for line in hasp if CLEAR.search(line)]
     # The response may be preceded by one typed command echo, or by one
@@ -140,12 +157,13 @@ def parse_delta(delta: str, transport_rc: int = 0) -> Observation:
     if len(hasp) == 1 and len(tk5) == 1:
         reply_index, _ = tk5[0]
         if reply_index == len(lines) - 1 and recognized_tk5_echoes(lines[:reply_index]):
-            return Observation("CLEAR", "fresh TK5 $HASP000 NO ACTIVE JOBS response", messages)
+            return Observation("CLEAR", "fresh TK5 $HASP000 NO ACTIVE JOBS response", messages, other)
         return Observation(
             "UNKNOWN",
             f"TK5 idle reply accompanied by unrecognized console line(s) "
             f"({len(lines) - 1} non-reply line(s))",
             messages,
+            other,
         )
     if len(hasp) != 1 or len(clear) != 1:
         return Observation(
@@ -153,12 +171,13 @@ def parse_delta(delta: str, transport_rc: int = 0) -> Observation:
             f"missing or ambiguous $DA idle response ({len(lines)} console line(s), "
             f"{len(hasp)} $HASP message(s))",
             messages,
+            other,
         )
     # For $HASP612 retain the stronger explicit command-echo requirement.
     first_reply = next(i for i, line in enumerate(lines) if CLEAR.search(line))
     if not any(CMD_ECHO.search(line) for line in lines[:first_reply]):
-        return Observation("UNKNOWN", "no correlated preceding $DA command echo", messages)
-    return Observation("CLEAR", "fresh $HASP612 NO ACTIVE JOBS response", messages)
+        return Observation("UNKNOWN", "no correlated preceding $DA command echo", messages, other)
+    return Observation("CLEAR", "fresh $HASP612 NO ACTIVE JOBS response", messages, other)
 
 
 def load_mvs_console(path: Path = MVS_CONSOLE):
@@ -208,6 +227,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{obs.state}: {obs.reason}")
             for evidence in obs.evidence:
                 print("  " + evidence)
+            for line in obs.unrecognized:
+                print("  unrecognized console line: " + line)
             print("Offline transcript parsing is not a live JES-idle verification.")
             return 0 if obs.state == "CLEAR" else 2
         mod = load_mvs_console()
@@ -221,6 +242,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"JES2 $DA sample {i}/2: {obs.state} — {obs.reason}")
             for evidence in obs.evidence:
                 print("  " + evidence)
+            for line in obs.unrecognized:
+                print("  unrecognized console line: " + line)
         if ok:
             print("Two fresh idle responses observed; this is not exclusive control of JES submissions.")
             print("This idle result alone does not authorize reconstruction; --run requires a fresh interactive scoped approval.")

@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# Cleanup K.2 gate: one full regression, run suite by suite so that a failure does not hide the rest and the
+# time of every suite is printed for comparison with the 2026-12-26 BSL.4 gate (production about 15 minutes,
+# suites 011 to 025 about 36 minutes). Drafted by an agent, run by the owner. No fail-fast options and no
+# top-level exit: every step reports its return code and the run carries on after a failed suite.
+#
+#   usage: run-cleanup-k2-regression [CHECKOUT]
+#
+#   Stage 0  gates and offline checks (read-only) ............................ always
+#   Stage 1  stray FETCH_HEAD in the checkout root: shown, removed only on its own Y (the only deletion here)
+#   Stage 2  JES idle check (read-only; every unrecognized console line is printed; 4 tries, 20 s apart)
+#   Stage 3  FULL REGRESSION, one coordinator call per suite (submits MVS jobs)                  Y required
+#            production list with the device cases (--allow-device on bcplqsam only), then suites 011 to 025
+# No clean rebuild: K.2 changes how logs are read, not what is built (rule K6). Nothing is installed or promoted.
+# K2_PRODUCTION, K2_PROMOTED, K2_IDLE_TRIES and K2_IDLE_WAIT override the lists and idle retries (offline rehearsal only).
+# Logs: workarea/k2-regression/<stamp>/ (untracked). Paste the Summary block to the agent.
+
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+PRODUCTION=${K2_PRODUCTION:-"mr10 mr10-coroutines-supported bootstrap runtime-extensions bcpltime bcplqsam coroutines coroutine-contract"}
+NATIVE="bootstrap runtime-extensions bcpltime bcplqsam coroutines"
+PROMOTED=${K2_PROMOTED:-"icint20g icint20-interp native-float native-checking native-compiler-build native-runtime-candidate native-compiler-equivalence native-section-contract core-runtime-diagnostics native-self-compilation native-build-cycle bsl-strings-conversion bsl-math-arrays bsl-sorting-collections bsl-integration"}
+IDLE_TRIES=${K2_IDLE_TRIES:-4}
+IDLE_WAIT=${K2_IDLE_WAIT:-20}
+
+say() { printf '\n== %s\n' "$*"; }
+
+ask() {
+    local answer
+    printf '%s [Y to proceed, anything else skips]: ' "$1"
+    read -r answer
+    [ "$answer" = "Y" ]
+}
+
+in_list() { case " $2 " in *" $1 "*) return 0;; esac; return 1; }
+
+mins() { printf '%dm %02ds' $(( $1 / 60 )) $(( $1 % 60 )); }
+
+gates() {
+    local root=$1 branch
+    cd "$root" 2>/dev/null || { echo "BLOCKED: no checkout at $root"; return 2; }
+    branch=$(git rev-parse --abbrev-ref HEAD)
+    if [ "$branch" != main ]; then
+        echo "BLOCKED: on branch '$branch'. Run: git switch main && git pull --ff-only origin main"
+        return 2
+    fi
+    git fetch -q origin main || { echo "BLOCKED: cannot fetch origin"; return 2; }
+    if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+        echo "BLOCKED: main is not at origin/main. Run: git pull --ff-only origin main"
+        return 2
+    fi
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        echo "BLOCKED: modified tracked files"; return 2
+    fi
+    echo "main at $(git rev-parse --short HEAD), clean"
+}
+
+offline() {
+    local rc=0
+    tools/tests/check-registry || rc=1
+    tools/tests/run-project-regressions --check || rc=1
+    python3 -B -m unittest tools/checks/test_k2_log_cursor.py || rc=1
+    tools/datasets/dspal status --probe || rc=1
+    return $rc
+}
+
+fetch_head() {
+    local f=FETCH_HEAD
+    [ -e "$f" ] || [ -L "$f" ] || { echo "no stray FETCH_HEAD in the checkout root"; return 0; }
+    echo "-- stray FETCH_HEAD in the checkout root:"
+    ls -l "$f"; echo "git dir: $(git rev-parse --git-dir)"; head -c 300 "$f"; echo
+    if [ -L "$f" ] || [ ! -f "$f" ]; then echo "Not a plain file: left alone."; return 1; fi
+    if git ls-files --error-unmatch "$f" >/dev/null 2>&1; then echo "FETCH_HEAD is tracked: left alone."; return 1; fi
+    if ask "Remove this untracked FETCH_HEAD file (the only deletion this script makes)?"; then
+        rm -- "$f"; echo "removed FETCH_HEAD (rc $?)"
+    else
+        echo "left in place"
+    fi
+}
+
+idle() {
+    local n=1 out rc
+    while [ "$n" -le "$IDLE_TRIES" ]; do
+        out=$(tools/reconstruction/jes-idle --live --diagnose 2>&1); rc=$?
+        echo "$out"
+        if [ "$rc" -eq 0 ]; then echo "JES idle check: clear"; return 0; fi
+        case "$out" in
+            *"JES2 \$DA sample"*|*"BLOCKED: active/unknown"*) ;;
+            *) echo "JES idle check: tool error (rc $rc), not a busy system; stopping"; return 2;;
+        esac
+        echo "JES idle check: not clear (try $n of $IDLE_TRIES)"
+        n=$((n + 1)); [ "$n" -le "$IDLE_TRIES" ] && sleep "$IDLE_WAIT"
+    done
+    return 1
+}
+
+run_suite() {
+    local suite=$1 dir=$2 start rc
+    local args=(--run --suite "$suite" --progress)
+    in_list "$suite" "$NATIVE" && args+=(--profile production)
+    [ "$suite" = bcplqsam ] && args+=(--allow-device)
+    echo "---- $suite: tools/tests/run-project-regressions ${args[*]}"
+    start=$SECONDS
+    tools/tests/run-project-regressions "${args[@]}" 2>&1 | tee "$dir/$suite.log"
+    rc=${PIPESTATUS[0]}
+    LAST_SECONDS=$((SECONDS - start))
+    LAST_RC=$rc
+    echo "---- $suite: RC=$rc in $(mins "$LAST_SECONDS")"
+}
+
+main() {
+    local root dir offrc suite ok=0 bad=0 psum=0 qsum=0 table="" line failed="" start net
+    root=${1:-$HOME/Source/Repos/BCPL-for-MVS}
+    gates "$root" || return $?
+    dir="$root/workarea/k2-regression/$STAMP"
+    mkdir -p "$dir" || { echo "BLOCKED: cannot create $dir"; return 2; }
+    git rev-parse HEAD > "$dir/revision.txt"
+    echo "Logs: $dir"
+
+    say "Stage 0: offline checks (read-only)"
+    offline 2>&1 | tee "$dir/offline.log"; offrc=${PIPESTATUS[0]}
+    echo "offline checks RC=$offrc"
+    [ "$offrc" -eq 0 ] || { echo "STOPPED: offline checks failed; nothing was changed."; return 1; }
+
+    say "Stage 1: stray FETCH_HEAD"
+    fetch_head 2>&1 | tee "$dir/fetch-head.log"
+
+    say "Stage 2: JES idle check (read-only)"
+    idle 2>&1 | tee "$dir/idle.log"
+    if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+        echo "STOPPED: JES is not shown idle; nothing was submitted. Send idle.log to the agent: $dir/idle.log"
+        return 1
+    fi
+
+    say "Stage 3: FULL REGRESSION (submits MVS jobs)"
+    start=$SECONDS
+    tools/tests/run-project-regressions --list >/dev/null 2>&1
+    STARTUP=$((SECONDS - start))
+    echo "Coordinator start-up per call (registry and adapter check, read-only): $(mins "$STARTUP"); it is paid once per suite here and is subtracted in the net column."
+    echo "Production list: $PRODUCTION"
+    echo "Suites 011 to 025: $PROMOTED"
+    echo "The two BCPLQSAM printer and punch cases need --allow-device; Y below includes the JES output-device cases."
+    echo "Reference run (BSL.4 gate, 2026-12-26): production about 15 minutes, suites 011 to 025 about 36 minutes."
+    if ! ask "Run the full regression now, WITH the device cases?"; then
+        echo "Not run."; return 1
+    fi
+    for suite in $PRODUCTION $PROMOTED; do
+        run_suite "$suite" "$dir"
+        net=$((LAST_SECONDS - STARTUP)); [ "$net" -ge 0 ] || net=0
+        line=$(printf '%-30s RC=%-3s %s (net %s)' "$suite" "$LAST_RC" "$(mins "$LAST_SECONDS")" "$(mins "$net")")
+        table="$table$line"$'\n'
+        if [ "$LAST_RC" -eq 0 ]; then ok=$((ok + 1)); else bad=$((bad + 1)); failed="$failed $suite"; fi
+        if in_list "$suite" "$PRODUCTION"; then psum=$((psum + net)); else qsum=$((qsum + net)); fi
+    done
+
+    say "Summary"
+    printf '%s' "$table" | tee "$dir/summary.txt"
+    echo "suites passed=$ok failed=$bad${failed:+ (failed:$failed)}"
+    echo "production list, net of start-up: $(mins "$psum") (reference about 15m 00s)"
+    echo "suites 011 to 025, net of start-up: $(mins "$qsum") (reference about 36m 00s)"
+    echo "revision $(git rev-parse --short HEAD); logs $dir"
+    echo "Paste the Summary block and idle.log to the agent. A failed suite is rerun alone, not as a new full gate."
+    git status -sb | head -2
+}
+
+main "$@"
