@@ -27,7 +27,10 @@ class ClosingGate(unittest.TestCase):
         suites = {line.split("\t")[0] for line in listed.splitlines() if "\t" in line}
         chosen = words("PRODUCTION") + words("PROMOTED")
         self.assertEqual(len(chosen), len(set(chosen)))
-        self.assertEqual(suites - set(chosen), {"mr10-coroutines", "mr10-probes"})
+        # The four BSL suites (022-025) postdate the closed NCC.5 gate and are covered
+        # by run-bsl4-closing-gate; this test checks only what NCC.5 covered.
+        later = {s for s in suites if s.startswith("bsl-")}
+        self.assertEqual(suites - set(chosen) - later, {"mr10-coroutines", "mr10-probes"})
         self.assertEqual(set(chosen) - suites, set())
 
     def test_ncc_only_selection_is_the_tail_of_the_promoted_list(self):
