@@ -19,10 +19,10 @@
 | Suite 025 | **Yes.** 5 of 5 PASS, before the rebuild. |
 | Clean rebuild from Git | **Yes.** RC 0, 19 min 42 s, native compiler restored. |
 | Suites 011 to 025 after the rebuild | **Yes.** All PASS. |
-| Production after the rebuild, with device cases | **Yes, over two runs at main 8e318f36.** See below. |
+| Production after the rebuild, with device cases | **Yes, over two runs.** Run 1 at main 8e318f36, run 2 at 85afaad3 (8e318f36 plus evidence-only PR 168; no source difference). See below. |
 | Nothing installed or promoted | **Yes.** Private temporary datasets only; the distribution is a proposal. |
 
-**The production result combines two runs.** Run 1 passed `mr10`, `mr10-coroutines-supported`, `bootstrap` (149 PASS, 1 expected SKIP) and 16 of 17 `runtime-extensions` cases, then stopped at the first failing suite. Case 194 had not failed an assertion: the pre-submit `jes-idle` check returned UNKNOWN (an idle reply with four unrecognized console lines), so the job was never submitted. Run 2, with no rebuild and no pull, passed `runtime-extensions` 17/17 (194 included), `bcpltime`, `bcplqsam` (175 and 176 included), `coroutines` and `coroutine-contract`. This is not an uninterrupted campaign; nothing ran twice on a different revision.
+**The production result combines two runs.** Run 1 passed `mr10`, `mr10-coroutines-supported`, `bootstrap` (149 PASS, 1 expected SKIP) and 16 of 17 `runtime-extensions` cases, then stopped at the first failing suite. Case 194 had not failed an assertion: the pre-submit `jes-idle` check returned UNKNOWN (an idle reply with four unrecognized console lines), so the job was never submitted. Run 2, with no rebuild, ran at 85afaad3 (its `summary.json` records the revision; the only change since 8e318f36 is evidence files from PR 168) and passed `runtime-extensions` 17/17 (194 included), `bcpltime`, `bcplqsam` (175 and 176 included), `coroutines` and `coroutine-contract`. This is not an uninterrupted campaign; nothing was repeated except case 194, whose first attempt never submitted.
 
 ## Deviations from the opening record
 
@@ -33,7 +33,7 @@
 
 | # | Qualification | State |
 | --- | --- | --- |
-| 1 | Evidence on the bench only (BSL.0 to BSL.3) | **Partly resolved.** Small text files and a hash manifest are in Git (PR 168, plus the final keep run); raw reports were deleted by the clean rebuild and were never examined by the agent. |
+| 1 | Evidence on the bench only (BSL.0 to BSL.3) | **Partly resolved.** Small text files and a hash manifest are in Git (PR 168 and the post-gate keep run, 74 more files; 653 manifest rows replaced by regenerated files, earlier rows in Git history); raw reports were deleted by the clean rebuild and were never examined by the agent. |
 | 2 | Hand-derived expected values | **Carried.** No independent BCPL implementation. |
 | 3 | Both ranges full (reserve G!420 to G!429, G!492 to G!499) | **Carried.** |
 | 4 | Computed global references only grep-searched | **Carried.** Duplicates are still rejected at startup (RC 16), re-proved by BSL4E. |
@@ -55,3 +55,4 @@ The BSL milestone is closed (qualified). Release work is not authorized by this 
 ## Revision notes
 
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): corrected run 2 revision to 85afaad3 from its summary; added the post-gate evidence keep.
