@@ -22,7 +22,7 @@ native output PASS, as reported by the operator on MVS 3.8J.
 ran the focused 163–174 and full 00–174 native production panels;
 case 173 passed in both. The earlier standalone JOB above remains
 separate native verification. See the
-[Q.3 closure](../../../packaging/qsam-q3-closure-20261030.md).
+[Q.3 closure](../../../../packaging/milestones/qsam/qsam-q3-closure-20261030.md).
 
 Run with `tools/bootstrap/run-production-regression 173`.
 No permanent MVS dataset writes or BCPLQSAM object promotion.
