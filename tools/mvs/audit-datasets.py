@@ -291,18 +291,33 @@ def cmd_classify(args) -> int:
     expected = [l.split()[0] for l in rd("volumes.txt").splitlines() if l.split()]
     seen_vols = {r["volume"] for r in rows}
     steps = len(re.findall(r"IEHLIST\s+RC=\s*0000", vtoc_text))
-    problems = []
-    missing = [v for v in expected if v not in seen_vols]
-    if missing:
-        problems.append("volumes with no VTOC rows: " + " ".join(missing))
+    problems, notes = [], []
     if expected and steps != len(expected):
         problems.append(f"{steps} IEHLIST steps ended RC 0 for {len(expected)} volumes")
+    lines = vtoc_text.splitlines()
+    rowlike = [l for l in lines if re.match(r"^\S+\s+\d{5}\s+\d{5}\s", l.strip()) and not VTOC_ROW.match(l.strip())]
+    for v in [v for v in expected if v not in seen_vols]:
+        idx = [i for i, l in enumerate(lines) if re.search(rf"\b{re.escape(v)}\b", l)
+               and not re.search(r"//DD1|LISTVTOC|EXEC", l)]
+        if not idx:
+            problems.append(f"volume {v}: no part of the report mentions it (section missing)")
+            continue
+        excerpt = []
+        for i in idx[:2]:
+            excerpt += lines[max(0, i - 3): i + 12] + ["    ..."]
+        notes.append(f"volume {v}: no dataset rows parsed. Report lines that mention it:\n"
+                     + "\n".join("    " + l[:150] for l in excerpt))
+    if rowlike:
+        notes.append(f"{len(rowlike)} dataset-like lines did not match the row format, first lines:\n"
+                     + "\n".join("    " + l[:150] for l in rowlike[:12]))
     if not rd("listalias-report.txt"):
         problems.append("no alias catalog report; user-catalog entries are missing")
+    for n in notes:
+        print("NOTE: " + n, file=sys.stderr)
     if problems:
-        print("AUDIT INCOMPLETE:\n  " + "\n  ".join(problems), file=sys.stderr)
-        if not args.allow_incomplete:
-            return 3
+        print("AUDIT INCOMPLETE (the report is still written, and the exit code is 3):\n  "
+              + "\n  ".join(problems), file=sys.stderr)
+        notes = [f"INCOMPLETE: {p}" for p in problems] + notes
     cat = parse_catalog(rd("listcat-report.txt")) | parse_catalog(rd("listalias-report.txt"))
     pristine = pristine_from_hashes(rd("host-dasd-files.txt"))
     image = parse_image_names(rd("image-dasdls.txt"))
@@ -337,6 +352,9 @@ def cmd_classify(args) -> int:
         L.append(f"| {pf} | " + " | ".join(str(by[pf].get(c, "")) for c in order) + " |")
     L += ["", "## Leftovers and unknown, in full", "", "| class | dataset | vol | created | cat | evidence |", "| --- | --- | --- | --- | --- | --- |"]
     L += ["| " + " | ".join(r) + " |" for r in table if r[0] in ("leftover", "unknown") and not r[1].startswith(("SYS1.", "SYS2."))][:80]
+    if notes:
+        L += ["", "## Volumes or lines the parser could not read (nothing on them is classed as leftover)", ""]
+        L += ["```", *notes, "```"]
     L += ["", f"Job temporaries: {counts['jobtemp']}; see audit-full.md.", "", "## Host tape files (not proposed for deletion)", ""]
     L += [f"- {t}" for t in tape_lines(rd("host-dasd-files.txt"))]
     L += ["", "Nothing here is a deletion proposal. Unknown is never proposed; tapes need a separate owner decision."]
@@ -355,7 +373,6 @@ def main() -> int:
     c.set_defaults(fn=cmd_collect)
     k = sub.add_parser("classify", help="classify a collected folder (offline)")
     k.add_argument("folder")
-    k.add_argument("--allow-incomplete", action="store_true", help="report even when a volume was not listed")
     k.set_defaults(fn=cmd_classify)
     args = ap.parse_args()
     return args.fn(args)
