@@ -286,7 +286,8 @@ def report_job(label, job, out, *, expected=None, pipeline_ok=True, mode=None, m
     (out / f"{artifact}.report").write_text(report)
     limit = 0 if expected is None else max(expected.values())
     result = subprocess.run(
-        ["tools/mvs/job-summary", "--verbose", "--max-rc", str(limit), str(job)],
+        ["tools/mvs/job-summary", "--verbose", "--max-rc", str(limit), str(job),
+         *ic["cursor_args"](job)],
         capture_output=True, text=True,
     )
     summary = result.stdout + result.stderr

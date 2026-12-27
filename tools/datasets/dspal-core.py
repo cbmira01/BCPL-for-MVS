@@ -8,6 +8,7 @@ import copy
 import importlib.util
 from pathlib import Path
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -266,6 +267,17 @@ def submit_and_wait(
     if not printer.is_file():
         raise DspalError(f"printer log not found: {printer}")
 
+    # Cleanup K.2: confine every wait to the bytes written after this
+    # submission. A caller-supplied cursor is used as given; otherwise a
+    # private one is created and removed afterwards. A replaced or truncated
+    # printer file stops with an error instead of rereading all history.
+    own_cursor_dir: Path | None = None
+    if cursor_file is None:
+        base = ROOT / "workarea" / "printer-cursors"
+        base.mkdir(parents=True, exist_ok=True)
+        own_cursor_dir = Path(tempfile.mkdtemp(prefix="dspal-", dir=base))
+        cursor_file = own_cursor_dir / "cursor.json"
+
     with tempfile.NamedTemporaryFile(
         mode="w", encoding="ascii", suffix=".jcl", prefix="dspal-", delete=False
     ) as handle:
@@ -330,6 +342,8 @@ def submit_and_wait(
             tmp.unlink()
         except OSError:
             pass
+        if own_cursor_dir is not None:
+            shutil.rmtree(own_cursor_dir, ignore_errors=True)
 
 
 def job_report(job: int, *, cursor_file: Path | None = None) -> str:

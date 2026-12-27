@@ -35,6 +35,24 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 MAKE_ASM = ROOT / "tools" / "mvs" / "make-asm-job.py"
 PRINTER = ROOT / "mvs-state" / "prt" / "prt00e.txt"
+
+def _load_session():
+    path = ROOT / "tools" / "mvs" / "printer_session.py"
+    spec = importlib.util.spec_from_file_location("printer_session", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("printer_session", module)
+    spec.loader.exec_module(module)
+    return module
+
+
+_SESSION_MODULE = _load_session()
+SESSION = _SESSION_MODULE.PrinterSession(PRINTER)
+
+
+def cursor_args(job_number):
+    """Extra job-summary arguments that confine its read to this job's window."""
+    return SESSION.args(job_number)
+
 WORKAREA = ROOT / "workarea"
 
 
@@ -540,6 +558,7 @@ def submit_job(jcl_path: Path, reader_host: str, reader_port: int) -> int:
         deck += b"\n"
     try:
         before = printer_offset()
+        SESSION.capture(before)
         with socket.create_connection(
             (reader_host, reader_port), timeout=10.0
         ) as sock:
@@ -587,6 +606,7 @@ def wait_for_new_job(
     while True:
         number = find_new_job_number(job_name, start_offset)
         if number is not None:
+            SESSION.bind(start_offset, number)
             return number
         if time.monotonic() >= deadline:
             raise TimeoutError(
@@ -621,7 +641,8 @@ def extract_complete_job(report: str, job_number: int) -> str | None:
 def wait_for_job_report(job_number: int, timeout: float, poll: float) -> str:
     deadline = time.monotonic() + timeout
     while True:
-        job = extract_complete_job(read_printer(), job_number)
+        window = SESSION.read(job_number)
+        job = extract_complete_job(read_printer() if window is None else window, job_number)
         if job is not None:
             return job
         if time.monotonic() >= deadline:
