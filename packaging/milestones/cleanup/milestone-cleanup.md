@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-27; owner direction/approval recorded below
 
-**Status** — OPEN, 27 December 2026 EST. March K.0 (inventory and findings, offline) is open. K.1 to K.4 are not open; each needs the owner's separate yes (K2).
+**Status** — CLOSED (qualified), 27 December 2026 EST. See the [closure record](cleanup-closure-20261227.md).
 
 ## Owner decision
 
@@ -28,8 +28,13 @@ The K.2 gate passed 23 of 23 suites with the device cases (only the expected boo
 
 The owner answered "Yes" to the follow-ups (library manual moved to Diataxis form, four old probes deleted, test READMEs noted, the missing recipient script kept as a known gap) and to opening K.4. K.4 is open as an [acceptance proposal](k4-acceptance-proposal-20261227.md); **the milestone is not closed** and its closure needs the owner's separate approval.
 
+## Closure (27 December 2026 EST)
+
+The owner closed the milestone as CLOSED (qualified) with the nine qualifications of the [K.4 proposal](k4-acceptance-proposal-20261227.md); see the [closure record](cleanup-closure-20261227.md).
+
 ## Revision notes
 
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): recorded the closure.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): recorded the K.1 follow-ups and the K.4 opening.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): recorded the K.2 bench result.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): recorded the K.1 and K.2 start.
