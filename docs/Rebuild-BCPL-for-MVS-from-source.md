@@ -122,4 +122,4 @@ A successful campaign reports `PROJECT REGRESSION RESULT: PASS`. The historical 
 
 Stop at the first error. Read the failing command and its JES job report before taking action. Do not treat a partially rebuilt object library as complete. After fixing the problem, rerun `tools/reconstruction/rebuild-from-source` **from the beginning**; it will clear and recreate the managed data again.
 
-For manual build commands and detailed operator checks, see [Manual reconstruction steps for maintainers](Manual-Rebuild-BCPL-for-MVS.md). For tool syntax and diagnostics, see [Project Tools](Guide-to-Project-Tools.md) and [the test runner guide](../tools/tests/README.md).
+For manual build commands and detailed operator checks, see [Manual reconstruction steps for maintainers](Manual-Rebuild-BCPL-for-MVS.md). For tool syntax and diagnostics, see [Reference for Project Tools](project/Reference-for-Project-Tools.md) and [the test runner guide](../tools/tests/README.md).

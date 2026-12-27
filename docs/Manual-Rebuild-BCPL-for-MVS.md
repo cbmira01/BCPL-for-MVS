@@ -159,4 +159,4 @@ Run the supported regression campaign using the [main rebuild guide](Rebuild-BCP
 
 If a build command fails, stop and inspect the exact JES payload job. Do not continue with a mixture of missing and installed objects. The supported recovery method is to correct the issue and start a **new complete rebuild** from Step 0, including the destructive steps after renewed authorization.
 
-For command reference and job-report tools, see [Guide to Project Tools](Guide-to-Project-Tools.md). The dataset-to-source map is `config/dspal.yaml`; GitHub remains authoritative for the source and JCL.
+For command reference and job-report tools, see [Reference for Project Tools](project/Reference-for-Project-Tools.md). The dataset-to-source map is `config/dspal.yaml`; GitHub remains authoritative for the source and JCL.

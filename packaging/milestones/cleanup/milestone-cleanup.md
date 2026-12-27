@@ -16,7 +16,12 @@ The owner decided to delete the stale `HERC02.BCPL.*` leftovers in place ("Let's
 
 The owner ran the tool and answered Y for all five families: 281 datasets deleted (JOBs 4335 to 4346), then a verification audit showed managed 30 of 30, nothing lost, no leftovers and 23 protected release sets. Details and follow-ups in the [K.3 record](k3-stale-dataset-families-20261227.md). K.3 is not formally closed; that is part of the milestone's final acceptance. K.1, K.2 and K.4 are not open.
 
+## K.1 and K.2 started (27 December 2026 EST)
+
+The owner answered "Agree, proceed" to starting K.1 and K.2. K.1 is prepared in the [K.1 record](k1-repo-and-documents-20261227.md) (not yet merged); K.2 is in preparation. K.4 is not open.
+
 ## Revision notes
 
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): recorded the K.1 and K.2 start.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): recorded the K.3 result.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): created; recorded the K.3 go-ahead and the K4 exception.

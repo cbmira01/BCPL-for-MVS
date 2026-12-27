@@ -190,6 +190,6 @@ Project:
 - [Runtime/library nomenclature](../architecture/runtime-and-library-nomenclature.md).
 - [Repository map](../operations/repository-map.md).
 - [QSAM milestone records](../milestones/qsam/).
-- [General BCPL programming guide](../../docs/Guide-to-BCPL-Programming-on-MVS.md).
+- [Tutorial on BCPL Programming](../../docs/product/Tutorial-on-BCPL-Programming.md).
 
 **Evidence boundary:** This document records an architectural research discussion with selectively examined source files; no exhaustive source audit, host execution, native BCPL compile, TSO session, STC, JES job or MVS storage test was performed in support of it.

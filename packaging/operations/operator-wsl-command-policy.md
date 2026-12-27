@@ -51,7 +51,7 @@ unrelated work behind an unconditional last command. Use captured
 status values and `if` conditions to guard subsequent operations.
 
 For BCPLQSAM Q.1, use the guarded WSL procedures in
-[`bootstrap-toolchain/extensions/bcplqsam/README.md`](../../bootstrap-toolchain/extensions/bcplqsam/README.md).
+[`bootstrap-toolchain/extensions/bcplqsam/README.md`](../../system-extensions/bcplqsam/README.md).
 
 ## Revision notes
 

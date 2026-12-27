@@ -8,7 +8,7 @@ R.3 — Packaging and acceptance is now ACTIVE.
 
 The first test uses `demo.bcpl` (a separately compiled BCPL caller),
 `registry-demo.asm` (real BCRG selection and required-package declaration),
-and the [BCPLDEMO maintained example](../../extensions/bcpldemo/README.md).
+and the [BCPLDEMO maintained example](../../../system-extensions/bcpldemo/README.md).
 The single resulting link uses the same R.1 `RGINIT` and temporary
 `BCPLMAIN` adaptation proved in the completed R.1 campaign.
 
@@ -30,7 +30,7 @@ for the second test extension; it remains BCPLDEMO's permanent assignment.
 
 Extension A is project-maintained `BCPLDEMO` at permanent G!203.
 Extension B is **test-only** `R2TESTB` at temporary fixture G!299,
-documented in [the extension B notes](../../extensions/r2testb/README.md).
+documented in [the extension B notes](../../../system-extensions/r2testb/README.md).
 G!299 is not a new permanent global-number assignment.
 
 The generator prepares four separate BCPL applications and corresponding
