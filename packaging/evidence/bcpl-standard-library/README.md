@@ -26,14 +26,42 @@ The first full pass of round A: no earlier BSL.4 run exists.
 No BSL object was installed or promoted in any march. The BSL.4 round A and closing gate append their own sections below
 when the owner reports them.
 
+## BSL.4 closing gate (owner-reported, 26 to 27 December 2026)
+
+Run with `tools/checks/run-bsl4-closing-gate` at main 8e318f36 (logs `mvs-state/bsl4-closing-gate/20261226T195225Z`).
+The regression result is a **combination of two runs**, not one uninterrupted campaign.
+
+| Stage | Result |
+| --- | --- |
+| Suite 025 before the rebuild | 5 of 5 PASS |
+| Evidence kept to Git | RC 0; branch `claude/bsl4-bench-evidence-20261226T195406` (PR 168, merged) |
+| Clean rebuild from Git (`--unattended --batch-populate`) | RC 0, 19 min 42 s, native compiler restored |
+| Production, run 1 | `mr10` 12/12; `mr10-coroutines-supported` 5/5; `bootstrap` 149 PASS, 1 expected SKIP (083); `runtime-extensions` 16 of 17: **case 194 FAIL** |
+| Suites 011 to 025 | all PASS, summary RC 0 |
+| Production, run 2 (same revision, no rebuild, no pull) | `runtime-extensions` 17/17 (194 included), `bcpltime` 4/4, `bcplqsam` 17/17 (175 and 176 included), `coroutines` 13/13, `coroutine-contract` 2/2; 10 min 46 s; summary `workarea/project-regressions/20261227T003012Z-89217-tspgk076/summary.json` |
+
+Case 194 in run 1 was not an assertion failure. Its `idle.log` shows `jes-idle` returning RC 2 (UNKNOWN: a TK5
+`$HASP000 NO ACTIVE JOBS` reply accompanied by four unrecognized console lines), so the check refused to submit and
+`result.json` says `idle.log: RC=2`. The job was never submitted and no assertion ran. The log keeps only the `$HASP` line,
+so the four lines are not known. Run 1 stopped at the first failing suite, so `bcpltime`, `bcplqsam`, `coroutines` and
+`coroutine-contract` did not run until run 2. Run 2's `summary.json` records `git_head` 85afaad3, which is 8e318f36 plus the merge of PR 168; that merge
+changed only files under `packaging/evidence/bcpl-standard-library/bench/` (checked with `git diff --name-only 8e318f3 85afaad`),
+so no source, JCL or configuration differed between run 1 and run 2.
+The post-gate keep run (branch `claude/bsl4-bench-evidence-20261227T010605`) added the kept files of five run folders
+(74 small files; 2198 hashed only). Every path in the earlier manifest is still present. For 653 paths the
+hash differs from the earlier row (646 under `native-regression/`, plus `cbr9-restored-rebuild` and `co5-production`
+files), because the clean rebuild and the rerun regenerated those files; the earlier hashes for them are in Git history
+(PR 168). The first production `summary.json` (`project-regressions/20261226T230014Z-42286-d7kpzc2e`) is in the manifest, hashed only.
+
 ## What the closing gate keeps
 
 `tools/checks/run-bsl4-keep-evidence` copies small text files (job summaries, submit logs, revision stamps) of the
 `workarea/bsl*` run folders into `packaging/evidence/bcpl-standard-library/bench/` and writes `manifest.sha256`
 there (SHA-256 and size of every file in those folders and of every other top-level `workarea/` entry), before the clean
-rebuild deletes `workarea/`. That folder does not exist until the owner runs the script.
+rebuild deletes `workarea/`. The first run is in PR 168; a second run after the gate adds the post-rebuild summaries.
 
 ## Revision notes
 
 - 2026-12-26 — Claude Code (Claude Sonnet 5.5): created.
 - 2026-12-26 — Claude Code (Claude Sonnet 5.5): added the BSL.4 round A results.
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): added the BSL.4 closing gate results (combined runs, case 194 cause).
