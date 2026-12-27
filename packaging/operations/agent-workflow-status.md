@@ -1500,6 +1500,10 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-23 — ChatGPT Codex (GPT-6) reconciled Batch F receipts and qualifications.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded qualified closure of NCC.3.
 
+### 2026-12-27 — Cleanup C7 bench check (owner-reported): clean
+
+At main d51ec23f: `jes-idle --live` two CLEAR samples, `runtime-extensions` 17 of 17 in 0m 50s. No refusal occurred, so the straddle case is offline-tested only. See the [C7 record](../milestones/cleanup/c7-idle-echo-fix-20261227.md). Cleanup stays open.
+
 ### 2026-12-27 — Cleanup C7: idle-check echo fix prepared (owner approved the change)
 
 `jes-idle` accepts the two `$DA` echo pairs when they straddle a clock tick (all timestamps within one second) and prints every captured line on any refusal. Likely cause of the test 194 refusals; original lines never captured. [C7 record](../milestones/cleanup/c7-idle-echo-fix-20261227.md). Offline only; bench rerun pending.
