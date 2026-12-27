@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-27; owner direction: widen C5 to an audit of the whole MVS filesystem
 
-**Status** — PROPOSAL. K.3 is not open. Nothing has been deleted. Source: the owner's audit run of 27 December 2026 (JOBs 4322 to 4324, folder `mvs-audit-20261227T024714Z`); exact counts come from `tools/mvs/cleanup-datasets.py plan`.
+**Status** — K.3 OPENED by the owner on 27 December 2026 ("Let's delete the leftovers"). Nothing has been deleted yet; each family needs its own upper-case Y inside the tool run. Source: the owner's audit run of 27 December 2026 (JOBs 4322 to 4324, folder `mvs-audit-20261227T024714Z`); exact counts come from `tools/mvs/cleanup-datasets.py plan`.
 
 ## Findings from the audit
 
@@ -17,12 +17,18 @@
 | tape-test: `TA1A.*`, `TA4R1.*`, `TPTEST.*`, `TPOBJ.*` | 2026-10/11 | TA.1 to TA.4 tape round-trip research, scratch-PDS and object tests (TP01 to TP04, TO03, TO04 JCL) | Only those JCL members and tests under `packaging/distribution/create-tape/`, which build their own datasets | Yes: tapes `pdstest`, `objtest`, `ta1-a`, `ta1-b` are still on the host | Delete |
 | native-old: `NATIVE.*` | 2026-10-19 | October bootstrap builds (`bootstrap-toolchain/jcl/history/`) | History JCL only; `check-bcplmain-canonical.py` reads JCL text, not the datasets | Superseded by the managed `BOOT.*` datasets, rebuilt from Git | Delete |
 | old-naming: `ASM`, `BCPLDEMO`, `DEVOBJ`, `INTCODE`, `JCL`, `LANGDEMO`, `LIBRARY`, `LOAD`, `REGRESS`, `SOURCE`, `TEST` | 2026-10-06 to 10-13 | Pre-M3 namespace; the config says they were kept on purpose | `check-native-bootstrap-jcl.py` rejects `SOURCE`, `INTCODE`, `LOAD` as old names; `BCPL.JCL` and `BCPL.SOURCE` appear only in guides and briefings | Partly: from Git history and archived early-workflow notes, not byte for byte | Owner decision; recommend delete |
-| old-naming, protected: `HERC02.BCPL.OBJ`, `HERC02.BCPL.ASM` | 2026-10-06 to 10-08 | Pre-M3 | Suite 005 fixtures 069 and 070 (tests 0070, 0071) name `HERC02.BCPL.OBJ(BLIB)` and `HERC02.BCPL.ASM(BCMWIP)` in `prepare-linkage.py` and `prepare-stage2.py`. Whether the runner rewrites them to `BOOT.*` is not established | Not byte for byte | **Never deleted by the tool** until tests 0070 and 0071 are shown not to read them |
+| old-naming: `OBJ`, `ASM` (moved into the family above after review) | 2026-10-06 to 10-08 | Pre-M3 | The registered suites do **not** read them: `run-test.sh` defaults `BCPL_RUNTIME_PDS` to 1, and that path builds its JCL through `prepare-runtime-pds-regression.py`, which takes `BOOT_OBJ` from `config/dspal.yaml`. `prepare-stage2.py` replaces the `BCPL.ASM(BCMWIP)` input inline. Only the legacy `BCPL_RUNTIME_PDS=0` reproduction mode (tests 122 and 123 READMEs) and the `tools/checks/prepare-runtime-object-*` probes read `HERC02.BCPL.OBJ(BLIB)`; they could no longer run | Not byte for byte | Same owner decision as the other old names |
+| release source sets `TA2R3S.*`, `TA3R4S.*` | Nov | Named by `tools/distribution/create-release` as producer sources | Release tooling | By the release flow | Never deleted by the tool |
 
 ## Tool and rule K4
 
-`dspal rm` deletes one PDS member and `purgebcpl` only managed datasets, so neither can remove an unmanaged dataset. K4's wording ("through `dspal rm`") cannot be followed for this. `tools/mvs/cleanup-datasets.py delete` is the exception: only `HERC02.BCPL.*`, audit class leftover, known family, not in `config/dspal.yaml`, not protected, cataloged; an upper-case Y per family; managed datasets checked afterwards; list written to `workarea/`.
+`dspal rm` deletes one PDS member and `purgebcpl` only managed datasets, so neither can remove an unmanaged dataset. K4's wording ("through `dspal rm`") cannot be followed for this. `tools/mvs/cleanup-datasets.py delete` is the exception, in one run: fresh audit, JES idle check, every family listed in full (and saved under `workarea/`), an upper-case Y per family (the old-names prompt says they were kept on purpose), one explicit `DELETE` per dataset (scratch and uncatalog together), stop at the first non-zero return code, then a second audit that must show every managed dataset present. Only `HERC02.BCPL.*`, audit class leftover, known family, cataloged, not in `config/dspal.yaml`, not a release source set; the same checks run again where each JCL deck is made. Unknown names, `SMF.*` and `TK5.*` are never touched.
+
+## Note for the later release work
+
+No build from an untouched TK5 is recorded. `/tk5/dasd` (all volumes, the catalog, JES history) lives only in the container's writable layer; `mvs-state/dasd.usr` is empty. The tape files in `mvs-state/tape` are host files and survive a container removal. The only change to stock TK5 in the repo is `unattended/mode`=CONSOLE in the Dockerfile; the HERC02 batch password is in the gitignored `config/dspal.local.yaml`.
 
 ## Revision notes
 
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): K.3 opened by the owner; OBJ and ASM moved to old-naming after reading the runner; release source sets protected; tool changed to one run.
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): created.
