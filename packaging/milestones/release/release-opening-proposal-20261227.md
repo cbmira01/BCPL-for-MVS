@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-27; owner direction: "Open a release milestone. Let's just do a clean rebuild first", 27 December 2026
 
-**Status** — PROPOSAL. The milestone and march REL.0 are not open until the owner confirms the rules below. Nothing here has run on MVS or Docker. Source read at `main` 1a73dcc.
+**Status** — SUPERSEDED in its approach by the [opening record](release-opening-20261227.md) (owner chose the existing instance). Original text follows. The milestone and march REL.0 are not open until the owner confirms the rules below. Nothing here has run on MVS or Docker. Source read at `main` 1a73dcc.
 
 ## Purpose
 
@@ -65,3 +65,4 @@ Release payload and manifest (`native_compiler` with `cambridge_source`; BSL on 
 ## Revision notes
 
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): proposal written.
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): marked superseded; the owner chose a rebuild on the existing MVS instance.
