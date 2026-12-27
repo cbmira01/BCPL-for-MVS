@@ -38,26 +38,22 @@ def load_core():
     return module
 
 
-def online_dasd_volumes(console_text: str) -> list[tuple[str, str]]:
-    """Volume serials from a `D U,DASD,ONLINE` style display.
+UNIT_RE = re.compile(r"\b([0-9A-F]{3,4})\s+(3[0-9]{3})\s+([A-Z])\s+([A-Z0-9@#$]{1,6})\s+[A-Z]+/[A-Z]+")
 
-    A row has a unit address, a device type, a status and then the volser, for
-    example `150 3350 O PUB000 PRIV/RSDNT`.  Rows that do not look like that
-    are ignored.
+
+def online_dasd_volumes(console_text: str) -> list[tuple[str, str]]:
+    """(volser, device type) for every unit row of a `D U,DASD,ONLINE` display.
+
+    The console prints two units per line, for example
+    `190  3390 O       TSO001 STRG/RSDNT 191  3390 O       TSO002 STRG/RSDNT`,
+    and echoes lines more than once; each volume is returned once.
     """
     found: list[tuple[str, str]] = []
     for line in console_text.splitlines():
-        parts = line.split()
-        for i in range(len(parts) - 3):
-            unit, devtype, status, volser = parts[i : i + 4]
-            if (re.fullmatch(r"[0-9A-F]{3,4}", unit)
-                    and re.fullmatch(r"3[0-9]{3}|2[0-9]{3}", devtype)
-                    and status in ("O", "A", "ONLINE")
-                    and VOLSER_RE.fullmatch(volser)
-                    and not volser.isdigit()):
-                if volser not in [v for v, _ in found]:
-                    found.append((volser, devtype))
-                break
+        for m in UNIT_RE.finditer(line):
+            volser, devtype = m.group(4), m.group(2)
+            if volser not in [v for v, _ in found]:
+                found.append((volser, devtype))
     return found
 
 
@@ -71,6 +67,26 @@ def catalog_deck(core, config) -> str:
         "  LISTCAT ALL",
         "/*",
     ]
+    return "\n".join(lines) + "\n"
+
+
+def alias_names(listcat_text: str) -> list[str]:
+    names: list[str] = []
+    for line in listcat_text.splitlines():
+        m = re.match(r"\s*ALIAS\s*-{3,}\s*([A-Z@#$][A-Z0-9@#$]{0,7})\s*$", line)
+        if m and m.group(1) not in names:
+            names.append(m.group(1))
+    return names
+
+
+def alias_catalog_deck(core, config, aliases: list[str]) -> str:
+    """Names under each alias, found through the normal catalog search, so
+    datasets cataloged in user catalogs are listed too."""
+    lines = core.authenticated_job_card(config, "AUDUCAT", "MVS AUDIT USER CAT", False)
+    lines += ["//* READ-ONLY: LIST NAMES UNDER EACH ALIAS, CHANGES NOTHING",
+              "//LISTCAT  EXEC PGM=IDCAMS", "//SYSPRINT DD  SYSOUT=*", "//SYSIN    DD  *"]
+    lines += [f"  LISTCAT LEVEL({a})" for a in aliases]
+    lines.append("/*")
     return "\n".join(lines) + "\n"
 
 
@@ -111,6 +127,9 @@ def cmd_collect(args) -> int:
                     + run(["docker", "run", "--rm", "--entrypoint", "sh", "mvs38j-tk5:local", "-c",
                            "sha256sum /tk5/dasd/* 2>/dev/null"]))
     (out / "host-dasd-files.txt").write_text("\n".join(host))
+    # The original volumes' contents, listed offline with the image's own tool.
+    (out / "image-dasdls.txt").write_text(run(["docker", "run", "--rm", "--entrypoint", "sh", "mvs38j-tk5:local", "-c",
+        'for f in /tk5/dasd/*.[0-9]*; do echo "## $f"; dasdls "$f" 2>&1; done']))
     print(f"host listing written to {out / 'host-dasd-files.txt'}")
 
     console = run([str(ROOT / "tools/mvs/mvs-console"), "mvs", "D U,DASD,ONLINE"])
@@ -126,6 +145,11 @@ def cmd_collect(args) -> int:
     job, summary = core.submit_and_wait(config, catalog_deck(core, config), max_rc=4)
     (out / "listcat-report.txt").write_text(core.job_report(job))
     print(f"catalog job {job} done")
+    aliases = alias_names((out / "listcat-report.txt").read_text(errors="replace"))
+    if aliases:
+        job, summary = core.submit_and_wait(config, alias_catalog_deck(core, config, aliases), max_rc=8)
+        (out / "listalias-report.txt").write_text(core.job_report(job))
+        print(f"alias catalog job {job} done ({len(aliases)} aliases)")
     job, summary = core.submit_and_wait(config, vtoc_deck(core, config, volumes), max_rc=8)
     (out / "listvtoc-report.txt").write_text(core.job_report(job))
     print(f"vtoc job {job} done")
@@ -135,13 +159,15 @@ def cmd_collect(args) -> int:
 
 
 def repo_evidence() -> dict[str, str]:
-    """Dataset-like names in the current tree and in all of history, with one source each."""
+    """Dataset-like names in the current tree (first file) and in history."""
     seen: dict[str, str] = {}
-    cp = subprocess.run(["git", "grep", "-I", "-h", "-o", "-E",
-                         r"[A-Z@#$][A-Z0-9@#$]{0,7}(\.[A-Z@#$][A-Z0-9@#$]{0,7})+", "--", ".", ":!workarea"],
+    cp = subprocess.run(["git", "grep", "-I", "-o", "-E",
+                         r"[A-Z@#$][A-Z0-9@#$]{0,7}(\.[A-Z@#$][A-Z0-9@#$]{0,7})+", "--", ".", ":!workarea",
+                         ":!packaging/milestones/cleanup"],
                         cwd=ROOT, text=True, capture_output=True, check=False)
-    for tok in cp.stdout.split():
-        seen.setdefault(tok, "current tree")
+    for line in cp.stdout.splitlines():
+        path, _, tok = line.rpartition(":")
+        seen.setdefault(tok, f"tree: {path}")
     cp = subprocess.run(["git", "log", "--all", "--format=", "-p", "-G", r"HERC0[0-9]\.|BCPL\."],
                         cwd=ROOT, text=True, capture_output=True, check=False, errors="replace")
     for tok in DSN_RE.findall(cp.stdout):
@@ -153,50 +179,101 @@ def managed_names(core, config) -> set[str]:
     return {core.full_dsn(config, spec).upper() for spec in config["datasets"].values()}
 
 
-def classify_one(dsn: str, managed: set[str], evidence: dict[str, str],
-                 pristine_volumes: set[str], volume: str | None) -> tuple[str, str]:
-    if dsn in managed:
-        return "managed", "listed in config/dspal.yaml"
-    if volume and volume in pristine_volumes:
-        return "tk5", f"volume {volume} is byte-identical to the image copy"
-    if dsn.startswith(TK5_PREFIXES):
-        return "tk5", "TK5 name prefix (weak hint; verify)"
-    if dsn in evidence:
-        return "leftover", f"named in the repo ({evidence[dsn]}) but not managed"
-    return "unknown", "no evidence either way; never proposed for deletion"
+VTOC_ROW = re.compile(r"^(\S+)\s+(\d{5})\s+(\d{5})\s+([A-Z-]+)\s+(\d{5})\s+(\S{1,6})\s+(\d{5})\s+(\S+)\s*$")
+JOBTEMP = re.compile(r"^SYS\d{5}\.")
+PROJECT_ERA = dt.date(2026, 1, 1)  # the image dates from 2023; this project began in 2026
+
+
+def created(dddyy: str) -> dt.date | None:
+    """IEHLIST prints the creation date as dddyy, for example 27926 = day 279 of 2026."""
+    try:
+        ddd, yy = int(dddyy[:3]), int(dddyy[3:])
+        return dt.date(2000 + yy, 1, 1) + dt.timedelta(days=ddd - 1)
+    except ValueError:
+        return None
+
+
+def parse_vtoc(text: str) -> list[dict]:
+    rows = []
+    for line in text.splitlines():
+        m = VTOC_ROW.match(line.strip())
+        if m:
+            rows.append({"dsn": m.group(1), "created": created(m.group(2)), "dsorg": m.group(4),
+                         "extents": int(m.group(5)), "volume": m.group(6)})
+    return rows
+
+
+def parse_catalog(text: str) -> set[str]:
+    cat = set()
+    for line in text.splitlines():
+        m = re.match(r"\s*([A-Z]+)\s*-{3,}\s*(\S+)\s*$", line)
+        if m and m.group(1) not in ("ALIAS", "ASSOCIATIONS") and DSN_RE.fullmatch(m.group(2)):
+            cat.add(m.group(2))
+    return cat
+
+
+def parse_image_names(text: str) -> dict[str, set[str]]:
+    """Dataset names per original-image volume file from the `dasdls` listing."""
+    out: dict[str, set[str]] = {}
+    cur = None
+    for line in text.splitlines():
+        m = re.match(r"## .*/([^/.]+)\.\d+$", line)
+        if m:
+            cur = m.group(1).upper()
+            continue
+        if cur:
+            for d in DSN_RE.findall(line):
+                out.setdefault(cur, set()).add(d)
+    return out
 
 
 def pristine_from_hashes(text: str) -> set[str]:
-    """Volumes whose running file hash equals the image copy (needs both lists)."""
     parts = text.split("# pristine image copy", 1)
     if len(parts) != 2:
         return set()
+
     def table(chunk: str) -> dict[str, str]:
-        rows = {}
-        for m in re.finditer(r"^([0-9a-f]{64})\s+\S*/([^/\s]+)$", chunk, re.M):
-            rows[m.group(2)] = m.group(1)
-        return rows
+        return {m.group(2): m.group(1) for m in re.finditer(r"^([0-9a-f]{64})\s+\S*/([^/\s]+)$", chunk, re.M)}
     running, image = table(parts[0]), table(parts[1])
-    return {name.split(".")[0].upper() for name, h in running.items() if image.get(name) == h}
+    return {n.split(".")[0].upper() for n, h in running.items() if image.get(n) == h and "." in n}
 
 
-def parse_datasets(listcat: str, listvtoc: str) -> tuple[dict[str, set[str]], set[str]]:
-    """(dsn -> volumes from the VTOCs, dsn set from the catalog)."""
-    vtoc: dict[str, set[str]] = {}
-    volume = None
-    for line in listvtoc.splitlines():
-        m = re.search(r"VOLUME SERIAL NUMBER IS\s+(\S+)|VOL(?:UME)?\s*=?\s*SER\s*=?\s*(\S+)", line, re.I)
-        if m:
-            volume = (m.group(1) or m.group(2)).upper().strip(".,")
-        for dsn in DSN_RE.findall(line):
-            if volume:
-                vtoc.setdefault(dsn, set()).add(volume)
-    cat = set()
-    for line in listcat.splitlines():
-        m = re.match(r"\s*(?:NONVSAM|CLUSTER|DATA|INDEX|GDG|ALIAS|USERCATALOG)\s*-+\s*(\S+)", line)
-        if m and DSN_RE.fullmatch(m.group(1)):
-            cat.add(m.group(1))
-    return vtoc, cat
+def classify_one(row: dict, managed: set[str], evidence: dict[str, str], pristine: set[str],
+                 image_names: set[str], today: dt.date) -> tuple[str, str]:
+    dsn, vol, when = row["dsn"], row["volume"], row["created"]
+    stamp = when.isoformat() if when else "no date"
+    if dsn in managed:
+        return "managed", "listed in config/dspal.yaml"
+    if JOBTEMP.match(dsn):
+        return "jobtemp", f"job temporary name, created {stamp}" + (" (TODAY, may be in use)" if when == today else "")
+    if vol in pristine:
+        return "tk5", f"volume {vol} is byte-identical to the image"
+    if dsn in image_names:
+        return "tk5", "listed in the original image's volume"
+    if dsn in evidence and dsn.startswith(("HERC02.", "BCPL.")):
+        return "leftover", f"created {stamp}; {evidence[dsn]}"
+    if when and when >= PROJECT_ERA and not dsn.startswith(TK5_PREFIXES):
+        return "leftover", f"created {stamp}, after the 2023 image; not in repo evidence"
+    if dsn.startswith(TK5_PREFIXES):
+        return "tk5", "TK5 name prefix (weak hint)"
+    return "unknown", f"created {stamp}; no evidence; never proposed for deletion"
+
+
+def prefix(dsn: str) -> str:
+    return ".".join(dsn.split(".")[:2]) if dsn.count(".") >= 2 else dsn.split(".")[0]
+
+
+def tape_lines(hosttxt: str) -> list[str]:
+    out, on = [], False
+    for line in hosttxt.splitlines():
+        if line.startswith("$ docker exec") and "/tk5/tape" in line:
+            on = True
+        elif line.startswith("$ "):
+            on = False
+        elif on and ".aws" in line:
+            parts = line.split()
+            out.append(f"{parts[-1]} ({parts[4]} bytes, {parts[5]})")
+    return out
 
 
 def cmd_classify(args) -> int:
@@ -205,33 +282,68 @@ def cmd_classify(args) -> int:
         folder = ROOT / folder
     core = load_core()
     config = core.load_config()
-    listcat = (folder / "listcat-report.txt").read_text(errors="replace")
-    listvtoc = (folder / "listvtoc-report.txt").read_text(errors="replace")
-    hosttxt = (folder / "host-dasd-files.txt").read_text(errors="replace") if (folder / "host-dasd-files.txt").exists() else ""
-    pristine = pristine_from_hashes(hosttxt)
-    vtoc, cat = parse_datasets(listcat, listvtoc)
-    managed = managed_names(core, config)
-    evidence = repo_evidence()
-    rows = []
-    for dsn in sorted(set(vtoc) | cat):
-        vols = sorted(vtoc.get(dsn, ()))
-        vol = vols[0] if len(vols) == 1 else None
-        kind, why = classify_one(dsn, managed, evidence, pristine, vol)
-        where = "vtoc+catalog" if dsn in vtoc and dsn in cat else ("vtoc only (UNCATALOGED)" if dsn in vtoc else "catalog only (NO DATASET)")
-        rows.append((kind, dsn, ",".join(vols) or "-", where, why))
-    order = {"leftover": 0, "unknown": 1, "managed": 2, "tk5": 3}
-    rows.sort(key=lambda r: (order[r[0]], r[1]))
-    lines = ["# MVS dataset audit (read-only)", "",
-             f"Collected folder: `{folder.name}`. Pristine volumes found: {', '.join(sorted(pristine)) or 'none (no hash comparison)'}.", "",
-             "| class | dataset | volume | in | evidence |", "| --- | --- | --- | --- | --- |"]
-    lines += [f"| {k} | {d} | {v} | {w} | {y} |" for k, d, v, w, y in rows]
-    counts = {k: sum(1 for r in rows if r[0] == k) for k in order}
-    lines += ["", "Counts: " + ", ".join(f"{k} {n}" for k, n in counts.items()),
-              "", "Nothing here is a deletion proposal. Leftovers need the owner's review; unknown is never proposed."]
-    (folder / "audit.md").write_text("\n".join(lines) + "\n")
-    print("\n".join(lines[-3:-1]))
-    print(f"report: {folder / 'audit.md'}")
-    return 0
+
+    def rd(name: str) -> str:
+        f = folder / name
+        return f.read_text(errors="replace") if f.exists() else ""
+    vtoc_text = rd("listvtoc-report.txt")
+    rows = parse_vtoc(vtoc_text)
+    expected = [l.split()[0] for l in rd("volumes.txt").splitlines() if l.split()]
+    seen_vols = {r["volume"] for r in rows}
+    steps = len(re.findall(r"IEHLIST\s+RC=\s*0000", vtoc_text))
+    problems = []
+    missing = [v for v in expected if v not in seen_vols]
+    if missing:
+        problems.append("volumes with no VTOC rows: " + " ".join(missing))
+    if expected and steps != len(expected):
+        problems.append(f"{steps} IEHLIST steps ended RC 0 for {len(expected)} volumes")
+    if not rd("listalias-report.txt"):
+        problems.append("no alias catalog report; user-catalog entries are missing")
+    if problems:
+        print("AUDIT INCOMPLETE:\n  " + "\n  ".join(problems), file=sys.stderr)
+        if not args.allow_incomplete:
+            return 3
+    cat = parse_catalog(rd("listcat-report.txt")) | parse_catalog(rd("listalias-report.txt"))
+    pristine = pristine_from_hashes(rd("host-dasd-files.txt"))
+    image = parse_image_names(rd("image-dasdls.txt"))
+    all_image = set().union(*image.values()) if image else set()
+    managed, evidence = managed_names(core, config), repo_evidence()
+    today = dt.datetime.now(dt.timezone.utc).date()
+    table = []
+    for r in rows:
+        kind, why = classify_one(r, managed, evidence, pristine, all_image, today)
+        incat = "yes" if r["dsn"] in cat else "NO"
+        table.append((kind, r["dsn"], r["volume"], r["created"].isoformat() if r["created"] else "-", incat, why))
+    vt_names = {r["dsn"] for r in rows}
+    for d in sorted(cat - vt_names):
+        table.append(("catalog-only", d, "-", "-", "yes", "cataloged but no VTOC entry on an online volume"))
+    order = {"leftover": 0, "jobtemp": 1, "unknown": 2, "catalog-only": 3, "managed": 4, "tk5": 5}
+    table.sort(key=lambda r: (order[r[0]], r[1]))
+    with (folder / "audit-full.md").open("w") as f:
+        f.write("| class | dataset | volume | created | cataloged | evidence |\n| --- | --- | --- | --- | --- | --- |\n")
+        f.writelines("| " + " | ".join(r) + " |\n" for r in table)
+    counts = {k: sum(1 for r in table if r[0] == k) for k in order}
+    L = ["# MVS dataset audit (read-only)", "",
+         f"Folder `{folder.name}`. Volumes listed: {len(seen_vols)} of {len(expected) or '?'}. Pristine (byte-identical to the image): {', '.join(sorted(pristine)) or 'none'}.",
+         "", "Counts: " + ", ".join(f"{k} {n}" for k, n in counts.items()), "",
+         "## Per prefix", "", "| prefix | " + " | ".join(order) + " |", "| --- |" + " --- |" * len(order)]
+    by: dict[str, dict[str, int]] = {}
+    for r in table:
+        by.setdefault(prefix(r[1]), {}).setdefault(r[0], 0)
+        by[prefix(r[1])][r[0]] += 1
+    for pf in sorted(by, key=lambda k: (-sum(by[k].values()), k)):
+        if sum(v for c, v in by[pf].items() if c in ("tk5",)) == sum(by[pf].values()) and sum(by[pf].values()) < 3:
+            continue
+        L.append(f"| {pf} | " + " | ".join(str(by[pf].get(c, "")) for c in order) + " |")
+    L += ["", "## Leftovers and unknown, in full", "", "| class | dataset | vol | created | cat | evidence |", "| --- | --- | --- | --- | --- | --- |"]
+    L += ["| " + " | ".join(r) + " |" for r in table if r[0] in ("leftover", "unknown") and not r[1].startswith(("SYS1.", "SYS2."))][:80]
+    L += ["", f"Job temporaries: {counts['jobtemp']}; see audit-full.md.", "", "## Host tape files (not proposed for deletion)", ""]
+    L += [f"- {t}" for t in tape_lines(rd("host-dasd-files.txt"))]
+    L += ["", "Nothing here is a deletion proposal. Unknown is never proposed; tapes need a separate owner decision."]
+    (folder / "audit.md").write_text("\n".join(L) + "\n")
+    print("\n".join(L[:12]))
+    print(f"\nshort report: {folder / 'audit.md'}\nfull table:  {folder / 'audit-full.md'}")
+    return 3 if problems else 0
 
 
 def main() -> int:
@@ -243,6 +355,7 @@ def main() -> int:
     c.set_defaults(fn=cmd_collect)
     k = sub.add_parser("classify", help="classify a collected folder (offline)")
     k.add_argument("folder")
+    k.add_argument("--allow-incomplete", action="store_true", help="report even when a volume was not listed")
     k.set_defaults(fn=cmd_classify)
     args = ap.parse_args()
     return args.fn(args)
