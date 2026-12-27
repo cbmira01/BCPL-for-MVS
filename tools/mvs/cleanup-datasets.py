@@ -147,7 +147,7 @@ def classify_idle(rc: int, out: str, err: str) -> tuple[str, str]:
     return "tool-error", text
 
 
-def wait_for_idle(attempts: int = IDLE_ATTEMPTS, wait: float = IDLE_WAIT_SECONDS, sleep=time.sleep) -> bool:
+def wait_for_idle(attempts: int = IDLE_ATTEMPTS, wait: float = IDLE_WAIT_SECONDS, sleep=None) -> bool:
     """True only on a clear answer.  Unclear answers are shown and retried; a tool error stops at once."""
     for i in range(1, attempts + 1):
         verdict, text = run_idle_check()
@@ -158,7 +158,7 @@ def wait_for_idle(attempts: int = IDLE_ATTEMPTS, wait: float = IDLE_WAIT_SECONDS
         if verdict == "tool-error":
             return False
         if i < attempts:
-            sleep(wait)
+            (sleep or time.sleep)(wait)
     return False
 
 
