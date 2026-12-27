@@ -1,6 +1,6 @@
-# Guide to the BCPL Standard Library (BSL)
+# Reference for the BCPL Standard Library (BSL)
 
-**Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-26; owner direction recorded in the [BSL.4 opening record](../packaging/milestones/bcpl-standard-library/bsl4-opening-20261226.md) (rule I4, confirmed by the owner on 26 December 2026)
+**Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-26; owner direction recorded in the [BSL.4 opening record](../../packaging/milestones/bcpl-standard-library/bsl4-opening-20261226.md) (rule I4, confirmed by the owner on 26 December 2026)
 
 **Status** — Candidate library, built and tested on the project bench with the native Cambridge compiler; **not installed, not promoted, not part of any release**. The BSL.4 round A and closing gate (see the milestone records) decide what is claimed. Nothing in this guide is a promise about a tape.
 
@@ -17,7 +17,7 @@ The BCPL Standard Library (BSL) is an application-oriented library for the Cambr
 | `BSLSORT` | sorting and searching | 8 | G!362 to G!369 | `BSLSORT` |
 | `BSLCOLL` | collections | 19 | G!371 to G!389 | `BSLCOLL` |
 
-The global numbers are the owner-approved family ranges in the [Global Number Registry](../packaging/architecture/global-number-registry.md). A program that links a section gets that section's routines through those numbers; a program that does not link a section never refers to them.
+The global numbers are the owner-approved family ranges in the [Global Number Registry](../../packaging/architecture/global-number-registry.md). A program that links a section gets that section's routines through those numbers; a program that does not link a section never refers to them.
 
 ## 2. Conventions that hold everywhere
 
@@ -497,8 +497,12 @@ BSL4 EX4 DONE
 
 ## 8. Provenance and rights
 
-The BSL is new project work written for this reconstruction; it is not part of the historical Cambridge distribution. The historical sources are preserved separately as evidence. This guide makes no statement about redistribution rights beyond the repository's [LICENSE.md](../LICENSE.md) and [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md); release inclusion is a separate owner decision.
+The BSL is new project work written for this reconstruction; it is not part of the historical Cambridge distribution. The historical sources are preserved separately as evidence. This guide makes no statement about redistribution rights beyond the repository's [LICENSE.md](../../LICENSE.md) and [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md); release inclusion is a separate owner decision.
 
 ## Revision notes
 
 - 2026-12-26 — Claude Code (Claude Sonnet 5.5): created.
+
+## Revision notes
+
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): moved from `docs/Guide-to-the-BCPL-Standard-Library.md` and renamed to the Diataxis form (Cleanup K.1, owner approval 2026-12-27); relative links adjusted, text unchanged.

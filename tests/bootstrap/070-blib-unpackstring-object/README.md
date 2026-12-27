@@ -28,3 +28,5 @@ two-section registration; it is not the historical runtime module loader.
 ## Status
 
 **PASS** — user-executed `tools/native/run-regression 70` on TK5 (2026-10-08), exact BCPL output `HELLO`; 1 PASS, 0 FAIL. This validates historical `UNPACKSTRING` from persistent BLIB with independent application/runtime/object linkage.
+
+> **Note (Cleanup K.1, 2026-12-27).** `HERC02.BCPL.OBJ` was deleted in K.3. The registered run uses the managed `BOOT_OBJ` through the `OBJ` DD (`BCPL_RUNTIME_PDS` defaults to 1); only the legacy `BCPL_RUNTIME_PDS=0` mode read the old dataset. The description above is kept as the historical oracle.

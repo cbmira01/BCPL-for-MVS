@@ -1500,6 +1500,10 @@ Records the Cambridge Compiler Bootstrap Restoration milestone as CLOSED (qualif
 - 2026-12-23 — ChatGPT Codex (GPT-6) reconciled Batch F receipts and qualifications.
 - 2026-12-23 — ChatGPT Codex (GPT-6) recorded qualified closure of NCC.3.
 
+### 2026-12-27 — Cleanup K.1 follow-ups done; K.4 opened as a proposal (not closed)
+
+Owner "Yes": library manual moved to `docs/product/Reference-for-the-BCPL-Standard-Library.md`, five unused probes deleted, test 069 to 075 READMEs noted, recipient script kept as a known gap ([K.1 record](../milestones/cleanup/k1-repo-and-documents-20261227.md)). [K.4 acceptance proposal](../milestones/cleanup/k4-acceptance-proposal-20261227.md) lists item results and nine qualifications; closure awaits the owner. Offline checks only since the last bench run.
+
 ### 2026-12-27 — Cleanup K.2 bench gate (owner-reported): 23 of 23 suites passed
 
 At main a3b7d06d: production 12m 24s net (reference about 15m), suites 011 to 025 35m 48s net (about 36m); FETCH_HEAD removed; idle check clear. See the [K.2 record](../milestones/cleanup/k2-log-scanning-and-idle-20261227.md). Remaining: owner choices on K.1 findings F1 to F4, K.4 acceptance (not opened).

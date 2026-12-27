@@ -136,7 +136,7 @@ class Plan(unittest.TestCase):
             self.assertRegex(spk, rf"{name}:{n}")
 
     def test_no_site_names_in_the_new_library_files_or_manual(self):
-        for path in list(LIB.rglob("*")) + [ROOT / "docs/Guide-to-the-BCPL-Standard-Library.md"]:
+        for path in list(LIB.rglob("*")) + [ROOT / "docs/product/Reference-for-the-BCPL-Standard-Library.md"]:
             if path.is_file() and path.name != "README.md":
                 self.assertNotIn("HERC02", path.read_text("utf-8"), path)
                 if path.suffix in (".bcpl", ".expected", ""):
@@ -263,21 +263,21 @@ class ManualAndConsistency(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             import shutil
-            for rel in ("packaging/architecture", "docs"):
+            for rel in ("packaging/architecture", "docs/product"):
                 (root / rel).mkdir(parents=True, exist_ok=True)
             shutil.copytree(LIB, root / "bcpl-standard-library")
             shutil.copy(ROOT / "packaging/architecture/global-number-registry.md", root / "packaging/architecture/global-number-registry.md")
-            manual = (ROOT / "docs/Guide-to-the-BCPL-Standard-Library.md").read_text("utf-8")
-            (root / "docs/Guide-to-the-BCPL-Standard-Library.md").write_text(
+            manual = (ROOT / "docs/product/Reference-for-the-BCPL-Standard-Library.md").read_text("utf-8")
+            (root / "docs/product/Reference-for-the-BCPL-Standard-Library.md").write_text(
                 manual.replace("| `STRLEN(S)` |", "| `STRLENX(S)` |"), "utf-8")
             found = CONS.problems(root)
             self.assertEqual(found, ["STRLEN: no reference row in the manual"])
-            (root / "docs/Guide-to-the-BCPL-Standard-Library.md").write_text(
+            (root / "docs/product/Reference-for-the-BCPL-Standard-Library.md").write_text(
                 manual.replace("HELLO, WORLD\n12", "HELLO, WORLD\n13", 1), "utf-8")
             self.assertEqual(len(CONS.problems(root)), 1)
 
     def test_manual_covers_all_73_routines_once(self):
-        manual = (ROOT / "docs/Guide-to-the-BCPL-Standard-Library.md").read_text("utf-8")
+        manual = (ROOT / "docs/product/Reference-for-the-BCPL-Standard-Library.md").read_text("utf-8")
         names = [e["name"] for m in S.manifest() for e in m["exports"]]
         self.assertEqual(len(names), 73)
         for n in names:
