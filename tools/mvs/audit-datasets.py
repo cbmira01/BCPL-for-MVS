@@ -179,7 +179,7 @@ def managed_names(core, config) -> set[str]:
     return {core.full_dsn(config, spec).upper() for spec in config["datasets"].values()}
 
 
-VTOC_ROW = re.compile(r"^(\S+)\s+(\d{5})\s+(\d{5})\s+([A-Z-]+)\s+(\d{5})\s+(\S{1,6})\s+(\d{5})\s+(\S+)\s*$")
+VTOC_ROW = re.compile(r"^(\S+)\s+(\d{5})\s+(\d{5})\s+([A-Z][A-Z -]*?)\s+(\d{5})\s+(\S{1,6})\s+(\d{5})\s+(\S+)\s*$")
 JOBTEMP = re.compile(r"^SYS\d{5}\.")
 PROJECT_ERA = dt.date(2026, 1, 1)  # the image dates from 2023; this project began in 2026
 
@@ -250,9 +250,9 @@ def classify_one(row: dict, managed: set[str], evidence: dict[str, str], pristin
         return "tk5", f"volume {vol} is byte-identical to the image"
     if dsn in image_names:
         return "tk5", "listed in the original image's volume"
-    if dsn in evidence and dsn.startswith(("HERC02.", "BCPL.")):
+    if dsn in evidence and dsn.startswith("HERC02.BCPL."):
         return "leftover", f"created {stamp}; {evidence[dsn]}"
-    if when and when >= PROJECT_ERA and not dsn.startswith(TK5_PREFIXES):
+    if when and when >= PROJECT_ERA and dsn.startswith("HERC02.BCPL."):
         return "leftover", f"created {stamp}, after the 2023 image; not in repo evidence"
     if dsn.startswith(TK5_PREFIXES):
         return "tk5", "TK5 name prefix (weak hint)"
@@ -274,6 +274,24 @@ def tape_lines(hosttxt: str) -> list[str]:
             parts = line.split()
             out.append(f"{parts[-1]} ({parts[4]} bytes, {parts[5]})")
     return out
+
+
+def classified_rows(folder: Path, rows: list[dict], core, config):
+    """(catalog names, pristine volumes, [(row, class, evidence, 'yes'/'NO')])."""
+    def rd(name: str) -> str:
+        f = folder / name
+        return f.read_text(errors="replace") if f.exists() else ""
+    cat = parse_catalog(rd("listcat-report.txt")) | parse_catalog(rd("listalias-report.txt"))
+    pristine = pristine_from_hashes(rd("host-dasd-files.txt"))
+    image = parse_image_names(rd("image-dasdls.txt"))
+    all_image = set().union(*image.values()) if image else set()
+    managed, evidence = managed_names(core, config), repo_evidence()
+    today = dt.datetime.now(dt.timezone.utc).date()
+    out = []
+    for r in rows:
+        kind, why = classify_one(r, managed, evidence, pristine, all_image, today)
+        out.append((r, kind, why, "yes" if r["dsn"] in cat else "NO"))
+    return cat, pristine, out
 
 
 def cmd_classify(args) -> int:
@@ -318,16 +336,9 @@ def cmd_classify(args) -> int:
         print("AUDIT INCOMPLETE (the report is still written, and the exit code is 3):\n  "
               + "\n  ".join(problems), file=sys.stderr)
         notes = [f"INCOMPLETE: {p}" for p in problems] + notes
-    cat = parse_catalog(rd("listcat-report.txt")) | parse_catalog(rd("listalias-report.txt"))
-    pristine = pristine_from_hashes(rd("host-dasd-files.txt"))
-    image = parse_image_names(rd("image-dasdls.txt"))
-    all_image = set().union(*image.values()) if image else set()
-    managed, evidence = managed_names(core, config), repo_evidence()
-    today = dt.datetime.now(dt.timezone.utc).date()
+    cat, pristine, classified = classified_rows(folder, rows, core, config)
     table = []
-    for r in rows:
-        kind, why = classify_one(r, managed, evidence, pristine, all_image, today)
-        incat = "yes" if r["dsn"] in cat else "NO"
+    for r, kind, why, incat in classified:
         table.append((kind, r["dsn"], r["volume"], r["created"].isoformat() if r["created"] else "-", incat, why))
     vt_names = {r["dsn"] for r in rows}
     for d in sorted(cat - vt_names):
@@ -339,7 +350,7 @@ def cmd_classify(args) -> int:
         f.writelines("| " + " | ".join(r) + " |\n" for r in table)
     counts = {k: sum(1 for r in table if r[0] == k) for k in order}
     L = ["# MVS dataset audit (read-only)", "",
-         f"Folder `{folder.name}`. Volumes listed: {len(seen_vols)} of {len(expected) or '?'}. Pristine (byte-identical to the image): {', '.join(sorted(pristine)) or 'none'}.",
+         f"Folder `{folder.name}`. Volumes listed: {len(seen_vols & set(expected))} of {len(expected) or '?'}. Pristine (byte-identical to the image): {', '.join(sorted(pristine)) or 'none'}.",
          "", "Counts: " + ", ".join(f"{k} {n}" for k, n in counts.items()), "",
          "## Per prefix", "", "| prefix | " + " | ".join(order) + " |", "| --- |" + " --- |" * len(order)]
     by: dict[str, dict[str, int]] = {}

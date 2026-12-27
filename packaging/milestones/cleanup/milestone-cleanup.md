@@ -8,6 +8,10 @@
 
 On 27 December 2026 the owner confirmed by decision card ("Y, open as recommended") the opening of this milestone and march K.0 with rules K1 to K8 and items C1 to C7 exactly as proposed in the [opening proposal](cleanup-opening-proposal-20261227.md) (PR 171). The owner also widened C5: the MVS dataset audit covers the whole MVS filesystem (all online volumes, catalog and VTOCs), to separate stale research datasets from the TK5 distribution and from project-managed datasets. The audit is read-only; deletions follow later as a listed proposal with the owner's Y (K4).
 
+## K.3 opened (27 December 2026 EST)
+
+The owner decided to delete the stale `HERC02.BCPL.*` leftovers in place ("Let's delete the leftovers") rather than recreate the MVS container. K.3 is open under the [family proposal](k3-stale-dataset-families-20261227.md). Each family is deleted only after its own upper-case Y in `tools/mvs/cleanup-datasets.py delete`; the old pre-M3 names, which the configuration says were kept on purpose, are a separate family with their own Y. **Exception to K4:** `dspal rm` removes one PDS member and `purgebcpl` only managed datasets, so whole-dataset removal of unmanaged names uses this tool, with the Y per family and the listing kept. Nothing is deleted until the owner runs the tool.
+
 ## Revision notes
 
-- 2026-12-27 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-27 — Claude Code (Claude Sonnet 5.5): created; recorded the K.3 go-ahead and the K4 exception.
