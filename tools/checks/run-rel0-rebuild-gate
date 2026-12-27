@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# REL.0 gate: one clean rebuild of the existing MVS instance (container mvs38j), then one full regression.
+# Drafted by an agent, run by the owner. No fail-fast options and no top-level exit: every step reports its
+# return code and a failed step skips what depends on it. Each MVS-changing stage needs its own upper-case Y.
+#
+#   usage: run-rel0-rebuild-gate [--regression-only] [CHECKOUT]
+#   --regression-only  skip the rebuild (only after a rebuild that passed; the record must then say the result
+#                      combines two runs, and a rerun is reported as a rerun, not as one uninterrupted run).
+#
+#   Stage 0  gates and offline checks (read-only): main at origin/main, tree clean, registry checks, unit tests,
+#            dspal probe. Prints exactly what stage 1 would delete (workarea/ listing, managed dataset list).
+#   Stage 1  CLEAN REBUILD (destructive, own Y): deletes everything in workarea/ except .gitignore, deletes and
+#            recreates every managed BCPL dataset (HERC02.BCPL.* in config/dspal.yaml), rebuilds Guide Steps 0 to 10
+#            including the native compiler restore. Not touched: TK5 system datasets, other HERC02 datasets
+#            (for example the protected TA2R3S.* and TA3R4S.* release sets), mvs-state/, the Git tree.
+#   Stage 2  FULL REGRESSION (own Y, with the device cases or the gate cannot pass): production, then promoted,
+#            NCC and BSL suites.
+# Logs go to mvs-state/rel0-rebuild-gate/<stamp>/ (untracked, outside workarea/, which stage 1 deletes).
+# Nothing is installed or promoted beyond what the rebuild guide restores.
+
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+PRODUCTION="mr10 mr10-coroutines-supported bootstrap runtime-extensions bcpltime bcplqsam coroutines coroutine-contract"
+PROMOTED="icint20g icint20-interp native-float native-checking native-compiler-build native-runtime-candidate native-compiler-equivalence native-section-contract core-runtime-diagnostics native-self-compilation native-build-cycle bsl-strings-conversion bsl-math-arrays bsl-sorting-collections bsl-integration"
+
+say() { printf '\n== %s\n' "$*"; }
+
+ask() {
+    local answer
+    printf '%s [Y to proceed, anything else skips]: ' "$1"
+    read -r answer
+    [ "$answer" = "Y" ]
+}
+
+gates() {
+    local root=$1 branch
+    cd "$root" 2>/dev/null || { echo "BLOCKED: no checkout at $root"; return 2; }
+    branch=$(git rev-parse --abbrev-ref HEAD)
+    if [ "$branch" != main ]; then
+        echo "BLOCKED: on branch '$branch'. Run: git switch main && git pull --ff-only origin main"
+        return 2
+    fi
+    git fetch -q origin main || { echo "BLOCKED: cannot fetch origin"; return 2; }
+    if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+        echo "BLOCKED: main is not at origin/main. Run: git pull --ff-only origin main"
+        return 2
+    fi
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        echo "BLOCKED: modified tracked files"; return 2
+    fi
+    echo "main at $(git rev-parse --short HEAD), clean"
+}
+
+offline() {
+    local rc=0
+    tools/tests/check-registry || rc=1
+    tools/tests/run-project-regressions --check || rc=1
+    python3 -B -m unittest discover -s tools/checks -p 'test_*.py' || rc=1
+    tools/datasets/dspal status --probe || rc=1
+    return $rc
+}
+
+campaign() {
+    local label=$1 log=$2 rc; shift 2
+    echo "---- $label" | tee -a "$log"
+    tools/tests/run-project-regressions --run "$@" --progress 2>&1 | tee -a "$log"
+    rc=${PIPESTATUS[0]}
+    echo "$label: RC=$rc" | tee -a "$log"
+    return "$rc"
+}
+
+main() {
+    local only=0 root dir offrc rb=skipped r2=skipped r3=skipped s args=() dev=""
+    if [ "$1" = "--regression-only" ]; then only=1; shift; fi
+    root=${1:-$HOME/Source/Repos/BCPL-for-MVS}
+    gates "$root" || return $?
+    dir="$root/mvs-state/rel0-rebuild-gate/$STAMP"
+    mkdir -p "$dir" || { echo "BLOCKED: cannot create $dir"; return 2; }
+    git rev-parse HEAD > "$dir/revision.txt"
+    echo "Logs: $dir"
+
+    say "Stage 0: offline checks (read-only)"
+    offline 2>&1 | tee "$dir/offline.log"; offrc=${PIPESTATUS[0]}
+    echo "offline checks RC=$offrc"
+    [ "$offrc" -eq 0 ] || { echo "STOPPED: offline checks failed; nothing was changed."; return 1; }
+
+    if [ "$only" -eq 0 ]; then
+        say "Stage 1: CLEAN REBUILD of the existing MVS instance (destructive)"
+        echo "Will delete everything in workarea/ except .gitignore (listing below, sizes in KB):"
+        du -sk workarea/* 2>/dev/null | sort -rn | head -15
+        echo "Will delete and recreate these managed MVS datasets (read-only listing, no job submitted):"
+        tools/datasets/dspal purgebcpl --show-jcl 2>&1 | tee "$dir/purge-list.log" | head -80
+        echo "Not touched: TK5 system datasets, other HERC02 datasets, mvs-state/, the Git tree."
+        echo "Takes about 12 minutes plus the native compiler restore. By design."
+        if ask "Run the clean rebuild now?"; then
+            tools/reconstruction/rebuild-from-source --unattended --batch-populate 2>&1 | tee "$dir/rebuild.log"
+            rb=${PIPESTATUS[0]}
+            echo "clean rebuild RC=$rb"
+        fi
+    else
+        rb="skipped (--regression-only)"; echo "Stage 1 skipped (--regression-only)"
+    fi
+
+    if [ "$only" -eq 0 ] && [ "$rb" != 0 ]; then
+        echo "The clean rebuild did not pass or was skipped (RC=$rb): stage 2 is skipped."
+    else
+        say "Stage 2: FULL REGRESSION (submits MVS jobs)"
+        echo "Production selection: $PRODUCTION"
+        echo "Promoted, NCC and BSL selection: $PROMOTED"
+        echo "The BCPLQSAM printer and punch cases (175, 176) are BLOCKED without --allow-device, and a regression"
+        echo "with BLOCKED cases cannot pass the gate. Y below therefore includes the JES output-device cases."
+        if ask "Run the full regression now, WITH the device cases (--allow-device)?"; then
+            r2=0; dev="--allow-device"
+        fi
+        if [ "$r2" = 0 ]; then
+            for s in $PRODUCTION; do args+=(--suite "$s"); done
+            campaign "production" "$dir/regression.log" "${args[@]}" --profile production $dev; r2=$?
+            args=(); for s in $PROMOTED; do args+=(--suite "$s"); done
+            campaign "promoted, NCC and BSL" "$dir/regression.log" "${args[@]}"; r3=$?
+        fi
+    fi
+
+    say "Summary"
+    echo "revision=$(git rev-parse --short HEAD) offline=$offrc rebuild=$rb production=$r2 promoted=$r3  (0 = passed, skipped = not run)"
+    echo "Coordinator summaries:"; ls -d workarea/project-regressions/*/summary.json 2>/dev/null | tail -4
+    echo "Logs: $dir"
+    echo "Paste the Summary lines, the rebuild end lines (REBUILD COMMANDS COMPLETED, TOTAL REBUILD EXECUTION TIME) and the regression result lines to the agent."
+    git status -sb | head -2
+}
+
+main "$@"
