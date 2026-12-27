@@ -32,7 +32,9 @@ allocation_defaults:
   secondary: 5
   directory: 20
 
-# M3 namespace migration: previous HERC02.BCPL.* datasets are not deleted.
+# M3 namespace migration: the previous HERC02.BCPL.* datasets (BCPL.OBJ, BCPL.SOURCE and
+# the other pre-M3 names) were kept until the Cleanup milestone K.3 deleted them on
+# 2026-12-27; only the managed datasets below exist.
 # Generated workarea inputs are mapped separately and populated when ready.
 # On the first 'populate all', missing generated members are reported as errors
 # after available Git-backed members have been installed.
