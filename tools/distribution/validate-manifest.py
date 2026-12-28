@@ -137,8 +137,10 @@ def check_dcb(d: Any, kind: str, where: str) -> None:
 BSL_SUFFIX = {"BSL_HEADERS": "HEADERS", "BSL_SOURCE": "SOURCE", "BSL_OBJ": "OBJ", "BSL_SAMPLE": "SAMPLE"}
 BSL_HEADER_MEMBERS = {"BSLCHR", "BSLSTR", "BSLCVT", "BSLMATH", "BSLARR", "BSLSORT", "BSLCOLL"}
 BSL_SECTIONS = {"BSLSTR", "BSLCVT", "BSLMATH", "BSLARR", "BSLSORT", "BSLCOLL"}
-NATIVE_COUNTS = {"CAMB_ASM": 7, "CAMB_JCL": 5, "CAMB_LIBRARY": 19, "CAMB_OBJ": 8, "CAMB_LOAD": 1}
+NATIVE_COUNTS = {"CAMB_ASM": 7, "CAMB_JCL": 3, "CAMB_LIBRARY": 19, "CAMB_OBJ": 8, "CAMB_LOAD": 1}
 NATIVE_LOAD_MEMBERS = {"CBRCOMP"}
+# REL.2 E4 (owner-approved 28 Dec 2026): only the jobs a recipient can run ship; NCCMOD and NCCDBG are bench-only.
+NATIVE_JCL_MEMBERS = {"NCCRT", "NCCAPP", "NCCREB"}
 NATIVE_OBJ_MEMBERS = {"NCCAPT", "NCCIO", "NCCMAIN", "NCCSEC", "NCCLEV", "NCCTABLE", "NCCTEMPT", "NCCLIB"}
 
 
@@ -284,6 +286,8 @@ def check(manifest: dict[str, Any], dspal: dict[str, Any], root: Path, *, releas
                         f"{where}: Cambridge source classification/rights disclosure")
             if native == "included" and key in NATIVE_COUNTS:
                 require(len(members) == NATIVE_COUNTS[key], f"{where}: incorrect member count for {key}")
+            if native == "included" and key == "CAMB_JCL":
+                require(set(members) == NATIVE_JCL_MEMBERS, "CAMB_JCL must carry NCCRT, NCCAPP and NCCREB only")
             if native == "included" and key == "CAMB_LOAD":
                 require(set(members) == NATIVE_LOAD_MEMBERS, "CAMB_LOAD must carry CBRCOMP only (never the bootstrap host)")
             if native == "included" and key == "CAMB_OBJ":
