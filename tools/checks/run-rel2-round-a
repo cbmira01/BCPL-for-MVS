@@ -40,8 +40,9 @@ VARIANTS = {
 MEMBERS = {"V1": "T1", "V2": "T2", "V3": "T3"}
 
 
-def marker(name):
-    return (f"//MK{name:<6} EXEC PGM=IEBGENER\n//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
+def marker(name, even=True):
+    """COND=EVEN: a failed earlier step (round A's first run ended in an S013 dump) must not hide later probes."""
+    return (f"//MK{name:<6} EXEC PGM=IEBGENER{',COND=EVEN' if even else ''}\n//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
             f"//SYSUT1   DD DATA,DLM=Z8\n@@RL2 {name}@@\nZ8\n"
             "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n")
 
@@ -61,7 +62,7 @@ def tape_copy():
 
 def dump(label, member):
     return (marker(label)
-            + f"//D{label:<7} EXEC PGM=IEBGENER\n//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
+            + f"//D{label:<7} EXEC PGM=IEBGENER,COND=EVEN\n//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
             f"//SYSUT1   DD DSN={PDS}({member}),DISP=SHR\n"
             "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n")
 
@@ -80,14 +81,14 @@ def jobs(config):
              "//             SPACE=(TRK,(15,5,5)),\n//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=3120,DSORG=PO)\n"
              f"//SYSIN    DD DATA,DLM={DELIM}\n")
     for member in ("T0", "T1", "T2", "T3"):
-        body += f"./ ADD NAME={member},LIST=NO\n{text}"
+        body += f"./ ADD NAME={member}\n{text}"
     body += f"./ ENDUP\n{DELIM}\n"
     body += dump("D0", "T0")
     steps += ["MKD0", "DD0"]
     for label, (hlq, site, kind, commands) in VARIANTS.items():
         member = MEMBERS[label]
         body += marker("E" + label[1])
-        body += ("//E" + label[1] + "     EXEC PGM=IKJEFT01,DYNAMNBR=20\n//SYSTSPRT DD SYSOUT=*\n"
+        body += ("//E" + label[1] + "     EXEC PGM=IKJEFT01,DYNAMNBR=20,COND=EVEN\n//SYSTSPRT DD SYSOUT=*\n"
                  "//SYSPRINT DD SYSOUT=*\n//SYSTSIN  DD *\n"
                  f" EDIT '{PDS}({member})' {kind} OLD NONUM\n"
                  + "".join(f" {c}\n" for c in commands) + " END SAVE\n/*\n")
@@ -150,6 +151,11 @@ def classify_hlq(report, summary):
 def judge(name, plan, report, summary, folder):
     parts = segments(report)
     (folder / "segments.json").write_text(json.dumps(parts, indent=1) + "\n")
+    first = MARK.search(report)
+    notes = [l.strip() for l in (report[:first.start()] if first else report).splitlines() if re.search(r"\bIEB\d+[A-Z]", l)]
+    (folder / "load-messages.txt").write_text("\n".join(notes) + "\n")
+    for note in notes[:8]:
+        print(f"  {note}", flush=True)
     text = tape_copy()
     result = {"source": str(SOURCE.relative_to(ROOT))}
     hits, total = compare(text, parts.get("D0", ""))
@@ -250,6 +256,12 @@ def main():
     except (RuntimeError, ValueError) as exc:
         failed = exc
         print(f"RL2PRB: {exc}", flush=True)
+        saved = root / "RL2PRB/jes.report"
+        if saved.is_file():  # the summary refused (RC or ABEND); the printed evidence can still be judged
+            try:
+                judge("RL2PRB", plan, saved.read_text(), "", root / "RL2PRB")
+            except (RuntimeError, ValueError) as again:
+                print(f"RL2PRB judge: {again}", flush=True)
     run_hlq(*built["RL2PRH"][:2], config, root / "RL2PRH")
     print(f"Evidence: {root}", flush=True)
     return 1 if failed else 0

@@ -39,9 +39,13 @@ class RoundA(unittest.TestCase):
 
     def test_exactly_three_members_plus_original_are_loaded(self):
         deck = RUN["jobs"](RUN["NCC"]["CORE"]["load_config"]())["RL2PRB"][0]
-        self.assertEqual([f"./ ADD NAME=T{i},LIST=NO" for i in range(4)],
+        self.assertEqual([f"./ ADD NAME=T{i}" for i in range(4)],
                          [l for l in deck.splitlines() if l.startswith("./ ADD")])
         self.assertIn("COND=EVEN", deck.split("//CLEAN")[1])
+        self.assertNotIn("LIST=NO", deck)  # not an IEBUPDTE operand; round A's first run ended RC 4 and no member
+        for step in ("MKD0", "DD0", "E1", "DD1", "E3"):  # no earlier failure may skip a later probe
+            line = [l for l in deck.splitlines() if l.startswith("//" + step.ljust(8)) or l.startswith("//" + step + " ")][0]
+            self.assertIn("COND=EVEN", line, step)
 
     def test_all_variants_match(self):
         result = self.judge(fixture())
