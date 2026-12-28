@@ -29,21 +29,19 @@ PROBE_DSN = "RELA.RL2A.PROBE"
 DELIM = "ZQ"
 MARK = re.compile(r"^@@RL2 (\w+)@@\s*$", re.M)
 # name, HLQ, SITE, EDIT data-set type, subcommands. Both names are as long as the installer allows in one variant.
+# Findings so far (JOBs 5697, 5699): TSO EDIT runs in batch; the CHANGE count operand `99` is an invalid keyword
+# (IKJ56712I); line numbers are refused on a data set that is not line numbered (IKJ52502I); `*` with ALL works, but it
+# leaves the current line at the last changed line, so every CHANGE must be preceded by TOP.
+def two_changes(hlq, site):
+    return ["TOP", f"CHANGE * 99999 /@HLQ@/{hlq}/ ALL", "TOP", f"CHANGE * 99999 /@SITE@/{site}/ ALL"]
+
+
 VARIANTS = {
-    "V1": ("RELA", "RELB", "CNTL",
-           ["TOP", "CHANGE * 99999 /@HLQ@/RELA/ ALL", "CHANGE * 99999 /@SITE@/RELB/ ALL"]),
-    "V2": ("RELAHLQ1", "RELBSITE", "CNTL",
-           ["CHANGE 1 99999 /@HLQ@/RELAHLQ1/ 99", "CHANGE 1 99999 /@SITE@/RELBSITE/ 99"]),
-    "V3": ("RELA", "RELB", "DATA",
-           ["TOP", "CHANGE * 99999 /@HLQ@/RELA/ ALL", "CHANGE * 99999 /@SITE@/RELB/ ALL"]),
+    "V1": ("RELA", "RELB", "CNTL", two_changes("RELA", "RELB")),
+    "V2": ("RELA", "RELB", "DATA", two_changes("RELA", "RELB")),
+    "V3": ("RELAHLQ1", "RELBSITE", "CNTL", two_changes("RELAHLQ1", "RELBSITE")),
+    "V4": ("A", "B", "CNTL", two_changes("A", "B")),
 }
-# First rerun (JOB 5697): V2 changed nothing (all 56 tokens left); V1 and V3 replaced about half of the tokens and
-# altered most other records. 99999 is past the last line, so V4 and V5 use the exact last line number.
-LAST = len(tape_jcl.to_tape_copy(SOURCE.read_text(), "NCCAPP").splitlines())
-VARIANTS["V4"] = ("RELA", "RELB", "CNTL",
-                  [f"CHANGE 1 {LAST} /@HLQ@/RELA/ ALL", f"CHANGE 1 {LAST} /@SITE@/RELB/ ALL"])
-VARIANTS["V5"] = ("RELAHLQ1", "RELBSITE", "CNTL",
-                  [f"CHANGE 1 {LAST} /@HLQ@/RELAHLQ1/ ALL", f"CHANGE 1 {LAST} /@SITE@/RELBSITE/ ALL"])
 MEMBERS = {label: f"T{label[1]}" for label in VARIANTS}
 
 
@@ -130,20 +128,24 @@ def check_deck(name, deck):
 
 
 def lines_of(text):
-    return [line.rstrip() for line in text.splitlines()]
+    """Printed records without trailing blanks; the blank record IEBGENER prints before a dump is dropped."""
+    lines = [line.rstrip() for line in text.splitlines()]
+    while lines and not lines[0]:
+        lines.pop(0)
+    while lines and not lines[-1]:
+        lines.pop()
+    return lines
 
 
 def compare(want, got):
-    """How many reference records appear, in order, as the tail of a printed line."""
-    want = [w for w in lines_of(want) if w]
-    printed = lines_of(got)
-    at, hits = 0, 0
-    for record in want:
-        for i in range(at, len(printed)):
-            if printed[i].endswith(record):
-                at, hits = i + 1, hits + 1
-                break
-    return hits, len(want)
+    """Exact record-by-record comparison: (records equal, records wanted, first differences as (number, want, got)).
+    A forward-searching match (the first version) credited a record to a later identical one and hid the real cause."""
+    ref, out = lines_of(want), lines_of(got)
+    diffs = [(i + 1, a, b) for i, (a, b) in enumerate(zip(ref, out)) if a != b]
+    equal = sum(1 for a, b in zip(ref, out) if a == b)
+    if len(ref) != len(out):
+        diffs.append((min(len(ref), len(out)) + 1, f"<{len(ref)} records>", f"<{len(out)} records>"))
+    return equal, len(ref), diffs
 
 
 def classify_hlq(report, summary):
@@ -165,33 +167,28 @@ def judge(name, plan, report, summary, folder):
         print(f"  {note}", flush=True)
     text = tape_copy()
     result = {"source": str(SOURCE.relative_to(ROOT))}
-    hits, total = compare(text, parts.get("D0", ""))
-    result["load"] = {"matched": hits, "of": total, "ok": hits == total}
+    hits, total, diffs = compare(text, parts.get("D0", ""))
+    result["load"] = {"matched": hits, "of": total, "ok": hits == total and not diffs}
     result["variants"] = {}
     for label, (hlq, site, kind, commands) in VARIANTS.items():
         want = tape_jcl.tailor(text, hlq, site)
         key = "D" + label[1]
         got = parts.get(key, "")
-        hits, total = compare(want, got)
+        hits, total, diffs = compare(want, got)
         left = got.count("@HLQ@") + got.count("@SITE@")
-        status = "MATCH" if hits == total and not left else ("PARTIAL" if hits else "NONE")
-        # Same comparison with columns 73-80 ignored: tells a renumbered sequence field from a real difference.
-        h72, _ = compare("\n".join(l[:72] for l in want.splitlines()), "\n".join(l[:72] for l in got.splitlines()))
+        status = "MATCH" if not diffs and not left else ("PARTIAL" if hits else "NONE")
         seq = sum(1 for l in got.splitlines() if l[72:80].strip())
         shown = [l for l in parts.get("E" + label[1], "").splitlines() if l.strip()]
         result["variants"][label] = {"status": status, "matched": hits, "of": total, "tokens_left": left,
-                                      "matched_ignoring_73_80": h72, "records_with_73_80_text": seq,
-                                      "printed_records": len(got.splitlines()), "type": kind, "hlq": hlq,
-                                      "site": site, "edit_transcript": shown[:40]}
+                                      "records_with_73_80_text": seq, "printed_records": len(lines_of(got)),
+                                      "type": kind, "hlq": hlq, "site": site, "edit_transcript": shown[:40],
+                                      "first_differences": diffs[:6]}
         print(f"  {label} ({kind}, {hlq}/{site}): {status} {hits}/{total}, tokens left {left}, "
-              f"ignoring 73-80 {h72}, records with 73-80 text {seq}", flush=True)
+              f"records with 73-80 text {seq}", flush=True)
         for line in shown[:14]:
             print(f"      | {line[:100]}", flush=True)
-        if status != "MATCH":
-            ref, out = lines_of(want), lines_of(got)
-            diffs = [(a, b) for a, b in zip(ref, out) if a != b][:4]
-            for a, b in diffs:
-                print(f"      want {a[:90]!r}\n      got  {b[:90]!r}", flush=True)
+        for number, a, b in diffs[:4]:
+            print(f"      record {number}: want {a[:80]!r}\n      {' ' * len(str(number))}         got  {b[:80]!r}", flush=True)
     print(f"  load fidelity: {result['load']['matched']}/{result['load']['of']}", flush=True)
     (folder / "result.json").write_text(json.dumps(result, indent=2) + "\n")
     REQUIRE(result["load"]["ok"], f"{name}: the untailored dump differs from the tape copy; the load is not trustworthy")
