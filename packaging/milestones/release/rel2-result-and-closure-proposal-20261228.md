@@ -1,8 +1,8 @@
-# REL.2 — bench result and closure proposal
+# REL.2 — bench result and closure (qualified)
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-28; the results are owner-reported output, the closure is a proposal for the owner
 
-**Status** — REL.2 round A and round B **PASSED on the bench**, owner-reported 28 December 2026. REL.2 is **proposed for closure (qualified)**; not closed until the owner says so. REL.3 is not opened.
+**Status** — REL.2 round A and round B **PASSED on the bench**, owner-reported 28 December 2026. REL.2 **CLOSED (qualified)** by the owner on 28 December 2026 20:12Z ("Close REL2 as qualified, and move on to REL3"); the six qualifications below stand and the obligations go to [REL.3](rel3-opening-and-path-20261228.md).
 
 ## Results (owner-reported, from the pasted script output)
 
@@ -38,3 +38,4 @@ Wire the generators into the freeze, package the `EDIT` tailoring as a recipient
 
 - 2026-12-28 — Claude Code (Claude Sonnet 5.5): created; results recorded; closure proposed, not recorded as decided.
 - 2026-12-28 — Claude Code (Claude Sonnet 5.5): recorded the owner-reported confirmation that all 12 trial datasets were deleted.
+- 2026-12-28 — Claude Code (Claude Sonnet 5.5): recorded the owner's closure of REL.2 (qualified).
