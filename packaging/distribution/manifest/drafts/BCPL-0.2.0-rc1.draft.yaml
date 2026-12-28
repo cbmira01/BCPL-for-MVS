@@ -234,7 +234,7 @@ datasets:
     target_dsn_template: "{HLQ}.BCPL.CAMBRIDG.JCL"
     transfer: iebcopy_unload
     target_dcb: {dsorg: PO, recfm: FB, lrecl: 80, blksize: 800}
-    members: [NCCRT, NCCAPP, NCCREB, NCCMOD, NCCDBG]
+    members: [NCCRT, NCCAPP, NCCREB]
   - sequence: 24
     group: cambridge
     owner: native-cambridge-compiler

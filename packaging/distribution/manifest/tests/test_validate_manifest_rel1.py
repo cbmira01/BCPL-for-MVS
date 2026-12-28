@@ -56,6 +56,13 @@ class Rel1Manifest(unittest.TestCase):
                    lambda d: d["datasets"].append({**copy.deepcopy(self.row(d, "CAMB_ASM")), "sequence": 31,
                                                    "dspal_key": "CAMB_INTCODE", "target_dsn_template": "{HLQ}.BCPL.CAMBRIDG.INTCODE"}))
 
+    def test_only_recipient_runnable_native_jobs_ship(self):
+        self.assertEqual(self.row(self.doc(), "CAMB_JCL")["members"], ["NCCRT", "NCCAPP", "NCCREB"])
+        self.fails("NCCRT, NCCAPP and NCCREB only|incorrect member count",
+                   lambda d: self.row(d, "CAMB_JCL").update(members=["NCCRT", "NCCAPP", "NCCREB", "NCCMOD"]))
+        self.fails("NCCRT, NCCAPP and NCCREB only",
+                   lambda d: self.row(d, "CAMB_JCL").update(members=["NCCRT", "NCCAPP", "NCCDBG"]))
+
     def test_placeholder_compiler_datasets_are_not_selectable(self):
         self.fails("not a selectable native-compiler release dataset",
                    lambda d: d["datasets"].append({**copy.deepcopy(self.row(d, "CAMB_ASM")), "sequence": 31,

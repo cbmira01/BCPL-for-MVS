@@ -20,7 +20,7 @@ SAMPLE = """//HDR0     EXEC PGM=IEBGENER,COND=(0,NE)
 Z9
 //* SEE HERC02.BCPL.CAMBRIDG.OBJ
 """
-SHIPPED = {"CAMB_JCL": ["NCCRT", "NCCAPP", "NCCREB", "NCCMOD", "NCCDBG"],
+SHIPPED = {"CAMB_JCL": ["NCCRT", "NCCAPP", "NCCREB"],
            "BOOT_JCL": ["BLDBMAIN", "BLDCORCO", "BLDCORLB", "BCPLDEMO", "BCPLTIME", "BCPLQSAM"],
            "MR10_JCL": ["IC19BLD", "MRLANGDM", "MRBCDEMO", "MRREGRES"]}
 
@@ -92,7 +92,7 @@ class TapeCopy(unittest.TestCase):
                 for site in ("A", "ABCDEFGH"):
                     t.tailor(tape, site, site)
                 count += 1
-        self.assertEqual(count, 15)
+        self.assertEqual(count, 13)
 
 
 if __name__ == "__main__":
