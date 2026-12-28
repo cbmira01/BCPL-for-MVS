@@ -1,6 +1,6 @@
-# REL.3 — tape build and install-from-tape proof: opening, path and decisions (proposed)
+# REL.3 — tape build and install-from-tape proof: opening, path and decisions (F1 to F8 approved)
 
-**Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-28; owner direction: "Close REL2 as qualified, and move on to REL3" (28 December 2026 20:12Z). The decisions F1 to F8 below are **proposed, not approved**. No bench work is authorized beyond what the owner approves in these decisions.
+**Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-28; owner direction: "Close REL2 as qualified, and move on to REL3" (28 December 2026 20:12Z). The decisions F1 to F8 below were **approved by the owner's card choice "Y, approve F1-F8" (28 December 2026 20:25Z)**. Each bench round still needs the owner's separate upper-case Y when its script is handed over; nothing runs on MVS or tape without it.
 
 **Status** — REL.3 **OPEN**, offline planning only. No tape is built, no registry row is written and nothing runs on MVS until the owner approves each stage.
 
@@ -33,7 +33,7 @@ Three bench rounds are needed to reach a verified candidate (rounds 1, 2 and 3);
 
 An install under a prefix other than `HERC02` is already proven (REL.2). Because the installed layout `HERC02.BCPL.R0006xx.*` is the same `<HLQ>.BCPL.<SITE>.*` shape the tailoring writes, the installer can tailor with `HLQ=HERC02` and `SITE=<namespace>` and the installed JCL runs as it stands, so no second foreign prefix is needed in this march.
 
-## Decisions proposed for the owner (one batch)
+## Decisions F1 to F8 (approved 28 December 2026 20:25Z)
 
 | ID | Decision | Recommendation |
 | --- | --- | --- |
@@ -53,3 +53,4 @@ The tape's documentation wording beyond the generated set, the recipient quick-s
 ## Revision notes
 
 - 2026-12-28 — Claude Code (Claude Sonnet 5.5): created; REL.3 opened offline by owner direction; F1 to F8 proposed.
+- 2026-12-28 — Claude Code (Claude Sonnet 5.5): recorded the owner's approval of F1 to F8 (card "Y, approve F1-F8", 20:25Z); offline generalization of the release driver started.
