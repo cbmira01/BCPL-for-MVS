@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+"""REL.2 round A: probe the MVS-side tailoring tool and a non-HERC02 high-level qualifier.
+
+Evidence only. Nothing is installed, no managed dataset is touched. Two jobs:
+  RL2PRB  loads three copies of the real NCCAPP tape copy into HERC02.RL2A.JCL, tries three TSO EDIT
+          tailoring variants in batch, dumps every member, then deletes the scratch PDS (COND=EVEN).
+  RL2PRH  tries to allocate and delete a tiny dataset under a high-level qualifier other than HERC02.
+The host judge compares each tailored dump with the tape_jcl.tailor reference. Offline: --check, --replay.
+"""
+
+import argparse
+import datetime
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/distribution"))
+import tape_jcl  # noqa: E402
+
+BUILD = runpy.run_path(str(ROOT / "tools/checks/run-ncc1-startup-build"))
+NCC, REQUIRE, EXECUTE, COLLECT = BUILD["NCC"], BUILD["REQUIRE"], BUILD["execute"], BUILD["collect"]
+SOURCE = ROOT / "native-cambridge-compiler/jcl/nccapp.jcl"
+PDS = "HERC02.RL2A.JCL"
+PROBE_DSN = "RELA.RL2A.PROBE"
+DELIM = "ZQ"
+MARK = re.compile(r"^@@RL2 (\w+)@@\s*$", re.M)
+# name, HLQ, SITE, EDIT data-set type, subcommands. Both names are as long as the installer allows in one variant.
+VARIANTS = {
+    "V1": ("RELA", "RELB", "CNTL",
+           ["TOP", "CHANGE * 99999 /@HLQ@/RELA/ ALL", "CHANGE * 99999 /@SITE@/RELB/ ALL"]),
+    "V2": ("RELAHLQ1", "RELBSITE", "CNTL",
+           ["CHANGE 1 99999 /@HLQ@/RELAHLQ1/ 99", "CHANGE 1 99999 /@SITE@/RELBSITE/ 99"]),
+    "V3": ("RELA", "RELB", "DATA",
+           ["TOP", "CHANGE * 99999 /@HLQ@/RELA/ ALL", "CHANGE * 99999 /@SITE@/RELB/ ALL"]),
+}
+MEMBERS = {"V1": "T1", "V2": "T2", "V3": "T3"}
+
+
+def marker(name):
+    return (f"//MK{name:<6} EXEC PGM=IEBGENER\n//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
+            f"//SYSUT1   DD DATA,DLM=Z8\n@@RL2 {name}@@\nZ8\n"
+            "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n")
+
+
+def segments(report):
+    marks = list(MARK.finditer(report))
+    return {here[1]: report[here.end():nxt.start() if nxt else len(report)]
+            for here, nxt in zip(marks, marks[1:] + [None])}
+
+
+def tape_copy():
+    text = tape_jcl.to_tape_copy(SOURCE.read_text(), "NCCAPP")
+    REQUIRE(not any(line.startswith(DELIM) for line in text.splitlines()), "member holds the stream delimiter")
+    tape_jcl.verify(SOURCE.read_text(), text, "NCCAPP")
+    return text
+
+
+def dump(label, member):
+    return (marker(label)
+            + f"//D{label:<7} EXEC PGM=IEBGENER\n//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
+            f"//SYSUT1   DD DSN={PDS}({member}),DISP=SHR\n"
+            "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n")
+
+
+def scratch_dd(dsn=PDS):
+    return f"//D        DD DSN={dsn},DISP=(MOD,DELETE),\n//             UNIT=SYSDA,SPACE=(TRK,1)\n"
+
+
+def jobs(config):
+    text = tape_copy()
+    steps = ["DEL", "LOAD"]
+    body = NCC["start"](config, "RL2PRB")
+    body += (f"//DEL      EXEC PGM=IEFBR14\n{scratch_dd()}"
+             "//LOAD     EXEC PGM=IEBUPDTE,PARM=NEW\n//SYSPRINT DD SYSOUT=*\n"
+             f"//SYSUT2   DD DSN={PDS},DISP=(NEW,CATLG),UNIT=SYSDA,\n"
+             "//             SPACE=(TRK,(15,5,5)),\n//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=3120,DSORG=PO)\n"
+             f"//SYSIN    DD DATA,DLM={DELIM}\n")
+    for member in ("T0", "T1", "T2", "T3"):
+        body += f"./ ADD NAME={member},LIST=NO\n{text}"
+    body += f"./ ENDUP\n{DELIM}\n"
+    body += dump("D0", "T0")
+    steps += ["MKD0", "DD0"]
+    for label, (hlq, site, kind, commands) in VARIANTS.items():
+        member = MEMBERS[label]
+        body += marker("E" + label[1])
+        body += ("//E" + label[1] + "     EXEC PGM=IKJEFT01,DYNAMNBR=20\n//SYSTSPRT DD SYSOUT=*\n"
+                 "//SYSPRINT DD SYSOUT=*\n//SYSTSIN  DD *\n"
+                 f" EDIT '{PDS}({member})' {kind} OLD NONUM\n"
+                 + "".join(f" {c}\n" for c in commands) + " END SAVE\n/*\n")
+        body += dump("D" + label[1], member)
+        steps += ["MKE" + label[1], "E" + label[1], "MKD" + label[1], "DD" + label[1]]
+    body += (f"//CLEAN    EXEC PGM=IEFBR14,COND=EVEN\n{scratch_dd()}")
+    steps.append("CLEAN")
+    probe = NCC["start"](config, "RL2PRH") + marker("H0")
+    probe += (f"//HLQ      EXEC PGM=IEFBR14\n//D        DD DSN={PROBE_DSN},DISP=(NEW,CATLG),\n"
+              "//             UNIT=SYSDA,SPACE=(TRK,1),\n"
+              "//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800,DSORG=PS)\n")
+    probe += marker("H1")
+    probe += (f"//GONE     EXEC PGM=IEFBR14,COND=EVEN\n{scratch_dd(PROBE_DSN)}")
+    return {"RL2PRB": (body, {"steps": steps}),
+            "RL2PRH": (probe, {"steps": ["MKH0", "HLQ", "MKH1", "GONE"]})}
+
+
+def check_deck(name, deck):
+    """JCL records outside in-stream data must fit column 71; a longer record is refused by TK5."""
+    stream = None
+    for number, line in enumerate(deck.splitlines(), 1):
+        if stream:
+            if line == stream:
+                stream = None
+            continue
+        if line.startswith("//") and re.search(r"\sDD\s+(DATA|\*)", line):
+            stream = (re.search(r"DLM=(\w+)", line) or [None, "/*"])[1] if "DATA" in line else "/*"
+            continue
+        REQUIRE(len(line) <= 71 or line.startswith("//*") and len(line) <= 80,
+                f"{name}: JCL record {number} passes column 71")
+    REQUIRE(stream is None, f"{name}: unterminated in-stream data")
+
+
+def lines_of(text):
+    return [line.rstrip() for line in text.splitlines()]
+
+
+def compare(want, got):
+    """How many reference records appear, in order, as the tail of a printed line."""
+    want = [w for w in lines_of(want) if w]
+    printed = lines_of(got)
+    at, hits = 0, 0
+    for record in want:
+        for i in range(at, len(printed)):
+            if printed[i].endswith(record):
+                at, hits = i + 1, hits + 1
+                break
+    return hits, len(want)
+
+
+def classify_hlq(report, summary):
+    for needle, outcome in (("ICH408I", "refused by security (ICH408I)"), ("S913", "refused by security (S913)"),
+                            ("NOT CATLGD", "not cataloged"), ("JCL ERROR", "JCL error"),
+                            ("IEC", "dataset allocation message")):
+        if needle in report or needle in summary:
+            return needle, outcome
+    return None, "no refusal text found"
+
+
+def judge(name, plan, report, summary, folder):
+    parts = segments(report)
+    (folder / "segments.json").write_text(json.dumps(parts, indent=1) + "\n")
+    text = tape_copy()
+    result = {"source": str(SOURCE.relative_to(ROOT))}
+    hits, total = compare(text, parts.get("D0", ""))
+    result["load"] = {"matched": hits, "of": total, "ok": hits == total}
+    result["variants"] = {}
+    for label, (hlq, site, kind, commands) in VARIANTS.items():
+        want = tape_jcl.tailor(text, hlq, site)
+        key = "D" + label[1]
+        got = parts.get(key, "")
+        hits, total = compare(want, got)
+        left = got.count("@HLQ@") + got.count("@SITE@")
+        status = "MATCH" if hits == total and not left else ("PARTIAL" if hits else "NONE")
+        result["variants"][label] = {"status": status, "matched": hits, "of": total, "tokens_left": left,
+                                      "type": kind, "hlq": hlq, "site": site}
+        print(f"  {label} ({kind}, {hlq}/{site}): {status} {hits}/{total}, tokens left {left}", flush=True)
+    print(f"  load fidelity: {result['load']['matched']}/{result['load']['of']}", flush=True)
+    (folder / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+    REQUIRE(result["load"]["ok"], f"{name}: the untailored dump differs from the tape copy; the load is not trustworthy")
+    REQUIRE(any(v["status"] == "MATCH" for v in result["variants"].values()),
+            f"{name}: no TSO EDIT variant reproduced the reference; see {folder}/segments.json")
+
+
+def judge_hlq(name, plan, report, summary, folder):
+    rc = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", summary, re.M))
+    created = rc.get("HLQ") == "0000"
+    outcome = {"created": created, "step_rcs": rc}
+    if not created:
+        needle, why = classify_hlq(report, summary)
+        outcome.update(marker=needle, why=why)
+    (folder / "result.json").write_text(json.dumps(outcome, indent=2) + "\n")
+    print(f"  non-HERC02 high-level qualifier {PROBE_DSN.split('.')[0]}: "
+          f"{'allocated and deleted' if created else 'NOT allocated, ' + outcome['why']}", flush=True)
+
+
+def run_hlq(deck, plan, config, folder):
+    """A refused allocation can abend the job; keep the printed evidence instead of stopping."""
+    try:
+        COLLECT("RL2PRH", deck, plan, config, folder, judge=judge_hlq, limit=16)
+    except (RuntimeError, ValueError) as exc:
+        report = folder / "jes.report"
+        text = report.read_text() if report.is_file() else ""
+        needle, why = classify_hlq(text, "")
+        (folder / "result.json").write_text(json.dumps({"created": False, "why": why, "marker": needle,
+                                                        "note": str(exc)}, indent=2) + "\n")
+        print(f"  non-HERC02 high-level qualifier: NOT allocated, {why} ({exc})", flush=True)
+
+
+def gate():
+    for cmd, bad in ((["git", "rev-parse", "--abbrev-ref", "HEAD"], lambda o: o.strip() != "main"),
+                     (["git", "status", "--porcelain", "--untracked-files=no"], lambda o: bool(o.strip())),
+                     (["git", "rev-list", "origin/main..HEAD"], lambda o: bool(o.strip()))):
+        got = EXECUTE(cmd)
+        REQUIRE(got.returncode == 0 and not bad(got.stdout),
+                f"stop: {' '.join(cmd)} says the checkout is not clean main ({got.stdout.strip()!r})")
+    idle = EXECUTE(["tools/reconstruction/jes-idle", "--live"])
+    REQUIRE(idle.returncode == 0, f"stop: JES is not idle ({idle.stdout.strip()} {idle.stderr.strip()})")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true", help="offline: build and check the two decks")
+    mode.add_argument("--run", action="store_true", help="submit both jobs to the bench (asks for Y)")
+    mode.add_argument("--replay", type=Path, help="re-judge a saved campaign folder offline")
+    ap.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--out", type=Path, default=ROOT / "workarea/rel2-round-a",
+                    help="evidence parent folder (default: workarea/rel2-round-a)")
+    args = ap.parse_args()
+    os.chdir(ROOT)
+    config = NCC["CORE"]["load_config"]()
+    built = jobs(config)
+    for name, (deck, plan) in built.items():
+        check_deck(name, deck)
+    print(f"REL.2 round A deck check PASS: {len(built)} jobs", flush=True)
+    if args.check:
+        return 0
+    if args.replay:
+        root = args.replay.resolve()
+        report = (root / "RL2PRB/jes.report").read_text()
+        summary = (root / "RL2PRB/jes.summary").read_text()
+        judge("RL2PRB", built["RL2PRB"][1], report, summary, root / "RL2PRB")
+        return 0
+    gate()
+    print("This submits two scratch jobs (RL2PRB, RL2PRH) to JES. Nothing is installed; the scratch PDS "
+          f"{PDS} is deleted by the job.")
+    if not args.yes and input("Type upper-case Y to continue: ").strip() != "Y":
+        print("Declined; nothing submitted.")
+        return 1
+    os.umask(0o077)
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    root = args.out.resolve() / stamp
+    root.mkdir(parents=True)
+    (root / "revision.txt").write_text(EXECUTE(["git", "rev-parse", "HEAD"]).stdout)
+    deck, plan = built["RL2PRB"]
+    failed = None
+    try:
+        COLLECT("RL2PRB", deck, plan, config, root / "RL2PRB", judge=judge, limit=16)
+    except (RuntimeError, ValueError) as exc:
+        failed = exc
+        print(f"RL2PRB: {exc}", flush=True)
+    run_hlq(*built["RL2PRH"][:2], config, root / "RL2PRH")
+    print(f"Evidence: {root}", flush=True)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (RuntimeError, ValueError) as exc:
+        print(exc, file=sys.stderr)
+        sys.exit(1)
