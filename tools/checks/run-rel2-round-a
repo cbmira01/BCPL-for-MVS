@@ -37,7 +37,14 @@ VARIANTS = {
     "V3": ("RELA", "RELB", "DATA",
            ["TOP", "CHANGE * 99999 /@HLQ@/RELA/ ALL", "CHANGE * 99999 /@SITE@/RELB/ ALL"]),
 }
-MEMBERS = {"V1": "T1", "V2": "T2", "V3": "T3"}
+# First rerun (JOB 5697): V2 changed nothing (all 56 tokens left); V1 and V3 replaced about half of the tokens and
+# altered most other records. 99999 is past the last line, so V4 and V5 use the exact last line number.
+LAST = len(tape_jcl.to_tape_copy(SOURCE.read_text(), "NCCAPP").splitlines())
+VARIANTS["V4"] = ("RELA", "RELB", "CNTL",
+                  [f"CHANGE 1 {LAST} /@HLQ@/RELA/ ALL", f"CHANGE 1 {LAST} /@SITE@/RELB/ ALL"])
+VARIANTS["V5"] = ("RELAHLQ1", "RELBSITE", "CNTL",
+                  [f"CHANGE 1 {LAST} /@HLQ@/RELAHLQ1/ ALL", f"CHANGE 1 {LAST} /@SITE@/RELBSITE/ ALL"])
+MEMBERS = {label: f"T{label[1]}" for label in VARIANTS}
 
 
 def marker(name, even=True):
@@ -80,7 +87,7 @@ def jobs(config):
              f"//SYSUT2   DD DSN={PDS},DISP=(NEW,CATLG),UNIT=SYSDA,\n"
              "//             SPACE=(TRK,(15,5,5)),\n//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=3120,DSORG=PO)\n"
              f"//SYSIN    DD DATA,DLM={DELIM}\n")
-    for member in ("T0", "T1", "T2", "T3"):
+    for member in ["T0"] + list(MEMBERS.values()):
         body += f"./ ADD NAME={member}\n{text}"
     body += f"./ ENDUP\n{DELIM}\n"
     body += dump("D0", "T0")
@@ -168,9 +175,23 @@ def judge(name, plan, report, summary, folder):
         hits, total = compare(want, got)
         left = got.count("@HLQ@") + got.count("@SITE@")
         status = "MATCH" if hits == total and not left else ("PARTIAL" if hits else "NONE")
+        # Same comparison with columns 73-80 ignored: tells a renumbered sequence field from a real difference.
+        h72, _ = compare("\n".join(l[:72] for l in want.splitlines()), "\n".join(l[:72] for l in got.splitlines()))
+        seq = sum(1 for l in got.splitlines() if l[72:80].strip())
+        shown = [l for l in parts.get("E" + label[1], "").splitlines() if l.strip()]
         result["variants"][label] = {"status": status, "matched": hits, "of": total, "tokens_left": left,
-                                      "type": kind, "hlq": hlq, "site": site}
-        print(f"  {label} ({kind}, {hlq}/{site}): {status} {hits}/{total}, tokens left {left}", flush=True)
+                                      "matched_ignoring_73_80": h72, "records_with_73_80_text": seq,
+                                      "printed_records": len(got.splitlines()), "type": kind, "hlq": hlq,
+                                      "site": site, "edit_transcript": shown[:40]}
+        print(f"  {label} ({kind}, {hlq}/{site}): {status} {hits}/{total}, tokens left {left}, "
+              f"ignoring 73-80 {h72}, records with 73-80 text {seq}", flush=True)
+        for line in shown[:14]:
+            print(f"      | {line[:100]}", flush=True)
+        if status != "MATCH":
+            ref, out = lines_of(want), lines_of(got)
+            diffs = [(a, b) for a, b in zip(ref, out) if a != b][:4]
+            for a, b in diffs:
+                print(f"      want {a[:90]!r}\n      got  {b[:90]!r}", flush=True)
     print(f"  load fidelity: {result['load']['matched']}/{result['load']['of']}", flush=True)
     (folder / "result.json").write_text(json.dumps(result, indent=2) + "\n")
     REQUIRE(result["load"]["ok"], f"{name}: the untailored dump differs from the tape copy; the load is not trustworthy")
