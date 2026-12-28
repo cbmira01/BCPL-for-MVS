@@ -18,7 +18,7 @@ The command does not purge, repopulate or rebuild the development environment. P
 tools/distribution/create-release
 ```
 
-The command reads [releases.yaml](../../packaging/distribution/registry/releases.yaml), considers **both** `candidates` and `integration_tests`, and proposes the next unused candidate version and the next monotonically allocated BCnnnn VOLSER. After BC0005 the expected proposal is `BCPL-0.1.0-rc5 / BC0006`. This is a proposal, not an assignment. Nothing is reserved or written to MVS. Use `--version 0.2.0-rc1` (for example) to select an explicit unused prerelease version instead of the automatic increment. Final-version and multi-volume releases are not supported by this implementation.
+The command reads [releases.yaml](../../packaging/distribution/registry/releases.yaml), considers **both** `candidates` and `integration_tests`, and proposes the next monotonically allocated BCnnnn VOLSER for the version you select. **Always pass `--version`**: the tool no longer guesses one, because a version change is a decision. The owner-approved rule (28 December 2026, [registry decisions](../../packaging/distribution/release-version-and-volser-registry-decisions-20261108.md)): the rc number rises when the same contents are rebuilt; the middle number rises for new capability; the third number is for fixes to a finished release. After BC0005 the next VOLSER is `BC0006`, so `create-release --version 0.2.0-rc1` proposes `BCPL-0.2.0-rc1 / BC0006`. This is a proposal, not an assignment. Nothing is reserved or written to MVS. Final-version and multi-volume releases are not supported by this implementation.
 
 ## 3. Prepare a reservation and frozen manifest
 
@@ -46,7 +46,7 @@ The evidence directory must contain `prepared-inputs.json` with the exact `mode`
 The preparation command writes a checksum-sealed draft under `workarea/create-release/<candidate>-<volser>-reservation`. It does not edit tracked files. Review the selection, source revision, allocations, provenance and exact proposed reservation. The following separate step applies the draft to the local checkout after confirmation:
 
 ```sh
-tools/distribution/create-release --reserve workarea/create-release/BCPL-0.1.0-rc5-BC0006-reservation
+tools/distribution/create-release --reserve workarea/create-release/BCPL-0.2.0-rc1-BC0006-reservation
 ```
 
 Use the actual draft path printed by preparation. This writes only the new candidate manifest and a registry append, preserving all previous entries. Have both files reviewed and committed to GitHub `main` together by the authorized project operator; neither the command nor the driver commits or pushes. Synchronize the checkout after the authorized commit. A candidate cannot run with an uncommitted reservation, a stale checkout, a mismatched manifest checksum or an existing lifecycle record. If another reservation has been committed, regenerate a draft against the new main; never reuse a used or reserved VOLSER.
@@ -56,7 +56,7 @@ Use the actual draft path printed by preparation. This writes only the new candi
 After the reservation commit is authoritative and the owner has approved the proposed operation:
 
 ```sh
-tools/distribution/create-release --run BCPL-0.1.0-rc5
+tools/distribution/create-release --run BCPL-0.2.0-rc1
 ```
 
 Supply the actual reserved identity. The command begins with read-only checks of the registry, frozen input evidence, manifest structural validator, Docker identity/tape bind, protected media hashes, guest and emulator drive status, physical media VOLSER collision, source directories/DCBs, new DASD target and tape-alias catalog absence, formatted VTOC and reported DASD capacity. The planning allowance includes staging BT0001–BT0003 and all three installations. The available-track total must be at least twice the allowance; this is not proof of contiguous extents. For the RC4 reuse budget, the plan is 45 new DASD datasets and 1,954 tracks.

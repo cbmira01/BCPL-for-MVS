@@ -110,9 +110,8 @@ def registry_entries(reg):
 
 def next_identity(reg, version=None):
     ids,vols,versions=registry_entries(reg)
-    if version is None:
-        a,b,c,n=max((tuple(map(int,VERSION.fullmatch(v).groups())) for v in versions),default=(0,1,0,0))
-        version=f'{a}.{b}.{c}-rc{n+1}'
+    # REL.2 E7: a version change is a decision (owner-approved numbering rule, 28 Dec 2026), so the tool does not guess it.
+    need(version is not None,'no version given: select one with --version (rc number: same contents rebuilt; 0.x.0: new capability; 0.x.y: fix to a finished release). See How-to-Create-a-Release-Candidate.md')
     need(VERSION.fullmatch(version) and len(version)<=24 and 'BCPL-'+version not in ids,'invalid or previously assigned version')
     n=max((int(v[2:]) for v in vols),default=0)+1
     need(n<=9999,'production VOLSER space exhausted')
