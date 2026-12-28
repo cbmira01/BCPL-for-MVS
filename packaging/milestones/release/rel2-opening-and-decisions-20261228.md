@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-28; owner direction: "Close REL1 then open REL2. What decisions need to be made?" (28 December 2026 14:56Z)
 
-**Status** — REL.1 CLOSED (qualified) and REL.2 OPEN as offline design, per that direction. Decisions E1 to E7 below are **proposed, not approved**. Nothing here builds, registers or runs on MVS. Source read at `main` 526e541.
+**Status** — REL.1 CLOSED (qualified) and REL.2 OPEN as offline design, per that direction. Decisions E1 to E7 below are **proposed, not approved**; offline work on them is under way on the owner's "Proceed" (28 December 2026 14:58Z), which the coordinator read as a go-ahead for offline work only, not as approval of E1 to E7 or of a bench round. Nothing here builds, registers or runs on MVS. Source read at `main` 526e541.
 
 ## REL.1 closure (qualified)
 
@@ -33,10 +33,18 @@ Consequences: JCL procedures cannot hold in-stream data, so converting the nativ
 | E1 | How tape copies become site-specific | Tape copies carry a **placeholder** (`@HLQ@.BCPL.@SITE@.`) and a tailoring job on MVS substitutes the recipient's HLQ and SITE into a copy of each member. PROCs are ruled out by the in-stream data. Hand editing stays the documented fallback. The generator pre-wraps every line for the worst-case 23-character name, so tailoring is pure substitution. An untailored job fails safe: `@HLQ@` names do not exist, so it cannot touch `HERC02.BCPL.*`. The bench round (E6) first probes which tailoring tool works, trying TSO `EDIT` in batch before any shipped program. |
 | E2 | What the recipient chooses | HLQ and SITE (the installer's own parameters), tape and DASD units and DASD volume at install time only, and their own job card. Nothing else. |
 | E3 | Bench copies | Stay on `HERC02` and keep working with `dspal`. Only the tape copies are generated from Git at freeze time with placeholders and job-card markers. Git sources are not changed, so the accepted rebuild baseline is untouched. |
-| E4 | Which job bodies ship | Only jobs a recipient can run. Ship `NCCRT`, `NCCAPP` and `NCCREB` (the last is the self-compilation proof from D6); inspect `NCCMOD` (its description duplicates `NCCREB`) before deciding; drop `NCCDBG` (a bench investigation of one RC 16 question). Ship the six `BOOT_JCL` members RC4 shipped, and the MR10 suite jobs as in RC4. Final list is settled when the generator runs. |
+| E4 | Which job bodies ship | Only jobs a recipient can run. Ship `NCCRT`, `NCCAPP` and `NCCREB` (the last is the self-compilation proof from D6). Drop `NCCMOD` and `NCCDBG`: inspection shows `NCCMOD` differs from `NCCREB` by 14 diff lines, only in using the bench member `BCPLMOD` (the D5 marker copy) in place of `BCPL`, and `NCCDBG` is a bench investigation of one RC 16 question. (`CAMB_LIBRARY(BCPLMOD)` then has no user either; dropping it is a freeze-time decision.) Ship the six `BOOT_JCL` members RC4 shipped, and the MR10 suite jobs as in RC4. Final list is settled when the generator runs. |
 | E5 | Standard Library sample | A tested sample job (compile, section table, link, run for the four examples) plus a ready-made section table, both generated with placeholders; the manual rendered as text. The recipient quick start for the native compiler (the current `COMPILE` text says no tested JCL exists) uses the same pattern. |
 | E6 | One bench round | One consolidated script, rehearsed offline, on the working system: generate the tailored decks for two trial prefixes other than `HERC02` (for example `TRYA` and `TRYB`), run the tailoring probe, then the quick start and library samples under each prefix from Git-built datasets, no tape. Your own upper-case Y per stage; trial datasets are listed before deletion and deleted only on your Y. The tape install and the untouched TK5 stay in REL.3 and REL.4. |
 | E7 | Version default in `create-release` and the guides | `create-release` refuses to guess a version when none is given and prints the numbering rule; both guides use `0.2.0-rc1` and `BC0006` as their example. Small offline change with a test, done at the start of REL.2. |
+
+## Offline work done under the proposals (not approval)
+
+| Item | Result |
+| --- | --- |
+| E7 | `tools/distribution/create-release` refuses to guess a version (`next_identity` needs `--version`); both release-candidate guides use `0.2.0-rc1` / `BC0006`; tests updated (15 OK). The guides' wording and example follow the owner-approved numbering rule. |
+| E1 and E3 | `tools/distribution/tape_jcl.py`: `to_tape_copy` makes a tape copy of a job body (placeholder `@HLQ@.BCPL.@SITE@.`, header comments, no JOB card, pre-wrapping at top-level commas, in-stream data copied byte for byte, refusal on anything it cannot make safe); `tailor` is the reference behavior of the MVS tailoring step; `verify` fails closed unless the tape copy is the source with only the prefix replaced. Run on the 15 members of the draft manifest's `MR10_JCL`, `BOOT_JCL` and `CAMB_JCL` rows (including `NCCMOD` and `NCCDBG`, pending E4): all 15 convert and verify, and tailor with 1- and 8-character names inside column 71. `test_tape_jcl.py`: 6 tests including tamper cases. |
+| Not done | The MVS tailoring step itself (which tool does it is unknown until the bench probe), the Standard Library sample job, section table and manual (E5), the one consolidated rehearsed bench script (E6), and wiring the generator into the freeze path. The draft manifest still lists five `CAMB_JCL` members until E4 is approved. |
 
 ## Not decided here
 
@@ -45,3 +53,4 @@ NCC loose ends other than the job bodies (automatic ABEND dispatch, builds from 
 ## Revision notes
 
 - 2026-12-28 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-28 — Claude Code (Claude Sonnet 5.5): recorded the E7 fix, the tape-copy generator, the NCCMOD inspection and that E1 to E7 remain proposed.
