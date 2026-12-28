@@ -14,7 +14,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/bsl2-closure-proposal` | BSL.2 closure proposal record and milestone index line | PR pending | Owner decides closure (qualified) or asks for more |
 | Claude Code | `claude/bsl3-closure-proposal` | BSL.3 closure proposal record and milestone index line | PR pending | Owner decides closure (qualified) or asks for more |
 | Claude Code | `claude/bsl4-implementation` | BSL.4 offline implementation: suite 025, examples, manual, checker, scripts, evidence summary, distribution proposal | PR pending | Owner merges, then runs round A |
-| Claude Code | `claude/project-thread-ucnplb` | REL.1 deliverables: validator schema change, draft manifest `0.2.0-rc1`, site-independence scan, records (`tools/distribution/`, `packaging/distribution/manifest/`, `packaging/milestones/release/`) | PR pending | Owner merges; REL.1 closure is the owner's |
+| Claude Code | `claude/project-thread-ucnplb` | REL.1 closure and REL.2 opening records (`packaging/milestones/release/`), milestone index | PR pending | Owner decides E1 to E7 |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 

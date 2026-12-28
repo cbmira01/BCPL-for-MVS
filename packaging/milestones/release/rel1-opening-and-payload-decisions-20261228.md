@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-28; owner direction recorded below
 
-**Status** — REL.0 CLOSED (qualified) and REL.1 OPEN as offline decisions, per the owner's "proceed rel1" (28 December 2026 01:56Z). **D1 to D7 APPROVED by the owner on 28 December 2026 13:02Z** ("D1, make the version read as 0.2.0-rc1; D2 thru D7, let's go as you recommend"), with D1 changed as shown below. The deliverables of D7 are drafted offline in the [schema review](rel1-schema-review-20261228.md); REL.1 is not closed. Nothing here builds, installs, allocates a VOLSER in the registry, or runs on MVS. Source read at `main` 873e0be (after PR 191).
+**Status** — REL.0 CLOSED (qualified) and REL.1 OPEN as offline decisions, per the owner's "proceed rel1" (28 December 2026 01:56Z). **D1 to D7 APPROVED by the owner on 28 December 2026 13:02Z** ("D1, make the version read as 0.2.0-rc1; D2 thru D7, let's go as you recommend"), with D1 changed as shown below. The deliverables of D7 are drafted offline in the [schema review](rel1-schema-review-20261228.md); REL.1 CLOSED (qualified) on 28 December 2026; see the [REL.2 record](rel2-opening-and-decisions-20261228.md). Nothing here builds, installs, allocates a VOLSER in the registry, or runs on MVS. Source read at `main` 873e0be (after PR 191).
 
 ## Owner direction and REL.0 closure
 
@@ -46,3 +46,4 @@ Not decided here: rights and publication (REL.5), the untouched-TK5 proof (REL.4
 - 2026-12-28 — Claude Code (Claude Sonnet 5.5): REL.0 closure and REL.1 opening recorded; D1 to D7 proposed.
 - 2026-12-28 — Claude Code (Claude Sonnet 5.5): recorded the owner's approval of D1 (0.2.0-rc1) and D2 to D7; version rule recorded as proposed.
 - 2026-12-28 — Claude Code (Claude Sonnet 5.5): the owner approved the numbering rule; recorded in the registry decisions record.
+- 2026-12-28 — Claude Code (Claude Sonnet 5.5): status line points to the REL.1 closure.
