@@ -284,7 +284,7 @@ def extract_profile(report,canonical):
     return "\n".join(extracted)+"\n"
 
 
-def profile_result(name,report,summary,positions):
+def profile_result(name,report,summary,positions,tailor=0):
     """Check actual MVS/IEBCOPY procedure steps, regardless of JES PROC prefix."""
     need(MEMBER.fullmatch(name) and positions and "JOB RESULT: SUCCESS" in summary and
          "HIGHEST RC: 0000" in summary and
@@ -296,11 +296,11 @@ def profile_result(name,report,summary,positions):
     steps=[]
     for field,rc in entries:
         names=[word for word in re.split(r"[\s.]+",field)
-               if re.fullmatch(r"R\d{4}",word)]
+               if re.fullmatch(r"[RT]\d{4}",word)]
         need(len(names)==1,
              "ambiguous MVS in-stream PROC step identity for "+name)
         steps.append((names[0],rc))
-    need(steps==[(f"R{n:04d}","0000") for n in positions],
+    need(steps==[(f"R{n:04d}","0000") for n in positions]+[(f"T{i:04d}","0000") for i in range(1,tailor+1)],
          "actual IEF142I tape-resident PROC step list/RC differs: "+name)
     return len(steps)
 

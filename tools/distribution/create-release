@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plan, prepare and create a private, verified RC4-layout release candidate.
+"""Plan, prepare and create a private, verified release candidate (RC4 layout; the 0.2.0 layout is planned and reserved here, its run and record steps follow in later REL.3 changes).
 
 Never commits, pushes, publishes, purges, or retries an ambiguous write.
 """
@@ -37,6 +37,7 @@ OUT = WORK / 'create-release'
 TAPES = ROOT / 'mvs-state/tape'
 HLQ, DASD, UNIT = 'HERC02', 'TSO002', '480'
 VERSION = re.compile(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-rc([1-9][0-9]*)\Z')
+INTEG = re.compile(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-tooltest([1-9][0-9]*)\Z')
 SHA = re.compile(r'[a-f0-9]{64}\Z')
 GIT_SHA = re.compile(r'[a-f0-9]{40}\Z')
 DOC_MEMBERS = ('README', 'INSTALL', 'DATASETS', 'COMPILE', 'VERIFY', 'RELEASE', 'LICENSE')
@@ -112,7 +113,7 @@ def next_identity(reg, version=None):
     ids,vols,versions=registry_entries(reg)
     # REL.2 E7: a version change is a decision (owner-approved numbering rule, 28 Dec 2026), so the tool does not guess it.
     need(version is not None,'no version given: select one with --version (rc number: same contents rebuilt; 0.x.0: new capability; 0.x.y: fix to a finished release). See How-to-Create-a-Release-Candidate.md')
-    need(VERSION.fullmatch(version) and len(version)<=24 and 'BCPL-'+version not in ids,'invalid or previously assigned version')
+    need((VERSION.fullmatch(version) or INTEG.fullmatch(version)) and len(version)<=24 and 'BCPL-'+version not in ids,'invalid or previously assigned version')
     n=max((int(v[2:]) for v in vols),default=0)+1
     need(n<=9999,'production VOLSER space exhausted')
     return 'BCPL-'+version, f'BC{n:04d}'
@@ -125,6 +126,25 @@ def read_registry():
 def base_manifest():
     need(digest(BASE)==BASE_SHA,'frozen RC4 template changed')
     return r.read_manifest(BASE)
+
+
+def layout_of(manifest):
+    """'rc4' is the accepted 21-dataset tape without the native compiler; 'rel3' is any manifest that includes it."""
+    native = manifest['release'].get('native_compiler')
+    need(native in ('absent', 'included'), 'unsupported native_compiler value')
+    return 'rc4' if native == 'absent' else 'rel3'
+
+
+def template_manifest(path):
+    """A design or candidate manifest used as the layout template for a prepared payload (REL.3)."""
+    path = Path(path)
+    need(path.is_file() and not path.is_symlink() and path.resolve().is_relative_to((DIST/'manifest').resolve()),
+         'template must be a file under packaging/distribution/manifest')
+    manifest = yaml.safe_load(path.read_text('utf-8'))
+    need(isinstance(manifest, dict) and layout_of(manifest) == 'rel3' and manifest['release'].get('cambridge_source') == 'included' and
+         manifest['release'].get('standard_library') == 'included' and manifest['phase'] in ('design', 'candidate'),
+         'template does not describe the 0.2.0 layout')
+    return manifest
 
 
 def allocation_budget():
@@ -164,9 +184,12 @@ def check_inputs(inputs, *, check_evidence=True):
     need(set(inputs)=={'mode','source_commit','sources','allocations','evidence','evidence_seal_sha256'}, 'unexpected input receipt fields')
     need(inputs.get('mode') in ('reuse-rc4','prepared') and GIT_SHA.fullmatch(inputs['source_commit']), 'invalid payload source commit/mode')
     src=inputs['sources']; sizes=inputs['allocations']
-    need(set(src)=={str(n) for n in range(4,22)} and len(set(src.values()))==18 and
-         all(r.safe_dsn(x) and x.startswith(HLQ+'.BCPL.') for x in src.values()),'require 18 explicit prepared project PDSes')
-    need(set(sizes)=={str(n) for n in range(3,22)} and all(isinstance(v,list) and len(v)==3 and
+    last=max((int(k) for k in src if isinstance(k,str) and k.isdigit()),default=0)
+    need(last>=21 and set(src)=={str(n) for n in range(4,last+1)} and len(set(src.values()))==len(src) and
+         all(r.safe_dsn(x) and x.startswith(HLQ+'.BCPL.') for x in src.values()),
+         f'require explicit, distinct prepared project PDSes for logical datasets 4 to the last (got {len(src)})')
+    need(inputs['mode']!='reuse-rc4' or last==21,'RC4 reuse covers exactly datasets 4 to 21')
+    need(set(sizes)=={str(n) for n in range(3,last+1)} and all(isinstance(v,list) and len(v)==3 and
          all(type(x) is int and 0<x<=10000 for x in v) for v in sizes.values()),'invalid allocation map')
     if inputs['mode']=='reuse-rc4':
         need(inputs['source_commit']==base_manifest()['release']['source_commit'] and
@@ -185,9 +208,10 @@ def check_inputs(inputs, *, check_evidence=True):
              'MR10 verification sources differ from frozen input revision')
 
 
-def build_manifest(reg, inputs, version=None):
+def build_manifest(reg, inputs, version=None, template=None):
     cid,vol=next_identity(reg,version)
-    manifest=deepcopy(base_manifest())
+    manifest=deepcopy(template if template is not None else base_manifest())
+    if template is not None: manifest['phase']='candidate'  # the validator requires it for a frozen payload
     manifest['release'].update(candidate_id=cid,version=cid[5:],source_commit=inputs['source_commit'])
     manifest['volume'].update(volser=vol,registry_reservation=cid)
     manifest['producer_inputs']=deepcopy(inputs)
@@ -200,7 +224,24 @@ def new_entry(manifest, data):
                 volser=vol,manifest_sha256=hashlib.sha256(data).hexdigest(),state='reserved')
 
 
+def is_integration(cid):
+    return cid.startswith('BCPL-') and bool(INTEG.fullmatch(cid[5:]))
+
+
+def append_integration(text, entry):
+    """Reserve a private integration-test identity in integration_tests (REL.3 F4); candidates stay untouched."""
+    cid=entry['candidate_id']; body={k:v for k,v in entry.items() if k not in ('candidate_id','version')}
+    need(text.count('\nintegration_tests:\n')==1 and text.endswith('\n'),'registry layout changed; review needed')
+    out=text+f'  {cid}:\n'+''.join(f'    {k}: {v}\n' for k,v in body.items())
+    before=yaml.safe_load(text); after=yaml.safe_load(out)
+    expected=deepcopy(before); expected['integration_tests'][cid]=body
+    need(after==expected,'registry append changed prior records')
+    registry_entries(after)
+    return out
+
+
 def append_reservation(text, entry):
+    if is_integration(entry['candidate_id']): return append_integration(text,entry)
     # Preserve existing registry records and comments byte-for-byte.
     marker='\n# Lifecycle annotations'
     need(text.count(marker)==1,'registry layout changed; review needed')
@@ -216,8 +257,14 @@ def append_reservation(text, entry):
 def check_reservation(reg, manifest, data):
     registry_entries(reg)
     cid,vol,_=r.identity(manifest)
+    entry=new_entry(manifest,data)
+    if is_integration(cid):
+        need(reg.get('integration_tests',{}).get(cid)=={k:v for k,v in entry.items() if k not in ('candidate_id','version')},
+             'integration test is not an unused committed reservation')
+        need(manifest['release']['version']==cid[5:],'integration version mismatch')
+        return vol
     row=[e for e in reg['candidates'] if e['candidate_id']==cid]
-    need(row==[new_entry(manifest,data)] and cid not in reg.get('lifecycle',{}),'candidate is not an unused committed reservation')
+    need(row==[entry] and cid not in reg.get('lifecycle',{}),'candidate is not an unused committed reservation')
     need(manifest['release']['version']==cid[5:] and VERSION.fullmatch(cid[5:]),'candidate version mismatch')
     return vol
 
@@ -232,14 +279,25 @@ def fb80(*paragraphs):
 
 def materials(manifest):
     cid,vol,rows=r.identity(manifest)
-    base=base_manifest()
-    expected=deepcopy(base); expected['release'].update(candidate_id=cid,version=cid[5:],source_commit=manifest['release']['source_commit'])
-    expected['volume'].update(volser=vol,registry_reservation=cid)
-    expected['producer_inputs']=manifest['producer_inputs']
-    need(manifest==expected,'unsupported candidate manifest change')
-    need(rows==base['datasets'] and manifest['profiles']==base['profiles'] and
-         manifest['release']['native_compiler']=='absent' and manifest['release']['cambridge_source']=='included',
-         'only the accepted RC4 selection and three profiles are supported')
+    layout=layout_of(manifest)
+    if layout=='rc4':
+        base=base_manifest()
+        expected=deepcopy(base); expected['release'].update(candidate_id=cid,version=cid[5:],source_commit=manifest['release']['source_commit'])
+        expected['volume'].update(volser=vol,registry_reservation=cid)
+        expected['producer_inputs']=manifest['producer_inputs']
+        need(manifest==expected,'unsupported candidate manifest change')
+        need(rows==base['datasets'] and manifest['profiles']==base['profiles'] and
+             manifest['release']['native_compiler']=='absent' and manifest['release']['cambridge_source']=='included',
+             'only the accepted RC4 selection and three profiles are supported')
+    else:
+        rel=manifest['release']
+        need(set(manifest)=={'schema_version','phase','release','volume','profiles','datasets','producer_inputs'} and
+             manifest['phase']=='candidate' and rel.get('cambridge_source')=='included' and
+             rel.get('standard_library')=='included' and rel['version']==cid[5:] and
+             manifest['volume'].get('registry_reservation')==cid and set(manifest['profiles'])==set(r.PROFILES) and
+             rows[0]['kind']=='sequential_text' and all(x['kind']=='pds_unload' for x in rows[1:]) and
+             all(x['group']!='bootstrap' and 'ICINT20' not in json.dumps(x) for x in rows),
+             'unsupported 0.2.0-layout candidate manifest')
     serial=vol[2:]; stage=f'{HLQ}.BCPL.R{serial}ST.'
     inputs=manifest['producer_inputs']; need(inputs['source_commit']==manifest['release']['source_commit'],'payload source revision mismatch'); sizes={int(k):tuple(v) for k,v in inputs['allocations'].items()}
     m=deepcopy(manifest)
@@ -248,24 +306,34 @@ def materials(manifest):
     identity=f'{cid} / {vol}'
     version=manifest['release']['source_commit']
     _, restore=mvs.bootstrap_decks(f'{HLQ}.BCPL.R{serial}MR',volser=vol,tape_unit=UNIT,dasd_unit='SYSDA',dasd_vol=DASD)
+    native=layout=='rel3'
     boot=fb80(identity,'Cambridge BCPL Programming System for MVS 3.8J.',
+              'NATIVE CAMBRIDGE COMPILER AND STANDARD LIBRARY INCLUDED.' if native else
               'NATIVE CAMBRIDGE COMPILER ABSENT; HISTORICAL SOURCE INCLUDED.',
               'Read BT0002 into a new site DIST.INST PDS using IEBCOPY.',
               'Run MR10, NATIVE or COMBINED with an authorized JOB card.',
               'Read BT0003 DIST.DOCS and the matching companion guide.',
               'Do not overwrite or restart a failed installation.',
               'Example BT0002 restore: add a site JOB card; adapt DSN, unit and volume.',
-              'Use a fresh namespace. After restore, choose the matching profile member.')+restore
+              'Use a fresh namespace. After restore, choose the matching profile member.',
+              *(('The install job edits the tape-copy JCL members for your HLQ and SITE.',
+                 'Its EDIT steps name the default HLQ and SITE; keep them equal to //GO.') if native else ()))+restore
     dataset_doc=fb80(identity,*[f'BT{row["sequence"]:04d} {row["group"]} {row.get("target_dsn_template",row.get("generator"))}' for row in rows])
     release_doc=fb80(identity,'Frozen program-source revision: '+version,
-                     'MR10 Kit Compiler included. Native components are work in progress.',
-                     'Native compiler absent. Historical redistribution rights unresolved.',
+                     *(('MR10 Kit Compiler, native Cambridge compiler CBRCOMP and Standard Library included.',
+                        'Native compiler and Standard Library acceptance: see the evidence record.') if native else
+                       ('MR10 Kit Compiler included. Native components are work in progress.',
+                        'Native compiler absent.')),
+                     'Historical redistribution rights unresolved.',
                      'This tape does not itself assert acceptance or publication approval.')
     docs={'README':boot,'INSTALL':boot,'DATASETS':dataset_doc,
           'COMPILE':fb80(identity,'Use MR10KIT.JCL members MRLANGDM, MRBCDEMO and MRREGRES with the installed site prefix.',
-                         'ICINT19 executes INTCODE; a native-running Cambridge Compiler is absent.'),
+                         *(('CAMBRIDG.JCL: NCCAPP builds an application, NCCRT the runtime, NCCREB the compiler.',
+                            'BSL.SAMPLE holds a Standard Library sample job and its section table.') if native else
+                           ('ICINT19 executes INTCODE; a native-running Cambridge Compiler is absent.',))),
           'VERIFY':fb80(identity,'Verify all expected PDS directories and DCBs; all JES steps RC0000.',
                         'MR10 and COMBINED: 11 language demos, 17 BCPL demos, 12 regressions each.',
+                        *(('Run the CAMBRIDG.JCL jobs and the BSL sample from the installed copies.',) if native else ()),
                         'Verify TEST, EXP, RP and CODE against independent goldens.'),
           'RELEASE':release_doc,
           'LICENSE':fb80(identity,'Original project work: copyright Calvin Miracle, MIT unless marked otherwise.',
@@ -279,18 +347,35 @@ def materials(manifest):
     for profile,suffix in zip(('mr10-only','native-only','combined'),('MR','NT','CB')):
         label,_=r.PROFILES[profile]; site=f'R{serial}{suffix}'; prefix=f'{HLQ}.BCPL.{site}'
         positions=r.profile_positions(m,profile)
-        body=r.render_install_jcl(m,sizes,profile,hlq=HLQ,site=site,tape_unit=UNIT,dasd_unit='SYSDA',dasd_vol=DASD)
+        body=r.render_install_jcl(m,sizes,profile,hlq=HLQ,site=site,tape_unit=UNIT,dasd_unit='SYSDA',dasd_vol=DASD,tailor=native)
         members[label]=body
         target_rows=[(2,prefix+'.DIST.INST',list(mvs.MEMBERS))]
         for n in positions:
             row=rows[n-1]; target_rows.append((n,prefix+'.'+row['target_dsn_template'][len('{HLQ}.BCPL.'):],row['members'],row['target_dcb']))
         profiles[label]=(prefix,positions,target_rows,body)
     targets=[stage+f'BT{n:04d}' for n in (1,2,3)]+[row[1] for p in profiles.values() for row in p[2]]
-    need(len(targets)==len(set(targets))==45 and not set(targets)&set(inputs['sources'].values()),'target collision')
-    need([(len(p[2]),sum(len(x[2]) for x in p[2])) for p in profiles.values()]==[(11,94),(11,71),(20,150)],'profile counts changed')
+    counts=[(len(p[2]),sum(len(x[2]) for x in p[2])) for p in profiles.values()]
+    need(len(targets)==len(set(targets))==3+sum(c[0] for c in counts) and
+         not set(targets)&set(inputs['sources'].values()),'target collision')
+    if not native: need(len(targets)==45 and counts==[(11,94),(11,71),(20,150)],'profile counts changed')
+    expect=dict(files=len(rows),prepared_members=sum(len(x['members']) for x in rows[3:]),profile_counts=counts,
+                pdses=sum(c[0] for c in counts),members=sum(c[1] for c in counts),
+                tailor={r.PROFILES[prof][0]:len(r.tailor_members(m,prof)) for prof in r.PROFILES} if native else {})
     tracks=6+55+sum(sizes[3][:2])+75+sum(sum(sizes[n][:2]) for p in profiles.values() for n in p[1])+100
-    return dict(manifest=m,stage=stage,boot=boot,members=members,docs=docs,profiles=profiles,targets=targets,tracks=tracks,
+    return dict(manifest=m,stage=stage,boot=boot,members=members,docs=docs,profiles=profiles,targets=targets,tracks=tracks,expect=expect,native=native,
                 writer=r.render_write_jcl(m,unit=UNIT),sizes=sizes)
+
+
+PROFILE_OF={'MR10':'mr10-only','NATIVE':'native-only','COMBINED':'combined'}
+
+
+def tailored_read_deck(prefix,members):
+    lines=[]
+    for i,(_,suffix,member) in enumerate(members,1):
+        lines.extend([f'//G{i:04d} EXEC PGM=IEBGENER,REGION=512K'+('' if i==1 else ',COND=EVEN'),'//SYSPRINT DD SYSOUT=*','//SYSIN DD DUMMY',
+                      f'//SYSUT1 DD DSN={prefix}.{suffix}({member}),','//            DISP=SHR','//SYSUT2 DD SYSOUT=*'])
+    lines.append('//')
+    return r.checked_lines(lines)
 
 
 def docs_deck(plan):
@@ -316,10 +401,15 @@ def confirm(prompt):
 def prepare(args):
     head=clean_main()
     need(bool(args.reuse_rc4)!=bool(args.inputs),'choose --reuse-rc4 or --inputs')
+    template=getattr(args,'template',None)
+    need(not (template and args.reuse_rc4),'--template needs prepared --inputs')
     inputs=reused_inputs() if args.reuse_rc4 else json.loads(args.inputs.read_text('utf-8'))
     check_inputs(inputs)
+    tmpl=template_manifest(template) if template else None
+    need(tmpl is None or [int(k) for k in sorted(inputs['sources'],key=int)][-1]==len(tmpl['datasets']),
+         'prepared inputs do not cover the template datasets')
     text=REGISTRY.read_text('utf-8'); reg=yaml.safe_load(text)
-    manifest=build_manifest(reg,inputs,args.version); cid,vol,_=r.identity(manifest)
+    manifest=build_manifest(reg,inputs,args.version,tmpl); cid,vol,_=r.identity(manifest)
     plan=materials(manifest); docs_deck(plan); mvs.stage_deck(plan['boot'],plan['members'],stage=plan['stage'],dasd=DASD)
     data=yaml.safe_dump(manifest,sort_keys=False).encode('utf-8')
     update=append_reservation(text,new_entry(manifest,data))
@@ -402,7 +492,7 @@ def check_docker(cmd):
 
 
 def valid_plan(cid):
-    need(cid.startswith('BCPL-') and VERSION.fullmatch(cid[5:]),'invalid candidate name')
+    need(cid.startswith('BCPL-') and (VERSION.fullmatch(cid[5:]) or INTEG.fullmatch(cid[5:])),'invalid candidate name')
     path=MANIFESTS/(cid+'.yaml'); git('ls-files','--error-unmatch',str(path.relative_to(ROOT)))
     data=path.read_bytes(); manifest=r.read_manifest(path)
     need(manifest['release']['candidate_id']==cid,'candidate/file mismatch')
@@ -483,8 +573,9 @@ def run(candidate):
             need(mvs.volser_from_hetmap(labels)!=vol,'VOLSER already present')
         rows=plan['manifest']['datasets']; sources=[(x['sequence'],x['producer_source_dsn'],x['members'],x['target_dcb']) for x in rows[3:]]
         source_catalog,source_directory,total=inventory('source',sources)
-        need(total==135,'prepared payload member count differs')
-        ajob=absent(plan['targets']+[f'BCPL.BT{n:04d}' for n in range(1,22)])
+        files=plan['expect']['files']
+        need(total==plan['expect']['prepared_members'],'prepared payload member count differs')
+        ajob=absent(plan['targets']+[f'BCPL.BT{n:04d}' for n in range(1,files+1)])
         vbody=r.checked_lines(['//VTOC EXEC PGM=IEHLIST','//SYSPRINT DD SYSOUT=*',f'//VOL DD UNIT=SYSDA,VOL=SER={DASD},DISP=SHR',
                                '//SYSIN DD *',f' LISTVTOC FORMAT,VOL=SYSDA={DASD}','/*','//'])
         vjob,report,_=job('vtoc','CRVTOC',vbody,[('VTOC','IEHLIST')]); space=vtoc.inspect_vtoc(report,DASD,plan['targets'])
@@ -507,10 +598,10 @@ def run(candidate):
         need(drive('before-init')=='EMPTY','drive changed'); originals()
         mvs.exclusive(image,b'')
         cmd('initialize','docker','exec','--user',f'{os.getuid()}:{os.getgid()}','mvs38j','hetinit','-d','-i','/tk5/tape/'+image.name,vol)
-        mount('writer'); wrote,_,_=job('write','CRWRITE',plan['writer'],[(f'T{n:04d}','IEBGENER' if n==1 else 'IEBCOPY') for n in range(1,22)])
+        mount('writer'); wrote,_,_=job('write','CRWRITE',plan['writer'],[(f'T{n:04d}','IEBGENER' if n==1 else 'IEBCOPY') for n in range(1,files+1)])
         labels=cmd('aws-labels','docker','exec','mvs38j','hetmap','-l','/tk5/tape/'+image.name)
-        files=cmd('aws-files','docker','exec','mvs38j','hetmap','-f','/tk5/tape/'+image.name)
-        structure=r.evaluate_hetmap(labels,files,volser=vol,count=21); save('tape-review',structure)
+        tape_files=cmd('aws-files','docker','exec','mvs38j','hetmap','-f','/tk5/tape/'+image.name)
+        structure=r.evaluate_hetmap(labels,tape_files,volser=vol,count=files); save('tape-review',structure)
         tape_sha=digest(image); originals(); print(f'TAPE PASS: JOB {wrote}; {vol}; SHA256 {tape_sha}')
         def ready(key):
             need(digest(image)==tape_sha,'new tape changed'); mount(key)
@@ -523,11 +614,16 @@ def run(candidate):
             view,report,_=job(key+'-view','CRVIEW',mvs.readback_deck(prefix,label),[('P0001','IEBGENER'),('P0002','IEBGENER')])
             deck=mvs.extract_profile(report,canonical); need('COPY OUTDD=OUTPDS,INDD=INTAPE' in report,'COPY member missing')
             ready(key+'-restore'); restored,report,summary=job(key+'-restore','CRREST',deck,None)
-            mvs.profile_result('CRREST',report,summary,positions)
+            mvs.profile_result('CRREST',report,summary,positions,tailor=plan['expect']['tailor'].get(label,0))
             cat,directory,total=inventory(key,rows)
             for name,body in plan['docs'].items():
                 _,report,_=read_member(key+'-doc-'+name,prefix+'.DIST.DOCS',name); mvs.read_cards(report,body)
             detail=dict(installer=bt,readback=view,restore=restored,catalog=cat,directory=directory,pdses=len(rows),members=total,functional={})
+            if plan['native']:
+                tailored=[(n,sfx,m) for n,sfx,m in r.tailor_members(plan['manifest'],PROFILE_OF[label])]
+                scan,report,_=job(key+'-tailored','CRTLRD',tailored_read_deck(prefix,tailored),[(f'G{i:04d}','IEBGENER') for i in range(1,len(tailored)+1)])
+                need('@HLQ@' not in report and '@SITE@' not in report and tailored,'untailored placeholder remains in an installed JCL member')
+                detail['tailored']=dict(job=scan,members=len(tailored))
             print(f'{label} INSTALL PASS: {len(rows)} PDSes/{total} members; JOB {restored}.')
             if label!='NATIVE':
                 allowed={row[1] for row in rows}
@@ -541,13 +637,13 @@ def run(candidate):
                     save(tag+'-semantics',result); detail['functional'][suite]=dict(job=jid,readback_job=readjob,cases=n)
                     print(f'{label} {member} PASS: {n} cases; JOB {jid}.')
             results[label]=detail; save(key+'-checkpoint',detail)
-        need(sum(x['pdses'] for x in results.values())==42 and sum(x['members'] for x in results.values())==315 and
+        need(sum(x['pdses'] for x in results.values())==plan['expect']['pdses'] and sum(x['members'] for x in results.values())==plan['expect']['members'] and
              sum(s['cases'] for x in results.values() for s in x['functional'].values())==80,'acceptance count mismatch')
         if drive('final')==image.name: cmd('unmount','tools/mvs/mvs-console','--yes','tape','unmount',UNIT)
         need(drive('released')=='EMPTY' and digest(image)==tape_sha,'final tape state differs'); originals()
         result=dict(status='PRIVATE_CANDIDATE_VERIFIED_QUALIFIED',candidate=candidate,volser=vol,source_commit=manifest['release']['source_commit'],
                     producer_commit=head,aws_sha256=tape_sha,stage_job=stagejob,docs_job=docjob,write_job=wrote,boot_job=bootjob,
-                    profiles=results,publication_authorized=False,independent_mvs_system=False,native_compiler='absent')
+                    profiles=results,publication_authorized=False,independent_mvs_system=False,native_compiler=manifest['release']['native_compiler'])
         archive,archive_sha=package(folder,path,data,image,result,notices)
         result.update(archive=archive.name,archive_sha256=archive_sha); save('result',result)
         save('proposed-lifecycle',dict(candidate_id=candidate,technical_state='verified-qualified-pending-owner-review',volser=vol,
@@ -572,12 +668,18 @@ def package(folder,path,data,image,result,notices):
     guide=(f'# Cambridge BCPL Programming System for MVS 3.8J\n\n'
            f'Candidate {cid} / {vol}. AWS SHA-256 `{sha}`.\n\n'
            f'Frozen program source: `{result["source_commit"]}`. See the accompanying manifest.\n\n'
-           'MR10 Kit Compiler is included; native components and historical Cambridge sources are work in progress. '
-           'The native-running Cambridge Compiler is absent. Three fresh namespaces passed installation; MR10 and COMBINED '
-           'passed 80 functional cases total. Native functional acceptance, source rebuild, full record-byte identity and independent IPL are not claimed.\n\n'
-           'Install on MVS 3.8J using an authorized JOB card and an empty target namespace. Mount the AWS read-only. '
+           +(('MR10 Kit Compiler, the native Cambridge compiler (CBRCOMP), the historical Cambridge sources and the Standard Library are included. '
+              'Three fresh namespaces passed installation; MR10 and COMBINED passed 80 functional cases total. The native jobs and the Standard Library '
+              'sample are not covered by this archive; their proof from the installed copies is a separate record, and none is claimed here. '
+              'Source rebuild from this tape alone, full record-byte identity and independent IPL are not claimed.\n\n')
+             if result.get('native_compiler')=='included' else
+             ('MR10 Kit Compiler is included; native components and historical Cambridge sources are work in progress. '
+              'The native-running Cambridge Compiler is absent. Three fresh namespaces passed installation; MR10 and COMBINED '
+              'passed 80 functional cases total. Native functional acceptance, source rebuild, full record-byte identity and independent IPL are not claimed.\n\n'))
+           +'Install on MVS 3.8J using an authorized JOB card and an empty target namespace. Mount the AWS read-only. '
            'Use BOOT.jcl to read BT0001, and BT2.jcl (adapt the destination, units and volume) to restore DIST.INST. '
-           'Submit the selected tape-resident MR10, NATIVE or COMBINED member after reviewing HLQ, SITE, TU, DU and DV defaults. '
+           'Submit the selected tape-resident MR10, NATIVE or COMBINED member after reviewing HLQ, SITE, TU, DU and DV defaults '
+           '(a native-layout member also names HLQ and SITE in its EDIT steps after //GO; change both places together). '
            'Do not overwrite existing datasets or retry an ambiguous failure. Verify PDS members and DCBs against the manifest. '
            'MR10KIT.JCL members MRLANGDM, MRBCDEMO and MRREGRES require the installed site prefix; preserve FB80 card columns. '
            'Check zero return codes and TEST/EXP/RP/CODE against independent goldens.\n\n'
@@ -607,15 +709,17 @@ def record(folder):
     rel=str(folder.resolve().relative_to(ROOT)); sealed_evidence(rel,digest(folder/'SHA256SUMS'))
     result=json.loads((folder/'result.json').read_text()); proposed=json.loads((folder/'proposed-lifecycle.json').read_text())
     cid=result['candidate']; vol=result['volser']
-    need(cid.startswith('BCPL-') and VERSION.fullmatch(cid[5:]) and r.VOLSER.fullmatch(vol),'invalid result identity')
+    need(cid.startswith('BCPL-') and (VERSION.fullmatch(cid[5:]) or INTEG.fullmatch(cid[5:])) and r.VOLSER.fullmatch(vol),'invalid result identity')
     path=MANIFESTS/(cid+'.yaml'); manifest=r.read_manifest(path)
     need(check_reservation(read_registry(),manifest,path.read_bytes())==vol,'result reservation mismatch')
     need(result['status']=='PRIVATE_CANDIDATE_VERIFIED_QUALIFIED' and result['publication_authorized'] is False and
          result['source_commit']==manifest['release']['source_commit'],'unexpected acceptance result')
     profiles=result['profiles']
-    need([(profiles[k]['pdses'],profiles[k]['members']) for k in ('MR10','NATIVE','COMBINED')]==[(11,94),(11,71),(20,150)] and
+    plan=materials(manifest); native=plan['native']
+    need([(profiles[k]['pdses'],profiles[k]['members']) for k in ('MR10','NATIVE','COMBINED')]==plan['expect']['profile_counts'] and
          all([profiles[k]['functional'][s]['cases'] for s in ('language','bcpl','regression')]==[11,17,12] for k in ('MR10','COMBINED')) and
-         profiles['NATIVE']['functional']=={},'acceptance counts differ')
+         profiles['NATIVE']['functional']=={} and (not native or all(profiles[k].get('tailored',{}).get('members')==plan['expect']['tailor'][k] for k in profiles)),
+         'acceptance counts differ')
     marker=OUT/(vol+'-no-retry.json')
     need(marker.is_file() and not marker.is_symlink(),'missing or linked intent marker')
     intent=json.loads(marker.read_text()); need(intent['candidate']==cid and intent['evidence']==rel and intent['head']==result['producer_commit'], 'intent mismatch')
@@ -624,12 +728,25 @@ def record(folder):
     entry={'technical_state':'verified-qualified-pending-owner-review','volser':vol,'aws_sha256':result['aws_sha256'],
            'archive_sha256':result['archive_sha256'],'private_evidence':rel,'publication_authorized':False}
     need(proposed==dict(candidate_id=cid,**entry),'proposed lifecycle differs')
-    old=REGISTRY.read_text('utf-8'); mark='\n# Private, non-publication tool verification volumes.'
-    need(old.count(mark)==1,'registry lifecycle layout changed')
-    lines=yaml.safe_dump({cid:entry},sort_keys=False).splitlines()
-    update=old.replace(mark,''.join('  '+line+'\n' for line in lines)+mark,1)
-    want=yaml.safe_load(old); want['lifecycle'][cid]=entry
-    need(yaml.safe_load(update)==want,'lifecycle update changed previous records')
+    old=REGISTRY.read_text('utf-8')
+    if is_integration(cid):
+        # The identity is a private test volume: keep it in integration_tests, never in lifecycle (REL.3 F4).
+        reg=yaml.safe_load(old); row=reg['integration_tests'][cid]
+        need(row.get('state')=='reserved','integration test already recorded')
+        done=dict(row,state='private-test-verified-pending-owner-review',image=image.name,aws_sha256=result['aws_sha256'],
+                  archive_sha256=result['archive_sha256'],evidence=rel,publication_authorized=False)
+        head_text,sep,tail=old.partition(f'  {cid}:\n')
+        need(sep and all(line.startswith('    ') for line in tail.splitlines()),'integration block is not the last registry record')
+        update=head_text+f'  {cid}:\n'+''.join(f'    {k}: {v}\n' for k,v in done.items())
+        want=deepcopy(reg); want['integration_tests'][cid]=done
+        need(yaml.safe_load(update)==want,'integration update changed previous records')
+    else:
+        mark='\n# Private, non-publication tool verification volumes.'
+        need(old.count(mark)==1,'registry lifecycle layout changed')
+        lines=yaml.safe_dump({cid:entry},sort_keys=False).splitlines()
+        update=old.replace(mark,''.join('  '+line+'\n' for line in lines)+mark,1)
+        want=yaml.safe_load(old); want['lifecycle'][cid]=entry
+        need(yaml.safe_load(update)==want,'lifecycle update changed previous records')
     if not confirm(f'Record {cid} / {vol} as privately verified, qualified and not published?'):
         print('DECLINED: registry unchanged'); return
     need(clean_main()==head and REGISTRY.read_text('utf-8')==old,'checkout changed after confirmation')
@@ -641,9 +758,9 @@ def record(folder):
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     action=p.add_mutually_exclusive_group(); action.add_argument('--prepare',action='store_true'); action.add_argument('--run',metavar='CANDIDATE'); action.add_argument('--reserve',type=Path,metavar='DRAFT'); action.add_argument('--record',type=Path,metavar='EVIDENCE')
-    p.add_argument('--version'); p.add_argument('--reuse-rc4',action='store_true'); p.add_argument('--inputs',type=Path)
+    p.add_argument('--version'); p.add_argument('--reuse-rc4',action='store_true'); p.add_argument('--inputs',type=Path); p.add_argument('--template',type=Path,help='0.2.0-layout draft manifest (with --prepare --inputs)')
     a=p.parse_args(argv)
-    need(a.prepare or not (a.reuse_rc4 or a.inputs),'input selection is only for --prepare')
+    need(a.prepare or not (a.reuse_rc4 or a.inputs or a.template),'input selection is only for --prepare')
     need(not ((a.run or a.reserve or a.record) and a.version),'--version is only for plan/prepare')
     if not (a.prepare or a.run or a.reserve or a.record):
         cid,vol=next_identity(read_registry(),a.version); print(f'NEXT PROPOSED: {cid} / {vol} (NOT RESERVED)')

@@ -121,8 +121,24 @@ def profile_positions(manifest, profile):
     return positions
 
 
-def render_install_jcl(manifest, sizes, profile, *, hlq, site, tape_unit, dasd_unit, dasd_vol):
-    """RC4-style PROC after BT0002 restoration; no JOB card or live action."""
+def tailor_members(manifest, profile):
+    """(position, DSN suffix, member) for every tape-copy JCL member of a profile, in tape order."""
+    _, _, rows = identity(manifest)
+    out = []
+    for n in profile_positions(manifest, profile):
+        row = rows[n-1]
+        suffix = row['target_dsn_template'][len('{HLQ}.BCPL.'):]
+        if suffix.endswith('.JCL'):
+            out.extend((n, suffix, m) for m in row['members'])
+    return out
+
+
+def render_install_jcl(manifest, sizes, profile, *, hlq, site, tape_unit, dasd_unit, dasd_vol, tailor=False):
+    """RC4-style PROC after BT0002 restoration; no JOB card or live action.
+
+    With tailor=True (0.2.0 layout) the restored JCL members carry @HLQ@/@SITE@ placeholders; one TSO EDIT
+    step per member, with the literal defaults, replaces them in place. A PROC cannot hold in-stream data, so
+    those steps follow //GO and a site that overrides HLQ or SITE must change the same names there."""
     candidate, vol, rows = identity(manifest)
     positions = profile_positions(manifest, profile)
     label, proc = PROFILES[profile]
@@ -166,7 +182,22 @@ def render_install_jcl(manifest, sizes, profile, *, hlq, site, tape_unit, dasd_u
                       '//SYSUT3 DD UNIT=SYSDA,SPACE=(TRK,(10,5))',
                       '//SYSUT4 DD UNIT=SYSDA,SPACE=(TRK,(10,5))',
                       '//SYSIN DD DSN=&HLQ..BCPL.&SITE..DIST.INST(COPY),', '//         DISP=SHR'])
-    lines += ['// PEND', f'//GO EXEC {proc}', '//']
+    lines += ['// PEND', f'//GO EXEC {proc}']
+    if tailor:
+        members = tailor_members(manifest, profile)
+        need(members, 'no JCL members to tailor')
+        lines[2:2] = ['//* THE EDIT STEPS AFTER //GO NAME THE DEFAULT HLQ AND SITE LITERALLY.',
+                      '//* IF YOU OVERRIDE HLQ OR SITE ON //GO, CHANGE THEM IN EVERY EDIT STEP.']
+        for i, (n, suffix, member) in enumerate(members, 1):
+            pds = f'{hlq}.BCPL.{site}.{suffix}'
+            need(safe_dsn(pds) and MEMBER.fullmatch(member), 'invalid tailoring target')
+            lines.extend([f'//T{i:04d} EXEC PGM=IKJEFT01,DYNAMNBR=20,COND=(0,NE)',
+                          '//SYSTSPRT DD SYSOUT=*', '//SYSPRINT DD SYSOUT=*', '//SYSTSIN DD *',
+                          f" EDIT '{pds}({member})' CNTL OLD NONUM",
+                          ' TOP', f' CHANGE * 99999 /@HLQ@/{hlq}/ ALL',
+                          ' TOP', f' CHANGE * 99999 /@SITE@/{site}/ ALL',
+                          ' END SAVE', '/*'])
+    lines.append('//')
     return checked_lines(lines)
 
 
