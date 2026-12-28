@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-28; result is owner-reported output, closure is a proposal for the owner
 
-**Status** — REL.0 gate PASSED on the bench, owner-reported 27/28 December 2026 EST. REL.0 is **not closed**; closure needs the owner's separate approval.
+**Status** — REL.0 gate PASSED on the bench, owner-reported 27/28 December 2026 EST. REL.0 **CLOSED (qualified)** by the owner on 28 December 2026 ("proceed rel1", answering the closure card); the four qualifications below stand.
 
 ## Result (owner-reported, from the pasted gate output)
 
@@ -40,3 +40,4 @@ Recommendation: close REL.0 (qualified) and open REL.1 as offline decisions only
 ## Revision notes
 
 - 2026-12-28 — Claude Code (Claude Sonnet 5.5): result recorded and closure proposed.
+- 2026-12-28 — Claude Code (Claude Sonnet 5.5): recorded the owner's closure.
