@@ -146,3 +146,19 @@ restrictions; any changed tape image needs a fresh identity. The original
 illustrative `BC0001` in this document was not a reservation; its proposed
 status remains unchanged. This decision does not create the registry file,
 reserve a candidate, approve tape creation, or modify the TA.0/TA.1 closures.
+
+## Owner decision — version numbering rule (28 December 2026)
+
+**Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-28; the owner approved the rule by the message "Record the numbering rule you proposed" (28 December 2026 13:10Z), after the suggestion in the project chat.
+
+This settles the open item above about version semantics. It is a naming policy, not a reservation, and it creates no registry row, tape or tag.
+
+- **rc number** rises when the same planned contents are fixed or rebuilt (another try at the same release).
+- **Third number** (for example `0.2.1`) is for fixes to a finished release, with nothing new added.
+- **Middle number** (for example `0.3.0`) is for new capability such as a compiler, library or extension.
+- **1.0.0** is for when the owner calls the project stable. Suggested prerequisites, not yet owner-approved: an install from tape on an untouched TK5 and the rights question settled.
+- **VOLSER** counts tapes and stays independent of the version (the 19 November decision above). Dropping the `rc` is a new release identity: because the version is written on the tape, a final `0.2.0` needs its own tape, VOLSER and install check; it is not a relabel of an accepted candidate. This answers the promotion question above in favor of a new identity, for versions from `0.2.0` on. `0.1.0` never had a final release and stays at rc4.
+
+First application: the next release is `0.2.0-rc1` (REL.1 decision D1), because it adds the native compiler and the Standard Library to RC4's contents. Frozen RC1 to RC4 records are unchanged.
+
+Follow-ups not done here: `tools/distribution/create-release` still proposes the next rc of the highest existing version when given no version, and both `How-to-Create-a-Release-Candidate.md` guides use `0.1.0-rc5` as their example. They need correcting before REL.3 relies on the tool without an explicit version.

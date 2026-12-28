@@ -22,20 +22,24 @@ MEMBER = re.compile(r"^[A-Z@$#][A-Z0-9@$#]{0,7}$")
 DSN_PART = re.compile(r"^[A-Z@$#][A-Z0-9@$#]{0,7}$")
 SHA = re.compile(r"^[0-9a-f]{40}$")
 VOLSER = re.compile(r"^[A-Z0-9@$#]{6}$")
-GROUPS = {"common", "mr10", "native", "cambridge", "cambridge-source"}
+GROUPS = {"common", "mr10", "native", "cambridge", "cambridge-source", "bsl"}
 PROFILES = {
     "mr10-only": {"common", "mr10"},
     "native-only": {"common", "native"},
     "combined": {"common", "mr10", "native"},
 }
-FORBIDDEN = {"BOOT_DEVOBJ", "BOOT_INTCODE"}
+FORBIDDEN = {"BOOT_DEVOBJ", "BOOT_INTCODE", "CAMB_INTCODE"}
 CAMBRIDGE_KEYS = {"CAMB_SOURCE", "CAMB_ASM", "CAMB_JCL", "CAMB_LIBRARY",
                   "CAMB_BCPLDEMO", "CAMB_LANGDEMO", "CAMB_TESTS",
                   "CAMB_OBJ", "CAMB_LOAD"}
+# REL.1 (28 Dec 2026): the native compiler release carries only the populated compiler datasets. The
+# three placeholder datasets (BCPLDEMO, LANGDEMO, TESTS) have no members and are not selectable.
+NATIVE_RELEASE_KEYS = {"CAMB_SOURCE", "CAMB_ASM", "CAMB_JCL", "CAMB_LIBRARY", "CAMB_OBJ", "CAMB_LOAD"}
+NATIVE_BINARY = {"CAMB_OBJ", "CAMB_LOAD"}
 # TA.2 successor: source-only Cambridge is distinct from a native compiler.
 SOURCE_ONLY_KEYS = {"CAMB_SOURCE"}
 SOURCE_ONLY_COUNTS = {"CAMB_SOURCE": 15}
-BINARY_KEYS = {"BOOT_OBJ", "EXT_OBJ", "MR10_OBJ", "MR10_LOAD"}
+BINARY_KEYS = {"BOOT_OBJ", "EXT_OBJ", "MR10_OBJ", "MR10_LOAD", "CAMB_OBJ", "CAMB_LOAD"}
 REQUIRED_COUNTS = {
     "DIST_DOCS": 7,
     "MR10_SOURCE": 5, "MR10_ASM": 1, "MR10_JCL": 4,
@@ -52,7 +56,10 @@ REQUIRED_EXTENSIONS = {"BCPLDEMO", "BCPLTIME", "BCPLQSAM"}
 FORBIDDEN_MEMBERS = {
     "MR10_SOURCE": {"ICLIBC"},
     "MR10_LIBRARY": {"COCAND"},
+    # Tape rule (owner, 13 Dec 2026): the bootstrap compiler never goes on tape; ICINT20G is its host.
+    "CAMB_LOAD": {"ICINT20G"},
 }
+BSL_GROUP_KEYS = ("BSL_HEADERS", "BSL_SOURCE", "BSL_OBJ", "BSL_SAMPLE")
 
 
 class ManifestError(ValueError):
@@ -127,6 +134,46 @@ def check_dcb(d: Any, kind: str, where: str) -> None:
                 f"{where}: expected U 0/6144 load library")
 
 
+BSL_SUFFIX = {"BSL_HEADERS": "HEADERS", "BSL_SOURCE": "SOURCE", "BSL_OBJ": "OBJ", "BSL_SAMPLE": "SAMPLE"}
+BSL_HEADER_MEMBERS = {"BSLCHR", "BSLSTR", "BSLCVT", "BSLMATH", "BSLARR", "BSLSORT", "BSLCOLL"}
+BSL_SECTIONS = {"BSLSTR", "BSLCVT", "BSLMATH", "BSLARR", "BSLSORT", "BSLCOLL"}
+NATIVE_COUNTS = {"CAMB_ASM": 7, "CAMB_JCL": 5, "CAMB_LIBRARY": 19, "CAMB_OBJ": 8, "CAMB_LOAD": 1}
+NATIVE_LOAD_MEMBERS = {"CBRCOMP"}
+NATIVE_OBJ_MEMBERS = {"NCCAPT", "NCCIO", "NCCMAIN", "NCCSEC", "NCCLEV", "NCCTABLE", "NCCTEMPT", "NCCLIB"}
+
+
+def check_bsl_row(row: dict[str, Any], where: str, root: Path, seen_bsl: set[str], seen_dsn: set[str]) -> int:
+    """REL.1 schema review S2: a Standard Library dataset is not a managed development dataset, so it has no
+    dspal key. Its members come from Git paths (source_map) or are built at freeze time (generated_members)."""
+    key = row.get("bsl_key")
+    require(key in BSL_SUFFIX and "dspal_key" not in row, f"{where}: bsl row needs a bsl_key and no dspal_key")
+    require(key not in seen_bsl, f"{where}: duplicate bsl key {key}")
+    seen_bsl.add(key)
+    require(row.get("owner") == "bcpl-standard-library", f"{where}: bsl owner must be bcpl-standard-library")
+    require(row.get("kind") == "pds_unload", f"{where}: bsl dataset must be a PDS unload")
+    target = row.get("target_dsn_template")
+    require(target == "{HLQ}.BCPL.BSL." + BSL_SUFFIX[key], f"{where}: bsl target name mismatch")
+    require(valid_dsn(target.replace("{HLQ}.", "")) and target not in seen_dsn, f"{where}: invalid or duplicate bsl dataset")
+    seen_dsn.add(target)
+    check_dcb(row.get("target_dcb"), "pds_unload", where)
+    members = unique_strings(row.get("members"), where)
+    mapped = row.get("source_map", {}) or {}
+    built = row.get("generated_members", {}) or {}
+    require(isinstance(mapped, dict) and isinstance(built, dict), f"{where}: source_map/generated_members must be mappings")
+    require(set(mapped) | set(built) == set(members) and not (set(mapped) & set(built)),
+            f"{where}: every bsl member needs exactly one of source_map or generated_members")
+    for member, path in mapped.items():
+        require(safe_git_source(root, path), f"{where}: missing or unsafe Git-backed source {path}")
+    require(all(isinstance(v, str) and v for v in built.values()), f"{where}: missing build provenance")
+    if key == "BSL_HEADERS":
+        require(set(members) == BSL_HEADER_MEMBERS and not built, f"{where}: BSL headers differ from the accepted seven")
+    if key == "BSL_SOURCE":
+        require(set(members) == BSL_SECTIONS and not built, f"{where}: BSL sources differ from the accepted six sections")
+    if key == "BSL_OBJ":
+        require(set(members) == BSL_SECTIONS and not mapped, f"{where}: BSL objects must be the six sections, built not copied")
+    return len(members)
+
+
 def check(manifest: dict[str, Any], dspal: dict[str, Any], root: Path, *, release: bool = False) -> dict[str, Any]:
     require(manifest.get("schema_version") == 1, "schema_version must be 1")
     require(manifest.get("phase") in {"design", "candidate"}, "phase must be design/candidate")
@@ -138,8 +185,12 @@ def check(manifest: dict[str, Any], dspal: dict[str, Any], root: Path, *, releas
     require(native in {"absent", "included"}, "native_compiler must be absent/included")
     source_only = rel.get("cambridge_source", "absent")
     require(source_only in {"absent", "included"}, "cambridge_source must be absent/included")
-    require(not (native == "included" and source_only == "included"),
-            "native compiler and source-only Cambridge need separate approved selection")
+    # REL.1 (D3): native compiler and historical Cambridge source may coexist. The source PDS keeps its
+    # group "cambridge-source" and its disclosure fields; the other compiler datasets are group "cambridge".
+    bsl = rel.get("standard_library", "absent")
+    require(bsl in {"absent", "included"}, "standard_library must be absent/included")
+    require(not (bsl == "included" and native != "included"),
+            "the standard library needs the native compiler")
     require(vol.get("format") == "aws" and vol.get("labeling") == "SL", "expected AWS standard-label")
     require(vol.get("volume_ordinal") == 1, "only single-volume release is designed")
     if release:
@@ -156,6 +207,8 @@ def check(manifest: dict[str, Any], dspal: dict[str, Any], root: Path, *, releas
             expected.add("cambridge")
         if source_only == "included" and k != "mr10-only":
             expected.add("cambridge-source")
+        if bsl == "included" and k != "mr10-only":
+            expected.add("bsl")
         require(isinstance(profiles[k], list) and len(profiles[k]) == len(set(profiles[k])) and
                 set(profiles[k]) == expected, f"invalid {k} dependency closure")
     entries = manifest.get("datasets")
@@ -164,6 +217,7 @@ def check(manifest: dict[str, Any], dspal: dict[str, Any], root: Path, *, releas
     require(isinstance(managed, dict), "invalid dspal datasets")
     seen_dsn: set[str] = set()
     seen_key: set[str] = set()
+    seen_bsl: set[str] = set()
     owner_count: dict[str, int] = {}
     total = 0
     for n, row in enumerate(entries, 1):
@@ -177,6 +231,10 @@ def check(manifest: dict[str, Any], dspal: dict[str, Any], root: Path, *, releas
         require(kind in {"sequential_text", "pds_unload"}, f"{where}: kind must be sequential_text/pds_unload")
         require(row.get("transfer") == ("sequential_standard_label" if n == 1 else "iebcopy_unload"),
                 f"{where}: incorrect transfer/position")
+        if n > 2 and row["group"] == "bsl":
+            require(bsl == "included", f"{where}: bsl dataset in a release without the standard library")
+            total += check_bsl_row(row, where, root, seen_bsl, seen_dsn)
+            continue
         if n == 1:
             require(kind == "sequential_text" and row.get("generator") == "bootstrap_fb80" and row["group"] == "common",
                     "BT0001 must be read-only EBCDIC FB80 bootstrap")
@@ -189,6 +247,8 @@ def check(manifest: dict[str, Any], dspal: dict[str, Any], root: Path, *, releas
             require(key not in seen_key, f"{where}: duplicate dspal key {key}")
             seen_key.add(key)
             require(key not in FORBIDDEN, f"{where}: development-only dataset {key}")
+            require(not (key.startswith("CAMB_") and native == "included" and key not in NATIVE_RELEASE_KEYS),
+                    f"{where}: {key} is not a selectable native-compiler release dataset")
             require(not (key.startswith("CAMB_") and native == "absent" and
                          not (source_only == "included" and key in SOURCE_ONLY_KEYS)),
                     f"{where}: native compiler placeholder not permitted")
@@ -222,6 +282,12 @@ def check(manifest: dict[str, Any], dspal: dict[str, Any], root: Path, *, releas
                         row.get("rights_status") ==
                         "preservation-policy-approved-rights-unresolved",
                         f"{where}: Cambridge source classification/rights disclosure")
+            if native == "included" and key in NATIVE_COUNTS:
+                require(len(members) == NATIVE_COUNTS[key], f"{where}: incorrect member count for {key}")
+            if native == "included" and key == "CAMB_LOAD":
+                require(set(members) == NATIVE_LOAD_MEMBERS, "CAMB_LOAD must carry CBRCOMP only (never the bootstrap host)")
+            if native == "included" and key == "CAMB_OBJ":
+                require(set(members) == NATIVE_OBJ_MEMBERS, "CAMB_OBJ differs from the eight accepted native objects")
             if key == "BOOT_OBJ":
                 require(set(members) == REQUIRED_OBJECTS,
                         "BOOT_OBJ differs from accepted ten-member production contract")
@@ -282,11 +348,13 @@ def check(manifest: dict[str, Any], dspal: dict[str, Any], root: Path, *, releas
     require(len([x for x in entries if x.get("group") == "mr10"]) == 9, "all nine MR10 PDSes required")
     require(len([x for x in entries if x.get("group") == "native"]) == 8, "all eight native component PDSes required")
     if native == "included":
-        require(CAMBRIDGE_KEYS <= seen_key,
-                "native compiler included but nine compiler datasets are not selected")
+        require(NATIVE_RELEASE_KEYS <= seen_key,
+                "native compiler included but the six compiler datasets are not selected")
     else:
         require(not any(x["group"] == "cambridge" for x in entries),
                 "no-native compiler must have no executable-compiler payload")
+    require(len([x for x in entries if x["group"] == "bsl"]) == (4 if bsl == "included" else 0) and
+            len(seen_bsl) == (4 if bsl == "included" else 0), "standard library must be exactly its four datasets")
     require(len([x for x in entries if x["group"] == "cambridge-source"]) ==
             (1 if source_only == "included" else 0),
             "Cambridge source-only PDS layout mismatch")
