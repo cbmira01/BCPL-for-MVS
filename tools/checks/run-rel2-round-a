@@ -99,8 +99,9 @@ def jobs(config):
                  + "".join(f" {c}\n" for c in commands) + " END SAVE\n/*\n")
         body += dump("D" + label[1], member)
         steps += ["MKE" + label[1], "E" + label[1], "MKD" + label[1], "DD" + label[1]]
+    body += marker("END")  # bounds the last dump: the job trailer would otherwise be counted as records of V4
     body += (f"//CLEAN    EXEC PGM=IEFBR14,COND=EVEN\n{scratch_dd()}")
-    steps.append("CLEAN")
+    steps += ["MKEND", "CLEAN"]
     probe = NCC["start"](config, "RL2PRH") + marker("H0")
     probe += (f"//HLQ      EXEC PGM=IEFBR14\n//D        DD DSN={PROBE_DSN},DISP=(NEW,CATLG),\n"
               "//             UNIT=SYSDA,SPACE=(TRK,1),\n"
