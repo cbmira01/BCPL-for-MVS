@@ -161,12 +161,13 @@ class ManifestValidation(unittest.TestCase):
                      lambda d: d["datasets"][13]["generated_members"].update(
                          NOTHERE="unapproved generated member"))
 
-    def test_included_compiler_requires_all_nine_datasets(self):
+    def test_included_compiler_requires_the_six_compiler_datasets(self):
         def change(d):
             d["release"]["native_compiler"] = "included"
             d["profiles"]["native-only"].append("cambridge")
             d["profiles"]["combined"].append("cambridge")
-        self.failure("nine compiler datasets", change)
+        # REL.1 (D3/S3): the native release selects the six populated compiler datasets, not nine.
+        self.failure("six compiler datasets", change)
 
     def test_cli_audit_json(self):
         fake = self.root / "dspal.yaml"
