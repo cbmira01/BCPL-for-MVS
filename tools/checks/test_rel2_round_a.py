@@ -17,12 +17,13 @@ def report(**dumps):
 NAMES = {"D1": ("RELA", "RELB"), "D2": ("RELA", "RELB"), "D3": ("RELAHLQ1", "RELBSITE"), "D4": ("A", "B")}
 
 
-def fixture(good=("D1", "D2", "D3", "D4"), load=True):
+def fixture(good=("D1", "D2", "D3", "D4"), load=True, trailer=False):
     text = RUN["tape_copy"]()
     dumps = {"D0": ("\n" + text) if load else text[:200]}  # IEBGENER prints a blank record first
     for key, names in NAMES.items():
         dumps["E" + key[1]] = "TSO\n"
         dumps[key] = ("\n" + TAPE.tailor(text, *names)) if key in good else "\n" + text
+    dumps["END"] = "JOB TRAILER\n" * 28 if trailer else ""
     return report(**dumps)
 
 
@@ -102,6 +103,12 @@ class RoundA(unittest.TestCase):
             for i, command in enumerate(commands):
                 if command.startswith("CHANGE"):
                     self.assertEqual("TOP", commands[i - 1], label)
+
+    def test_job_trailer_after_the_last_dump_is_not_counted(self):
+        """Round A run 4: V4, the last dump, showed 446 records for 418 because the trailer ran into its segment."""
+        result = self.judge(fixture(trailer=True))
+        self.assertTrue(all(v["status"] == "MATCH" for v in result["variants"].values()))
+        self.assertIn("MKEND", RUN["jobs"](RUN["NCC"]["CORE"]["load_config"]())["RL2PRB"][1]["steps"])
 
     def test_hlq_classifier(self):
         self.assertEqual("ICH408I", RUN["classify_hlq"]("ICH408I USER", "")[0])
