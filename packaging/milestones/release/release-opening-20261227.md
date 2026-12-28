@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-27; owner direction recorded below
 
-**Status** — OPEN, 27 December 2026 EST. REL.0 gate passed on the bench (owner-reported); see the [result](rel0-result-and-closure-proposal-20261228.md). REL.0 not yet closed.
+**Status** — OPEN, 27 December 2026 EST. REL.0 gate passed on the bench (owner-reported); see the [result](rel0-result-and-closure-proposal-20261228.md). REL.0 CLOSED (qualified) 28 December 2026; REL.1 is open ([record](rel1-opening-and-payload-decisions-20261228.md)).
 
 ## Owner direction
 
