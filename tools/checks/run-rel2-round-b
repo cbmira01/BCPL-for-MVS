@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""REL.2 round B: install trials of the native compiler quick start under two prefixes other than HERC02.
+
+Round A found the tailoring tool (TSO EDIT in batch). Round B proves the recipient path without tape:
+  stage 1  per trial prefix: copy the five datasets the quick start jobs use from their HERC02 managed copies,
+           load the tape copies of the job bodies, tailor them with TSO EDIT, read them back and compare them
+           with the host reference (tape_jcl.tailor), exactly, record by record
+  stage 2  submit the tailored bodies (host adds a job card), judged by the accepted NCC.5 judge
+  stage 3  list the trial datasets, then delete them
+Every stage asks for an upper-case Y. Trial datasets are named <HLQ>.BCPL.<SITE>.* and are the only
+datasets written outside HERC02.** (owner-approved in E6). Not covered here: the Standard Library sample (its
+object decks exist only inside the BSL builds until the REL.3 freeze), the MR10 and boot job bodies.
+Offline: --check, --replay.
+"""
+
+import argparse
+import datetime
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import sys
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/distribution"))
+import tape_jcl  # noqa: E402
+
+A = runpy.run_path(str(ROOT / "tools/checks/run-rel2-round-a"))
+J = runpy.run_path(str(ROOT / "tools/checks/judge-ncc5"))
+NCC, REQUIRE, EXECUTE, COLLECT = A["NCC"], A["REQUIRE"], A["EXECUTE"], A["COLLECT"]
+marker, segments, lines_of, compare = A["marker"], A["segments"], A["lines_of"], A["compare"]
+JCL = ROOT / "native-cambridge-compiler/jcl"
+DELIM = "ZQ"
+# Dataset suffix -> managed key. The three job bodies name exactly these (checked by test_rel2_round_b).
+DATASETS = (("CAMBRIDG.ASM", "CAMB_ASM"), ("CAMBRIDG.LIBRARY", "CAMB_LIBRARY"), ("CAMBRIDG.LOAD", "CAMB_LOAD"),
+            ("CAMBRIDG.OBJ", "CAMB_OBJ"), ("BOOT.OBJ", "BOOT_OBJ"))
+JCLPDS = "CAMBRIDG.JCL"
+# name, HLQ, SITE, bodies in run order (NCCRT builds NCCLIB, NCCAPP uses it, NCCREB compiles the compiler).
+TRIALS = (("T1", "RELA", "TRYA", ("NCCRT", "NCCAPP", "NCCREB")),
+          ("T2", "RELAHLQ1", "TRYSITE1", ("NCCRT", "NCCAPP")))   # 8 + 8 characters: the worst case E1 designs for
+STEP = re.compile(r"^//(\w+)\s+EXEC\b", re.M)
+
+
+def managed():
+    return yaml.safe_load((ROOT / "config/dspal.yaml").read_text())["datasets"]
+
+
+def trial_name(hlq, site, suffix):
+    return f"{hlq}.BCPL.{site}.{suffix}"
+
+
+def trial_datasets(hlq, site):
+    return [trial_name(hlq, site, s) for s, _ in DATASETS] + [trial_name(hlq, site, JCLPDS)]
+
+
+def tape_body(member):
+    text = (JCL / f"{member.lower()}.jcl").read_text("ascii")
+    tape = tape_jcl.to_tape_copy(text, member)
+    tape_jcl.verify(text, tape, member)
+    REQUIRE(not any(line.startswith(DELIM) for line in tape.splitlines()), f"{member}: stream delimiter inside")
+    return tape
+
+
+def reference(member, hlq, site):
+    return tape_jcl.tailor(tape_body(member), hlq, site)
+
+
+def dd_delete(dsn, label="D"):
+    return (f"//{label:<8} DD DSN={dsn},\n//             DISP=(MOD,DELETE),\n"
+            "//             UNIT=SYSDA,SPACE=(TRK,1)\n")
+
+
+def copy_step(number, source, target, row):
+    dcb = f"DSORG=PO,RECFM={row['recfm']},BLKSIZE={row['blksize']}"
+    if row["recfm"] != "U":
+        dcb += f",LRECL={row['lrecl']}"
+    return (f"//C{number:<7} EXEC PGM=IEBCOPY,COND=(0,NE)\n//SYSPRINT DD SYSOUT=*\n"
+            "//SYSUT3   DD UNIT=SYSDA,SPACE=(TRK,(20,20))\n//SYSUT4   DD UNIT=SYSDA,SPACE=(TRK,(20,20))\n"
+            f"//IN       DD DSN={source},DISP=SHR\n"
+            f"//OUT      DD DSN={target},\n//             DISP=(NEW,CATLG),UNIT=SYSDA,\n"
+            f"//             SPACE=(TRK,(60,30,60)),\n//             DCB=({dcb})\n"
+            "//SYSIN    DD *\n COPY OUTDD=OUT,INDD=IN\n/*\n")
+
+
+def even(text):
+    return text.replace(" EXEC PGM=IEBGENER\n", " EXEC PGM=IEBGENER,COND=EVEN\n")
+
+
+def install_deck(config, jobname, hlq, site, members):
+    """Delete leftovers, copy the five datasets, load and tailor the job bodies, read them back."""
+    keys, home = managed(), config["mvs"]["hlq"]
+    body, steps = NCC["start"](config, jobname), ["DEL"]
+    body += "//DEL      EXEC PGM=IEFBR14\n"
+    for i, dsn in enumerate(trial_datasets(hlq, site), 1):
+        body += dd_delete(dsn, f"D{i}")
+    for n, (suffix, key) in enumerate(DATASETS, 1):
+        body += copy_step(n, f"{home}.{keys[key]['dsn']}", trial_name(hlq, site, suffix), keys[key])
+        steps.append(f"C{n}")
+    pds = trial_name(hlq, site, JCLPDS)
+    body += ("//LOAD     EXEC PGM=IEBUPDTE,PARM=NEW,COND=(0,NE)\n//SYSPRINT DD SYSOUT=*\n"
+             f"//SYSUT2   DD DSN={pds},\n//             DISP=(NEW,CATLG),UNIT=SYSDA,\n"
+             "//             SPACE=(TRK,(15,5,10)),\n"
+             "//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=3120,DSORG=PO)\n"
+             f"//SYSIN    DD DATA,DLM={DELIM}\n")
+    for member in members:
+        body += f"./ ADD NAME={member}\n{tape_body(member)}"
+    body += f"./ ENDUP\n{DELIM}\n"
+    steps.append("LOAD")
+    for n, member in enumerate(members, 1):
+        body += marker(f"E{n}", even=False).replace("EXEC PGM=IEBGENER\n", "EXEC PGM=IEBGENER,COND=(0,NE)\n")
+        body += (f"//E{n:<7} EXEC PGM=IKJEFT01,DYNAMNBR=20,COND=(0,NE)\n//SYSTSPRT DD SYSOUT=*\n"
+                 "//SYSPRINT DD SYSOUT=*\n//SYSTSIN  DD *\n"
+                 f" EDIT '{pds}({member})' CNTL OLD NONUM\n TOP\n CHANGE * 99999 /@HLQ@/{hlq}/ ALL\n"
+                 f" TOP\n CHANGE * 99999 /@SITE@/{site}/ ALL\n END SAVE\n/*\n")
+        steps += [f"MKE{n}", f"E{n}"]
+    for n, member in enumerate(members, 1):
+        body += marker(f"D{n}") + (f"//G{n:<7} EXEC PGM=IEBGENER,COND=EVEN\n//SYSPRINT DD DUMMY\n"
+                                   f"//SYSIN    DD DUMMY\n//SYSUT1   DD DSN={pds}({member}),DISP=SHR\n"
+                                   "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n")
+        steps += [f"MKD{n}", f"G{n}"]
+    body += marker("END")
+    steps.append("MKEND")
+    return body, {"steps": steps}
+
+
+def delete_deck(config, jobname, trials):
+    body = NCC["start"](config, jobname) + "//DEL      EXEC PGM=IEFBR14\n"
+    n = 0
+    for _, hlq, site, _ in trials:
+        for dsn in trial_datasets(hlq, site):
+            n += 1
+            body += dd_delete(dsn, f"D{n}")
+    return body, {"steps": ["DEL"]}
+
+
+def check_deck(name, deck):
+    A["check_deck"](name, deck)
+
+
+def judge_install(hlq, site, members):
+    def judge(name, plan, report, summary, folder):
+        parts = segments(report)
+        (folder / "segments.json").write_text(json.dumps(parts, indent=1) + "\n")
+        rc = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", summary, re.M))
+        bad = {s: r for s, r in rc.items() if r != "0000"}
+        REQUIRE("JOB RESULT: SUCCESS" in summary and not bad, f"{name}: step return codes {bad or 'not success'}")
+        REQUIRE(set(plan["steps"]) == set(rc), f"{name}: steps run differ from the deck")
+        result = {"hlq": hlq, "site": site, "members": {}}
+        for n, member in enumerate(members, 1):
+            got = parts.get(f"D{n}", "")
+            hits, total, diffs = compare(reference(member, hlq, site), got)
+            left = got.count("@HLQ@") + got.count("@SITE@")
+            home = "HERC02" in got.upper()
+            ok = not diffs and not left and not home
+            result["members"][member] = {"equal": hits, "of": total, "tokens_left": left, "mentions_herc02": home,
+                                         "ok": ok, "first_differences": diffs[:4]}
+            print(f"  {member}: {'MATCH' if ok else 'DIFFERS'} {hits}/{total}, tokens left {left}"
+                  f"{', names HERC02' if home else ''}", flush=True)
+            for number, a, b in diffs[:3]:
+                print(f"      record {number}: want {a[:80]!r}\n               got  {b[:80]!r}", flush=True)
+        (folder / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+        REQUIRE(all(m["ok"] for m in result["members"].values()), f"{name}: tailored members differ; see {folder}")
+    return judge
+
+
+def tailored_text(folder, member, members):
+    parts = json.loads((folder / "segments.json").read_text())
+    return "\n".join(lines_of(parts[f"D{members.index(member) + 1}"])) + "\n"
+
+
+def judge_run(member, body):
+    def judge(name, plan, report, summary, folder):
+        try:
+            print("  " + J["judge"](member, summary, report, body), flush=True)
+        except J["Fail"] as exc:
+            raise RuntimeError(str(exc)) from exc
+    return judge
+
+
+def jobs(config):
+    out = {}
+    for label, hlq, site, members in TRIALS:
+        out[f"RL2B{label[1]}I"] = install_deck(config, f"RL2B{label[1]}I", hlq, site, members)
+    out["RL2BDEL"] = delete_deck(config, "RL2BDEL", TRIALS)
+    return out
+
+
+def confirm(text, args):
+    print(text)
+    return args.yes or input("Type upper-case Y to continue: ").strip() == "Y"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true", help="offline: build and check the decks")
+    mode.add_argument("--run", action="store_true", help="three stages on the bench, each behind your Y")
+    mode.add_argument("--replay", type=Path, help="re-judge a saved campaign folder's install jobs offline")
+    ap.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--out", type=Path, default=ROOT / "workarea/rel2-round-b")
+    args = ap.parse_args()
+    os.chdir(ROOT)
+    config = NCC["CORE"]["load_config"]()
+    built = jobs(config)
+    for name, (deck, plan) in built.items():
+        check_deck(name, deck)
+    print(f"REL.2 round B deck check PASS: {len(built)} jobs", flush=True)
+    if args.check:
+        return 0
+    if args.replay:
+        for label, hlq, site, members in TRIALS:
+            name, root = f"RL2B{label[1]}I", args.replay.resolve() / f"RL2B{label[1]}I"
+            judge_install(hlq, site, members)(name, built[name][1], (root / "jes.report").read_text(),
+                                                (root / "jes.summary").read_text(), root)
+        return 0
+    A["gate"]()
+    os.umask(0o077)
+    root = args.out.resolve() / datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    root.mkdir(parents=True)
+    (root / "revision.txt").write_text(EXECUTE(["git", "rev-parse", "HEAD"]).stdout)
+    names = [d for _, h, s, _ in TRIALS for d in trial_datasets(h, s)]
+    if not confirm(f"Stage 1 submits {len(TRIALS)} install jobs. They create {len(names)} datasets under "
+                   + ", ".join(sorted({n.split('.')[0] for n in names})) + " (outside HERC02.**, as approved in E6):\n  "
+                   + "\n  ".join(names), args):
+        print("Declined; nothing submitted.")
+        return 1
+    failed = []
+    for label, hlq, site, members in TRIALS:
+        name = f"RL2B{label[1]}I"
+        deck, plan = built[name]
+        try:
+            COLLECT(name, deck, plan, config, root / name, judge=judge_install(hlq, site, members), limit=8)
+        except (RuntimeError, ValueError) as exc:
+            failed.append(name)
+            print(f"{name}: {exc}", flush=True)
+    for label, hlq, site, members in TRIALS:
+        if f"RL2B{label[1]}I" in failed:
+            print(f"Stage 2 skipped for {label}: its install job failed.")
+            continue
+        if not confirm(f"Stage 2 ({label}, {hlq}/{site}) submits the tailored job bodies: {', '.join(members)}.", args):
+            print("Declined; stage 2 not run for this trial.")
+            continue
+        for number, member in enumerate(members, 1):
+            body = tailored_text(root / f"RL2B{label[1]}I", member, members)
+            name = f"RL2B{label[1]}{chr(64 + number)}"
+            deck = NCC["start"](config, name) + body
+            check_deck(name, deck)
+            try:
+                COLLECT(name, deck, {"steps": STEP.findall(body)}, config, root / name,
+                        judge=judge_run(member, body), limit=8)
+            except (RuntimeError, ValueError) as exc:
+                failed.append(name)
+                print(f"{name}: {exc}", flush=True)
+                break
+    if confirm("Stage 3 deletes the trial datasets listed in stage 1 (a repeat run also deletes them first).", args):
+        deck, plan = built["RL2BDEL"]
+        try:
+            COLLECT("RL2BDEL", deck, plan, config, root / "RL2BDEL", limit=8,
+                    judge=lambda *a: print("  trial datasets deleted", flush=True))
+        except (RuntimeError, ValueError) as exc:
+            failed.append("RL2BDEL")
+            print(f"RL2BDEL: {exc}", flush=True)
+    print(f"Evidence: {root}")
+    print("Failed: " + (", ".join(failed) if failed else "none"))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (RuntimeError, ValueError) as exc:
+        print(exc, file=sys.stderr)
+        sys.exit(1)
