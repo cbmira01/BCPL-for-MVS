@@ -14,11 +14,14 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/bsl2-closure-proposal` | BSL.2 closure proposal record and milestone index line | PR pending | Owner decides closure (qualified) or asks for more |
 | Claude Code | `claude/bsl3-closure-proposal` | BSL.3 closure proposal record and milestone index line | PR pending | Owner decides closure (qualified) or asks for more |
 | Claude Code | `claude/bsl4-implementation` | BSL.4 offline implementation: suite 025, examples, manual, checker, scripts, evidence summary, distribution proposal | PR pending | Owner merges, then runs round A |
-| Claude Code | `claude/project-thread-ucnplb` | Release milestone opening record, REL.0 gate script `tools/checks/run-rel0-rebuild-gate` and its test | PR pending | Owner merges, then runs the gate on the bench |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-28 — Release REL.0 gate passed (owner-reported); closure proposed
+
+At main 98417a69: clean rebuild RC 0 in 10m 17s (JOBs 4981, 4983, 5044, 5055, 5090, 5092); production 219 PASS / 1 SKIP (083) / 0 FAIL with device cases; suites 011 to 025 all PASS. One uninterrupted run. Not closed; the owner decides. See the [result record](../milestones/release/rel0-result-and-closure-proposal-20261228.md). The existing MVS instance was rebuilt, not an untouched TK5.
 
 ### 2026-12-26 — BSL.4 round A passed (owner-reported); PR 166 merged
 
