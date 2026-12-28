@@ -46,6 +46,12 @@ An install under a prefix other than `HERC02` is already proven (REL.2). Because
 | F7 | How "from tape alone" is judged. | The recipient proof runs only the installed JCL and the report scan shows no dataset named outside the installed namespace. The tape and the working `HERC02` datasets share one system, so this proves tape sufficiency, not isolation; isolation is REL.4. |
 | F8 | Limits on bench rounds. | One consolidated script per round with an upper-case Y per stage, a listing before any deletion, offline rehearsal first, and a stop on the first failed stage. The driver's marker rule stands: after a failed `--run`, no retry on the same identity. |
 
+## Offline progress (agent-checked, nothing run on MVS)
+
+- **F1 and F2 (code, unit-tested):** `tools/distribution/create-release` now takes `--template` (the 30-dataset draft) with `--prepare --inputs`, accepts prepared payloads for datasets 4 to N, and derives its counts from the manifest (RC4 stays pinned at 45 targets and 11/11/20 PDSes). The 0.2.0 install JCL carries one TSO `EDIT` step per tape-copy JCL member (4 for MR10, 9 for NATIVE, 13 for COMBINED) with literal default names, the same sequence that passed in REL.2 round B. A PROC cannot hold in-stream data, so these steps sit after `//GO`: a recipient who overrides HLQ or SITE on `//GO` must change the same names in the EDIT steps. The driver reads every tailored member back and refuses any leftover `@HLQ@` or `@SITE@`.
+- **F4 mechanism:** an identity such as `BCPL-0.2.0-tooltest1` is reserved and recorded under `integration_tests`, never under `candidates` or `lifecycle`, and takes the next free VOLSER (`BC0006`). The candidate that follows then takes `BC0007` automatically.
+- **Still offline, not started:** bench round 1 script (prepare the 27 payload PDSes), the recipient proof script, and the freeze steps. Expected totals for the 0.2.0 layout, computed from the draft: 63 targets, 60 installed PDSes, 451 installed members, 203 prepared payload members, 30 tape files.
+
 ## What is not decided here
 
 The tape's documentation wording beyond the generated set, the recipient quick-start text (drafted offline under F1), publication and rights (REL.5), the untouched-TK5 proof (REL.4).
@@ -54,3 +60,4 @@ The tape's documentation wording beyond the generated set, the recipient quick-s
 
 - 2026-12-28 — Claude Code (Claude Sonnet 5.5): created; REL.3 opened offline by owner direction; F1 to F8 proposed.
 - 2026-12-28 — Claude Code (Claude Sonnet 5.5): recorded the owner's approval of F1 to F8 (card "Y, approve F1-F8", 20:25Z); offline generalization of the release driver started.
+- 2026-12-28 — Claude Code (Claude Sonnet 5.5): added the offline progress section (F1, F2 and the F4 identity mechanism implemented and unit-tested).
