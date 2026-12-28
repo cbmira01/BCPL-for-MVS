@@ -264,7 +264,7 @@ class ReleaseDriverTests(unittest.TestCase):
         self.assertEqual(rc,0,(folder/'failure.json').read_text() if (folder/'failure.json').exists() else '')
         result=json.loads((folder/'result.json').read_text())
         self.assertEqual((result['candidate'],result['native_compiler'],result['volser']),('BCPL-0.2.0-tooltest1','included','BC0006'))
-        self.assertEqual([result['profiles'][k]['tailored']['members'] for k in ('MR10','NATIVE','COMBINED')],[4,9,13])
+        self.assertEqual([result['profiles'][k]['tailored']['members'] for k in ('MR10','NATIVE','COMBINED')],[4,10,14])
         self.assertEqual((sum(x['pdses'] for x in result['profiles'].values()),sum(x['members'] for x in result['profiles'].values())),(60,451))
         self.assertEqual(sum(s['cases'] for p in result['profiles'].values() for s in p['functional'].values()),80)
         self.assertIn('mr10-tailored',state['jobs']); self.assertIn('combined-tailored',state['jobs'])

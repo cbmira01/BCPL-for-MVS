@@ -75,7 +75,7 @@ class Materials(unittest.TestCase):
         e = self.p['expect']
         self.assertEqual((e['files'], e['prepared_members'], e['pdses'], e['members']), (30, 203, 60, 451))
         self.assertEqual(e['profile_counts'], [(11, 94), (20, 139), (29, 218)])
-        self.assertEqual(e['tailor'], {'MR10': 4, 'NATIVE': 9, 'COMBINED': 13})
+        self.assertEqual(e['tailor'], {'MR10': 4, 'NATIVE': 10, 'COMBINED': 14})
         self.assertEqual(len(self.p['targets']), 63); self.assertEqual(len(set(self.p['targets'])), 63)
         self.assertEqual(self.p['writer'].count('LABEL=('), 30); self.assertEqual(self.p['writer'].count('SER=BC0006'), 30)
 
@@ -86,7 +86,7 @@ class Materials(unittest.TestCase):
         self.assertIn('Standard Library', self.p['docs']['RELEASE']); self.assertNotIn('Native compiler absent', self.p['docs']['RELEASE'])
 
     def test_install_jcl_tailors_in_place(self):
-        for label, prof, steps in (('MR10', 'mr10-only', 4), ('NATIVE', 'native-only', 9), ('COMBINED', 'combined', 13)):
+        for label, prof, steps in (('MR10', 'mr10-only', 4), ('NATIVE', 'native-only', 10), ('COMBINED', 'combined', 14)):
             body = self.p['profiles'][label][3]
             self.assertEqual(body.count('EXEC PGM=IKJEFT01'), steps)
             self.assertEqual(body.count('/@HLQ@/HERC02/ ALL'), steps); self.assertEqual(body.count('/@SITE@/'), steps)
@@ -118,8 +118,8 @@ class Materials(unittest.TestCase):
 
     def test_tailored_read_deck(self):
         deck = cr.tailored_read_deck('HERC02.BCPL.R0006CB', r.tailor_members(self.p['manifest'], 'combined'))
-        self.assertEqual(deck.count('EXEC PGM=IEBGENER'), 13); self.assertIn('HERC02.BCPL.R0006CB.CAMBRIDG.JCL(NCCAPP)', deck)
-        self.assertEqual(deck.count('COND=EVEN'), 12)
+        self.assertEqual(deck.count('EXEC PGM=IEBGENER'), 14); self.assertIn('HERC02.BCPL.R0006CB.CAMBRIDG.JCL(NCCAPP)', deck)
+        self.assertEqual(deck.count('COND=EVEN'), 13)
 
     def test_profile_result_counts_tailoring_steps(self):
         def rows(steps): return ''.join(f'IEF142I JOB1 {s} - STEP WAS EXECUTED - COND CODE 0000\n' for s in steps)

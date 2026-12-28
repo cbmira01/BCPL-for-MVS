@@ -121,6 +121,10 @@ def profile_positions(manifest, profile):
     return positions
 
 
+# Besides every member of a *.JCL dataset, the Standard Library sample job carries the @HLQ@/@SITE@ placeholders.
+TAILORED_MEMBERS = {'BSL.SAMPLE': ('SAMPJCL',)}
+
+
 def tailor_members(manifest, profile):
     """(position, DSN suffix, member) for every tape-copy JCL member of a profile, in tape order."""
     _, _, rows = identity(manifest)
@@ -130,6 +134,8 @@ def tailor_members(manifest, profile):
         suffix = row['target_dsn_template'][len('{HLQ}.BCPL.'):]
         if suffix.endswith('.JCL'):
             out.extend((n, suffix, m) for m in row['members'])
+        elif suffix in TAILORED_MEMBERS:
+            out.extend((n, suffix, m) for m in row['members'] if m in TAILORED_MEMBERS[suffix])
     return out
 
 
