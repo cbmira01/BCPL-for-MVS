@@ -62,15 +62,16 @@ class ReleaseDriverTests(unittest.TestCase):
         (self.evidence/'prepared-inputs.json').write_text(json.dumps({k:v for k,v in self.input.items() if k!='evidence'}))
         (self.evidence/'report.txt').write_text('synthetic source preparation receipt\n'); mvs.seal(self.evidence)
         self.input['evidence_seal_sha256']=cr.digest(self.evidence/'SHA256SUMS')
-        self.manifest=cr.build_manifest(registry(),self.input)
+        self.manifest=cr.build_manifest(registry(),self.input,"0.1.0-rc5")
 
     def test_next_identity(self):
-        self.assertEqual(cr.next_identity(registry()),('BCPL-0.1.0-rc5','BC0006'))
+        self.assertEqual(cr.next_identity(registry(),'0.1.0-rc5'),('BCPL-0.1.0-rc5','BC0006'))
+        with self.assertRaisesRegex(r.Refusal,'no version given'): cr.next_identity(registry())
         self.assertEqual(cr.next_identity(registry(),'0.2.0-rc1'),('BCPL-0.2.0-rc1','BC0006'))
         reg=registry(); reg['integration_tests']['failed']={'volser':'BC0088'}
-        self.assertEqual(cr.next_identity(reg)[1],'BC0089')
+        self.assertEqual(cr.next_identity(reg,'0.1.0-rc5')[1],'BC0089')
         reg['integration_tests']['failed']['volser']='BC9999'
-        with self.assertRaises(r.Refusal): cr.next_identity(reg)
+        with self.assertRaises(r.Refusal): cr.next_identity(reg,'0.1.0-rc5')
 
     def test_protected_images(self):
         reg=registry(); reg['lifecycle']['BCPL-0.1.0-rc4'].update(volser='BC0004',aws_sha256=cr.ORIGINALS['bcpl-0.1.0-rc4-BC0004.aws'])
@@ -80,7 +81,7 @@ class ReleaseDriverTests(unittest.TestCase):
 
     def test_registry_conflicts(self):
         reg=registry(); reg['integration_tests']['BCPL-0.1.0-tooltest1']['volser']='BC0004'
-        with self.assertRaises(r.Refusal): cr.next_identity(reg)
+        with self.assertRaises(r.Refusal): cr.next_identity(reg,'0.1.0-rc5')
         with self.assertRaises(r.Refusal): cr.next_identity(registry(),'0.1.0-rc4')
         with self.assertRaises(r.Refusal): cr.next_identity(registry(),'0.1.0')
 
@@ -142,7 +143,7 @@ class ReleaseDriverTests(unittest.TestCase):
 
     def test_prepare_and_reserve(self):
         inputs=self.root/'inputs.json'; inputs.write_text(json.dumps(self.input))
-        args=SimpleNamespace(reuse_rc4=False,inputs=inputs,version=None)
+        args=SimpleNamespace(reuse_rc4=False,inputs=inputs,version='0.1.0-rc5')
         with patch.object(cr,'clean_main',return_value='a'*40),patch.object(cr,'git',return_value='same'),redirect_stdout(io.StringIO()):
             cr.prepare(args); draft=cr.OUT/'BCPL-0.1.0-rc5-BC0006-reservation'
             self.assertEqual(yaml.safe_load(cr.REGISTRY.read_text()),registry())

@@ -46,7 +46,7 @@ The [registry](../../packaging/distribution/registry/releases.yaml) is the only 
 | `lifecycle` | Later technical, private-verification and publication annotations; preserve original reservations |
 | `integration_tests` | Permanently used private integration identities and VOLSERs, excluded from future allocation |
 
-At the reviewed baseline, BC0001–BC0004 are reserved and BC0005 is recorded as used. Thus the expected next proposal is `BCPL-0.1.0-rc5 / BC0006`, not an assigned identity. Read actual output and registry again before approval; this example must not become a fixed future reservation. A newer reserved or used serial advances the next proposal; gaps are not permission to reuse a serial. Exhausting BC9999 blocks allocation.
+At the reviewed baseline, BC0001–BC0004 are reserved and BC0005 is recorded as used. Thus the next VOLSER is `BC0006` and, with `--version 0.2.0-rc1` (the version is always supplied; the tool does not guess it), the proposal is `BCPL-0.2.0-rc1 / BC0006`, not an assigned identity. Read actual output and registry again before approval; this example must not become a fixed future reservation. A newer reserved or used serial advances the next proposal; gaps are not permission to reuse a serial. Exhausting BC9999 blocks allocation.
 
 Check for duplicate identity or version, the source selection decision, and whether the candidate name and serial are the intended next allocation. Physical tape-name/VOL1 collision checks are a later live preflight; the offline proposal alone is not proof that media is absent.
 
