@@ -14,12 +14,16 @@ def report(**dumps):
     return "".join(f"@@RL2 {k}@@\n{v}" for k, v in dumps.items())
 
 
-def fixture(v1=True, v2=True, v3=True, load=True, v45=True):
+NAMES = {"D1": ("RELA", "RELB"), "D2": ("RELA", "RELB"), "D3": ("RELAHLQ1", "RELBSITE"), "D4": ("A", "B")}
+
+
+def fixture(good=("D1", "D2", "D3", "D4"), load=True):
     text = RUN["tape_copy"]()
-    shown = lambda v, *names: TAPE.tailor(text, *names) if v else text
-    return report(D0=text if load else text[:200], E1="TSO\n", D1=shown(v1, "RELA", "RELB"), E2="TSO\n",
-                  D2=shown(v2, "RELAHLQ1", "RELBSITE"), E3="TSO\n", D3=shown(v3, "RELA", "RELB"),
-                  E4="TSO\n", D4=shown(v45, "RELA", "RELB"), E5="TSO\n", D5=shown(v45, "RELAHLQ1", "RELBSITE"))
+    dumps = {"D0": ("\n" + text) if load else text[:200]}  # IEBGENER prints a blank record first
+    for key, names in NAMES.items():
+        dumps["E" + key[1]] = "TSO\n"
+        dumps[key] = ("\n" + TAPE.tailor(text, *names)) if key in good else "\n" + text
+    return report(**dumps)
 
 
 class RoundA(unittest.TestCase):
@@ -40,7 +44,7 @@ class RoundA(unittest.TestCase):
 
     def test_exactly_three_members_plus_original_are_loaded(self):
         deck = RUN["jobs"](RUN["NCC"]["CORE"]["load_config"]())["RL2PRB"][0]
-        self.assertEqual([f"./ ADD NAME=T{i}" for i in range(6)],
+        self.assertEqual([f"./ ADD NAME=T{i}" for i in range(5)],
                          [l for l in deck.splitlines() if l.startswith("./ ADD")])
         self.assertIn("COND=EVEN", deck.split("//CLEAN")[1])
         self.assertNotIn("LIST=NO", deck)  # not an IEBUPDTE operand; round A's first run ended RC 4 and no member
@@ -53,24 +57,51 @@ class RoundA(unittest.TestCase):
         self.assertTrue(all(v["status"] == "MATCH" for v in result["variants"].values()))
 
     def test_one_matching_variant_is_enough(self):
-        result = self.judge(fixture(v1=False, v3=False, v45=False))
+        result = self.judge(fixture(good=("D2",)))
         self.assertEqual("MATCH", result["variants"]["V2"]["status"])
-        self.assertNotEqual("MATCH", result["variants"]["V1"]["status"])
+        self.assertEqual("PARTIAL", result["variants"]["V1"]["status"])
         self.assertGreater(result["variants"]["V1"]["tokens_left"], 0)
 
     def test_no_tailoring_fails(self):
         with self.assertRaisesRegex(ValueError, "no TSO EDIT variant"):
-            self.judge(fixture(False, False, False, v45=False))
+            self.judge(fixture(good=()))
 
     def test_unfaithful_load_fails(self):
         with self.assertRaisesRegex(ValueError, "load is not trustworthy"):
             self.judge(fixture(load=False))
 
-    def test_a_changed_record_is_partial_not_match(self):
+    def test_second_change_on_one_line_only_is_not_credited(self):
+        """JOB 5699 V1: the second CHANGE ran on the current line only. The first judge said 93/418 because it
+        searched forward for each record; exact comparison names the real difference."""
         text = RUN["tape_copy"]()
-        wrong = TAPE.tailor(text, "RELA", "RELB").replace("RELA.BCPL", "RELX.BCPL", 1)
-        result = self.judge(report(D0=text, D1=wrong, D2="", D3="", D4="", D5=""), refused=True)
-        self.assertEqual("PARTIAL", result["variants"]["V1"]["status"])
+        lines = TAPE.tailor(text, "RELA", "RELB").splitlines()
+        raw = text.splitlines()
+        last = max(i for i, l in enumerate(raw) if "@SITE@" in l)
+        mixed = [(a if i == last else raw[i].replace("@HLQ@", "RELA")) if raw[i] != lines[i] else raw[i]
+                 for i, a in enumerate(lines)]
+        got = "\n" + "\n".join(mixed) + "\n"
+        result = self.judge(report(D0="\n" + text, D1=got, D2="", D3="", D4=""), refused=True)
+        v1 = result["variants"]["V1"]
+        self.assertEqual("PARTIAL", v1["status"])
+        self.assertEqual(27, v1["tokens_left"])
+        self.assertEqual(418 - 27, v1["matched"])
+        number, want, seen = v1["first_differences"][0]
+        self.assertIn("RELB", want)
+        self.assertIn("@SITE@", seen)
+        self.assertEqual(number, min(i for i, l in enumerate(raw, 1) if "@SITE@" in l))
+
+    def test_compare_is_exact_and_ignores_the_leading_blank_record(self):
+        compare = RUN["compare"]
+        self.assertEqual((3, 3, []), compare("a\nb\nc\n", "\na\nb\nc  \n"))
+        equal, total, diffs = compare("a\nb\nc\n", "\nb\nc\n")
+        self.assertEqual((0, 3), (equal, total))  # a shifted dump is not credited by forward search
+        self.assertTrue(diffs)
+
+    def test_every_change_is_preceded_by_top(self):
+        for label, (_, _, _, commands) in RUN["VARIANTS"].items():
+            for i, command in enumerate(commands):
+                if command.startswith("CHANGE"):
+                    self.assertEqual("TOP", commands[i - 1], label)
 
     def test_hlq_classifier(self):
         self.assertEqual("ICH408I", RUN["classify_hlq"]("ICH408I USER", "")[0])
