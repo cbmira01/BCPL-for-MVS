@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-27; owner direction recorded below
 
-**Status** — OPEN, 27 December 2026 EST. REL.0 (clean rebuild of the existing MVS instance) is prepared offline; nothing has run on the bench.
+**Status** — OPEN, 27 December 2026 EST. REL.0 gate passed on the bench (owner-reported); see the [result](rel0-result-and-closure-proposal-20261228.md). REL.0 not yet closed.
 
 ## Owner direction
 
@@ -56,3 +56,4 @@ Release payload and manifest, site-independent JCL and `HERC02` names, the recip
 ## Revision notes
 
 - 2026-12-27 — Claude Code (Claude Sonnet 5.5): opening record written after the owner's change of plan.
+- 2026-12-28 — Claude Code (Claude Sonnet 5.5): status line points to the REL.0 result.
