@@ -1,0 +1,379 @@
+#!/usr/bin/env python3
+"""REL.3 bench round 1: prepare the 27 payload PDSes (datasets 4 to 30 of the 0.2.0 layout), outside the tape.
+
+Writes only HERC02.BCPL.R3PREP.BT0004 to BT0030 (inside HERC02.**; nothing outside, nothing installed).
+
+  stage 1  delete leftovers of an earlier attempt (listed first), then create the 27 prepared PDSes:
+             20 copied from their managed HERC02.BCPL.* datasets with IEBCOPY SELECT (the manifest's members only),
+              3 JCL PDSes (MR10KIT.JCL, BOOT.JCL, CAMBRIDG.JCL) loaded with the TAPE COPIES of the Git job bodies
+                (@HLQ@/@SITE@ placeholders, records re-wrapped to column 71), and
+              3 Standard Library PDSes (headers, sources, sample) loaded from Git, plus the generated sample members
+  stage 2  compile the six Standard Library sections with the installed native compiler (direct path, the bsl4
+           job pattern) into the BT0029 object PDS, one member per section
+  stage 3  read back: exact member lists and DCBs of all 27 PDSes (the driver's own inventory check) and every
+           member of the six loaded PDSes against the expected text, record by record
+
+Each stage asks for an upper-case Y. On success the flat, sealed evidence folder and the inputs file for
+`create-release --prepare --template ... --inputs ...` are written under workarea/rel3-prepared/.
+Offline: --check (decks and plan), --replay DIR (re-judge saved reports).
+"""
+
+import argparse
+import datetime
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import sys
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/distribution"))
+import tape_jcl  # noqa: E402
+import render_bsl_sample  # noqa: E402
+
+A = runpy.run_path(str(ROOT / "tools/checks/run-rel2-round-a"))
+B = runpy.run_path(str(ROOT / "tools/checks/run-rel2-round-b"))
+B4 = runpy.run_path(str(ROOT / "tools/checks/run-bsl4-build"))
+CR = runpy.run_path(str(ROOT / "tools/distribution/create-release"))
+NCC, REQUIRE, EXECUTE, COLLECT = A["NCC"], A["REQUIRE"], A["EXECUTE"], A["COLLECT"]
+lines_of, compare = A["lines_of"], A["compare"]
+P5, text_of, add_header, LIB = B4["P5"], B4["text_of"], B4["add_header"], B4["LIB"]
+DRAFT = ROOT / "packaging/distribution/manifest/drafts/BCPL-0.2.0-rc1.draft.yaml"
+PREP = "HERC02.BCPL.R3PREP"
+DELIM = "ZQ"
+MARK = re.compile(r"^@@R31 (\w+)@@\s*$", re.M)
+# Tape-resident Standard Library datasets are not managed ones; generous sizes (primary, secondary, directory blocks).
+BSL_SIZES = {27: [5, 2, 5], 28: [30, 10, 5], 29: [40, 20, 5], 30: [20, 10, 5]}
+JCL_ROWS = (6, 16, 23)
+BSL_ROWS = (27, 28, 29, 30)
+
+
+def layout():
+    return yaml.safe_load(DRAFT.read_text("utf-8"))["datasets"]
+
+
+def managed():
+    return yaml.safe_load((ROOT / "config/dspal.yaml").read_text("utf-8"))["datasets"]
+
+
+def pds(n):
+    return f"{PREP}.BT{n:04d}"
+
+
+def sizes(rows, dspal):
+    """Allocation map for datasets 3 to 30: the TA.2 budget for 3 to 21, dspal sizes for 22 to 26, BSL constants."""
+    out = {k: list(v) for k, v in CR["allocation_budget"]().items()}
+    for row in rows:
+        n = row["sequence"]
+        if 22 <= n <= 26:
+            e = dspal[row["dspal_key"]]
+            # The object and load libraries carry no size in dspal (REL.2 round B copied them into (60,30,60)).
+            out[str(n)] = ([e["primary"], e["secondary"], e["directory"]] if e.get("primary") else [60, 30, 20])
+        if n in BSL_SIZES:
+            out[str(n)] = list(BSL_SIZES[n])
+    REQUIRE(set(out) == {str(n) for n in range(3, 31)}, "allocation map does not cover datasets 3 to 30")
+    return out
+
+
+def dcb_text(dcb):
+    text = f"DSORG=PO,RECFM={dcb['recfm']},BLKSIZE={dcb['blksize']}"
+    return text + ("" if dcb["recfm"] == "U" else f",LRECL={dcb['lrecl']}")
+
+
+def new_pds(dsn, size, dcb):
+    p, s, d = size
+    return (f"//SYSUT2   DD DSN={dsn},\n//             DISP=(NEW,CATLG),UNIT=SYSDA,\n"
+            f"//             SPACE=(TRK,({p},{s},{d})),\n//             DCB=({dcb_text(dcb)})\n")
+
+
+def copy_rows(rows):
+    """Datasets copied from a managed dataset: everything with a dspal key that is not Git-built here."""
+    return [r for r in rows if r["sequence"] >= 4 and r["sequence"] not in JCL_ROWS + BSL_ROWS]
+
+
+def git_members(rows, dspal):
+    """n -> {member: text} for the six PDSes loaded from Git and the generated sample members."""
+    out = {}
+    for n in JCL_ROWS:
+        row = rows[n - 1]
+        files = dspal[row["dspal_key"]]["members"]
+        out[n] = {}
+        for member in row["members"]:
+            text = (ROOT / files[member]).read_text("ascii")
+            tape = tape_jcl.to_tape_copy(text, member)
+            tape_jcl.verify(text, tape, member)
+            out[n][member] = tape
+    mods = yaml.safe_load((LIB / "modules.yaml").read_text("ascii"))["modules"]
+    out[27] = {h["member"]: text_of(h["source"]) for m in mods for h in m["headers"]}
+    out[28] = {m["name"]: text_of(m["source"]) for m in mods}
+    sample = {}
+    for k in range(1, 5):
+        sample[f"EX{k}"] = text_of(f"bcpl-standard-library/examples/ex{k}.bcpl")
+        sample[f"EX{k}EXP"] = text_of(f"bcpl-standard-library/examples/ex{k}.expected")
+    sample.update({k: (v if v.endswith("\n") else v + "\n") for k, v in render_bsl_sample.render().items()})
+    out[30] = sample
+    for n, members in out.items():
+        REQUIRE(set(members) == set(rows[n - 1]["members"]), f"dataset {n}: members differ from the manifest row")
+        for member, text in members.items():
+            lines = text.splitlines()
+            REQUIRE(lines and all(len(x) <= 80 and x.isascii() for x in lines)
+                    and not any(x.startswith((DELIM, "./")) for x in lines),
+                    f"dataset {n}({member}): record too long, non-ASCII or collides with the stream")
+    return out
+
+
+def marker(label):
+    return (f"//MK{label:<6} EXEC PGM=IEBGENER,COND=EVEN\n//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
+            f"//SYSUT1   DD DATA,DLM=Z8\n@@R31 {label}@@\nZ8\n"
+            "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n")
+
+
+def step_names(deck):
+    """EXEC statements of the job itself; job bodies loaded as in-stream data hold EXEC lines of their own."""
+    names, stream = [], None
+    for line in deck.splitlines():
+        if stream:
+            stream = None if line == stream else stream
+            continue
+        if line.startswith("//") and re.search(r"\sDD\s+(DATA|\*)", line):
+            stream = (re.search(r"DLM=(\w+)", line) or [None, "/*"])[1] if "DATA" in line else "/*"
+            continue
+        match = re.match(r"//(\w+)\s+EXEC\b", line)
+        if match:
+            names.append(match[1])
+    return names
+
+
+def copy_deck(config, rows, dspal, alloc):
+    """R31CPY: delete leftovers, copy twenty. Steps stop on the first failure (COND)."""
+    body = NCC["start"](config, "R31CPY") + "//DEL      EXEC PGM=IEFBR14\n"
+    for n in range(4, 31):
+        body += B["dd_delete"](pds(n), f"D{n}")
+    for row in copy_rows(rows):
+        n = row["sequence"]
+        e = dspal[row["dspal_key"]]
+        body += (f"//C{n:<7} EXEC PGM=IEBCOPY,COND=(0,NE)\n//SYSPRINT DD SYSOUT=*\n"
+                 "//SYSUT3   DD UNIT=SYSDA,SPACE=(TRK,(20,20))\n//SYSUT4   DD UNIT=SYSDA,SPACE=(TRK,(20,20))\n"
+                 f"//IN       DD DSN=HERC02.{e['dsn']},DISP=SHR\n"
+                 f"//OUT      DD DSN={pds(n)},\n//             DISP=(NEW,CATLG),UNIT=SYSDA,\n"
+                 f"//             SPACE=(TRK,({alloc[str(n)][0]},{alloc[str(n)][1]},{alloc[str(n)][2]})),\n"
+                 f"//             DCB=({dcb_text(row['target_dcb'])})\n"
+                 "//SYSIN    DD *\n COPY OUTDD=OUT,INDD=IN\n"
+                 + "".join(f" SELECT MEMBER=({m})\n" for m in row["members"]) + "/*\n")
+    return body, {"steps": step_names(body)}
+
+
+def load_deck(config, rows, texts, alloc):
+    """R31LD: create and load the six PDSes built from Git text (placeholders in the JCL members)."""
+    body = NCC["start"](config, "R31LD")
+    for n in sorted(k for k in texts if k != 29):
+        row = rows[n - 1]
+        body += (f"//L{n:<7} EXEC PGM=IEBUPDTE,PARM=NEW,COND=(0,NE)\n//SYSPRINT DD SYSOUT=*\n"
+                 + new_pds(pds(n), alloc[str(n)], row["target_dcb"]) + f"//SYSIN    DD DATA,DLM={DELIM}\n")
+        for member, text in texts[n].items():
+            body += f"./ ADD NAME={member}\n{text}"
+        body += f"./ ENDUP\n{DELIM}\n"
+    return body, {"steps": step_names(body)}
+
+
+def stage2_deck(config, rows, alloc):
+    """R31OBJ: headers library, create BT0029, compile the six sections into it (direct path)."""
+    mods = B4["manifest"]()
+    body = NCC["start"](config, "R31OBJ")
+    body += P5["banner"]("R31OBJ", ["REL.3 ROUND 1: BSL OBJECT DECKS FOR THE TAPE PAYLOAD.",
+                                    "NEEDS CBRCOMP. WRITES ONLY " + pds(29) + "."]).replace(
+        "NCC.5 MVS-ONLY JOB BODY - DSPAL SUBMIT CAMB_JCL R31OBJ", "REL.3 PRIVATE JOB")
+    body += P5["stage_headers"]()
+    n = 0
+    for m in mods:
+        for h in m["headers"]:
+            body += add_header(f"HD{n}", h["member"], h["source"])
+            n += 1
+    body += "//MK29    EXEC PGM=IEFBR14\n" + new_pds(pds(29), alloc["29"], rows[28]["target_dcb"]).replace("SYSUT2  ", "OUTPDS  ", 1)
+    for i, m in enumerate(mods):
+        body += B4["compile_text"](f"CM{i}", text_of(m["source"]), f"{pds(29)}({m['name']})", True)
+    return body, {"steps": step_names(body)}
+
+
+def readback_deck(config, rows, texts):
+    """R31RB: print every member of the six loaded PDSes between markers (host compares record by record)."""
+    body = NCC["start"](config, "R31RB")
+    keys = []
+    for n in sorted(k for k in texts if k != 29):
+        for member in texts[n]:
+            label = f"X{len(keys) + 1}"          # step names are at most eight characters: MK + label
+            keys.append((n, member, label))
+            body += marker(label)
+            body += (f"//G{len(keys):<7} EXEC PGM=IEBGENER,COND=EVEN\n//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
+                     f"//SYSUT1   DD DSN={pds(n)}({member}),DISP=SHR\n"
+                     "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n")
+    body += marker("END")
+    return body, {"steps": step_names(body), "keys": keys}
+
+
+def segments(report):
+    marks = list(MARK.finditer(report))
+    return {a[1]: report[a.end():b.start() if b else len(report)] for a, b in zip(marks, marks[1:] + [None])}
+
+
+def judge_steps(name, plan, report, summary, folder):
+    rc = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", summary, re.M))
+    bad = {s: r for s, r in rc.items() if r != "0000"}
+    REQUIRE("JOB RESULT: SUCCESS" in summary and not bad, f"{name}: step return codes {bad or 'not success'}")
+    REQUIRE(set(plan["steps"]) == set(rc), f"{name}: steps run differ from the deck")
+
+
+def judge_readback(texts):
+    def judge(name, plan, report, summary, folder):
+        judge_steps(name, plan, report, summary, folder)
+        parts = segments(report)
+        result, bad = {}, []
+        for n, member, label in plan["keys"]:
+            hits, total, diffs = compare(texts[n][member], parts.get(label, ""))
+            result[f"{n}({member})"] = {"equal": hits, "of": total}
+            if diffs or not total:
+                bad.append(f"{n}({member}) {hits}/{total} first {diffs[:1]}")
+        (folder / "result.json").write_text(json.dumps(result, indent=1) + "\n")
+        REQUIRE(not bad, f"{name}: members differ from the expected text: {bad[:3]}")
+        print(f"  all {len(result)} loaded members equal their expected text", flush=True)
+    return judge
+
+
+def jobs(config):
+    rows, dspal = layout(), managed()
+    alloc = sizes(rows, dspal)
+    texts = git_members(rows, dspal)
+    out = {"R31CPY": copy_deck(config, rows, dspal, alloc),
+           "R31LD": load_deck(config, rows, texts, alloc),
+           "R31OBJ": stage2_deck(config, rows, alloc),
+           "R31RB": readback_deck(config, rows, texts)}
+    return out, rows, alloc, texts
+
+
+def prepared_inputs(head, alloc):
+    return {"mode": "prepared", "source_commit": head,
+            "sources": {str(n): pds(n) for n in range(4, 31)}, "allocations": alloc}
+
+
+def inventory_rows(rows):
+    return [(r["sequence"], pds(r["sequence"]), r["members"], r["target_dcb"]) for r in rows[3:]]
+
+
+def seal_evidence(folder, files):
+    for name, text in files.items():
+        (folder / name).write_text(text)
+    sums = "".join(f"{hashlib.sha256((folder / n).read_bytes()).hexdigest()}  {n}\n" for n in sorted(files))
+    (folder / "SHA256SUMS").write_text(sums)
+    return hashlib.sha256(sums.encode()).hexdigest()
+
+
+def check_inventory(root, rows):
+    """The driver's own read-only inventory check: catalog, DCBs and exact member lists of the 27 PDSes."""
+    core = CR["load"](ROOT / "tools/datasets/dspal-core.py")
+    ls = CR["load"](ROOT / "tools/datasets/dspal-ls.py")
+    mvs = runpy.run_path(str(ROOT / "tools/distribution/mvs_release.py"))
+    return mvs["verify_inventory"](core, core.load_config(), ls, root, "round1", inventory_rows(rows), volume=CR["DASD"])[2]
+
+
+def confirm(text, args):
+    print(text)
+    return args.yes or input("Type upper-case Y to continue: ").strip() == "Y"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true", help="offline: build and check the decks and the plan")
+    mode.add_argument("--run", action="store_true", help="three stages on the bench, each behind your Y")
+    mode.add_argument("--replay", type=Path, help="re-judge a saved round folder's reports offline")
+    ap.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--out", type=Path, default=ROOT / "workarea/rel3-round-1")
+    ap.add_argument("--prepared-out", type=Path, default=ROOT / "workarea/rel3-prepared", help=argparse.SUPPRESS)
+    args = ap.parse_args()
+    os.chdir(ROOT)
+    config = NCC["CORE"]["load_config"]()
+    built, rows, alloc, texts = jobs(config)
+    for name, (deck, plan) in built.items():
+        A["check_deck"](name, deck)
+    print(f"REL.3 round 1 deck check PASS: {len(built)} jobs; {len(copy_rows(rows))} copied, {len(texts)} loaded from Git, "
+          "1 compiled PDS", flush=True)
+    if args.check:
+        return 0
+    if args.replay:
+        base = args.replay.resolve()
+        for name in ("R31CPY", "R31LD", "R31OBJ"):
+            judge_steps(name, built[name][1], (base / name / "jes.report").read_text(), (base / name / "jes.summary").read_text(), base)
+        judge_readback(texts)("R31RB", built["R31RB"][1], (base / "R31RB/jes.report").read_text(), (base / "R31RB/jes.summary").read_text(), base)
+        return 0
+    A["gate"]()
+    os.umask(0o077)
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    root = args.out.resolve() / stamp
+    root.mkdir(parents=True)
+    head = EXECUTE(["git", "rev-parse", "HEAD"]).stdout.strip()
+    (root / "revision.txt").write_text(head + "\n")
+    names = [pds(n) for n in range(4, 31)]
+    if not confirm("Stage 1 submits R31CPY and R31LD. R31CPY first deletes any of these 27 prepared data sets left by an earlier "
+                   "attempt, then creates them (inside HERC02.**, nothing installed); R31LD loads six from Git:\n  " + "\n  ".join(names), args):
+        print("Declined; nothing submitted.")
+        return 1
+    failed = []
+
+    def submit(name, judge):
+        deck, plan = built[name]
+        try:
+            COLLECT(name, deck, plan, config, root / name, judge=judge, limit=8)
+            return True
+        except (RuntimeError, ValueError) as exc:
+            failed.append(name)
+            print(f"{name}: {exc}", flush=True)
+            return False
+
+    ok = submit("R31CPY", judge_steps) and submit("R31LD", judge_steps)
+    if ok and confirm("Stage 2 submits R31OBJ: six native compiles into " + pds(29) + ".", args):
+        ok = submit("R31OBJ", judge_steps)
+    elif ok:
+        print("Declined; stage 2 not run.")
+        ok = False
+    if ok and confirm("Stage 3 reads everything back: the 27 directories and DCBs, and every loaded member.", args):
+        ok = submit("R31RB", judge_readback(texts))
+        if ok:
+            try:
+                count = check_inventory(root, rows)
+                print(f"  inventory: 27 PDSes, {count} members, directories and DCBs equal the manifest", flush=True)
+            except Exception as exc:  # noqa: BLE001 - report every refusal of the helper
+                failed.append("inventory")
+                ok = False
+                print(f"inventory: {exc}", flush=True)
+    elif ok:
+        print("Declined; stage 3 not run.")
+        ok = False
+    if ok:
+        flat = args.prepared_out.resolve() / stamp
+        flat.mkdir(parents=True)
+        files = {"prepared-inputs.json": json.dumps({k: v for k, v in prepared_inputs(head, alloc).items()}, sort_keys=True),
+                 "revision.txt": head + "\n"}
+        for name in built:
+            files[f"{name}.summary.txt"] = (root / name / "jes.summary").read_text()
+        seal = seal_evidence(flat, files)
+        where = flat.relative_to(ROOT) if flat.is_relative_to(ROOT) else flat
+        inputs = dict(prepared_inputs(head, alloc), evidence=str(where), evidence_seal_sha256=seal)
+        (flat.parent / f"{stamp}.inputs.json").write_text(json.dumps(inputs, indent=1, sort_keys=True) + "\n")
+        print(f"Prepared inputs: {flat.parent / (stamp + '.inputs.json')}")
+        print("Next (offline): tools/distribution/create-release --prepare --version 0.2.0-tooltest1 "
+              f"--template {DRAFT.relative_to(ROOT)} --inputs {flat.parent / (stamp + '.inputs.json')}")
+    print(f"Evidence: {root}")
+    print("Failed: " + (", ".join(failed) if failed else "none"))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (RuntimeError, ValueError) as exc:
+        print(exc, file=sys.stderr)
+        sys.exit(1)

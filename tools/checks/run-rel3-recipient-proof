@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""REL.3 recipient proof: run the installed, tailored job bodies of a tape-installed namespace, and nothing else.
+
+Run after `create-release --run` has installed the profiles (HERC02.BCPL.R<serial>NT = native-only,
+HERC02.BCPL.R<serial>CB = combined). The proof uses only what the tape installed:
+
+  stage 1  read the installed job bodies (CAMBRIDG.JCL members, BSL.SAMPLE(SAMPJCL)) with one read-only job per
+           namespace; the host checks each body (no @HLQ@/@SITE@ left, every HERC02 name and every DSN inside the
+           installed namespace, a SYS1 library or a temporary name) and lists what it will submit
+  stage 2  submit the bodies behind a host job card and judge them: NCCRT, NCCAPP and NCCREB with the accepted
+           NCC.5 judge, the sample (SAMPJCL) by step return codes and by its printed output equal to the shipped
+           EX1EXP block. Report scan (F7): every dataset an IEF285I line names is inside the installed namespace,
+           a SYS1 library or a system temporary name; anything else fails the proof.
+
+Writes and deletes nothing outside job-private temporary datasets. It does not prove isolation from the working
+HERC02 datasets: tape and bench share one system (REL.4 owns that).
+Offline: --check; --replay DIR re-judges saved reports. Each stage asks for an upper-case Y.
+"""
+
+import argparse
+import datetime
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/distribution"))
+
+R1 = runpy.run_path(str(ROOT / "tools/checks/run-rel3-round-1"))
+A, B = R1["A"], R1["B"]
+J = B["J"]
+NCC, REQUIRE, EXECUTE, COLLECT = R1["NCC"], R1["REQUIRE"], R1["EXECUTE"], R1["COLLECT"]
+lines_of, compare, segments, step_names, marker = (R1[k] for k in ("lines_of", "compare", "segments", "step_names", "marker"))
+HLQ = "HERC02"
+EXPECTED = ROOT / "bcpl-standard-library/examples/ex1.expected"
+# profile suffix -> (profile label, bodies to run). The native-only namespace runs everything the native recipient has.
+NAMESPACES = (("NT", "native-only", (("CAMBRIDG.JCL", "NCCRT"), ("CAMBRIDG.JCL", "NCCAPP"), ("CAMBRIDG.JCL", "NCCREB"),
+                                     ("BSL.SAMPLE", "SAMPJCL"))),
+              ("CB", "combined", (("CAMBRIDG.JCL", "NCCRT"), ("CAMBRIDG.JCL", "NCCAPP"), ("BSL.SAMPLE", "SAMPJCL"))))
+DSN = re.compile(r"\bDSN=([A-Z0-9@$#.&]+)")
+NAME_285 = re.compile(r"^IEF285I\s+(\S+)\s+(?:KEPT|DELETED|PASSED|CATALOGED|UNCATLGD|CATLGD|SYSOUT)", re.M)
+TEMP = re.compile(r"SYS\d{5}\.T\d{6}\.RA\d{3}\.")
+
+
+def site_of(volser, suffix):
+    REQUIRE(re.fullmatch(r"BC\d{4}", volser), "VOLSER must look like BC0007")
+    return f"R{volser[2:]}{suffix}"
+
+
+def prefix_of(volser, suffix):
+    return f"{HLQ}.BCPL.{site_of(volser, suffix)}"
+
+
+def check_body(name, body, prefix):
+    """Static F7 check of an installed body: closed inside its namespace."""
+    REQUIRE("@HLQ@" not in body and "@SITE@" not in body, f"{name}: placeholders left in the installed body")
+    for text in re.findall(r"HERC02[\w.]*", body):
+        REQUIRE(text.startswith(prefix + "."), f"{name}: names {text} outside {prefix}")
+    for dsn in DSN.findall(body):
+        REQUIRE(dsn.startswith((prefix + ".", "&&", "SYS1.")), f"{name}: DSN {dsn} outside the installed namespace")
+
+
+def foreign_datasets(report, prefix):
+    return sorted({n for n in NAME_285.findall(report)
+                   if not n.startswith((prefix + ".", "SYS1.")) and not TEMP.match(n)})
+
+
+def read_deck(config, name, prefix, items):
+    body = NCC["start"](config, name)
+    keys = []
+    for n, (pds, member) in enumerate(items, 1):
+        keys.append((pds, member, f"X{n}"))
+        body += marker(f"X{n}")
+        body += (f"//G{n:<7} EXEC PGM=IEBGENER,COND=EVEN\n//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
+                 f"//SYSUT1   DD DSN={prefix}.{pds}({member}),DISP=SHR\n"
+                 "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n")
+    body += marker("END")
+    return body, {"steps": step_names(body), "keys": keys}
+
+
+def judge_read(prefix):
+    def judge(name, plan, report, summary, folder):
+        rc = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", summary, re.M))
+        REQUIRE("JOB RESULT: SUCCESS" in summary and set(rc.values()) == {"0000"} and set(rc) == set(plan["steps"]),
+                f"{name}: the read job did not end cleanly")
+        parts = segments(report)
+        bodies = {}
+        for pds, member, label in plan["keys"]:
+            text = "\n".join(lines_of(parts.get(label, ""))) + "\n"
+            REQUIRE(len(lines_of(parts.get(label, ""))) > 5, f"{name}: {pds}({member}) printed nothing")
+            check_body(f"{pds}({member})", text, prefix)
+            bodies[f"{pds}({member})"] = text
+        (folder / "bodies.json").write_text(json.dumps(bodies, indent=1) + "\n")
+        print(f"  {len(bodies)} installed bodies are placeholder-free and closed inside {prefix}", flush=True)
+    return judge
+
+
+def sample_judge(prefix, body):
+    expected = [x.rstrip() for x in EXPECTED.read_text().splitlines() if x.strip()]
+
+    def judge(name, plan, report, summary, folder):
+        rc = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", summary, re.M))
+        bad = {s: r for s, r in rc.items() if r != "0000"}
+        REQUIRE("JOB RESULT: SUCCESS" in summary and not bad and set(rc) == set(plan["steps"]),
+                f"{name}: step return codes {bad or 'not success'}")
+        rows = [x.rstrip() for x in report.splitlines()]
+        hits = sum(rows[i:i + len(expected)] == expected for i in range(len(rows) - len(expected) + 1))
+        REQUIRE(hits == 1, f"{name}: the shipped EX1EXP block was printed {hits} times (expected once)")
+        print("  sample prints EX1EXP exactly once", flush=True)
+    return judge
+
+
+def run_judge(prefix, member, body):
+    base = sample_judge(prefix, body) if member == "SAMPJCL" else None
+
+    def judge(name, plan, report, summary, folder):
+        extra = foreign_datasets(report, prefix)
+        REQUIRE(not extra, f"{name}: datasets outside the installed namespace: {extra}")
+        if base:
+            base(name, plan, report, summary, folder)
+        else:
+            try:
+                print("  " + J["judge"](member, summary, report, body), flush=True)
+            except J["Fail"] as exc:
+                raise RuntimeError(str(exc)) from exc
+    return judge
+
+
+def plan_of(volser):
+    return [(sfx, label, site_of(volser, sfx), prefix_of(volser, sfx), items) for sfx, label, items in NAMESPACES]
+
+
+def read_jobs(config, volser):
+    return {f"R3P{sfx}R": read_deck(config, f"R3P{sfx}R", prefix, items) for sfx, _, _, prefix, items in plan_of(volser)}
+
+
+def confirm(text, args):
+    print(text)
+    return args.yes or input("Type upper-case Y to continue: ").strip() == "Y"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--volser", required=True, help="the installed volume, e.g. BC0006")
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--run", action="store_true")
+    mode.add_argument("--replay", type=Path)
+    ap.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--out", type=Path, default=ROOT / "workarea/rel3-recipient-proof")
+    args = ap.parse_args()
+    os.chdir(ROOT)
+    config = NCC["CORE"]["load_config"]()
+    reads = read_jobs(config, args.volser)
+    for name, (deck, plan) in reads.items():
+        A["check_deck"](name, deck)
+    print(f"REL.3 recipient proof deck check PASS: {len(reads)} read jobs for {args.volser}", flush=True)
+    if args.check:
+        return 0
+    if args.replay:
+        base = args.replay.resolve()
+        for sfx, _, _, prefix, items in plan_of(args.volser):
+            name = f"R3P{sfx}R"
+            judge_read(prefix)(name, reads[name][1], (base / name / "jes.report").read_text(), (base / name / "jes.summary").read_text(),
+                               base / name)
+            for n, (pds, member) in enumerate(items, 1):
+                body = json.loads((base / name / "bodies.json").read_text())[f"{pds}({member})"]
+                job = f"R3P{sfx}{chr(64 + n)}"
+                run_judge(prefix, member, body)(job, {"steps": step_names(body)}, (base / job / "jes.report").read_text(),
+                                                (base / job / "jes.summary").read_text(), base / job)
+        return 0
+    A["gate"]()
+    os.umask(0o077)
+    root = args.out.resolve() / datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    root.mkdir(parents=True)
+    (root / "revision.txt").write_text(EXECUTE(["git", "rev-parse", "HEAD"]).stdout)
+    failed, bodies = [], {}
+    if not confirm("Stage 1 submits two read-only jobs that print the installed job bodies:\n  "
+                   + "\n  ".join(f"{p}.{pds}({m})" for _, _, _, p, items in plan_of(args.volser) for pds, m in items), args):
+        print("Declined; nothing submitted.")
+        return 1
+    for sfx, _, _, prefix, items in plan_of(args.volser):
+        name = f"R3P{sfx}R"
+        deck, plan = reads[name]
+        try:
+            COLLECT(name, deck, plan, config, root / name, judge=judge_read(prefix), limit=8)
+            bodies[sfx] = json.loads((root / name / "bodies.json").read_text())
+        except (RuntimeError, ValueError) as exc:
+            failed.append(name)
+            print(f"{name}: {exc}", flush=True)
+    for sfx, label, site, prefix, items in plan_of(args.volser):
+        if sfx not in bodies:
+            print(f"Stage 2 skipped for {label}: its read job failed.")
+            continue
+        if not confirm(f"Stage 2 ({label}, {prefix}) submits: {', '.join(m for _, m in items)}.", args):
+            print("Declined; stage 2 not run for this namespace.")
+            continue
+        for n, (pds, member) in enumerate(items, 1):
+            body = bodies[sfx][f"{pds}({member})"]
+            name = f"R3P{sfx}{chr(64 + n)}"
+            deck = NCC["start"](config, name) + body
+            A["check_deck"](name, deck)
+            try:
+                COLLECT(name, deck, {"steps": step_names(body)}, config, root / name, judge=run_judge(prefix, member, body), limit=8)
+            except (RuntimeError, ValueError) as exc:
+                failed.append(name)
+                print(f"{name}: {exc}", flush=True)
+                break
+    print(f"Evidence: {root}")
+    print("Failed: " + (", ".join(failed) if failed else "none"))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (RuntimeError, ValueError) as exc:
+        print(exc, file=sys.stderr)
+        sys.exit(1)

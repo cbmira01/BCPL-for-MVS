@@ -189,11 +189,12 @@ class ReleaseDriverTests(unittest.TestCase):
             with self.assertRaises(r.Refusal): cr.record(folder)
 
 
-    def simulate_run(self, *, approve=True, fail_write=False):
+    def simulate_run(self, *, approve=True, fail_write=False, manifest=None):
         """Exercise driver wiring with synthetic transport; not MVS acceptance."""
-        plan=cr.materials(self.manifest); cid='BCPL-0.1.0-rc5'; vol='BC0006'
-        path=cr.MANIFESTS/(cid+'.yaml'); data=yaml.safe_dump(self.manifest).encode()
-        image=cr.TAPES/'bcpl-0.1.0-rc5-BC0006.aws'
+        manifest=manifest or self.manifest
+        plan=cr.materials(manifest); cid=manifest['release']['candidate_id']; vol=manifest['volume']['volser']
+        path=cr.MANIFESTS/(cid+'.yaml'); data=yaml.safe_dump(manifest).encode()
+        image=cr.TAPES/f'bcpl-{manifest["release"]["version"]}-{vol}.aws'
         jcl=cr.ROOT/'mr10-kit-compiler/jcl'; jcl.mkdir(parents=True)
         suite='//S1 EXEC PGM=ICINT19\n//\n'
         for _,_,name,_,_ in cr.SUITES: (jcl/name).write_text(suite)
@@ -228,7 +229,7 @@ class ReleaseDriverTests(unittest.TestCase):
             return 'synthetic command result'
         with ExitStack() as stack:
             def mock(obj,name,**kwargs): return stack.enter_context(patch.object(obj,name,**kwargs))
-            mock(cr,'clean_main',return_value='c'*40); mock(cr,'valid_plan',return_value=(path,data,self.manifest,vol,plan))
+            mock(cr,'clean_main',return_value='c'*40); mock(cr,'valid_plan',return_value=(path,data,manifest,vol,plan))
             mock(cr,'originals'); mock(cr,'check_docker'); mock(cr,'confirm',return_value=approve)
             mock(cr,'load',side_effect=[core,object(),vtoc])
             mock(r,'read_mr10_panel',create=True,return_value=[{}]*12)
@@ -253,6 +254,21 @@ class ReleaseDriverTests(unittest.TestCase):
         self.assertEqual(sum(s['cases'] for p in result['profiles'].values() for s in p['functional'].values()),80)
         self.assertTrue((folder/result['archive']).is_file())
         self.assertFalse(result['publication_authorized'])
+
+    def test_simulated_full_run_0_2_0_layout(self):
+        template=yaml.safe_load((ROOT/'packaging/distribution/manifest/drafts/BCPL-0.2.0-rc1.draft.yaml').read_text())
+        inputs={'mode':'prepared','source_commit':'a'*40,'sources':{str(n):f'HERC02.BCPL.R3PREP.BT{n:04d}' for n in range(4,31)},
+                'allocations':{str(n):[5,2,5] for n in range(3,31)},'evidence':'workarea/prepared','evidence_seal_sha256':'d'*64}
+        m=cr.build_manifest(registry(),inputs,'0.2.0-tooltest1',template)
+        rc,state,folder=self.simulate_run(manifest=m)
+        self.assertEqual(rc,0,(folder/'failure.json').read_text() if (folder/'failure.json').exists() else '')
+        result=json.loads((folder/'result.json').read_text())
+        self.assertEqual((result['candidate'],result['native_compiler'],result['volser']),('BCPL-0.2.0-tooltest1','included','BC0006'))
+        self.assertEqual([result['profiles'][k]['tailored']['members'] for k in ('MR10','NATIVE','COMBINED')],[4,10,14])
+        self.assertEqual((sum(x['pdses'] for x in result['profiles'].values()),sum(x['members'] for x in result['profiles'].values())),(60,451))
+        self.assertEqual(sum(s['cases'] for p in result['profiles'].values() for s in p['functional'].values()),80)
+        self.assertIn('mr10-tailored',state['jobs']); self.assertIn('combined-tailored',state['jobs'])
+        self.assertEqual(sum(1 for j in state['jobs'] if j=='write'),1)
 
     def test_simulated_decline(self):
         rc,state,folder=self.simulate_run(approve=False)
