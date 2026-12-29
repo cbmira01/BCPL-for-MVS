@@ -218,7 +218,7 @@ class ReleaseDriverTests(unittest.TestCase):
             with self.assertRaises(r.Refusal): cr.record(folder)
 
 
-    def simulate_run(self, *, approve=True, fail_write=False, manifest=None):
+    def simulate_run(self, *, approve=True, fail_write=False, manifest=None, idle_mvs='O-NRD'):
         """Exercise driver wiring with synthetic transport; not MVS acceptance."""
         manifest=manifest or self.manifest
         plan=cr.materials(manifest); cid=manifest['release']['candidate_id']; vol=manifest['volume']['volser']
@@ -251,7 +251,7 @@ class ReleaseDriverTests(unittest.TestCase):
             state['commands'].append(key)
             if key.endswith('-hercules'):
                 return 'HHC02279I 0480 3420 '+('/tk5/tape/'+image.name if state['mounted'] else '* EMPTY')+'\n'
-            if key.endswith('-mvs'): return '480 3400 '+('O' if state['mounted'] else 'O-NRD')+'\n'
+            if key.endswith('-mvs'): return '480 3400 '+('O' if state['mounted'] else idle_mvs)+'\n'
             if key.endswith('-mount'): state['mounted']=True
             if key=='unmount': state['mounted']=False
             if key=='initialize': image.write_bytes(b'fixture-aws')
@@ -297,6 +297,13 @@ class ReleaseDriverTests(unittest.TestCase):
         self.assertEqual((sum(x['pdses'] for x in result['profiles'].values()),sum(x['members'] for x in result['profiles'].values())),(60,451))
         self.assertEqual(sum(s['cases'] for p in result['profiles'].values() for s in p['functional'].values()),80)
         self.assertIn('mr10-tailored',state['jobs']); self.assertIn('combined-tailored',state['jobs'])
+        self.assertEqual(sum(1 for j in state['jobs'] if j=='write'),1)
+
+    def test_simulated_run_on_a_drive_untouched_since_ipl(self):
+        """MVS keeps showing plain 'O' for the empty unit before and after the run (BC0006 halted on this live)."""
+        rc,state,folder=self.simulate_run(idle_mvs='O')
+        self.assertEqual(rc,0,(folder/'failure.json').read_text() if (folder/'failure.json').exists() else '')
+        self.assertEqual(json.loads((folder/'result.json').read_text())['status'],'PRIVATE_CANDIDATE_VERIFIED_QUALIFIED')
         self.assertEqual(sum(1 for j in state['jobs'] if j=='write'),1)
 
     def test_simulated_decline(self):

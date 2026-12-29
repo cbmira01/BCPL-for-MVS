@@ -20,6 +20,7 @@ ROOT = HERE.parents[1]
 loader = SourceFileLoader('create_release_rel3_under_test', str(HERE/'create-release'))
 cr = module_from_spec(spec_from_loader(loader.name, loader)); loader.exec_module(cr)
 DRAFT = ROOT/'packaging/distribution/manifest/drafts/BCPL-0.2.0-rc1.draft.yaml'
+PRE_FREEZE = Path(__file__).resolve().parent/'testdata/releases-before-rel3-freeze.yaml'
 
 
 def registry(extra_integration=None):
@@ -133,8 +134,9 @@ class Materials(unittest.TestCase):
 
 class Integration(unittest.TestCase):
     def setUp(self):
-        # The real registry text, so the append is checked against the actual layout.
-        self.text = (ROOT/'packaging/distribution/registry/releases.yaml').read_text('utf-8')
+        # The registry text as it stood before the REL.3 freeze (a pinned copy: the live registry now holds the
+        # 0.2.0-tooltest1 reservation, and will hold later ones), so the append is checked against the real layout.
+        self.text = PRE_FREEZE.read_text('utf-8')
         self.reg = yaml.safe_load(self.text)
 
     def test_identity_selection(self):
@@ -165,7 +167,7 @@ class IntegrationRecord(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup); root = Path(tmp.name)
         dist = root/'packaging/distribution'; manifests = dist/'manifest/releases'; manifests.mkdir(parents=True); (dist/'registry').mkdir()
         shutil.copyfile(ROOT/'LICENSE.md', root/'LICENSE.md')
-        reg = dist/'registry/releases.yaml'; shutil.copyfile(ROOT/'packaging/distribution/registry/releases.yaml', reg)
+        reg = dist/'registry/releases.yaml'; shutil.copyfile(PRE_FREEZE, reg)
         work = root/'workarea'; out = work/'create-release'; out.mkdir(parents=True); tapes = root/'mvs-state/tape'; tapes.mkdir(parents=True)
         patcher = patch.multiple(cr, ROOT=root, DIST=dist, MANIFESTS=manifests, REGISTRY=reg, WORK=work, OUT=out, TAPES=tapes)
         patcher.start(); self.addCleanup(patcher.stop)

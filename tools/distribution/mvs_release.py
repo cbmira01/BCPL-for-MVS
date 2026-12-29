@@ -329,7 +329,10 @@ def drive_state(hercules, guest, allowed_images):
     need(len(rows)==1 and 'busy' not in rows[0].lower(), 'ambiguous/busy tape drive')
     state = parse_mvs(guest)
     if re.match(r'\*\s',rows[0]):
-        need(state=='O-NRD', 'empty tape not confirmed by MVS')
+        # Hercules reports the unit empty. MVS shows 'O-NRD' once it has seen a tape come and go, but a unit untouched
+        # since IPL or container start stays plain 'O'. TA.1b already accepted either for an initial mount; the MVS
+        # row must still be exactly one online row for 480 and must not be allocated or busy (parse_mvs).
+        need(state in ('O','O-NRD'), 'empty tape not confirmed by MVS')
         return 'EMPTY'
     names = [n for n in allowed_images if re.search(r'(?<![A-Za-z0-9_.-])'+re.escape(n)+r'(?![A-Za-z0-9_.-])',rows[0])]
     need(state=='O' and len(names)==1, 'foreign or non-idle media; refusing to displace')
