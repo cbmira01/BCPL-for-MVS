@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""REL.3 repair of the Standard Library object decks: rebuild HERC02.BCPL.R3PREP.BT0029 and prove it.
+
+Why: the BC0006 recipient proof ended SAMPJCL at LNK RC 4 with IEW0461 for BSLSTR and BSLCVT (unresolved). Round 1 had
+compiled the six sections straight into the PDS members of BT0029; JOB 732 had already shown that CBRCOMP writing SYSGO
+into a PDS member leaves no usable object, and round 1 only checked step return codes and member names.
+
+Writes only HERC02.BCPL.R3PREP.BT0029 (deleted and recreated). The other 26 prepared data sets and every installed
+BC0006 data set are read, never written.
+
+  stage 1  read-only: dump the first records of the six existing BT0029 members and report what they contain
+           (the cause, confirmed from the members themselves). Nothing is changed.
+  stage 2  REPLACES BT0029 ONLY: each section is compiled to a temporary data set, copied into its member with
+           IEBGENER, compared with the temporary object (IEBCOMPR) and linked alone (IEWL); the listing must show
+           the member's own control section. An empty or section-less member fails here.
+  stage 3  read-only: (a) the 27 directories and DCBs equal the manifest; (b) the 18 copied, non-load data sets equal
+           their managed originals record by record (IEBCOMPR, partitioned); (c) the INSTALLED sample job from the
+           BC0006 native-only namespace runs with only its BSL DD pointed at the repaired BT0029 (host-side
+           substitution, private temporary data sets only), and its output must equal the shipped EX1EXP block once.
+  then     writes refreshed inputs for `create-release --prepare` under workarea/rel3-prepared/.
+
+Each stage asks for an upper-case Y. Offline: --check (decks), --replay DIR (re-judge saved reports).
+"""
+
+import argparse
+import datetime
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/distribution"))
+import render_bsl_sample  # noqa: E402
+import tape_jcl  # noqa: E402
+
+R1 = runpy.run_path(str(ROOT / "tools/checks/run-rel3-round-1"))
+PF = runpy.run_path(str(ROOT / "tools/checks/run-rel3-recipient-proof"))
+A, B4 = R1["A"], R1["B4"]
+NCC, REQUIRE, EXECUTE, COLLECT = R1["NCC"], R1["REQUIRE"], R1["EXECUTE"], R1["COLLECT"]
+pds, marker, segments, step_names = R1["pds"], R1["marker"], R1["segments"], R1["step_names"]
+VOLSER = "BC0006"          # the installed namespace the sample trial reads
+
+
+def object_names():
+    return [m["name"] for m in B4["manifest"]()]
+
+
+def inspect_deck(config):
+    """R31INS: the first records of every BT0029 member between markers. Read-only; the steps run whatever happens."""
+    body = NCC["start"](config, "R31INS")
+    for i, name in enumerate(object_names()):
+        body += marker(f"IN{i}")
+        body += (f"//I{i:<7} EXEC PGM=IEBPTPCH,COND=EVEN\n//SYSPRINT DD SYSOUT=*\n"
+                 f"//SYSUT1   DD DSN={pds(29)},DISP=SHR\n//SYSUT2   DD SYSOUT=*\n//SYSIN    DD *\n"
+                 f" PRINT TYPORG=PO,MAXNAME=1,MAXFLDS=1,STOPAFT=6\n MEMBER NAME={name}\n RECORD FIELD=(80)\n/*\n")
+    body += marker("INEND")
+    return body, {"steps": step_names(body), "names": object_names()}
+
+
+def judge_inspect(name, plan, report, summary, folder):
+    """Report what each existing member holds; this stage informs the operator and never fails on content."""
+    parts = segments(report)
+    result = {}
+    for i, member in enumerate(plan["names"]):
+        seg = parts.get(f"IN{i}", "")
+        rows = [x for x in seg.splitlines() if x.strip() and "IEB" not in x]
+        result[member] = {"printed_rows": len(rows), "names_itself": member in seg, "has_esd_records": "ESD" in seg}
+    (folder / "inspect.json").write_text(json.dumps(result, indent=1) + "\n")
+    print("  existing BT0029 members:")
+    for member, info in result.items():
+        verdict = "looks like an object deck" if info["has_esd_records"] and info["names_itself"] else "NO usable object content"
+        print(f"    {member:<8} rows {info['printed_rows']:>3}  ESD {info['has_esd_records']!s:<5}  names itself {info['names_itself']!s:<5}  -> {verdict}")
+    return result
+
+
+def compare_deck(config, rows):
+    """R31CMP: each copied, non-load prepared PDS against its managed original, record by record (read-only)."""
+    body = NCC["start"](config, "R31CMP")
+    checked = []
+    for row in R1["copy_rows"](rows):
+        if row["target_dcb"]["recfm"] == "U":
+            continue          # load libraries: exercised by running them (CBRCOMP, the MR10 suites), not compared here
+        n = row["sequence"]
+        e = R1["managed"]()[row["dspal_key"]]
+        body += (f"//V{n:<7} EXEC PGM=IEBCOMPR,COND=EVEN\n//SYSPRINT DD SYSOUT=*\n"
+                 f"//SYSUT1   DD DSN={pds(n)},DISP=SHR\n//SYSUT2   DD DSN=HERC02.{e['dsn']},DISP=SHR\n"
+                 "//SYSIN    DD *\n COMPARE TYPORG=PO\n/*\n")
+        checked.append(n)
+    return body, {"steps": step_names(body), "checked": checked}
+
+
+def judge_compare(name, plan, report, summary, folder):
+    rc = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", summary, re.M))
+    bad = {s: r for s, r in rc.items() if r != "0000"}
+    missing = [s for s in plan["steps"] if s not in rc]
+    (folder / "compare.json").write_text(json.dumps({"checked": plan["checked"], "unequal": bad, "missing": missing}, indent=1) + "\n")
+    REQUIRE("JOB RESULT: SUCCESS" in summary and not bad and not missing,
+            f"{name}: copies differ from their managed originals or did not run: unequal {bad}, no result {missing}")
+    print(f"  {len(plan['checked'])} copied data sets equal their managed originals", flush=True)
+
+
+def installed_prefix():
+    return f"HERC02.BCPL.R{VOLSER[2:]}NT"
+
+
+def read_job(config):
+    return PF["read_deck"](config, "R31SRD", installed_prefix(), (("BSL.SAMPLE", "SAMPJCL"),))
+
+
+def trial_body(installed):
+    """The installed SAMPJCL with only its BSL DD pointed at the repaired BT0029."""
+    old = re.compile(re.escape(f"{installed_prefix()}.BSL.OBJ") + r"(?![\w.(])")
+    found = old.findall(installed)
+    REQUIRE(len(found) == 1, f"the installed sample names {installed_prefix()}.BSL.OBJ {len(found)} times, expected once")
+    return old.sub(pds(29), installed)
+
+
+def trial_judge(prefix, body):
+    sample = PF["sample_judge"](prefix, body)
+
+    def judge(name, plan, report, summary, folder):
+        problems = []
+        extra = [x for x in PF["foreign_datasets"](report, prefix, PF["job_number"](summary, name)) if x != pds(29)]
+        if extra:
+            problems.append(f"datasets outside the installed namespace: {extra}")
+        try:
+            sample(name, plan, report, summary, folder)
+        except (ValueError, RuntimeError) as exc:
+            problems.append(str(exc))
+        REQUIRE(not problems, f"{name}: " + "; ".join(problems))
+    return judge
+
+
+def stand_in_installed():
+    return tape_jcl.tailor(render_bsl_sample.sample_job(), "HERC02", f"R{VOLSER[2:]}NT")
+
+
+def jobs(config):
+    built, rows, alloc, texts = R1["jobs"](config)
+    out = {"R31INS": inspect_deck(config),
+           "R31OB2": R1["stage2_deck"](config, rows, alloc, replace=True),
+           "R31CMP": compare_deck(config, rows),
+           "R31SRD": read_job(config)}
+    body = trial_body(stand_in_installed())
+    out["R31SMP"] = (NCC["start"](config, "R31SMP") + body, {"steps": step_names(body)})
+    return out, rows, alloc
+
+
+def confirm(text, args):
+    print(text)
+    return args.yes or input("Type upper-case Y to continue: ").strip() == "Y"
+
+
+def previous_inputs(directory, explicit):
+    """The round 1 inputs file this repair supersedes: the newest one unless the operator names it."""
+    if explicit:
+        return explicit.resolve()
+    found = sorted(directory.glob("*.inputs.json"))
+    REQUIRE(found, f"no earlier round 1 inputs file under {directory}")
+    return found[-1].resolve()
+
+
+def write_refreshed(args, head, alloc, root, built, stamp):
+    """New sealed evidence folder (this repair's summaries plus the earlier round's) and the refreshed inputs file."""
+    old_file = previous_inputs(args.prepared_out, args.previous_inputs)
+    old = json.loads(old_file.read_text())
+    old_dir = (ROOT / old["evidence"]) if not Path(old["evidence"]).is_absolute() else Path(old["evidence"])
+    files = {"prepared-inputs.json": json.dumps(R1["prepared_inputs"](head, alloc), sort_keys=True), "revision.txt": head + "\n",
+             "round1-revision.txt": (old_dir / "revision.txt").read_text(),
+             "supersedes.txt": f"BT0029 rebuilt; supersedes {old_file.name} (seal {old['evidence_seal_sha256']})\n"}
+    for item in sorted(old_dir.glob("*.summary.txt")):
+        files[f"round1-{item.name}"] = item.read_text()
+    for name in built:
+        if (root / name / "jes.summary").is_file():
+            files[f"{name}.summary.txt"] = (root / name / "jes.summary").read_text()
+    flat = args.prepared_out.resolve() / stamp
+    flat.mkdir(parents=True)
+    seal = R1["seal_evidence"](flat, files)
+    where = flat.relative_to(ROOT) if flat.is_relative_to(ROOT) else flat
+    inputs = dict(R1["prepared_inputs"](head, alloc), evidence=str(where), evidence_seal_sha256=seal)
+    target = flat.parent / f"{stamp}.inputs.json"
+    target.write_text(json.dumps(inputs, indent=1, sort_keys=True) + "\n")
+    return target
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true", help="offline: build and check the decks")
+    mode.add_argument("--run", action="store_true", help="three stages on the bench, each behind your Y")
+    mode.add_argument("--replay", type=Path, help="re-judge a saved folder's reports offline")
+    ap.add_argument("--previous-inputs", type=Path, help="the round 1 inputs file to supersede (default: the newest)")
+    ap.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--out", type=Path, default=ROOT / "workarea/rel3-bsl-obj")
+    ap.add_argument("--prepared-out", type=Path, default=ROOT / "workarea/rel3-prepared", help=argparse.SUPPRESS)
+    args = ap.parse_args()
+    os.chdir(ROOT)
+    config = NCC["CORE"]["load_config"]()
+    built, rows, alloc = jobs(config)
+    for name, (deck, plan) in built.items():
+        A["check_deck"](name, deck)
+    print(f"REL.3 BSL object repair deck check PASS: {len(built)} jobs; BT0029 is the only data set written", flush=True)
+    names = object_names()
+    if args.check:
+        return 0
+    if args.replay:
+        base = args.replay.resolve()
+        failed = []
+        for name, verdict in (("R31INS", judge_inspect), ("R31OB2", R1["judge_objects"](names)), ("R31CMP", judge_compare)):
+            if not (base / name / "jes.report").is_file():
+                print(f"{name}: no saved report; skipped.")
+                continue
+            try:
+                verdict(name, built[name][1], (base / name / "jes.report").read_text(), (base / name / "jes.summary").read_text(), base / name)
+            except (RuntimeError, ValueError) as exc:
+                failed.append(name)
+                print(f"{name}: {exc}")
+        if (base / "R31SMP" / "jes.report").is_file() and (base / "R31SRD" / "bodies.json").is_file():
+            body = trial_body(json.loads((base / "R31SRD" / "bodies.json").read_text())["BSL.SAMPLE(SAMPJCL)"])
+            try:
+                trial_judge(installed_prefix(), body)("R31SMP", {"steps": step_names(body)}, (base / "R31SMP/jes.report").read_text(),
+                                                       (base / "R31SMP/jes.summary").read_text(), base / "R31SMP")
+            except (RuntimeError, ValueError) as exc:
+                failed.append("R31SMP")
+                print(f"R31SMP: {exc}")
+        print("Replay failed: " + (", ".join(failed) if failed else "none"))
+        return 1 if failed else 0
+    A["gate"]()
+    os.umask(0o077)
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    root = args.out.resolve() / stamp
+    root.mkdir(parents=True)
+    head = EXECUTE(["git", "rev-parse", "HEAD"]).stdout.strip()
+    (root / "revision.txt").write_text(head + "\n")
+    failed = []
+
+    def submit(name, judge, deck_plan=None):
+        deck, plan = deck_plan or built[name]
+        try:
+            COLLECT(name, deck, plan, config, root / name, judge=judge, limit=8)
+            return True
+        except (RuntimeError, ValueError) as exc:
+            failed.append(name)
+            print(f"{name}: {exc}", flush=True)
+            return False
+
+    if not confirm(f"Stage 1 (read-only) prints the first records of the six existing members of {pds(29)}.", args):
+        print("Declined; nothing submitted.")
+        return 1
+    submit("R31INS", judge_inspect)
+    failed.clear()          # the inspection informs; it does not decide
+    if not confirm(f"Stage 2 DELETES AND RECREATES {pds(29)} ONLY ({', '.join(names)}) on {R1['VOLUME']}, then compiles each "
+                   "section to a temporary data set, copies it in, compares it and links it alone. "
+                   "The other 26 prepared data sets and every installed data set are not touched.", args):
+        print("Declined; stage 2 not run.")
+        return 1
+    if not submit("R31OB2", R1["judge_objects"](names)):
+        print(f"Evidence: {root}\nFailed: {', '.join(failed)}")
+        return 1
+    if not confirm("Stage 3 (read-only) checks the 27 directories and DCBs, compares the copied data sets with their managed "
+                   f"originals, and runs the installed sample job of {installed_prefix()} with only its BSL DD pointed at {pds(29)} "
+                   "(private temporary data sets only).", args):
+        print("Declined; stage 3 not run.")
+        return 1
+    ok = True
+    try:
+        count = R1["check_inventory"](root, rows)
+        print(f"  inventory: 27 PDSes, {count} members, directories and DCBs equal the manifest", flush=True)
+    except Exception as exc:  # noqa: BLE001 - report every refusal of the helper
+        failed.append("inventory")
+        ok = False
+        print(f"inventory: {exc}", flush=True)
+    ok = submit("R31CMP", judge_compare) and ok
+    prefix = installed_prefix()
+    read_ok = submit("R31SRD", PF["judge_read"](prefix))
+    if read_ok:
+        installed = json.loads((root / "R31SRD" / "bodies.json").read_text())["BSL.SAMPLE(SAMPJCL)"]
+        body = trial_body(installed)
+        deck = NCC["start"](config, "R31SMP") + body
+        A["check_deck"]("R31SMP", deck)
+        built["R31SMP"] = (deck, {"steps": step_names(body)})
+        ok = submit("R31SMP", trial_judge(prefix, body)) and ok
+    else:
+        ok = False
+    if ok and not failed:
+        target = write_refreshed(args, head, alloc, root, built, stamp)
+        print(f"Refreshed inputs: {target}")
+        print("Next (offline, the version is the owner's choice): tools/distribution/create-release --prepare --version <VERSION> "
+              f"--template {R1['DRAFT'].relative_to(ROOT)} --inputs {target}")
+    print(f"Evidence: {root}")
+    print("Failed: " + (", ".join(failed) if failed else "none"))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (RuntimeError, ValueError) as exc:
+        print(exc, file=sys.stderr)
+        sys.exit(1)

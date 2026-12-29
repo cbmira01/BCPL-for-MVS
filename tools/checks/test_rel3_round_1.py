@@ -22,7 +22,7 @@ class Round1(unittest.TestCase):
         steps = {k: v[1]["steps"] for k, v in self.built.items()}
         self.assertEqual(len(steps["R31CPY"]), 21)          # DEL + 20 copies
         self.assertEqual(steps["R31LD"], ["L6", "L16", "L23", "L27", "L28", "L30"])
-        self.assertEqual(len(steps["R31OBJ"]), 18)          # six header loads (stage), the create step, six compiles ...
+        self.assertEqual(len(steps["R31OBJ"]), 48)          # headers (11), create, six x (compile, copy, compare), six x (marker, link, marker)
         self.assertEqual(len(self.built["R31RB"][1]["keys"]), 37)
         for name, (deck, plan) in self.built.items():
             self.assertLess(len(plan["steps"]), 255, name)
@@ -107,9 +107,12 @@ class Round1(unittest.TestCase):
     def stub_reports(self, name, plan):
         if name == "R31RB":
             report = "".join(f"@@R31 {label}@@\n\n" + self.texts[n][member] for n, member, label in plan["keys"]) + "@@R31 END@@\n"
+        elif name == "R31OBJ":
+            report = "".join(f"@@R31 OB{i}@@\n    {nm}        00      4B0\n@@R31 OE{i}@@\n" for i, nm in enumerate(plan["names"]))
         else:
             report = ""
-        summary = "JOB RESULT: SUCCESS\n" + "".join(f"  {s:<8} IEBGENER    RC=0000\n" for s in plan["steps"])
+        summary = "JOB RESULT: SUCCESS\n" + "".join(
+            f"  {s:<8} IEBGENER    RC={'0004' if name == 'R31OBJ' and s.startswith('LC') else '0000'}\n" for s in plan["steps"])
         return report, summary
 
     def test_run_end_to_end_with_stubbed_bench(self):
@@ -168,6 +171,66 @@ class Round1(unittest.TestCase):
         with patch.dict(M["main"].__globals__, {"COLLECT": self.fail, "A": {**M["A"], "gate": lambda: None}}), \
              patch("sys.argv", ["run-rel3-round-1", "--run", "--out", tempfile.mkdtemp()]), patch("builtins.input", return_value="y"):
             self.assertEqual(1, M["main"]())
+
+
+class ObjectDecks(unittest.TestCase):
+    """The first round 1 compiled straight into PDS members (JOB 732: no usable object) and never looked inside."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.built, cls.rows, cls.alloc, cls.texts = M["jobs"](CONFIG)
+        cls.names = cls.built["R31OBJ"][1]["names"]
+
+    def test_no_compile_writes_into_a_pds_member_and_every_member_is_proved(self):
+        deck = self.built["R31OBJ"][0]
+        self.assertEqual(re.findall(r"SYSGO +DD DSN=(\S+?),", deck), [f"&&OM{i}" for i in range(6)])
+        for i, name in enumerate(self.names):
+            self.assertIn(f"//SYSUT1   DD DSN=&&OM{i},DISP=(OLD,PASS)\n//SYSUT2   DD DSN={M['pds'](29)}({name}),DISP=SHR", deck)
+            self.assertIn(f" INCLUDE BSL({name})\n ENTRY {name}\n", deck)
+        self.assertEqual(deck.count("PGM=IEBCOMPR"), 6)
+        self.assertEqual(deck.count("PGM=IEWL"), 6)
+        self.assertNotIn("DISP=(MOD,DELETE)", deck)          # the full round 1 already deleted everything in stage 1
+        replaced = M["stage2_deck"](CONFIG, self.rows, self.alloc, replace=True)[0]
+        self.assertEqual(re.findall(r"DSN=(\S+?),\s*\n//\s+DISP=\(MOD,DELETE\)", replaced), [M["pds"](29)])
+
+    def reports(self, defined=True, step_rc=None, unresolved="BCPLMAIN"):
+        steps = self.built["R31OBJ"][1]["steps"]
+        summary = "JOB RESULT: SUCCESS\n" + "".join(
+            f"  {s:<8} PGM      RC={(step_rc or {}).get(s, '0004' if s.startswith('LC') else '0000')}\n" for s in steps)
+        report = ""
+        for i, name in enumerate(self.names):
+            listing = f"    {name}        00      4B0\n" if defined is True or name not in (defined or ()) else "    OTHER        00      10\n"
+            report += f"@@R31 OB{i}@@\nIEW0461  {unresolved}\n{listing}@@R31 OE{i}@@\n"
+        return report, summary
+
+    def judge(self, **kw):
+        report, summary = self.reports(**kw)
+        with tempfile.TemporaryDirectory() as tmp:
+            M["judge_objects"](self.names)("R31OBJ", self.built["R31OBJ"][1], report, summary, Path(tmp))
+            return json.loads((Path(tmp) / "objects.json").read_text())
+
+    def test_valid_members_pass_with_rc4_link_checks(self):
+        result = self.judge()
+        self.assertEqual(set(result), set(self.names))
+        self.assertTrue(all(v["defines_control_section"] for v in result.values()))
+
+    def test_a_member_without_its_section_fails_and_is_named(self):
+        with self.assertRaises(ValueError) as caught:
+            self.judge(defined=("BSLSTR", "BSLCVT"))
+        self.assertIn("BSLSTR", str(caught.exception))
+        self.assertIn("BSLCVT", str(caught.exception))
+        self.assertNotIn("BSLMATH: the link", str(caught.exception))
+
+    def test_a_member_that_refers_to_itself_as_unresolved_fails(self):
+        with self.assertRaises(ValueError):
+            self.judge(unresolved="BSLSTR")
+
+    def test_unequal_copy_or_a_failed_compile_fails(self):
+        for step in ("KM3", "CM0", "CP5"):
+            with self.subTest(step), self.assertRaises(ValueError):
+                self.judge(step_rc={step: "0008"})
+        with self.assertRaises(ValueError):                 # a link check may end RC 4 but not RC 8
+            self.judge(step_rc={"LC2": "0008"})
 
 
 if __name__ == "__main__":
