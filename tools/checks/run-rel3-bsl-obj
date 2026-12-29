@@ -76,8 +76,9 @@ def judge_inspect(name, plan, report, summary, folder):
     return result
 
 
-def compare_deck(config, rows):
-    """R31CMP: each copied, non-load prepared PDS against its managed original, record by record (read-only)."""
+def compare_deck(config, rows, alloc):
+    """R31CMP: each copied, non-load prepared PDS against the shipped members of its managed original, record by record
+    (the original is only read; the comparison runs against a temporary copy of the shipped members)."""
     body = NCC["start"](config, "R31CMP")
     checked = []
     for row in R1["copy_rows"](rows):
@@ -85,8 +86,19 @@ def compare_deck(config, rows):
             continue          # load libraries: exercised by running them (CBRCOMP, the MR10 suites), not compared here
         n = row["sequence"]
         e = R1["managed"]()[row["dspal_key"]]
+        a = alloc[str(n)]
+        # The originals hold members that are deliberately not shipped, so a whole-PDS compare is unequal (RC 8) by design.
+        # Copy only the shipped members of the original into a temporary PDS and compare those with the prepared copy.
+        body += (f"//K{n:<7} EXEC PGM=IEBCOPY,COND=EVEN\n//SYSPRINT DD SYSOUT=*\n"
+                 "//SYSUT3   DD UNIT=SYSDA,SPACE=(TRK,(20,20))\n//SYSUT4   DD UNIT=SYSDA,SPACE=(TRK,(20,20))\n"
+                 f"//IN       DD DSN=HERC02.{e['dsn']},DISP=SHR\n"
+                 f"//OUT      DD DSN=&&KT{n},DISP=(NEW,PASS),UNIT=SYSDA,\n"
+                 f"//             SPACE=(TRK,({a[0]},{a[1]},{a[2]})),\n"
+                 f"//             DCB=({R1['dcb_text'](row['target_dcb'])})\n"
+                 "//SYSIN    DD *\n COPY OUTDD=OUT,INDD=IN\n"
+                 + "".join(f" SELECT MEMBER=({m})\n" for m in row["members"]) + "/*\n")
         body += (f"//V{n:<7} EXEC PGM=IEBCOMPR,COND=EVEN\n//SYSPRINT DD SYSOUT=*\n"
-                 f"//SYSUT1   DD DSN={pds(n)},DISP=SHR\n//SYSUT2   DD DSN=HERC02.{e['dsn']},DISP=SHR\n"
+                 f"//SYSUT1   DD DSN={pds(n)},DISP=SHR\n//SYSUT2   DD DSN=&&KT{n},DISP=(OLD,PASS)\n"
                  "//SYSIN    DD *\n COMPARE TYPORG=PO\n/*\n")
         checked.append(n)
     return body, {"steps": step_names(body), "checked": checked}
@@ -153,7 +165,7 @@ def jobs(config):
     built, rows, alloc, texts = R1["jobs"](config)
     out = {"R31INS": inspect_deck(config),
            "R31OBJ": R1["stage2_deck"](config, rows, alloc, replace=True),
-           "R31CMP": compare_deck(config, rows),
+           "R31CMP": compare_deck(config, rows, alloc),
            "R31SRD": read_job(config)}
     body = trial_body(stand_in_installed())
     out["R31SMP"] = (NCC["start"](config, "R31SMP") + body, {"steps": step_names(body)})
@@ -304,7 +316,7 @@ def main():
             return 1
     else:
         print("  saved stage 2 passes: all six BT0029 members are valid objects; BT0029 is not replaced again")
-    if not confirm("Stage 3 (read-only) checks the 27 directories and DCBs, compares the copied data sets with their managed "
+    if not confirm("Stage 3 (read-only) checks the 27 directories and DCBs, compares the copied data sets with the shipped members of their managed "
                    f"originals, and runs the installed sample job of {installed_prefix()} with only its BSL DD pointed at {pds(29)} "
                    "(private temporary data sets only).", args):
         print("Declined; stage 3 not run.")
