@@ -69,3 +69,8 @@ integration_tests:
     evidence: workarea/release-integration/20261124T205914Z-45447
     verification: owner-reported-mvs-integration-pass
     publication_authorized: false
+  BCPL-0.2.0-tooltest1:
+    source_commit: 858e520d71974a97991c7e1655a04486a3e591d7
+    volser: BC0006
+    manifest_sha256: 289b9c859b8358e746f0b7f4abd684095cc756dbd639f78192a12592ab2e2bf3
+    state: reserved

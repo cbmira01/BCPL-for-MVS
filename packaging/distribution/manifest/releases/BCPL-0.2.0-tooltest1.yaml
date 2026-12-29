@@ -1,0 +1,850 @@
+schema_version: 1
+phase: candidate
+release:
+  product: Cambridge BCPL Programming System for MVS 3.8J
+  version: 0.2.0-tooltest1
+  candidate_id: BCPL-0.2.0-tooltest1
+  native_compiler: included
+  cambridge_source: included
+  standard_library: included
+  source_commit: 858e520d71974a97991c7e1655a04486a3e591d7
+volume:
+  format: aws
+  labeling: SL
+  volser: BC0006
+  volume_ordinal: 1
+  registry_reservation: BCPL-0.2.0-tooltest1
+profiles:
+  mr10-only:
+  - common
+  - mr10
+  native-only:
+  - common
+  - native
+  - cambridge
+  - cambridge-source
+  - bsl
+  combined:
+  - common
+  - mr10
+  - native
+  - cambridge
+  - cambridge-source
+  - bsl
+datasets:
+- sequence: 1
+  group: common
+  owner: distribution
+  kind: sequential_text
+  generator: bootstrap_fb80
+  transfer: sequential_standard_label
+  target_dcb:
+    dsorg: PS
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+- sequence: 2
+  group: common
+  owner: distribution
+  kind: pds_unload
+  generator: installer_pds
+  members:
+  - INSTALL
+  - DATASETS
+  - RELEASE
+  - RESTORE
+  - COPY
+  - MR10
+  - NATIVE
+  - COMBINED
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+- sequence: 3
+  group: common
+  owner: distribution
+  kind: pds_unload
+  dspal_key: DIST_DOCS
+  target_dsn_template: '{HLQ}.BCPL.DIST.DOCS'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - README
+  - INSTALL
+  - DATASETS
+  - COMPILE
+  - VERIFY
+  - RELEASE
+  - LICENSE
+- sequence: 4
+  group: mr10
+  owner: mr10
+  kind: pds_unload
+  dspal_key: MR10_SOURCE
+  target_dsn_template: '{HLQ}.BCPL.MR10KIT.SOURCE'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - SYNI
+  - TRNI
+  - CGI
+  - BLIBI
+  - ICLIB
+- sequence: 5
+  group: mr10
+  owner: mr10
+  kind: pds_unload
+  dspal_key: MR10_ASM
+  target_dsn_template: '{HLQ}.BCPL.MR10KIT.ASM'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - ICINT19
+- sequence: 6
+  group: mr10
+  owner: mr10
+  kind: pds_unload
+  dspal_key: MR10_JCL
+  target_dsn_template: '{HLQ}.BCPL.MR10KIT.JCL'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - IC19BLD
+  - MRLANGDM
+  - MRBCDEMO
+  - MRREGRES
+- sequence: 7
+  group: mr10
+  owner: mr10
+  kind: pds_unload
+  dspal_key: MR10_LIBRARY
+  target_dsn_template: '{HLQ}.BCPL.MR10KIT.LIBRARY'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - CHARUTIL
+  - COROUTIN
+  - GETVEC
+  - INTUTIL
+  - LINEIO
+  - MEMUTIL
+  - NUMCONV
+  - RANDOM
+  - STRUTIL
+- sequence: 8
+  group: mr10
+  owner: mr10
+  kind: pds_unload
+  dspal_key: MR10_LANGDEMO
+  target_dsn_template: '{HLQ}.BCPL.MR10KIT.LANGDEMO'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - BOOLOPS
+  - DECLS
+  - FUNCVAL
+  - MANIGLOB
+  - PTRIDIOM
+  - REPEAT
+  - STRBYTES
+  - SWITCHON
+  - TABVECT
+  - TESTTHEN
+  - VALOFRES
+- sequence: 9
+  group: mr10
+  owner: mr10
+  kind: pds_unload
+  dspal_key: MR10_BCPLDEMO
+  target_dsn_template: '{HLQ}.BCPL.MR10KIT.BCPLDEMO'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - RFACT
+  - QUEENS
+  - KNIGHT
+  - HANOI
+  - SIEVE
+  - GCD
+  - QUICKSRT
+  - BSEARCH
+  - LINKLIST
+  - BINTREE
+  - HASHTABL
+  - WORDCNT
+  - RPNCALC
+  - EXPRPARS
+  - MAZE
+  - STRMFANO
+  - COROUTIN
+  - WORDIN
+  - FANAIN
+  - FANBIN
+  - FANCIN
+- sequence: 10
+  group: mr10
+  owner: mr10
+  kind: pds_unload
+  dspal_key: MR10_TESTS
+  target_dsn_template: '{HLQ}.BCPL.MR10KIT.TESTS'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - SCALVEC
+  - BYTES
+  - INTARITH
+  - BRANCHES
+  - NESTREC
+  - MODMAIN
+  - BASLIB
+  - RANDCHAR
+  - STRMEM
+  - LINEIO
+  - GETVEC
+  - BASICCO
+  - MODHELP
+  - SCAVEXP
+  - BYTESEXP
+  - INTAREXP
+  - BRANEXP
+  - NESTREXP
+  - MODEXP
+  - BASLEXP
+  - RANDEXP
+  - STRMEXP
+  - LINEEXP
+  - GETVEXP
+  - BASCOEXP
+  - LINEIN
+- sequence: 11
+  group: mr10
+  owner: mr10
+  kind: pds_unload
+  dspal_key: MR10_OBJ
+  target_dsn_template: '{HLQ}.BCPL.MR10KIT.OBJ'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - ICINT19
+- sequence: 12
+  group: mr10
+  owner: mr10
+  kind: pds_unload
+  dspal_key: MR10_LOAD
+  target_dsn_template: '{HLQ}.BCPL.MR10KIT.LOAD'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: U
+    lrecl: 0
+    blksize: 6144
+  members:
+  - ICINT19
+- sequence: 13
+  group: native
+  owner: core-runtime
+  kind: pds_unload
+  dspal_key: BOOT_OBJ
+  target_dsn_template: '{HLQ}.BCPL.BOOT.OBJ'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - BCPLMAIN
+  - BCPLMEM
+  - BCPLBYTE
+  - BCPLAPT
+  - BCPLIO
+  - BCPLRGS
+  - BCPLREG
+  - BLIB
+  - BCPLCO
+  - COROUTIN
+  member_owners:
+    BLIB: historical-blib
+    BCPLCO: coroutine-support
+    COROUTIN: coroutine-support
+- sequence: 14
+  group: native
+  owner: core-runtime
+  kind: pds_unload
+  dspal_key: BOOT_ASM
+  target_dsn_template: '{HLQ}.BCPL.BOOT.ASM'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - BCPLMAIN
+  - BCPLIO
+  - BCPLMEM
+  - BCPLBYTE
+  - BCPLAPT
+  - BCPLRGS
+  - BCPLREG
+  - BCPLCO
+  - COROUTIN
+  generated_members:
+    COROUTIN: Generated on MVS from BOOT_SOURCE(COROUTIN) via accepted compiler; build
+      receipt pending
+  member_owners:
+    BCPLCO: coroutine-support
+    COROUTIN: coroutine-support
+- sequence: 15
+  group: native
+  owner: historical-blib
+  kind: pds_unload
+  dspal_key: BOOT_SOURCE
+  target_dsn_template: '{HLQ}.BCPL.BOOT.SOURCE'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - LIBHDR
+  - BLIB
+  - COROUTIN
+  - COHDR
+  member_owners:
+    COROUTIN: coroutine-support
+    COHDR: coroutine-support
+- sequence: 16
+  group: native
+  owner: core-runtime
+  kind: pds_unload
+  dspal_key: BOOT_JCL
+  target_dsn_template: '{HLQ}.BCPL.BOOT.JCL'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - BLDBMAIN
+  - BLDCORCO
+  - BLDCORLB
+  - BCPLDEMO
+  - BCPLTIME
+  - BCPLQSAM
+  member_owners:
+    BLDCORCO: coroutine-support
+    BLDCORLB: coroutine-support
+    BCPLDEMO: system-extensions
+    BCPLTIME: system-extensions
+    BCPLQSAM: system-extensions
+- sequence: 17
+  group: native
+  owner: system-extensions
+  kind: pds_unload
+  dspal_key: EXT_OBJ
+  target_dsn_template: '{HLQ}.BCPL.EXT.OBJ'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - BCPLDEMO
+  - BCPLTIME
+  - BCPLQSAM
+- sequence: 18
+  group: native
+  owner: system-extensions
+  kind: pds_unload
+  dspal_key: EXT_ASM
+  target_dsn_template: '{HLQ}.BCPL.EXT.ASM'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - BCPLDEMO
+  - BCPLTIME
+  - BCPLQSAM
+- sequence: 19
+  group: native
+  owner: system-extensions
+  kind: pds_unload
+  dspal_key: EXT_SOURCE
+  target_dsn_template: '{HLQ}.BCPL.EXT.SOURCE'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - DEMOHDR
+  - TIMEHDR
+  - QSAMHDR
+- sequence: 20
+  group: native
+  owner: system-extensions
+  kind: pds_unload
+  dspal_key: EXT_MAC
+  target_dsn_template: '{HLQ}.BCPL.EXT.MAC'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - BCXPRE
+  - BCXCAT
+  - BCXPOST
+- sequence: 21
+  group: cambridge-source
+  owner: cambridge-compiler-source
+  kind: pds_unload
+  dspal_key: CAMB_SOURCE
+  target_dsn_template: '{HLQ}.BCPL.CAMBRIDG.SOURCE'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - BCPL
+  - BLIB
+  - CG
+  - CGHDR
+  - EDITMAIN
+  - IOS
+  - LIBHDR
+  - PM
+  - SYN
+  - SYNHDR
+  - TRN
+  - TRNHDR
+  - MAKEOBJ
+  - MAKELIB
+  - PROGRAM
+  source_family: historical
+  rights_status: preservation-policy-approved-rights-unresolved
+  provenance_reference: THIRD-PARTY-NOTICES.md
+- sequence: 22
+  group: cambridge
+  owner: native-cambridge-compiler
+  kind: pds_unload
+  dspal_key: CAMB_ASM
+  target_dsn_template: '{HLQ}.BCPL.CAMBRIDG.ASM'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - NCCAPT
+  - NCCIO
+  - NCCMAIN
+  - NCCSEC
+  - NCCLEV
+  - NCCTABLE
+  - NCCTEMPT
+- sequence: 23
+  group: cambridge
+  owner: native-cambridge-compiler
+  kind: pds_unload
+  dspal_key: CAMB_JCL
+  target_dsn_template: '{HLQ}.BCPL.CAMBRIDG.JCL'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - NCCRT
+  - NCCAPP
+  - NCCREB
+- sequence: 24
+  group: cambridge
+  owner: native-cambridge-compiler
+  kind: pds_unload
+  dspal_key: CAMB_LIBRARY
+  target_dsn_template: '{HLQ}.BCPL.CAMBRIDG.LIBRARY'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - BCPL
+  - SYN
+  - LEX
+  - TRNA
+  - TRNB
+  - CGA
+  - CGB
+  - CGC
+  - CGD
+  - CGE
+  - BLIB
+  - BCPLMOD
+  - LIBHDR
+  - SYNHDR
+  - TRNHDR
+  - CGHDR
+  - NCCEMPTY
+  - NC2WORDS
+  - NC2FLOAT
+- sequence: 25
+  group: cambridge
+  owner: native-cambridge-compiler
+  kind: pds_unload
+  dspal_key: CAMB_OBJ
+  target_dsn_template: '{HLQ}.BCPL.CAMBRIDG.OBJ'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - NCCAPT
+  - NCCIO
+  - NCCMAIN
+  - NCCSEC
+  - NCCLEV
+  - NCCTABLE
+  - NCCTEMPT
+  - NCCLIB
+- sequence: 26
+  group: cambridge
+  owner: native-cambridge-compiler
+  kind: pds_unload
+  dspal_key: CAMB_LOAD
+  target_dsn_template: '{HLQ}.BCPL.CAMBRIDG.LOAD'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: U
+    lrecl: 0
+    blksize: 6144
+  members:
+  - CBRCOMP
+- sequence: 27
+  group: bsl
+  owner: bcpl-standard-library
+  kind: pds_unload
+  bsl_key: BSL_HEADERS
+  target_dsn_template: '{HLQ}.BCPL.BSL.HEADERS'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - BSLCHR
+  - BSLSTR
+  - BSLCVT
+  - BSLMATH
+  - BSLARR
+  - BSLSORT
+  - BSLCOLL
+  source_map:
+    BSLCHR: bcpl-standard-library/include/bslchr
+    BSLSTR: bcpl-standard-library/include/bslstr
+    BSLCVT: bcpl-standard-library/include/bslcvt
+    BSLMATH: bcpl-standard-library/include/bslmath
+    BSLARR: bcpl-standard-library/include/bslarr
+    BSLSORT: bcpl-standard-library/include/bslsort
+    BSLCOLL: bcpl-standard-library/include/bslcoll
+- sequence: 28
+  group: bsl
+  owner: bcpl-standard-library
+  kind: pds_unload
+  bsl_key: BSL_SOURCE
+  target_dsn_template: '{HLQ}.BCPL.BSL.SOURCE'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - BSLSTR
+  - BSLCVT
+  - BSLMATH
+  - BSLARR
+  - BSLSORT
+  - BSLCOLL
+  source_map:
+    BSLSTR: bcpl-standard-library/src/bslstr.bcpl
+    BSLCVT: bcpl-standard-library/src/bslcvt.bcpl
+    BSLMATH: bcpl-standard-library/src/bslmath.bcpl
+    BSLARR: bcpl-standard-library/src/bslarr.bcpl
+    BSLSORT: bcpl-standard-library/src/bslsort.bcpl
+    BSLCOLL: bcpl-standard-library/src/bslcoll.bcpl
+- sequence: 29
+  group: bsl
+  owner: bcpl-standard-library
+  kind: pds_unload
+  bsl_key: BSL_OBJ
+  target_dsn_template: '{HLQ}.BCPL.BSL.OBJ'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - BSLSTR
+  - BSLCVT
+  - BSLMATH
+  - BSLARR
+  - BSLSORT
+  - BSLCOLL
+  generated_members:
+    BSLSTR: native compiler build at freeze (run-bsl4-build style), compared with
+      the tested deck
+    BSLCVT: native compiler build at freeze (run-bsl4-build style), compared with
+      the tested deck
+    BSLMATH: native compiler build at freeze (run-bsl4-build style), compared with
+      the tested deck
+    BSLARR: native compiler build at freeze (run-bsl4-build style), compared with
+      the tested deck
+    BSLSORT: native compiler build at freeze (run-bsl4-build style), compared with
+      the tested deck
+    BSLCOLL: native compiler build at freeze (run-bsl4-build style), compared with
+      the tested deck
+- sequence: 30
+  group: bsl
+  owner: bcpl-standard-library
+  kind: pds_unload
+  bsl_key: BSL_SAMPLE
+  target_dsn_template: '{HLQ}.BCPL.BSL.SAMPLE'
+  transfer: iebcopy_unload
+  target_dcb:
+    dsorg: PO
+    recfm: FB
+    lrecl: 80
+    blksize: 800
+  members:
+  - EX1
+  - EX1EXP
+  - EX2
+  - EX2EXP
+  - EX3
+  - EX3EXP
+  - EX4
+  - EX4EXP
+  - MANUAL
+  - SAMPJCL
+  - SECTAB
+  source_map:
+    EX1: bcpl-standard-library/examples/ex1.bcpl
+    EX1EXP: bcpl-standard-library/examples/ex1.expected
+    EX2: bcpl-standard-library/examples/ex2.bcpl
+    EX2EXP: bcpl-standard-library/examples/ex2.expected
+    EX3: bcpl-standard-library/examples/ex3.bcpl
+    EX3EXP: bcpl-standard-library/examples/ex3.expected
+    EX4: bcpl-standard-library/examples/ex4.bcpl
+    EX4EXP: bcpl-standard-library/examples/ex4.expected
+  generated_members:
+    MANUAL: plain text rendering of docs/product/Reference-for-the-BCPL-Standard-Library.md
+      (REL.2)
+    SAMPJCL: site-independent sample compile, table, link and run job, no job card,
+      symbolic HLQ (REL.2)
+    SECTAB: sample section address table for hand writers (REL.2)
+producer_inputs:
+  allocations:
+    '10':
+    - 39
+    - 4
+    - 13
+    '11':
+    - 19
+    - 2
+    - 7
+    '12':
+    - 19
+    - 2
+    - 7
+    '13':
+    - 19
+    - 2
+    - 7
+    '14':
+    - 44
+    - 4
+    - 7
+    '15':
+    - 44
+    - 4
+    - 7
+    '16':
+    - 19
+    - 2
+    - 7
+    '17':
+    - 19
+    - 2
+    - 13
+    '18':
+    - 14
+    - 2
+    - 7
+    '19':
+    - 14
+    - 2
+    - 7
+    '20':
+    - 14
+    - 2
+    - 7
+    '21':
+    - 100
+    - 10
+    - 10
+    '22':
+    - 40
+    - 10
+    - 5
+    '23':
+    - 15
+    - 5
+    - 5
+    '24':
+    - 40
+    - 10
+    - 10
+    '25':
+    - 60
+    - 30
+    - 20
+    '26':
+    - 60
+    - 30
+    - 20
+    '27':
+    - 5
+    - 2
+    - 5
+    '28':
+    - 30
+    - 10
+    - 5
+    '29':
+    - 40
+    - 20
+    - 5
+    '3':
+    - 20
+    - 5
+    - 10
+    '30':
+    - 20
+    - 10
+    - 5
+    '4':
+    - 19
+    - 2
+    - 7
+    '5':
+    - 176
+    - 16
+    - 7
+    '6':
+    - 110
+    - 10
+    - 13
+    '7':
+    - 19
+    - 2
+    - 7
+    '8':
+    - 19
+    - 2
+    - 7
+    '9':
+    - 29
+    - 3
+    - 9
+  evidence: workarea/rel3-prepared/20261229T005650Z
+  evidence_seal_sha256: e774af21edacb368ad3536275ad0ad5d93b1148cfeec75609ca2db851bff4dce
+  mode: prepared
+  source_commit: 858e520d71974a97991c7e1655a04486a3e591d7
+  sources:
+    '10': HERC02.BCPL.R3PREP.BT0010
+    '11': HERC02.BCPL.R3PREP.BT0011
+    '12': HERC02.BCPL.R3PREP.BT0012
+    '13': HERC02.BCPL.R3PREP.BT0013
+    '14': HERC02.BCPL.R3PREP.BT0014
+    '15': HERC02.BCPL.R3PREP.BT0015
+    '16': HERC02.BCPL.R3PREP.BT0016
+    '17': HERC02.BCPL.R3PREP.BT0017
+    '18': HERC02.BCPL.R3PREP.BT0018
+    '19': HERC02.BCPL.R3PREP.BT0019
+    '20': HERC02.BCPL.R3PREP.BT0020
+    '21': HERC02.BCPL.R3PREP.BT0021
+    '22': HERC02.BCPL.R3PREP.BT0022
+    '23': HERC02.BCPL.R3PREP.BT0023
+    '24': HERC02.BCPL.R3PREP.BT0024
+    '25': HERC02.BCPL.R3PREP.BT0025
+    '26': HERC02.BCPL.R3PREP.BT0026
+    '27': HERC02.BCPL.R3PREP.BT0027
+    '28': HERC02.BCPL.R3PREP.BT0028
+    '29': HERC02.BCPL.R3PREP.BT0029
+    '30': HERC02.BCPL.R3PREP.BT0030
+    '4': HERC02.BCPL.R3PREP.BT0004
+    '5': HERC02.BCPL.R3PREP.BT0005
+    '6': HERC02.BCPL.R3PREP.BT0006
+    '7': HERC02.BCPL.R3PREP.BT0007
+    '8': HERC02.BCPL.R3PREP.BT0008
+    '9': HERC02.BCPL.R3PREP.BT0009
