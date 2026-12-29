@@ -9,6 +9,8 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -154,6 +156,33 @@ class ReleaseDriverTests(unittest.TestCase):
             target=cr.MANIFESTS/'BCPL-0.1.0-rc5.yaml'
             self.assertEqual(cr.check_reservation(cr.read_registry(),r.read_manifest(target),target.read_bytes()),'BC0006')
             with self.assertRaises(r.Refusal): cr.reserve(draft)
+
+    def test_prepare_and_reserve_0_2_0_layout(self):
+        """The freeze path REL.3 uses: --prepare --template for an integration identity, then --reserve."""
+        drafts=cr.DIST/'manifest/drafts'; drafts.mkdir(parents=True)
+        template=drafts/'BCPL-0.2.0-rc1.draft.yaml'; shutil.copyfile(ROOT/'packaging/distribution/manifest/drafts'/template.name,template)
+        inputs={'mode':'prepared','source_commit':'a'*40,'sources':{str(n):f'HERC02.BCPL.R3PREP.BT{n:04d}' for n in range(4,31)},
+                'allocations':{str(n):[5,2,5] for n in range(3,31)},'evidence':'workarea/prepared'}
+        ev=self.evidence.parent/'prepared30'; ev.mkdir()
+        (ev/'prepared-inputs.json').write_text(json.dumps({k:v for k,v in inputs.items() if k!='evidence'}))
+        (ev/'report.txt').write_text('synthetic 0.2.0 preparation receipt\n'); mvs.seal(ev)
+        inputs['evidence']='workarea/prepared30'; inputs['evidence_seal_sha256']=cr.digest(ev/'SHA256SUMS')
+        path=self.root/'inputs30.json'; path.write_text(json.dumps(inputs))
+        args=SimpleNamespace(reuse_rc4=False,inputs=path,version='0.2.0-tooltest1',template=template)
+        with patch.object(cr,'clean_main',return_value='a'*40),patch.object(cr,'git',return_value='same'),redirect_stdout(io.StringIO()):
+            cr.prepare(args); draft=cr.OUT/'BCPL-0.2.0-tooltest1-BC0006-reservation'
+            self.assertEqual(yaml.safe_load(cr.REGISTRY.read_text()),registry())          # nothing written until --reserve
+            with patch.object(cr,'confirm',return_value=True): cr.reserve(draft)
+            target=cr.MANIFESTS/'BCPL-0.2.0-tooltest1.yaml'
+            reg=cr.read_registry()
+            self.assertEqual(cr.check_reservation(reg,r.read_manifest(target),target.read_bytes()),'BC0006')
+            self.assertEqual(reg['integration_tests']['BCPL-0.2.0-tooltest1']['state'],'reserved')
+            self.assertEqual(len(reg['candidates']),4)
+            self.assertEqual(cr.next_identity(reg,'0.2.0-rc1'),('BCPL-0.2.0-rc1','BC0007'))
+            with self.assertRaises(r.Refusal): cr.reserve(draft)
+        # The frozen integration manifest passes the canonical validator in release mode.
+        cp=subprocess.run([sys.executable,'-B',str(ROOT/'tools/distribution/validate-manifest.py'),'--manifest',str(target)],capture_output=True,text=True)
+        self.assertEqual(cp.returncode,0,cp.stderr)
 
     def test_inquiry_termination(self):
         for name in ('DSPALST','DSPALLS'):
