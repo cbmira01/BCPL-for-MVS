@@ -1,0 +1,71 @@
+# TA.2 single authoritative cross-release registry.
+# BC0001 reserved by owner identity decision; NO tape image created.
+schema_version: 1
+candidates:
+  - candidate_id: BCPL-0.1.0-rc1
+    version: 0.1.0-rc1
+    source_commit: 146ae09a58398c9b4d685500760f85592e770e1e
+    volser: BC0001
+    manifest_sha256: 9eb6fe9c56059d27fa08c184eab7e402d6708fd0b246f6b58d35e9434dc40832
+    state: reserved
+  - candidate_id: BCPL-0.1.0-rc2
+    version: 0.1.0-rc2
+    source_commit: 78baec9a8546e4ab09caee779aa2b675379272f3
+    volser: BC0002
+    manifest_sha256: 12b2dd8cc9c2edab033575bd3c60864be4a983b0e163fdec2823efb14086d19a
+    state: reserved
+  - candidate_id: BCPL-0.1.0-rc3
+    version: 0.1.0-rc3
+    source_commit: e910de51c19c09698be139e33084a90401511cc9
+    volser: BC0003
+    manifest_sha256: b130e4a246cecb6d810f45febd945e3ed0e854164e83012899c86c730f365486
+    state: reserved
+  - candidate_id: BCPL-0.1.0-rc4
+    version: 0.1.0-rc4
+    source_commit: e910de51c19c09698be139e33084a90401511cc9
+    volser: BC0004
+    manifest_sha256: 72c241201a95953546923f62ea6bfb43fcf56349c5ec7618671d7802d2ee6c1a
+    state: reserved
+
+# Lifecycle annotations preserve the original reservation contract above.
+lifecycle:
+  BCPL-0.1.0-rc4:
+    technical_state: accepted-qualified
+    volser: BC0004
+    aws_sha256: 7cc5a1d61882bf88469fd9f9e38512f1976ef1a775e3095e12e3988600c57af1
+    acceptance_record: packaging/milestones/tape-artifact-release/ta7-clean-namespace-acceptance-20261124.md
+    rights_status: preservation-policy-approved-rights-unresolved
+    documentation: mandatory-rc4-companion-supersedes-bt0003
+    publication_state: published-prerelease-verified
+    release_tag: v0.1.0-rc4
+    release_tag_commit: 5fca3d6b83b7db6a29cd863e1c977c12a21876f2
+    release_url: https://github.com/cbmira01/BCPL-for-MVS/releases/tag/v0.1.0-rc4
+    github_release_id: 457049551
+    github_asset_id: 787993716
+    published_at: "2026-11-24T16:42:17Z"
+    archive_size_bytes: 254181
+    published_asset_sha256: a3d47d7a3591c3f8fa826c205729a9488423f31a3a7e0c10ed87357d3404e80e
+    publication_verification: github-reported-asset-digest-match
+    closure_record: packaging/milestones/tape-artifact-release/ta8-formal-qualified-closure-and-milestone-completion-20261124.md
+    publication_authorization: packaging/milestones/tape-artifact-release/ta8-rc4-publication-authorization-20261124.md
+    intended_tag: v0.1.0-rc4
+    intended_release_type: prerelease
+    archive_name: BCPL-0.1.0-rc4-BC0004.zip
+    archive_sha256: a3d47d7a3591c3f8fa826c205729a9488423f31a3a7e0c10ed87357d3404e80e
+    private_evidence: workarea/ta8-rc4-20261124T151859675204Z
+    package_acceptance_record: packaging/milestones/tape-artifact-release/ta8-private-package-acceptance-20261124.md
+
+# Private, non-publication tool verification volumes. Preserve permanently;
+# future allocation must exclude both candidates and integration_tests.
+# Keeping this outside candidates preserves the historical RC4 reservation gate.
+integration_tests:
+  BCPL-0.1.0-tooltest1:
+    volser: BC0005
+    base_manifest_sha256: 72c241201a95953546923f62ea6bfb43fcf56349c5ec7618671d7802d2ee6c1a
+    image: bcpl-0.1.0-tooltest1-BC0005.aws
+    state: used-private-test-pass
+    aws_sha256: 10ff1f489b280f1d20a7ec6725aad3a4f3cb21292f310b3121468ddbfb8272e3
+    source_commit: 7d8f1e9a8a94901ca4cdb4c895fbb0838cb12bc2
+    evidence: workarea/release-integration/20261124T205914Z-45447
+    verification: owner-reported-mvs-integration-pass
+    publication_authorized: false

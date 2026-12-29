@@ -81,7 +81,10 @@ class MVSReleaseTests(unittest.TestCase):
         loaded = 'HHC02279I 0480 3420 /tk5/tape/test.aws\n'
         self.assertEqual(m.drive_state(empty,'480 3400 O-NRD',['test.aws']),'EMPTY')
         self.assertEqual(m.drive_state(loaded,'480 3400 O',['test.aws']),'test.aws')
-        for h,g in ((loaded,'480 3400 O-NRD'), (empty,'480 3400 O'),
+        self.assertEqual(m.drive_state(empty,'480 3400 O',['test.aws']),'EMPTY')      # unit untouched since IPL
+        self.assertEqual(m.drive_state(empty,'23:36:00 / 480  3400 O-NRD   /REMOV 481  3400 OFFLINE',['test.aws']),'EMPTY')
+        for h,g in ((loaded,'480 3400 O-NRD'), (empty,'480 3400 O ALLOCATED'), (empty,'480 3400 O BUSY'),
+                    (empty,'480 3400 OFFLINE'), (empty,''), (empty,'480 3400 O\n480 3400 O-NRD'),
                     (loaded.replace('test.aws','oldtest.aws'),'480 3400 O'),
                     (loaded,'480 3400 O ALLOCATED'),(loaded+loaded,'480 3400 O'),
                     (loaded,'480 3400 O\n480 3400 O-NRD')):
