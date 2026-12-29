@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""REL.3 freeze: reserve the 0.2.0-tooltest1 integration identity on BC0006 and commit the two reservation files.
+"""REL.3 freeze: reserve an identity and commit the two reservation files: the integration identity 0.2.0-tooltest1 on BC0006,
+or the candidate 0.2.0-rc1 on BC0007 (--version 0.2.0-rc1; the volume defaults to the one create-release proposes).
 
 One operator script for the owner's WSL checkout. It touches no MVS, no tape and no dataset. Order:
 
   gate      branch main, no tracked changes, HEAD equals origin/main, the REL.3 freeze test (PR 205) is on main,
-            the newest round-1 inputs file is sealed and its payload sources have not changed since its commit
-  plan      create-release --version V must propose BCPL-V on BC0006
-  prepare   create-release --prepare --template <draft> --inputs <round 1 inputs>  (writes only workarea/)
+            the newest prepared inputs file is sealed and its payload sources have not changed since its commit;
+            a candidate also needs inputs refreshed by the BT0029 repair (supersedes.txt in their evidence) and the
+            integration identity already reserved
+  plan      create-release --version V must propose BCPL-V on the expected volume (BC0006 integration, BC0007 candidate)
+  prepare   create-release --prepare --template <draft> --inputs <prepared inputs>  (writes only workarea/)
   show      the identity, dataset counts and the registry change
   Y 1       apply the reservation to the tracked checkout (create-release then asks its own y/N once more)
   show      the two changed tracked files
@@ -31,6 +34,7 @@ FREEZE_TEST = ("tools/distribution/test_create_release.py", "test_prepare_and_re
 PAYLOAD = ("mr10-kit-compiler", "native-cambridge-compiler", "bcpl-standard-library", "cambridge-compiler",
            "core-runtime", "system-extensions", "standard-library", "bootstrap-toolchain", "config", "richards-bcpltape")
 INTEGRATION = re.compile(r"\d+\.\d+\.\d+-tooltest\d+")
+CANDIDATE = re.compile(r"\d+\.\d+\.\d+-rc\d+")
 TRAILERS = ("Agent: Claude Code (Claude Sonnet 5.5)\n"
             "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"
             "Claude-Session: https://claude.ai/code/session_017BUf1ETjZnqgMDBkJde8iq")
@@ -58,12 +62,13 @@ def git(root, *args, check=True):
 
 def newest_inputs(root):
     found = sorted((root / "workarea/rel3-prepared").glob("*.inputs.json"))
-    need(found, "no round 1 inputs file under workarea/rel3-prepared (run tools/checks/run-rel3-round-1 first)")
+    need(found, "no prepared inputs file under workarea/rel3-prepared (run tools/checks/run-rel3-round-1 first)")
     return found[-1]
 
 
 def gate(root, version, inputs):
-    need(INTEGRATION.fullmatch(version), f"{version} is not an integration identity (x.y.z-tooltestN)")
+    need(INTEGRATION.fullmatch(version) or CANDIDATE.fullmatch(version),
+         f"{version} is neither an integration identity (x.y.z-tooltestN) nor a candidate (x.y.z-rcN)")
     need(git(root, "symbolic-ref", "--short", "HEAD") == "main", "run this from the main branch")
     need(not git(root, "status", "--porcelain", "--untracked-files=no"), "tracked files are modified; commit or restore them first")
     run(root, "git", "fetch", "-q", "origin", "main")
@@ -77,6 +82,13 @@ def gate(root, version, inputs):
          "the inputs' source commit is not an ancestor of main")
     drift = git(root, "diff", "--name-only", source, "HEAD", "--", *PAYLOAD)
     need(not drift, "payload sources changed since the prepared datasets were built: " + drift.replace("\n", ", "))
+    if CANDIDATE.fullmatch(version):
+        evidence = json.loads(inputs.read_text()).get("evidence", "")
+        folder = Path(evidence) if Path(evidence).is_absolute() else root / evidence
+        need((folder / "supersedes.txt").is_file(),
+             "these inputs predate the BT0029 repair (no supersedes.txt in their evidence); run tools/checks/run-rel3-bsl-obj "
+             "--continue-from <folder> and use the inputs it writes")
+        need("-tooltest" in (root / REGISTRY).read_text(), "the integration identity is not reserved in the registry")
     return head, source
 
 
@@ -105,13 +117,15 @@ def show_draft(root, draft):
             print("    +" + line)
 
 
-def freeze(root, version, inputs, override, check_only):
+def freeze(root, version, inputs, override, check_only, volser=None):
     head, source = gate(root, version, inputs)
+    candidate = bool(CANDIDATE.fullmatch(version))
+    volser = volser or ("BC0007" if candidate else "BC0006")
     base = tool(root, override)
     print(f"gate: main {head[:8]} equals origin/main; PR 205 present; payload unchanged since {source[:8]}")
     plan = run(root, *base, "--version", version).stdout
-    need(f"NEXT PROPOSED: BCPL-{version} / BC0006" in plan, "unexpected proposed identity: " + plan.strip()[:200])
-    print(f"plan: BCPL-{version} / BC0006 (not reserved)")
+    need(f"NEXT PROPOSED: BCPL-{version} / {volser}" in plan, "unexpected proposed identity: " + plan.strip()[:200])
+    print(f"plan: BCPL-{version} / {volser} (not reserved)")
     if check_only:
         print(f"check only: would prepare from {inputs.name}, reserve and commit; nothing written")
         return
@@ -121,7 +135,7 @@ def freeze(root, version, inputs, override, check_only):
     need(found, "prepare printed no draft folder")
     draft = root / found.group(1)
     show_draft(root, draft)
-    if not ask("Type upper-case Y to apply the reservation to this checkout (BC0006 is reserved once it is pushed): "):
+    if not ask(f"Type upper-case Y to apply the reservation to this checkout ({volser} is reserved once it is pushed): "):
         print("DECLINED: nothing applied (the draft stays under workarea/)")
         return
     need(subprocess.run(base + ["--reserve", str(draft)], cwd=root).returncode == 0, "reserve failed or was declined")
@@ -134,13 +148,14 @@ def freeze(root, version, inputs, override, check_only):
         print("DECLINED: files are applied but NOT committed. To undo: git checkout -- " + REGISTRY + " && rm " + manifest)
         return
     git(root, "add", manifest, REGISTRY)
-    git(root, "commit", "-q", "-m", f"Release REL.3: reserve integration identity BCPL-{version} on BC0006\n\n"
-        f"Frozen from the round 1 prepared inputs {inputs.name} (payload commit {source}).\n\n" + TRAILERS)
+    what = "candidate" if candidate else "integration identity"
+    git(root, "commit", "-q", "-m", f"Release REL.3: reserve {what} BCPL-{version} on {volser}\n\n"
+        f"Frozen from the prepared inputs {inputs.name} (payload commit {source}).\n\n" + TRAILERS)
     git(root, "push", "origin", "main")
     new = git(root, "rev-parse", "HEAD")
     remote = git(root, "ls-remote", "origin", "refs/heads/main").split()[0]
     need(remote == new, f"pushed commit {new[:8]} is not origin/main ({remote[:8]})")
-    print(f"PUSHED {new} to origin/main. Check GitHub Actions for that commit; the tape run (create-release --run) is a separate step.")
+    print(f"PUSHED {new} to origin/main. Check GitHub Actions for that commit; the tape run (create-release --run BCPL-{version}) is a separate, no-retry step.")
 
 
 def main(argv=None):
@@ -149,14 +164,15 @@ def main(argv=None):
     mode.add_argument("--check", action="store_true", help="gate and plan only; writes nothing")
     mode.add_argument("--run", action="store_true", help="prepare, reserve and commit (two upper-case Y prompts)")
     p.add_argument("--version", default="0.2.0-tooltest1")
-    p.add_argument("--inputs", type=Path, help="round 1 inputs file (default: newest under workarea/rel3-prepared)")
+    p.add_argument("--volser", help="expected volume (default BC0006 for an integration identity, BC0007 for a candidate)")
+    p.add_argument("--inputs", type=Path, help="prepared inputs file (default: newest under workarea/rel3-prepared)")
     p.add_argument("--root", type=Path, default=REPO, help="checkout to use (rehearsal)")
     p.add_argument("--create-release", type=Path, dest="tool", help="replacement tool (rehearsal)")
     a = p.parse_args(argv)
     try:
         root = a.root.resolve()
         inputs = (a.inputs or newest_inputs(root)).resolve()
-        freeze(root, a.version, inputs, a.tool, a.check)
+        freeze(root, a.version, inputs, a.tool, a.check, a.volser)
     except Refused as exc:
         print("REFUSED: " + str(exc), file=sys.stderr)
         return 2

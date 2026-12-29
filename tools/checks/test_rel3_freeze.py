@@ -21,17 +21,20 @@ import sys, pathlib, re
 a = sys.argv[1:]; root = pathlib.Path.cwd()
 reg = root / "packaging/distribution/registry/releases.yaml"
 if "--prepare" in a:
-    d = root / ("workarea/create-release/BCPL-%s-BC0006-reservation" % a[a.index("--version") + 1])
+    v = a[a.index("--version") + 1]; vol = "BC0007" if "-rc" in v else "BC0006"
+    d = root / ("workarea/create-release/BCPL-%s-%s-reservation" % (v, vol))
     d.mkdir(parents=True)
-    (d / "BCPL-0.2.0-tooltest1.yaml").write_text("datasets:\\n- sequence: 1\\n- sequence: 2\\n")
-    (d / "releases.yaml").write_text(reg.read_text() + "  BCPL-0.2.0-tooltest1:\\n    state: reserved\\n")
+    (d / ("BCPL-%s.yaml" % v)).write_text("datasets:\\n- sequence: 1\\n- sequence: 2\\n")
+    (d / "releases.yaml").write_text(reg.read_text() + "  BCPL-%s:\\n    state: reserved\\n" % v)
     print("Reservation draft: " + str(d.relative_to(root)))
 elif "--reserve" in a:
     d = pathlib.Path(a[a.index("--reserve") + 1])
-    (root / "packaging/distribution/manifest/releases/BCPL-0.2.0-tooltest1.yaml").write_text((d / "BCPL-0.2.0-tooltest1.yaml").read_text())
+    m = next(x for x in d.iterdir() if x.name != "releases.yaml")
+    (root / "packaging/distribution/manifest/releases" / m.name).write_text(m.read_text())
     reg.write_text((d / "releases.yaml").read_text())
 else:
-    print("NEXT PROPOSED: BCPL-%s / BC0006 (NOT RESERVED)" % a[a.index("--version") + 1])
+    v = a[a.index("--version") + 1]
+    print("NEXT PROPOSED: BCPL-%s / %s (NOT RESERVED)" % (v, "BC0007" if "-rc" in v else "BC0006"))
 '''
 
 
@@ -111,7 +114,7 @@ class Freeze(unittest.TestCase):
         self.assertIn(fragment, err)
 
     def test_gates(self):
-        self.refused("not an integration identity", "--version", "0.2.0-rc1")
+        self.refused("neither an integration identity", "--version", "0.2.0-final")
         (self.root / "tools/distribution/test_create_release.py").write_text("x\n"); git(self.root, "commit", "-qam", "x"); git(self.root, "push", "-q", "origin", "main")
         self.refused("PR 205")
 
@@ -137,7 +140,52 @@ class Freeze(unittest.TestCase):
 
     def test_missing_inputs(self):
         self.inputs.unlink()
-        self.refused("no round 1 inputs")
+        self.refused("no prepared inputs")
+
+
+
+class Candidate(Freeze):
+    """The candidate freeze: 0.2.0-rc1 on BC0007 from inputs the BT0029 repair refreshed."""
+
+    def setUp(self):
+        super().setUp()
+        reg = self.root / "packaging/distribution/registry/releases.yaml"
+        reg.write_text("integration_tests:\n  BCPL-0.2.0-tooltest1:\n    state: reserved\n"); git(self.root, "commit", "-qam", "tooltest"); git(self.root, "push", "-q", "origin", "main")
+        evidence = self.root / "workarea/rel3-prepared/20261229T215949Z"; evidence.mkdir()
+        (evidence / "supersedes.txt").write_text("BT0029 rebuilt\n")
+        self.inputs = self.root / "workarea/rel3-prepared/20261229T215949Z.inputs.json"
+        self.inputs.write_text(json.dumps({"source_commit": self.source, "evidence": "workarea/rel3-prepared/20261229T215949Z"}))
+
+    def test_candidate_plan_and_commit(self):
+        rc, out, err = self.go("--run", "--version", "0.2.0-rc1", answers=["Y", "Y"])
+        self.assertEqual(rc, 0, err)
+        self.assertIn("BCPL-0.2.0-rc1 / BC0007", out)
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), git(self.origin, "rev-parse", "main"))
+        message = git(self.root, "log", "-1", "--format=%B")
+        self.assertIn("reserve candidate BCPL-0.2.0-rc1 on BC0007", message)
+        self.assertIn("Agent: Claude Code", message)
+
+    def test_candidate_refuses_inputs_from_before_the_repair(self):
+        old = self.root / "workarea/rel3-prepared/20261229T005650Z.inputs.json"
+        self.inputs.unlink(); old.write_text(json.dumps({"source_commit": self.source, "evidence": "workarea/rel3-prepared/none"}))
+        rc, _, err = self.go("--run", "--version", "0.2.0-rc1", answers=["Y", "Y"])
+        self.assertEqual(rc, 2)
+        self.assertIn("predate the BT0029 repair", err)
+
+    def test_candidate_needs_the_integration_identity_and_the_expected_volume(self):
+        rc, _, err = self.go("--run", "--version", "0.2.0-rc1", "--volser", "BC0008", answers=["Y", "Y"])
+        self.assertEqual(rc, 2)
+        self.assertIn("unexpected proposed identity", err)
+        (self.root / "packaging/distribution/registry/releases.yaml").write_text("integration_tests:\n")
+        git(self.root, "commit", "-qam", "drop"); git(self.root, "push", "-q", "origin", "main")
+        rc, _, err = self.go("--check", "--version", "0.2.0-rc1")
+        self.assertEqual(rc, 2)
+        self.assertIn("integration identity is not reserved", err)
+
+    def test_missing_inputs(self):
+        for f in (self.root / "workarea/rel3-prepared").glob("*.inputs.json"):
+            f.unlink()
+        self.refused("no prepared inputs", "--version", "0.2.0-rc1")
 
 
 if __name__ == "__main__":
