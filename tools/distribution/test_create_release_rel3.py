@@ -122,6 +122,24 @@ class Materials(unittest.TestCase):
         self.assertEqual(deck.count('EXEC PGM=IEBGENER'), 14); self.assertIn('HERC02.BCPL.R0006CB.CAMBRIDG.JCL(NCCAPP)', deck)
         self.assertEqual(deck.count('COND=EVEN'), 13)
 
+    def test_installed_mr10_suites_read_back_tailored_and_still_bind(self):
+        """BC0006 halted here live: an installed MR10KIT.JCL member is the tape copy tailored, not the Git text."""
+        suites = {member: (ROOT/'mr10-kit-compiler/jcl'/name).read_text('ascii') for _, member, name, _, _ in cr.SUITES}
+        for label in ('MR10', 'COMBINED'):
+            prefix, _, rows, _ = self.p['profiles'][label]
+            allowed = {row[1] for row in rows}
+            for _, member, _, count, _ in cr.SUITES:
+                with self.subTest(label=label, member=member):
+                    installed = cr.expected_installed(suites[member], member, prefix, True)
+                    self.assertNotIn('HERC02.BCPL.MR10KIT.', installed)
+                    self.assertIn(prefix + '.MR10KIT.LOAD', installed)
+                    body, steps = mvs.suite_deck(mvs.read_cards(installed, installed), prefix, count, allowed)
+                    self.assertEqual(len(steps), count)
+                    with self.assertRaises(r.Refusal):               # the untailored Git text is no longer what is installed
+                        mvs.read_cards(installed, suites[member])
+        # An RC4 member is installed unchanged.
+        self.assertEqual(cr.expected_installed('X\n', 'M', 'HERC02.BCPL.R0003MR', False), 'X\n')
+
     def test_profile_result_counts_tailoring_steps(self):
         def rows(steps): return ''.join(f'IEF142I JOB1 {s} - STEP WAS EXECUTED - COND CODE 0000\n' for s in steps)
         summary = 'JOB RESULT: SUCCESS\nHIGHEST RC: 0000\n'

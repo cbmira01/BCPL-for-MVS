@@ -18,6 +18,7 @@ from zipfile import ZipFile
 
 import yaml
 import release as r
+import tape_jcl
 import mvs_release as mvs
 
 HERE = Path(__file__).resolve().parent
@@ -218,14 +219,14 @@ class ReleaseDriverTests(unittest.TestCase):
             with self.assertRaises(r.Refusal): cr.record(folder)
 
 
-    def simulate_run(self, *, approve=True, fail_write=False, manifest=None, idle_mvs='O-NRD'):
+    def simulate_run(self, *, approve=True, fail_write=False, manifest=None, idle_mvs='O-NRD', fail_key=None, resume=None, keep=None):
         """Exercise driver wiring with synthetic transport; not MVS acceptance."""
         manifest=manifest or self.manifest
         plan=cr.materials(manifest); cid=manifest['release']['candidate_id']; vol=manifest['volume']['volser']
         path=cr.MANIFESTS/(cid+'.yaml'); data=yaml.safe_dump(manifest).encode()
         image=cr.TAPES/f'bcpl-{manifest["release"]["version"]}-{vol}.aws'
-        jcl=cr.ROOT/'mr10-kit-compiler/jcl'; jcl.mkdir(parents=True)
-        suite='//S1 EXEC PGM=ICINT19\n//\n'
+        jcl=cr.ROOT/'mr10-kit-compiler/jcl'; jcl.mkdir(parents=True,exist_ok=True)
+        suite='//S1 EXEC PGM=ICINT19\n//STEPLIB DD DSN=HERC02.BCPL.MR10KIT.LOAD,DISP=SHR\n//\n'
         for _,_,name,_,_ in cr.SUITES: (jcl/name).write_text(suite)
         cfg={'mvs':{'hlq':'HERC02','batch_user':'HERC02'},'runtime':{'docker_container':'mvs38j','reader_host':'127.0.0.1',
              'reader_port':3505,'hercules_host':'127.0.0.1','hercules_port':8038,'printer':'mvs-state/prt/prt00e.txt'}}
@@ -237,16 +238,19 @@ class ReleaseDriverTests(unittest.TestCase):
             dataset_missing=lambda report,name:True,extract_listds_block=lambda report,name:[],batch_password=lambda cfg:'password')
         self.vtoc_calls=[]
         vtoc=SimpleNamespace(inspect_vtoc=lambda report,volume,names,**kw:self.vtoc_calls.append(kw) or {'iehlist_reported_free_total_tracks':8000})
-        state={'mounted':False,'jobs':[],'commands':[]}
+        state=keep if keep is not None else {'mounted':False,'jobs':[],'commands':[]}; before={p for p in cr.OUT.iterdir() if p.is_dir()}
         def fake_job(core,cfg,folder,key,name,body,expected,max_rc=0,**kwargs):
             state['jobs'].append(key); report='synthetic report'
-            if key=='write' and fail_write: raise RuntimeError('synthetic write failure')
+            if (key=='write' and fail_write) or key==fail_key: raise RuntimeError('synthetic failure at '+key)
             if key=='boot': report=plan['boot']
             for label,(_,_,_,canonical) in plan['profiles'].items():
                 if key==label.lower()+'-view': report=canonical+' COPY OUTDD=OUTPDS,INDD=INTAPE\n'
                 if key.startswith(label.lower()+'-doc-'): report=plan['docs'][key.split('-doc-')[1]]
             if key.startswith('stage-doc-'): report=plan['docs'][key[len('stage-doc-'):]]
-            if key.endswith('-read'): report=suite
+            if key.endswith('-read'):
+                # An installed member reads back as the tape copy tailored with the install's HLQ and SITE (0.2.0 layout).
+                prefix=plan['profiles'][key.split('-')[0].upper()][0]; hlq,_,site=prefix.partition('.BCPL.')
+                report=tape_jcl.tailor(tape_jcl.to_tape_copy(suite,'MRSUITE'),hlq,site) if plan['native'] else suite
             return len(state['jobs']),report,'JOB RESULT: SUCCESS'
         def fake_command(folder,key,args):
             state['commands'].append(key)
@@ -259,6 +263,7 @@ class ReleaseDriverTests(unittest.TestCase):
             return 'synthetic command result'
         with ExitStack() as stack:
             def mock(obj,name,**kwargs): return stack.enter_context(patch.object(obj,name,**kwargs))
+            self.pids=getattr(self,'pids',None) or iter(range(41000,42000)); mock(cr.os,'getpid',side_effect=lambda:next(self.pids))   # one evidence folder per run, even within a second
             mock(cr,'clean_main',return_value='c'*40); mock(cr,'valid_plan',return_value=(path,data,manifest,vol,plan))
             mock(cr,'originals'); mock(cr,'check_docker'); mock(cr,'confirm',return_value=approve)
             mock(cr,'load',side_effect=[core,object(),vtoc])
@@ -270,10 +275,10 @@ class ReleaseDriverTests(unittest.TestCase):
             mock(mvs,'exact_listds',return_value=({'volume':'TSO002','dsorg':'PS','recfm':'FB','lrecl':'80','blksize':'800'},[]))
             mock(mvs,'suite_deck',return_value=(suite,[('S1','ICINT19')]))
             mock(mvs,'profile_result',return_value=1); mock(mvs,'verify_demos',return_value={'synthetic':True})
-            with redirect_stdout(io.StringIO()),redirect_stderr(io.StringIO()): rc=cr.run(cid)
-        folders=[p for p in cr.OUT.iterdir() if p.is_dir()]; self.assertEqual(len(folders),1)
-        self.assertTrue((folders[0]/'SHA256SUMS').is_file())
-        return rc,state,folders[0]
+            with redirect_stdout(io.StringIO()),redirect_stderr(io.StringIO()): rc=cr.run(cid,resume=resume)
+        folders=[p for p in cr.OUT.iterdir() if p.is_dir()]; new=[p for p in folders if p not in before]; self.assertEqual(len(new),1)
+        self.assertTrue((new[0]/'SHA256SUMS').is_file())
+        return rc,state,new[0]
 
     def test_simulated_full_run(self):
         rc,state,folder=self.simulate_run()
@@ -316,6 +321,41 @@ class ReleaseDriverTests(unittest.TestCase):
                 ' SYS1.LINKLIB 1 TSO002 1 00001\n THERE ARE   40 EMPTY CYLINDERS PLUS   133 EMPTY TRACKS ON THIS VOLUME\n')
         with self.assertRaises(review.Refusal): review.inspect_vtoc(report,'TSO002',['HERC02.NOT.THERE'])
         self.assertEqual(review.inspect_vtoc(report,'TSO002',['HERC02.NOT.THERE'],fragmented_ok=True)['iehlist_reported_free_total_tracks'],733)
+
+    def test_continuation_after_a_halt_reuses_the_tape_and_the_installed_profile(self):
+        """BC0006 halted after installing MR10 (checker fault); a continuation restores the rest from the same tape."""
+        template=yaml.safe_load((ROOT/'packaging/distribution/manifest/drafts/BCPL-0.2.0-rc1.draft.yaml').read_text())
+        inputs={'mode':'prepared','source_commit':'a'*40,'sources':{str(n):f'HERC02.BCPL.R3PREP.BT{n:04d}' for n in range(4,31)},
+                'allocations':{str(n):[5,2,5] for n in range(3,31)},'evidence':'workarea/prepared','evidence_seal_sha256':'d'*64}
+        m=cr.build_manifest(registry(),inputs,'0.2.0-tooltest1',template)
+        rc,state,halted=self.simulate_run(manifest=m,fail_key='mr10-language-read')
+        self.assertEqual(rc,2); self.assertTrue(json.loads((halted/'failure.json').read_text())['no_retry'])
+        marker=cr.OUT/'BC0006-no-retry.json'; image=cr.TAPES/'bcpl-0.2.0-tooltest1-BC0006.aws'
+        self.assertTrue(marker.is_file() and image.is_file()); first=list(state['jobs'])
+        self.assertIn('mr10-restore',first); self.assertNotIn('native-restore',first)
+        sha=cr.digest(image); marker_text=marker.read_text()
+        # Refused: a wrong hash, an unknown profile, another candidate's marker, no halt record.
+        for bad in (dict(evidence=halted,sha='0'*64,installed={'MR10'}),dict(evidence=halted,sha=sha,installed={'WRONG'}),
+                    dict(evidence=halted.parent,sha=sha,installed={'MR10'})):
+            with self.subTest(bad=sorted(bad)), self.assertRaises(r.Refusal): self.simulate_run(manifest=m,resume=bad,keep=state)
+        self.assertEqual(state['jobs'],first)
+        rc,state,folder=self.simulate_run(manifest=m,resume=dict(evidence=halted,sha=sha,installed={'MR10'}),keep=state)
+        self.assertEqual(rc,0,(folder/'failure.json').read_text() if (folder/'failure.json').exists() else '')
+        new=state['jobs'][len(first):]
+        for forbidden in ('stage','docs','write','mr10-restore','mr10-bt2','mr10-view'): self.assertNotIn(forbidden,new)
+        for wanted in ('native-restore','combined-restore','mr10-language-read','combined-regression-read','mr10-tailored'): self.assertIn(wanted,new)
+        self.assertNotIn('initialize',[c for c in state['commands'][len(state['commands'])-len(new):]] )
+        result=json.loads((folder/'result.json').read_text())
+        self.assertEqual(result['status'],'CONTINUATION_NOT_A_CANDIDATE_RUN'); self.assertFalse(result['publication_authorized'])
+        self.assertEqual(result['restored_by_halted_run'],['MR10'])
+        self.assertEqual((sum(x['pdses'] for x in result['profiles'].values()),sum(x['members'] for x in result['profiles'].values())),(60,451))
+        self.assertEqual(marker.read_text(),marker_text); self.assertEqual(cr.digest(image),sha)
+        self.assertFalse(list(folder.glob('*.zip')))
+
+    def test_resume_arguments_are_parsed_and_gated(self):
+        for argv in (['--resume','x','--tape-sha256','a'],['--run','BCPL-0.2.0-tooltest1','--resume','x'],
+                     ['--run','BCPL-0.2.0-tooltest1','--tape-sha256','a'],['--run','BCPL-0.2.0-tooltest1','--installed','MR10']):
+            with self.subTest(argv=argv), self.assertRaises(r.Refusal): cr.main(argv)
 
     def test_simulated_decline(self):
         rc,state,folder=self.simulate_run(approve=False)
