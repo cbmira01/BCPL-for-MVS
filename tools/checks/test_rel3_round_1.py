@@ -120,6 +120,7 @@ class Round1(unittest.TestCase):
 
         def collect(name, deck, plan, config, folder, judge=None, limit=8):
             calls.append(name)
+            self.assertRegex(deck, rf"^//{name}\s+JOB\b")
             folder.mkdir()
             report, summary = self.stub_reports(name, plan)
             (folder / "jes.report").write_text(report)
@@ -147,6 +148,7 @@ class Round1(unittest.TestCase):
 
         def collect(name, deck, plan, config, folder, judge=None, limit=8):
             calls.append(name)
+            self.assertRegex(deck, rf"^//{name}\s+JOB\b")
             raise RuntimeError("synthetic failure")
 
         with tempfile.TemporaryDirectory() as tmp:

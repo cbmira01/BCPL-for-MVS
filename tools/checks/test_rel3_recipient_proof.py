@@ -88,6 +88,7 @@ class Proof(unittest.TestCase):
 
         def collect(name, deck, plan, config, folder, judge=None, limit=8):
             calls.append(name)
+            self.assertRegex(deck, rf"^//{name}\s+JOB\b")
             folder.mkdir()
             report, summary = self.stub(name, plan)
             (folder / "jes.report").write_text(report)
@@ -106,6 +107,7 @@ class Proof(unittest.TestCase):
 
         def collect(name, deck, plan, config, folder, judge=None, limit=8):
             calls.append(name)
+            self.assertRegex(deck, rf"^//{name}\s+JOB\b")
             folder.mkdir()
             report, summary = self.stub(name, plan)
             report = report.replace(PREFIX, "HERC02.BCPL", 1)        # a bench name survives in the installed body
@@ -215,6 +217,7 @@ class FailuresDoNotStopTheRest(unittest.TestCase):
 
         def collect(name, deck, plan, config, folder, judge=None, limit=8):
             calls.append(name)
+            self.assertRegex(deck, rf"^//{name}\s+JOB\b")
             folder.mkdir()
             report, summary = stubbed(name, plan)
             (folder / "jes.report").write_text(report)
