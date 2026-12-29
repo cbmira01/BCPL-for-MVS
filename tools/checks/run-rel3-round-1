@@ -181,8 +181,23 @@ def load_deck(config, rows, texts, alloc):
     return body, {"steps": step_names(body)}
 
 
-def stage2_deck(config, rows, alloc):
-    """R31OBJ: headers library, create BT0029, compile the six sections into it (direct path)."""
+def link_check(i, name):
+    """IEWL over one BT0029 member alone, as LIBCHK does for NCCLIB: the listing must show its control section.
+    COND (8,LT): RC 4 for unresolved references is normal here and must not bypass the next check."""
+    return (P5["card"](f"LC{i}", "IEWL", "REGION=1024K", "COND=(8,LT)", "PARM='NCAL,LIST,XREF,MAP'")
+            + f"//BSL      DD DSN={pds(29)},DISP=SHR\n//SYSLIN   DD *\n INCLUDE BSL({name})\n ENTRY {name}\n NAME CHK{i}(R)\n/*\n"
+            f"//SYSLMOD  DD DSN=&&LCK{i}(CHK{i}),UNIT=SYSDA,\n//             SPACE=(1024,(100,20,1)),DISP=(NEW,PASS)\n"
+            "//SYSUT1   DD UNIT=SYSDA,SPACE=(1024,(300,80))\n//SYSPRINT DD SYSOUT=*\n")
+
+
+def stage2_deck(config, rows, alloc, replace=False):
+    """R31OBJ: headers library, create BT0029, build the six sections and prove each member.
+
+    Every section is compiled to a temporary data set (the direct path, as the bsl4 jobs do), copied into its BT0029
+    member with IEBGENER, compared with the temporary object, and then linked alone so that the listing must show its
+    control section. JOB 732 showed that CBRCOMP writing SYSGO straight into a PDS member leaves no usable object, and
+    the first round 1 did exactly that: its members were never valid objects, and nothing looked inside them.
+    replace=True first deletes an existing BT0029 (the rebuild of that one data set)."""
     mods = B4["manifest"]()
     body = NCC["start"](config, "R31OBJ")
     body += P5["banner"]("R31OBJ", ["REL.3 ROUND 1: BSL OBJECT DECKS FOR THE TAPE PAYLOAD.",
@@ -194,10 +209,46 @@ def stage2_deck(config, rows, alloc):
         for h in m["headers"]:
             body += add_header(f"HD{n}", h["member"], h["source"])
             n += 1
+    if replace:
+        body += "//DEL29    EXEC PGM=IEFBR14\n" + B["dd_delete"](pds(29), "D29")
     body += "//MK29    EXEC PGM=IEFBR14\n" + new_pds(pds(29), alloc["29"], rows[28]["target_dcb"]).replace("SYSUT2  ", "OUTPDS  ", 1)
     for i, m in enumerate(mods):
-        body += B4["compile_text"](f"CM{i}", text_of(m["source"]), f"{pds(29)}({m['name']})", True)
-    return body, {"steps": step_names(body)}
+        name = m["name"]
+        body += B4["compile_text"](f"CM{i}", text_of(m["source"]), f"&&OM{i}", True)
+        body += (f"//CP{i:<6} EXEC PGM=IEBGENER,COND=(0,NE)\n//SYSPRINT DD SYSOUT=*\n//SYSIN    DD DUMMY\n"
+                 f"//SYSUT1   DD DSN=&&OM{i},DISP=(OLD,PASS)\n//SYSUT2   DD DSN={pds(29)}({name}),DISP=SHR\n")
+        body += (f"//KM{i:<6} EXEC PGM=IEBCOMPR,COND=(0,NE)\n//SYSPRINT DD SYSOUT=*\n"
+                 f"//SYSUT1   DD DSN=&&OM{i},DISP=(OLD,PASS)\n//SYSUT2   DD DSN={pds(29)}({name}),DISP=SHR\n"
+                 "//SYSIN    DD *\n COMPARE TYPORG=PS\n/*\n")
+    for i, m in enumerate(mods):
+        body += marker(f"OB{i}") + link_check(i, m["name"]) + marker(f"OE{i}")
+    return body, {"steps": step_names(body), "names": [m["name"] for m in mods]}
+
+
+def judge_objects(names):
+    """R31OBJ verdict: every step RC 0000 (the link checks may end RC 4), and each BT0029 member alone links to a
+    listing that shows its own control section. An empty or section-less member fails here, not at the sample."""
+    def judge(name, plan, report, summary, folder):
+        rc = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", summary, re.M))
+        bad = {s: r for s, r in rc.items() if r not in ({"0000", "0004"} if s.startswith("LC") else {"0000"})}
+        REQUIRE("JOB RESULT: SUCCESS" in summary and not bad, f"{name}: step return codes {bad or 'not success'}")
+        REQUIRE(set(plan["steps"]) == set(rc), f"{name}: steps run differ from the deck")
+        parts = segments(report)
+        result, faults = {}, []
+        for i, member in enumerate(names):
+            seg = parts.get(f"OB{i}", "")
+            defined = bool(re.search(rf"(?m)^\s+{member}\s+[0-9A-F]+\s+[0-9A-F]+\s*$", seg))
+            unresolved = sorted(set(re.findall(r"(?m)^IEW0461\s+(\w+)\s*$", seg)))
+            result[member] = {"defines_control_section": defined, "unresolved_references": unresolved}
+            if not defined:
+                faults.append(f"{member}: the link listing shows no control section {member}")
+            if member in unresolved:
+                faults.append(f"{member}: refers to itself as unresolved")
+        (folder / "objects.json").write_text(json.dumps(result, indent=1) + "\n")
+        REQUIRE(not faults, f"{name}: BT0029 members are not usable objects: {faults}")
+        print(f"  all {len(names)} BT0029 members are valid objects defining their own section "
+              f"(equal to their temporary compiles)", flush=True)
+    return judge
 
 
 def readback_deck(config, rows, texts):
@@ -346,7 +397,8 @@ def main():
     if args.replay:
         base = args.replay.resolve()
         for name in ("R31CPY", "R31LD", "R31OBJ"):
-            judge_steps(name, built[name][1], (base / name / "jes.report").read_text(), (base / name / "jes.summary").read_text(), base)
+            verdict = judge_objects(built[name][1]["names"]) if name == "R31OBJ" else judge_steps
+            verdict(name, built[name][1], (base / name / "jes.report").read_text(), (base / name / "jes.summary").read_text(), base)
         judge_readback(texts)("R31RB", built["R31RB"][1], (base / "R31RB/jes.report").read_text(), (base / "R31RB/jes.summary").read_text(), base)
         return 0
     A["gate"]()
@@ -387,7 +439,7 @@ def main():
 
     ok = submit("R31CPY", judge_steps) and submit("R31LD", judge_steps)
     if ok and confirm("Stage 2 submits R31OBJ: six native compiles into " + pds(29) + ".", args):
-        ok = submit("R31OBJ", judge_steps)
+        ok = submit("R31OBJ", judge_objects(built["R31OBJ"][1]["names"]))
     elif ok:
         print("Declined; stage 2 not run.")
         ok = False
