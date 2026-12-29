@@ -84,6 +84,15 @@ def tool(root, override):
     return [sys.executable, "-B", str(override or (root / "tools/distribution/create-release"))]
 
 
+def ask(prompt):
+    """Upper-case Y only; a lower-case y gets one explicit re-prompt instead of a silent decline."""
+    answer = input(prompt)
+    if answer == "y":
+        print("Lower-case y is not accepted here: type upper-case Y to continue, anything else declines.")
+        answer = input(prompt)
+    return answer == "Y"
+
+
 def show_draft(root, draft):
     manifest = next(p for p in draft.iterdir() if p.suffix == ".yaml" and p.name != "releases.yaml")
     text = manifest.read_text()
@@ -112,7 +121,7 @@ def freeze(root, version, inputs, override, check_only):
     need(found, "prepare printed no draft folder")
     draft = root / found.group(1)
     show_draft(root, draft)
-    if input("Type upper-case Y to apply the reservation to this checkout (BC0006 is reserved once it is pushed): ") != "Y":
+    if not ask("Type upper-case Y to apply the reservation to this checkout (BC0006 is reserved once it is pushed): "):
         print("DECLINED: nothing applied (the draft stays under workarea/)")
         return
     need(subprocess.run(base + ["--reserve", str(draft)], cwd=root).returncode == 0, "reserve failed or was declined")
@@ -121,7 +130,7 @@ def freeze(root, version, inputs, override, check_only):
     print("changed:\n  " + "\n  ".join(changed))
     need(sorted(x[3:] for x in changed) == sorted([manifest, REGISTRY]), "unexpected changes beside the manifest and registry row")
     print(git(root, "diff", "--stat", REGISTRY))
-    if input("Type upper-case Y to commit both files together and push to origin main: ") != "Y":
+    if not ask("Type upper-case Y to commit both files together and push to origin main: "):
         print("DECLINED: files are applied but NOT committed. To undo: git checkout -- " + REGISTRY + " && rm " + manifest)
         return
     git(root, "add", manifest, REGISTRY)
