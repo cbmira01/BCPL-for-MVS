@@ -516,6 +516,8 @@ def run(candidate):
     core=load(ROOT/'tools/datasets/dspal-core.py'); ls=load(ROOT/'tools/datasets/dspal-ls.py')
     vtoc=load(DIST/'create-tape/scripts/ta2-target-review')
     cfg=core.load_config()
+    # Installs, tape restores and the MR10 suites run longer than the 120 s bench default; waiting costs nothing, a timeout after the marker burns the volume.
+    cfg['runtime']['completion_timeout']=max(int(cfg['runtime'].get('completion_timeout',120)),900)
     need(cfg['mvs']['hlq']==HLQ and cfg['mvs']['batch_user']==HLQ,'unexpected MVS site/user')
     need(all(cfg['runtime'].get(k)==v for k,v in {'docker_container':'mvs38j','reader_host':'127.0.0.1','reader_port':3505,
           'hercules_host':'127.0.0.1','hercules_port':8038,'printer':'mvs-state/prt/prt00e.txt'}.items()),'unexpected MVS transport')
@@ -578,7 +580,7 @@ def run(candidate):
         ajob=absent(plan['targets']+[f'BCPL.BT{n:04d}' for n in range(1,files+1)])
         vbody=r.checked_lines(['//VTOC EXEC PGM=IEHLIST','//SYSPRINT DD SYSOUT=*',f'//VOL DD UNIT=SYSDA,VOL=SER={DASD},DISP=SHR',
                                '//SYSIN DD *',f' LISTVTOC FORMAT,VOL=SYSDA={DASD}','/*','//'])
-        vjob,report,_=job('vtoc','CRVTOC',vbody,[('VTOC','IEHLIST')]); space=vtoc.inspect_vtoc(report,DASD,plan['targets'])
+        vjob,report,_=job('vtoc','CRVTOC',vbody,[('VTOC','IEHLIST')]); space=vtoc.inspect_vtoc(report,DASD,plan['targets'],fragmented_ok=True)
         free=space['iehlist_reported_free_total_tracks']; need(free is not None and free>=2*plan['tracks'],'insufficient reported DASD free space')
         save('preflight',dict(source_catalog=source_catalog,source_directory=source_directory,absence=ajob,vtoc=vjob,space=space,targets=plan['targets']))
         print(f'PREFLIGHT PASS: {len(plan["targets"])} absent targets; {free} free tracks; {total} prepared members.')

@@ -100,7 +100,7 @@ def read_original(folder: Path) -> dict[str, bytes]:
     return data
 
 
-def inspect_vtoc(report: str, volume: str, names: list[str]) -> dict:
+def inspect_vtoc(report: str, volume: str, names: list[str], *, fragmented_ok: bool = False) -> dict:
     """Read-format inventory only; cannot equate source HWM with free space."""
     upper = report.upper()
     volumes = HEAD.findall(upper)
@@ -126,7 +126,10 @@ def inspect_vtoc(report: str, volume: str, names: list[str]) -> dict:
     cylinders = tracks = reported_free = None
     if frees:
         cylinders, tracks = map(int, frees[0])
-        need(tracks < TRACKS_PER_CYL,
+        # TA.2 expected a single remainder below one cylinder. On a volume that has had many data sets deleted the
+        # second figure also counts free tracks outside wholly empty cylinders, so it can exceed one cylinder; the
+        # total (cylinders * 15 + tracks) is still the free-track count. Callers opt in; the default is unchanged.
+        need(fragmented_ok or tracks < TRACKS_PER_CYL,
              'IEHLIST volume free-space remainder outside target geometry')
         reported_free = cylinders * TRACKS_PER_CYL + tracks
     return {'volume': volume, 'format1_datasets_seen': len(dsns),
