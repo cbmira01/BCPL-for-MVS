@@ -44,6 +44,7 @@ lines_of, compare = A["lines_of"], A["compare"]
 P5, text_of, add_header, LIB = B4["P5"], B4["text_of"], B4["add_header"], B4["LIB"]
 DRAFT = ROOT / "packaging/distribution/manifest/drafts/BCPL-0.2.0-rc1.draft.yaml"
 PREP = "HERC02.BCPL.R3PREP"
+VOLUME = CR["DASD"]          # the driver requires every prepared source PDS on this volume (TSO002)
 DELIM = "ZQ"
 MARK = re.compile(r"^@@R31 (\w+)@@\s*$", re.M)
 # Tape-resident Standard Library datasets are not managed ones; generous sizes (primary, secondary, directory blocks).
@@ -87,7 +88,7 @@ def dcb_text(dcb):
 def new_pds(dsn, size, dcb):
     p, s, d = size
     return (f"//SYSUT2   DD DSN={dsn},\n//             DISP=(NEW,CATLG),UNIT=SYSDA,\n"
-            f"//             SPACE=(TRK,({p},{s},{d})),\n//             DCB=({dcb_text(dcb)})\n")
+            f"//             VOL=SER={VOLUME},SPACE=(TRK,({p},{s},{d})),\n//             DCB=({dcb_text(dcb)})\n")
 
 
 def copy_rows(rows):
@@ -160,7 +161,7 @@ def copy_deck(config, rows, dspal, alloc):
                  "//SYSUT3   DD UNIT=SYSDA,SPACE=(TRK,(20,20))\n//SYSUT4   DD UNIT=SYSDA,SPACE=(TRK,(20,20))\n"
                  f"//IN       DD DSN=HERC02.{e['dsn']},DISP=SHR\n"
                  f"//OUT      DD DSN={pds(n)},\n//             DISP=(NEW,CATLG),UNIT=SYSDA,\n"
-                 f"//             SPACE=(TRK,({alloc[str(n)][0]},{alloc[str(n)][1]},{alloc[str(n)][2]})),\n"
+                 f"//             VOL=SER={VOLUME},SPACE=(TRK,({alloc[str(n)][0]},{alloc[str(n)][1]},{alloc[str(n)][2]})),\n"
                  f"//             DCB=({dcb_text(row['target_dcb'])})\n"
                  "//SYSIN    DD *\n COPY OUTDD=OUT,INDD=IN\n"
                  + "".join(f" SELECT MEMBER=({m})\n" for m in row["members"]) + "/*\n")
@@ -271,12 +272,50 @@ def seal_evidence(folder, files):
     return hashlib.sha256(sums.encode()).hexdigest()
 
 
+def inventory_mismatches(rows, listing, directory, volume):
+    """Every difference between the 27 prepared PDSes and the manifest, not only the first one.
+    listing: dsn -> parsed LISTDS dict or None; directory: dsn -> member list or None."""
+    out = []
+    for n, dsn, members, dcb in rows:
+        actual = listing.get(dsn)
+        if not actual:
+            out.append(f"{dsn}: not found in the catalog listing")
+            continue
+        want = {"volume": volume, "dsorg": "PO", "recfm": dcb["recfm"], "lrecl": str(dcb["lrecl"]), "blksize": str(dcb["blksize"])}
+        for key, value in want.items():
+            if actual.get(key) != value:
+                out.append(f"{dsn}: {key} is {actual.get(key)!r}, the manifest wants {value!r}")
+        found = directory.get(dsn)
+        if found is None:
+            out.append(f"{dsn}: no directory listing")
+        elif sorted(found) != sorted(members) or len(found) != len(set(found)):
+            out.append(f"{dsn}: members differ (missing {sorted(set(members) - set(found))}, extra {sorted(set(found) - set(members))})")
+    return out
+
+
 def check_inventory(root, rows):
-    """The driver's own read-only inventory check: catalog, DCBs and exact member lists of the 27 PDSes."""
+    """Read-only catalog, DCB and directory check of the 27 PDSes; raises with every mismatch at once."""
     core = CR["load"](ROOT / "tools/datasets/dspal-core.py")
     ls = CR["load"](ROOT / "tools/datasets/dspal-ls.py")
     mvs = runpy.run_path(str(ROOT / "tools/distribution/mvs_release.py"))
-    return mvs["verify_inventory"](core, core.load_config(), ls, root, "round1", inventory_rows(rows), volume=CR["DASD"])[2]
+    cfg, inv = core.load_config(), inventory_rows(rows)
+    names = [r[1] for r in inv]
+    body = mvs["deck_without_job"](core.stat_deck(cfg, names), "DSPALST")
+    _, report, _ = mvs["submit_job"](core, cfg, root, "round1-catalog", "DSPALST", body, [("STAT", "IKJEFT01")])
+    listing = {}
+    for dsn in names:
+        try:
+            listing[dsn] = mvs["exact_listds"](core, report, dsn)[0]
+        except Exception:  # noqa: BLE001 - a dataset the listing cannot show is reported below
+            listing[dsn] = None
+    body = mvs["deck_without_job"](ls.list_members_deck(cfg, names), "DSPALLS")
+    _, report, _ = mvs["submit_job"](core, cfg, root, "round1-directory", "DSPALLS", body, [("LIST", "IKJEFT01")])
+    blocks = ls.member_blocks(report, names)
+    directory = {dsn: (ls.parse_members(blocks[dsn]) if dsn in blocks else None) for dsn in names}
+    bad = inventory_mismatches(inv, listing, directory, VOLUME)
+    (root / "inventory.txt").write_text("\n".join(bad) + "\n" if bad else "no mismatches\n")
+    REQUIRE(not bad, f"{len(bad)} inventory mismatches (all in {root / 'inventory.txt'}); first: {bad[:3]}")
+    return sum(len(r[2]) for r in inv)
 
 
 def confirm(text, args):
@@ -290,6 +329,7 @@ def main():
     mode.add_argument("--check", action="store_true", help="offline: build and check the decks and the plan")
     mode.add_argument("--run", action="store_true", help="three stages on the bench, each behind your Y")
     mode.add_argument("--replay", type=Path, help="re-judge a saved round folder's reports offline")
+    mode.add_argument("--inventory", action="store_true", help="read-only: report every mismatch of the 27 prepared PDSes")
     ap.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--out", type=Path, default=ROOT / "workarea/rel3-round-1")
     ap.add_argument("--prepared-out", type=Path, default=ROOT / "workarea/rel3-prepared", help=argparse.SUPPRESS)
@@ -311,6 +351,18 @@ def main():
         return 0
     A["gate"]()
     os.umask(0o077)
+    if args.inventory:
+        root = args.out.resolve() / ("inventory-" + datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
+        root.mkdir(parents=True)
+        if not confirm("Submits two read-only listing jobs about the 27 prepared data sets (nothing is changed).", args):
+            return 1
+        try:
+            print(f"  inventory: {check_inventory(root, rows)} members, all directories and DCBs equal the manifest")
+            return 0
+        except (RuntimeError, ValueError) as exc:
+            print(str(exc))
+            print((root / "inventory.txt").read_text() if (root / "inventory.txt").exists() else "")
+            return 1
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     root = args.out.resolve() / stamp
     root.mkdir(parents=True)

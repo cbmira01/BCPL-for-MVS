@@ -76,6 +76,27 @@ class Round1(unittest.TestCase):
             with self.assertRaises(ValueError):
                 M["judge_readback"](self.texts)("R31RB", plan, report, summary.replace("RC=0000", "RC=0008", 1), Path(tmp))
 
+    def test_allocations_name_the_driver_volume(self):
+        for name in ("R31CPY", "R31LD", "R31OBJ"):
+            deck = self.built[name][0]
+            self.assertEqual(deck.count("DISP=(NEW,CATLG)"), deck.count("VOL=SER=TSO002"), name)
+        self.assertEqual(M["VOLUME"], "TSO002")
+
+    def test_inventory_reports_every_mismatch(self):
+        rows = M["inventory_rows"](self.rows)
+        good = {dsn: {"volume": "TSO002", "dsorg": "PO", "recfm": d["recfm"], "lrecl": str(d["lrecl"]), "blksize": str(d["blksize"])}
+                for _, dsn, _, d in rows}
+        dirs = {dsn: list(members) for _, dsn, members, _ in rows}
+        self.assertEqual(M["inventory_mismatches"](rows, good, dirs, "TSO002"), [])
+        for dsn in list(good)[:3]:
+            good[dsn] = dict(good[dsn], volume="PUB001")
+        good[rows[5][1]] = None
+        dirs[rows[6][1]] = dirs[rows[6][1]][1:]
+        bad = M["inventory_mismatches"](rows, good, dirs, "TSO002")
+        self.assertEqual(len(bad), 5)
+        self.assertTrue(any("volume is 'PUB001'" in x for x in bad) and any("not found" in x for x in bad)
+                        and any("members differ" in x for x in bad))
+
     def test_seal_is_flat_and_checkable(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -131,6 +152,17 @@ class Round1(unittest.TestCase):
                 self.assertEqual(1, M["main"]())
             self.assertEqual(["R31CPY"], calls)
             self.assertFalse(list(Path(tmp).glob("p/*")))
+
+    def test_inventory_mode_reports_and_sets_the_exit_code(self):
+        def failing(root, rows):
+            (root / "inventory.txt").write_text("x: volume is 'PUB001'\n")
+            raise ValueError("1 inventory mismatches")
+
+        for check, code in ((lambda root, rows: 451, 0), (failing, 1)):
+            with tempfile.TemporaryDirectory() as tmp:
+                with patch.dict(M["main"].__globals__, {"check_inventory": check, "A": {**M["A"], "gate": lambda: None}}), \
+                     patch("sys.argv", ["run-rel3-round-1", "--inventory", "--yes", "--out", tmp]):
+                    self.assertEqual(code, M["main"]())
 
     def test_declined_stage_one_submits_nothing(self):
         with patch.dict(M["main"].__globals__, {"COLLECT": self.fail, "A": {**M["A"], "gate": lambda: None}}), \
