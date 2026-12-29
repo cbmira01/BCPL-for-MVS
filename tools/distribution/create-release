@@ -25,6 +25,7 @@ sys.dont_write_bytecode = True
 import yaml
 import release as r
 import mvs_release as mvs
+import tape_jcl
 
 ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / 'packaging/distribution'
@@ -505,12 +506,32 @@ def valid_plan(cid):
     return path,data,manifest,vol,plan
 
 
-def run(candidate):
+def expected_installed(source, member, prefix, native):
+    """The text an installed MR10KIT.JCL member must read back as. A 0.2.0 member is the tape copy tailored with the
+    install's HLQ and SITE; an RC4 member is the Git text unchanged."""
+    if not native: return source
+    hlq,_,rest=prefix.partition('.BCPL.')
+    return tape_jcl.tailor(tape_jcl.to_tape_copy(source,member),hlq,rest)
+
+
+def run(candidate, resume=None):
+    """Run the whole install-from-tape acceptance once. `resume` (owner-authorized, REL.3) continues a run that halted
+    after its no-retry marker: dict(evidence=<halted run folder>, sha=<tape SHA-256 the halted run verified>,
+    installed=<profiles already restored>). It writes no marker and no tape, restores only the profiles not yet
+    installed, and records its result as a continuation, never as a candidate."""
     head=clean_main()
     path,data,manifest,vol,plan=valid_plan(candidate)
     image=TAPES/f'bcpl-{manifest["release"]["version"]}-{vol}.aws'
     marker=OUT/(vol+'-no-retry.json')
-    need(not marker.exists() and not marker.is_symlink() and not image.exists() and not image.is_symlink(),'consumed intent/image; NO RETRY')
+    if resume is None:
+        need(not marker.exists() and not marker.is_symlink() and not image.exists() and not image.is_symlink(),'consumed intent/image; NO RETRY')
+    else:
+        need(marker.is_file() and not marker.is_symlink() and image.is_file() and not image.is_symlink(),'a continuation needs the consumed marker and the written image')
+        recorded=json.loads(marker.read_text('utf-8')); need(recorded.get('candidate')==candidate and recorded.get('volser')==vol,'marker belongs to another candidate')
+        halted=resume['evidence']; need(halted.is_dir() and not halted.is_symlink() and halted.resolve().parent==OUT.resolve(),'halted evidence must be a create-release run folder')
+        failure=json.loads((halted/'failure.json').read_text('utf-8')); need(failure.get('no_retry') is True,'the halted run did not stop after its marker')
+        need(SHA.fullmatch(resume['sha']) and digest(image)==resume['sha'],'tape image differs from the hash the halted run verified')
+        need(set(resume['installed'])<=set(plan['profiles']),'unknown installed profile')
     need(TAPES.is_dir() and not TAPES.is_symlink(),'unsafe tape directory')
     originals()
     core=load(ROOT/'tools/datasets/dspal-core.py'); ls=load(ROOT/'tools/datasets/dspal-ls.py')
@@ -567,9 +588,9 @@ def run(candidate):
         mvs.artifact(folder,path.name,data); mvs.artifact(folder,'writer.jcl',plan['writer']); mvs.artifact(folder,'producer-head.txt',head+'\n')
         check_docker(cmd)
         # Never unmount or displace accepted media; the operator must begin with an empty drive.
-        need(drive('initial')=='EMPTY','unit 480 must be empty')
+        need(drive('initial') in (('EMPTY',image.name) if resume else ('EMPTY',)),'unit 480 must be empty' if not resume else 'unit 480 holds foreign media')
         for i,p in enumerate(sorted(TAPES.iterdir())):
-            if p.name=='.gitkeep': continue
+            if p.name=='.gitkeep' or (resume and p==image): continue
             need(p.is_file() and not p.is_symlink() and p.suffix.lower() in ('.aws','.het'),'unknown tape directory entry')
             labels=cmd(f'media-{i:03d}','docker','exec','mvs38j','hetmap','-l','/tk5/tape/'+p.name)
             need(mvs.volser_from_hetmap(labels)!=vol,'VOLSER already present')
@@ -577,34 +598,50 @@ def run(candidate):
         source_catalog,source_directory,total=inventory('source',sources)
         files=plan['expect']['files']
         need(total==plan['expect']['prepared_members'],'prepared payload member count differs')
-        ajob=absent(plan['targets']+[f'BCPL.BT{n:04d}' for n in range(1,files+1)])
+        ajob=absent([row[1] for label,(_,_,rows,_) in plan['profiles'].items() if label not in resume['installed'] for row in rows] if resume
+                    else plan['targets']+[f'BCPL.BT{n:04d}' for n in range(1,files+1)])
         vbody=r.checked_lines(['//VTOC EXEC PGM=IEHLIST','//SYSPRINT DD SYSOUT=*',f'//VOL DD UNIT=SYSDA,VOL=SER={DASD},DISP=SHR',
                                '//SYSIN DD *',f' LISTVTOC FORMAT,VOL=SYSDA={DASD}','/*','//'])
         vjob,report,_=job('vtoc','CRVTOC',vbody,[('VTOC','IEHLIST')]); space=vtoc.inspect_vtoc(report,DASD,plan['targets'],fragmented_ok=True)
         free=space['iehlist_reported_free_total_tracks']; need(free is not None and free>=2*plan['tracks'],'insufficient reported DASD free space')
         save('preflight',dict(source_catalog=source_catalog,source_directory=source_directory,absence=ajob,vtoc=vjob,space=space,targets=plan['targets']))
         print(f'PREFLIGHT PASS: {len(plan["targets"])} absent targets; {free} free tracks; {total} prepared members.')
-        if not confirm(f'Create {candidate} / {vol}, install and verify all profiles ONCE?'):
-            save('result',{'status':'DECLINED_NO_WRITE'}); mvs.seal(folder); return 0
-        need(clean_main()==head and drive('authorized')=='EMPTY','checkout or drive changed after preflight')
-        originals(); need(not image.exists() and not image.is_symlink(),'image appeared')
-        mvs.exclusive(marker,(json.dumps(dict(candidate=candidate,volser=vol,head=head,evidence=str(folder.relative_to(ROOT)),publication_authorized=False))+'\n').encode()); marked=True
-        stagejob,_,_=job('stage','CRSTAGE',stage,[('B0001','IEBGENER'),('A0002','IEFBR14')]+[(f'M{i:04d}','IEBGENER') for i in range(1,9)])
-        docjob,_,_=job('docs','CRDOCS',docjcl,[('A0003','IEFBR14')]+[(f'D{i:04d}','IEBGENER') for i in range(1,8)])
-        check_dcb('bootstrap-dcb',plan['stage']+'BT0001',rows[0]['target_dcb'])
-        inventory('staged',[(2,plan['stage']+'BT0002',list(mvs.MEMBERS)),(3,plan['stage']+'BT0003',list(DOC_MEMBERS),rows[2]['target_dcb'])])
-        # Check exact printed generated documentation before it enters the tape.
-        for name,body in plan['docs'].items():
-            _,report,_=read_member('stage-doc-'+name,plan['stage']+'BT0003',name)
-            mvs.read_cards(report,body)
-        need(drive('before-init')=='EMPTY','drive changed'); originals()
-        mvs.exclusive(image,b'')
-        cmd('initialize','docker','exec','--user',f'{os.getuid()}:{os.getgid()}','mvs38j','hetinit','-d','-i','/tk5/tape/'+image.name,vol)
-        mount('writer'); wrote,_,_=job('write','CRWRITE',plan['writer'],[(f'T{n:04d}','IEBGENER' if n==1 else 'IEBCOPY') for n in range(1,files+1)])
-        labels=cmd('aws-labels','docker','exec','mvs38j','hetmap','-l','/tk5/tape/'+image.name)
-        tape_files=cmd('aws-files','docker','exec','mvs38j','hetmap','-f','/tk5/tape/'+image.name)
-        structure=r.evaluate_hetmap(labels,tape_files,volser=vol,count=files); save('tape-review',structure)
-        tape_sha=digest(image); originals(); print(f'TAPE PASS: JOB {wrote}; {vol}; SHA256 {tape_sha}')
+        if resume:
+            todo=[l for l in plan['profiles'] if l not in resume['installed']]
+            if not confirm(f'CONTINUE halted {candidate} / {vol} from its existing tape (no new marker, no tape write): install {todo or "nothing new"}, verify, run the suites?'):
+                save('result',{'status':'DECLINED_NO_WRITE'}); mvs.seal(folder); return 0
+            need(clean_main()==head and drive('authorized') in ('EMPTY',image.name),'checkout or drive changed after preflight')
+            originals(); need(digest(image)==resume['sha'],'tape image changed'); marked=True
+            save('resumed-from',dict(halted=str(resume['evidence'].relative_to(ROOT)),tape_sha256=resume['sha'],installed=sorted(resume['installed']),head=head))
+        else:
+            if not confirm(f'Create {candidate} / {vol}, install and verify all profiles ONCE?'):
+                save('result',{'status':'DECLINED_NO_WRITE'}); mvs.seal(folder); return 0
+            need(clean_main()==head and drive('authorized')=='EMPTY','checkout or drive changed after preflight')
+            originals(); need(not image.exists() and not image.is_symlink(),'image appeared')
+            mvs.exclusive(marker,(json.dumps(dict(candidate=candidate,volser=vol,head=head,evidence=str(folder.relative_to(ROOT)),publication_authorized=False))+'\n').encode()); marked=True
+        if resume is None:
+            stagejob,_,_=job('stage','CRSTAGE',stage,[('B0001','IEBGENER'),('A0002','IEFBR14')]+[(f'M{i:04d}','IEBGENER') for i in range(1,9)])
+            docjob,_,_=job('docs','CRDOCS',docjcl,[('A0003','IEFBR14')]+[(f'D{i:04d}','IEBGENER') for i in range(1,8)])
+            check_dcb('bootstrap-dcb',plan['stage']+'BT0001',rows[0]['target_dcb'])
+            inventory('staged',[(2,plan['stage']+'BT0002',list(mvs.MEMBERS)),(3,plan['stage']+'BT0003',list(DOC_MEMBERS),rows[2]['target_dcb'])])
+            # Check exact printed generated documentation before it enters the tape.
+            for name,body in plan['docs'].items():
+                _,report,_=read_member('stage-doc-'+name,plan['stage']+'BT0003',name)
+                mvs.read_cards(report,body)
+            need(drive('before-init')=='EMPTY','drive changed'); originals()
+            mvs.exclusive(image,b'')
+            cmd('initialize','docker','exec','--user',f'{os.getuid()}:{os.getgid()}','mvs38j','hetinit','-d','-i','/tk5/tape/'+image.name,vol)
+            mount('writer'); wrote,_,_=job('write','CRWRITE',plan['writer'],[(f'T{n:04d}','IEBGENER' if n==1 else 'IEBCOPY') for n in range(1,files+1)])
+            labels=cmd('aws-labels','docker','exec','mvs38j','hetmap','-l','/tk5/tape/'+image.name)
+            tape_files=cmd('aws-files','docker','exec','mvs38j','hetmap','-f','/tk5/tape/'+image.name)
+            structure=r.evaluate_hetmap(labels,tape_files,volser=vol,count=files); save('tape-review',structure)
+            tape_sha=digest(image); originals(); print(f'TAPE PASS: JOB {wrote}; {vol}; SHA256 {tape_sha}')
+        else:
+            stagejob=docjob=wrote=None
+            labels=cmd('aws-labels','docker','exec','mvs38j','hetmap','-l','/tk5/tape/'+image.name)
+            tape_files=cmd('aws-files','docker','exec','mvs38j','hetmap','-f','/tk5/tape/'+image.name)
+            structure=r.evaluate_hetmap(labels,tape_files,volser=vol,count=files); save('tape-review',structure)
+            tape_sha=resume['sha']; originals(); print(f'TAPE RE-CHECKED (read only): {vol}; SHA256 {tape_sha}')
         def ready(key):
             need(digest(image)==tape_sha,'new tape changed'); mount(key)
         boot,_=mvs.bootstrap_decks(plan['profiles']['MR10'][0],volser=vol,tape_unit=UNIT,dasd_unit='SYSDA',dasd_vol=DASD)
@@ -612,11 +649,14 @@ def run(candidate):
         results={}
         for label,(prefix,positions,rows,canonical) in plan['profiles'].items():
             key=label.lower(); _,bt2=mvs.bootstrap_decks(prefix,volser=vol,tape_unit=UNIT,dasd_unit='SYSDA',dasd_vol=DASD)
-            ready(key+'-bt2'); bt,_,_=job(key+'-bt2','CRBT2',bt2,[('BT2REST','IEBCOPY')])
-            view,report,_=job(key+'-view','CRVIEW',mvs.readback_deck(prefix,label),[('P0001','IEBGENER'),('P0002','IEBGENER')])
-            deck=mvs.extract_profile(report,canonical); need('COPY OUTDD=OUTPDS,INDD=INTAPE' in report,'COPY member missing')
-            ready(key+'-restore'); restored,report,summary=job(key+'-restore','CRREST',deck,None)
-            mvs.profile_result('CRREST',report,summary,positions,tailor=plan['expect']['tailor'].get(label,0))
+            if resume and label in resume['installed']:
+                bt=view=restored=None   # restored by the halted run; only verified again here, read only
+            else:
+                ready(key+'-bt2'); bt,_,_=job(key+'-bt2','CRBT2',bt2,[('BT2REST','IEBCOPY')])
+                view,report,_=job(key+'-view','CRVIEW',mvs.readback_deck(prefix,label),[('P0001','IEBGENER'),('P0002','IEBGENER')])
+                deck=mvs.extract_profile(report,canonical); need('COPY OUTDD=OUTPDS,INDD=INTAPE' in report,'COPY member missing')
+                ready(key+'-restore'); restored,report,summary=job(key+'-restore','CRREST',deck,None)
+                mvs.profile_result('CRREST',report,summary,positions,tailor=plan['expect']['tailor'].get(label,0))
             cat,directory,total=inventory(key,rows)
             for name,body in plan['docs'].items():
                 _,report,_=read_member(key+'-doc-'+name,prefix+'.DIST.DOCS',name); mvs.read_cards(report,body)
@@ -631,7 +671,7 @@ def run(candidate):
                 allowed={row[1] for row in rows}
                 for suite,member,_,count,selection in SUITES:
                     tag=key+'-'+suite; readjob,report,_=read_member(tag+'-read',prefix+'.MR10KIT.JCL',member)
-                    body,steps=mvs.suite_deck(mvs.read_cards(report,suite_sources[member]),prefix,count,allowed)
+                    body,steps=mvs.suite_deck(mvs.read_cards(report,expected_installed(suite_sources[member],member,prefix,plan['native'])),prefix,count,allowed)
                     jid,report,_=job(tag,'CR'+member[:6],body,steps)
                     if suite=='regression':
                         result=r.inspect_mr10(report,cases); need(result['exp_contract_met'] and result['golden_rp_and_code_match'],'MR10 regression mismatch'); n=len(cases)
@@ -643,6 +683,13 @@ def run(candidate):
              sum(s['cases'] for x in results.values() for s in x['functional'].values())==80,'acceptance count mismatch')
         if drive('final')==image.name: cmd('unmount','tools/mvs/mvs-console','--yes','tape','unmount',UNIT)
         need(drive('released')=='EMPTY' and digest(image)==tape_sha,'final tape state differs'); originals()
+        if resume:
+            save('result',dict(status='CONTINUATION_NOT_A_CANDIDATE_RUN',candidate=candidate,volser=vol,aws_sha256=tape_sha,producer_commit=head,
+                               halted_run=str(resume['evidence'].relative_to(ROOT)),restored_by_halted_run=sorted(resume['installed']),profiles=results,
+                               publication_authorized=False,independent_mvs_system=False))
+            mvs.seal(folder)
+            print(f'CONTINUATION COMPLETE: {candidate} / {vol} was verified in two parts, not in one uninterrupted run. It is not a release candidate and nothing is packaged.')
+            return 0
         result=dict(status='PRIVATE_CANDIDATE_VERIFIED_QUALIFIED',candidate=candidate,volser=vol,source_commit=manifest['release']['source_commit'],
                     producer_commit=head,aws_sha256=tape_sha,stage_job=stagejob,docs_job=docjob,write_job=wrote,boot_job=bootjob,
                     profiles=results,publication_authorized=False,independent_mvs_system=False,native_compiler=manifest['release']['native_compiler'])
@@ -761,9 +808,13 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     action=p.add_mutually_exclusive_group(); action.add_argument('--prepare',action='store_true'); action.add_argument('--run',metavar='CANDIDATE'); action.add_argument('--reserve',type=Path,metavar='DRAFT'); action.add_argument('--record',type=Path,metavar='EVIDENCE')
     p.add_argument('--version'); p.add_argument('--reuse-rc4',action='store_true'); p.add_argument('--inputs',type=Path); p.add_argument('--template',type=Path,help='0.2.0-layout draft manifest (with --prepare --inputs)')
+    p.add_argument('--resume',type=Path,metavar='HALTED_RUN',help='with --run: continue a run that halted after its marker (owner-authorized)')
+    p.add_argument('--tape-sha256',help='with --resume: the SHA-256 the halted run printed on TAPE PASS')
+    p.add_argument('--installed',default='',help='with --resume: comma-separated profiles the halted run had already restored, e.g. MR10')
     a=p.parse_args(argv)
     need(a.prepare or not (a.reuse_rc4 or a.inputs or a.template),'input selection is only for --prepare')
     need(not ((a.run or a.reserve or a.record) and a.version),'--version is only for plan/prepare')
+    need(not (a.resume or a.tape_sha256 or a.installed) or (a.run and a.resume and a.tape_sha256),'--resume, --tape-sha256 and --installed go with --run and need both --resume and --tape-sha256')
     if not (a.prepare or a.run or a.reserve or a.record):
         cid,vol=next_identity(read_registry(),a.version); print(f'NEXT PROPOSED: {cid} / {vol} (NOT RESERVED)')
         print('Prepare with --prepare --reuse-rc4 or --prepare --inputs FILE. No MVS operations.'); return 0
@@ -776,7 +827,11 @@ def main(argv=None):
         if a.prepare: prepare(a); return 0
         if a.reserve: reserve(a.reserve); return 0
         if a.record: record(a.record); return 0
-        need(sys.stdin.isatty(),'operator terminal required'); return run(a.run)
+        need(sys.stdin.isatty(),'operator terminal required')
+        if a.resume:
+            installed={x for x in a.installed.split(',') if x}
+            return run(a.run,resume=dict(evidence=(ROOT/a.resume).resolve() if not a.resume.is_absolute() else a.resume.resolve(),sha=a.tape_sha256,installed=installed))
+        return run(a.run)
 
 
 if __name__=='__main__':
