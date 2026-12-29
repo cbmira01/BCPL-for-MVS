@@ -10,11 +10,13 @@ HERC02.BCPL.R<serial>CB = combined). The proof uses only what the tape installed
   stage 2  submit the bodies behind a host job card and judge them: NCCRT, NCCAPP and NCCREB with the accepted
            NCC.5 judge, the sample (SAMPJCL) by step return codes and by its printed output equal to the shipped
            EX1EXP block. Report scan (F7): every dataset an IEF285I line names is inside the installed namespace,
-           a SYS1 library or a system temporary name; anything else fails the proof.
+           a SYS1 library, a system temporary name or a spool data set of the submitting job itself
+           (JES2.JOBnnnnn.SOnnnn with the job's own number); anything else fails the proof. A failing body
+           does not stop the others.
 
 Writes and deletes nothing outside job-private temporary datasets. It does not prove isolation from the working
 HERC02 datasets: tape and bench share one system (REL.4 owns that).
-Offline: --check; --replay DIR re-judges saved reports. Each stage asks for an upper-case Y.
+Offline: --check; --replay DIR re-judges the saved reports it finds (missing job folders are skipped). Each stage asks for an upper-case Y.
 """
 
 import argparse
@@ -43,6 +45,7 @@ NAMESPACES = (("NT", "native-only", (("CAMBRIDG.JCL", "NCCRT"), ("CAMBRIDG.JCL",
 DSN = re.compile(r"\bDSN=([A-Z0-9@$#.&]+)")
 NAME_285 = re.compile(r"^IEF285I\s+(\S+)\s+(?:KEPT|DELETED|PASSED|CATALOGED|UNCATLGD|CATLGD|SYSOUT)", re.M)
 TEMP = re.compile(r"SYS\d{5}\.T\d{6}\.RA\d{3}\.")
+SPOOL = re.compile(r"JES2\.JOB(\d{5})\.S[OI]\d{4}")   # the spool data set of one SYSOUT or input stream of a job
 
 
 def site_of(volser, suffix):
@@ -63,9 +66,27 @@ def check_body(name, body, prefix):
         REQUIRE(dsn.startswith((prefix + ".", "&&", "SYS1.")), f"{name}: DSN {dsn} outside the installed namespace")
 
 
-def foreign_datasets(report, prefix):
-    return sorted({n for n in NAME_285.findall(report)
-                   if not n.startswith((prefix + ".", "SYS1.")) and not TEMP.match(n)})
+def job_number(summary, name):
+    """The JES job number from the summary's own header line ("JOB  5819  R3PNTA"), or None."""
+    found = re.search(rf"^JOB\s+(\d+)\s+{re.escape(name)}\b", summary, re.M)
+    return int(found.group(1)) if found else None
+
+
+def foreign_datasets(report, prefix, job_no=None):
+    """Data sets an IEF285I line names outside the installed namespace.
+
+    Allowed: the namespace itself, SYS1, system temporary names, and the spool data sets of the submitting job only
+    (JES2.JOBnnnnn.SOnnnn, nnnnn = the job number from the job's own summary). Another job's spool name, or any
+    spool name when the job number is unknown, is still foreign."""
+    out = set()
+    for n in NAME_285.findall(report):
+        if n.startswith((prefix + ".", "SYS1.")) or TEMP.match(n):
+            continue
+        spool = SPOOL.fullmatch(n)
+        if spool and job_no is not None and int(spool.group(1)) == job_no:
+            continue
+        out.add(n)
+    return sorted(out)
 
 
 def read_deck(config, name, prefix, items):
@@ -104,11 +125,20 @@ def sample_judge(prefix, body):
     def judge(name, plan, report, summary, folder):
         rc = dict(re.findall(r"^\s*(\w+) +\S+ +RC=(\d{4})$", summary, re.M))
         bad = {s: r for s, r in rc.items() if r != "0000"}
-        REQUIRE("JOB RESULT: SUCCESS" in summary and not bad and set(rc) == set(plan["steps"]),
-                f"{name}: step return codes {bad or 'not success'}")
-        rows = [x.rstrip() for x in report.splitlines()]
-        hits = sum(rows[i:i + len(expected)] == expected for i in range(len(rows) - len(expected) + 1))
-        REQUIRE(hits == 1, f"{name}: the shipped EX1EXP block was printed {hits} times (expected once)")
+        missing = [s for s in plan["steps"] if s not in rc]
+        REQUIRE("JOB RESULT: SUCCESS" in summary and not bad and not missing,
+                f"{name}: step return codes {bad}; steps with no result {missing}; "
+                f"{'job result is not SUCCESS' if 'JOB RESULT: SUCCESS' not in summary else 'job result SUCCESS'}")
+        # Compare trimmed rows, as the NCC.5 judge does: a printed line may carry a leading carriage-control blank.
+        rows = [x.strip() for x in report.splitlines()]
+        want = [x.strip() for x in expected]
+        hits = sum(rows[i:i + len(want)] == want for i in range(len(rows) - len(want) + 1))
+        if hits != 1:
+            near = next((i for i, row in enumerate(rows) if row == want[0]), None)
+            around = rows[max(0, near - 2):near + len(want) + 2] if near is not None else rows[-12:]
+            (folder / "sample-near-miss.txt").write_text("\n".join(around) + "\n")
+            REQUIRE(False, f"{name}: the shipped EX1EXP block was printed {hits} times (expected once); "
+                           f"rows near the first line kept in sample-near-miss.txt")
         print("  sample prints EX1EXP exactly once", flush=True)
     return judge
 
@@ -117,15 +147,20 @@ def run_judge(prefix, member, body):
     base = sample_judge(prefix, body) if member == "SAMPJCL" else None
 
     def judge(name, plan, report, summary, folder):
-        extra = foreign_datasets(report, prefix)
-        REQUIRE(not extra, f"{name}: datasets outside the installed namespace: {extra}")
-        if base:
-            base(name, plan, report, summary, folder)
-        else:
-            try:
+        # Both checks always run, so one bench round shows every fault in a body.
+        problems = []
+        extra = foreign_datasets(report, prefix, job_number(summary, name))
+        if extra:
+            problems.append(f"datasets outside the installed namespace: {extra}")
+        try:
+            if base:
+                base(name, plan, report, summary, folder)
+            else:
                 print("  " + J["judge"](member, summary, report, body), flush=True)
-            except J["Fail"] as exc:
-                raise RuntimeError(str(exc)) from exc
+        except (J["Fail"], ValueError, RuntimeError) as exc:
+            problems.append(str(exc))
+        if problems:
+            raise RuntimeError("; ".join(problems))
     return judge
 
 
@@ -162,16 +197,36 @@ def main():
         return 0
     if args.replay:
         base = args.replay.resolve()
+        failed, judged = [], 0
         for sfx, _, _, prefix, items in plan_of(args.volser):
             name = f"R3P{sfx}R"
-            judge_read(prefix)(name, reads[name][1], (base / name / "jes.report").read_text(), (base / name / "jes.summary").read_text(),
-                               base / name)
+            if not (base / name / "jes.report").is_file():
+                print(f"{name}: no saved read job; its run jobs are skipped.")
+                continue
+            try:
+                judge_read(prefix)(name, reads[name][1], (base / name / "jes.report").read_text(),
+                                   (base / name / "jes.summary").read_text(), base / name)
+            except (RuntimeError, ValueError) as exc:
+                failed.append(name)
+                print(f"{name}: {exc}", flush=True)
+                continue
+            judged += 1
+            bodies = json.loads((base / name / "bodies.json").read_text())
             for n, (pds, member) in enumerate(items, 1):
-                body = json.loads((base / name / "bodies.json").read_text())[f"{pds}({member})"]
                 job = f"R3P{sfx}{chr(64 + n)}"
-                run_judge(prefix, member, body)(job, {"steps": step_names(body)}, (base / job / "jes.report").read_text(),
-                                                (base / job / "jes.summary").read_text(), base / job)
-        return 0
+                if not (base / job / "jes.report").is_file():
+                    print(f"{job}: no saved report ({member} was not run); skipped.")
+                    continue
+                body = bodies[f"{pds}({member})"]
+                try:
+                    run_judge(prefix, member, body)(job, {"steps": step_names(body)}, (base / job / "jes.report").read_text(),
+                                                    (base / job / "jes.summary").read_text(), base / job)
+                    judged += 1
+                except (RuntimeError, ValueError) as exc:
+                    failed.append(job)
+                    print(f"{job}: {exc}", flush=True)
+        print(f"Replay: {judged} judged. Failed: " + (", ".join(failed) if failed else "none"))
+        return 1 if failed or not judged else 0
     A["gate"]()
     os.umask(0o077)
     root = args.out.resolve() / datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -207,8 +262,7 @@ def main():
                 COLLECT(name, deck, {"steps": step_names(body)}, config, root / name, judge=run_judge(prefix, member, body), limit=8)
             except (RuntimeError, ValueError) as exc:
                 failed.append(name)
-                print(f"{name}: {exc}", flush=True)
-                break
+                print(f"{name}: {exc}", flush=True)    # the other bodies still run: one round shows every fault
     print(f"Evidence: {root}")
     print("Failed: " + (", ".join(failed) if failed else "none"))
     return 1 if failed else 0
