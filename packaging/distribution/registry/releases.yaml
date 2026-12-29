@@ -26,6 +26,12 @@ candidates:
     volser: BC0004
     manifest_sha256: 72c241201a95953546923f62ea6bfb43fcf56349c5ec7618671d7802d2ee6c1a
     state: reserved
+  - candidate_id: BCPL-0.2.0-rc1
+    version: 0.2.0-rc1
+    source_commit: 7630ffc471551223aa37cb87277886d01fc0e9e1
+    volser: BC0007
+    manifest_sha256: 53a29e19fcab64df7cd2422360974bb7fd977fc534e67e4ab210387878ca3e9b
+    state: reserved
 
 # Lifecycle annotations preserve the original reservation contract above.
 lifecycle:
