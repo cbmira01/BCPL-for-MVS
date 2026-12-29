@@ -186,6 +186,39 @@ class ReleaseDriverTests(unittest.TestCase):
         cp=subprocess.run([sys.executable,'-B',str(ROOT/'tools/distribution/validate-manifest.py'),'--manifest',str(target)],capture_output=True,text=True)
         self.assertEqual(cp.returncode,0,cp.stderr)
 
+    def test_prepare_and_reserve_0_2_0_candidate_on_the_next_volume(self):
+        """The candidate freeze: --prepare --template for 0.2.0-rc1 proposes BC0007 and reserves a candidates row."""
+        drafts=cr.DIST/'manifest/drafts'; drafts.mkdir(parents=True)
+        template=drafts/'BCPL-0.2.0-rc1.draft.yaml'; shutil.copyfile(ROOT/'packaging/distribution/manifest/drafts'/template.name,template)
+        inputs={'mode':'prepared','source_commit':'a'*40,'sources':{str(n):f'HERC02.BCPL.R3PREP.BT{n:04d}' for n in range(4,31)},
+                'allocations':{str(n):[5,2,5] for n in range(3,31)},'evidence':'workarea/prepared'}
+        ev=self.evidence.parent/'prepared30b'; ev.mkdir()
+        (ev/'prepared-inputs.json').write_text(json.dumps({k:v for k,v in inputs.items() if k!='evidence'}))
+        (ev/'report.txt').write_text('synthetic 0.2.0 preparation receipt\n'); mvs.seal(ev)
+        inputs['evidence']='workarea/prepared30b'; inputs['evidence_seal_sha256']=cr.digest(ev/'SHA256SUMS')
+        path=self.root/'inputs30b.json'; path.write_text(json.dumps(inputs))
+        args=SimpleNamespace(reuse_rc4=False,inputs=path,version='0.2.0-rc1',template=template)
+        # the fixture registry predates the integration row; reserve it first so the candidate lands on the volume after it
+        integ=SimpleNamespace(reuse_rc4=False,inputs=path,version='0.2.0-tooltest1',template=template)
+        with patch.object(cr,'clean_main',return_value='a'*40),patch.object(cr,'git',return_value='same'),redirect_stdout(io.StringIO()):
+            cr.prepare(integ)
+            with patch.object(cr,'confirm',return_value=True): cr.reserve(cr.OUT/'BCPL-0.2.0-tooltest1-BC0006-reservation')
+        before=cr.read_registry()
+        with patch.object(cr,'clean_main',return_value='a'*40),patch.object(cr,'git',return_value='same'),redirect_stdout(io.StringIO()):
+            cr.prepare(args); draft=cr.OUT/'BCPL-0.2.0-rc1-BC0007-reservation'
+            self.assertEqual(yaml.safe_load(cr.REGISTRY.read_text()),before)              # nothing written until --reserve
+            with patch.object(cr,'confirm',return_value=True): cr.reserve(draft)
+            target=cr.MANIFESTS/'BCPL-0.2.0-rc1.yaml'
+            reg=cr.read_registry()
+            self.assertEqual(cr.check_reservation(reg,r.read_manifest(target),target.read_bytes()),'BC0007')
+            self.assertEqual(len(reg['candidates']),len(before['candidates'])+1)
+            row=reg['candidates'][-1]
+            self.assertEqual((row['candidate_id'],row['volser'],row['source_commit']),('BCPL-0.2.0-rc1','BC0007','a'*40))
+            self.assertEqual(reg.get('integration_tests'),before.get('integration_tests'))   # the integration rows are untouched
+            with self.assertRaises(r.Refusal): cr.reserve(draft)
+        cp=subprocess.run([sys.executable,'-B',str(ROOT/'tools/distribution/validate-manifest.py'),'--manifest',str(target)],capture_output=True,text=True)
+        self.assertEqual(cp.returncode,0,cp.stderr)
+
     def test_inquiry_termination(self):
         for name in ('DSPALST','DSPALLS'):
             deck=f'//{name} JOB X\n//             USER=X\n//             MSGLEVEL=(1,1)\n//SYSIN DD *\n LISTDS X LABEL\n/*\n'
