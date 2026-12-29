@@ -29,8 +29,8 @@ class Decks(unittest.TestCase):
             M["A"]["check_deck"](name, deck)
             self.assertLess(len(plan["steps"]), 255, name)
             created = [x for x in re.findall(r"DSN=(\S+?),\s*\n//\s+DISP=\((?:NEW|MOD),", deck) if not x.startswith("&&")]
-            self.assertEqual(sorted(set(created)), [PDS29] if name == "R31OB2" else [], name)
-            outputs = set(re.findall(r"SYSUT2   DD DSN=(\S+?),DISP=SHR", deck)) if name == "R31OB2" else set()
+            self.assertEqual(sorted(set(created)), [PDS29] if name == "R31OBJ" else [], name)
+            outputs = set(re.findall(r"SYSUT2   DD DSN=(\S+?),DISP=SHR", deck)) if name == "R31OBJ" else set()
             self.assertTrue(all(x.startswith(PDS29 + "(") for x in outputs), name)
         # the inspection, the comparisons, the read and the trial never name a prepared data set for output
         for name in ("R31INS", "R31CMP", "R31SRD", "R31SMP"):
@@ -137,20 +137,23 @@ class Run(unittest.TestCase):
         report = ""
         if name == "R31INS":
             report = "".join(f"@@R31 IN{i}@@\nESD {n}\n" for i, n in enumerate(self.names)) + "@@R31 INEND@@\n"
-        elif name == "R31OB2":
+        elif name == "R31OBJ":
             report = "".join(f"@@R31 OB{i}@@\n    {n}        00      4B0\n@@R31 OE{i}@@\n" for i, n in enumerate(self.names))
         elif name == "R31SRD":
             report = "".join(f"@@R31 {label}@@\n\n" + TP.installed("SAMPJCL") for _, _, label in plan["keys"]) + "@@R31 END@@\n"
         elif name == "R31SMP":
             report = "\n".join(EXPECTED) + "\n" + TP.spool_285(5831)
-        rc = "0004" if name == "R31OB2" else "0000"
-        summary = (f"JOB 5831  {name}\n" if name == "R31SMP" else "") + "JOB RESULT: SUCCESS\n" + "".join(
-            f"  {s:<8} PGM      RC={rc if (name == 'R31OB2' and s.startswith('LC')) else '0000'}\n" for s in steps)
+        rc = "0004" if name == "R31OBJ" else "0000"
+        summary = f"JOB 5831  {name}\n" + "JOB RESULT: SUCCESS\n" + "".join(
+            f"  {s:<8} PGM      RC={rc if (name == 'R31OBJ' and s.startswith('LC')) else '0000'}\n" for s in steps)
         return report, summary
 
     def run_main(self, answers, fail=None, inventory=None):
         def collect(name, deck, plan, config, folder, judge=None, limit=8):
             self.calls.append(name)
+            card = re.match(r"//(\w+)\s+JOB\b", deck)
+            if not card or card.group(1) != name:      # the real submit finds the job by the name on its card
+                raise RuntimeError(f"{name}: printer cursor does not identify a unique start (the card says {card and card.group(1)})")
             if name == fail:
                 raise RuntimeError(f"synthetic failure of {name}")
             folder.mkdir()
@@ -173,13 +176,13 @@ class Run(unittest.TestCase):
 
     def test_three_stages_then_refreshed_inputs(self):
         self.assertEqual(0, self.run_main(["Y", "Y", "Y"]))
-        self.assertEqual(["R31INS", "R31OB2", "R31CMP", "R31SRD", "R31SMP"], self.calls)
+        self.assertEqual(["R31INS", "R31OBJ", "R31CMP", "R31SRD", "R31SMP"], self.calls)
         [new] = [p for p in self.prepared.glob("*.inputs.json") if p.name != "20261229T005650Z.inputs.json"]
         data = json.loads(new.read_text())
         self.assertEqual(sorted(data["sources"], key=int), [str(n) for n in range(4, 31)])
         flat = Path(data["evidence"])
         names = sorted(p.name for p in flat.iterdir())
-        for want in ("SHA256SUMS", "prepared-inputs.json", "R31OB2.summary.txt", "round1-R31RB.summary.txt", "supersedes.txt"):
+        for want in ("SHA256SUMS", "prepared-inputs.json", "R31OBJ.summary.txt", "round1-R31RB.summary.txt", "supersedes.txt"):
             self.assertIn(want, names)
         M["R1"]["CR"]["check_inputs"](dict(data, evidence="workarea/x"), check_evidence=False)
 
@@ -191,8 +194,8 @@ class Run(unittest.TestCase):
         self.assertEqual([p.name for p in self.prepared.glob("*.inputs.json")], ["20261229T005650Z.inputs.json"])
 
     def test_a_failed_replacement_stops_and_writes_no_inputs(self):
-        self.assertEqual(1, self.run_main(["Y", "Y", "Y"], fail="R31OB2"))
-        self.assertEqual(["R31INS", "R31OB2"], self.calls)
+        self.assertEqual(1, self.run_main(["Y", "Y", "Y"], fail="R31OBJ"))
+        self.assertEqual(["R31INS", "R31OBJ"], self.calls)
         self.assertEqual([p.name for p in self.prepared.glob("*.inputs.json")], ["20261229T005650Z.inputs.json"])
 
     def test_a_failing_trial_or_compare_writes_no_inputs(self):
@@ -207,13 +210,83 @@ class Run(unittest.TestCase):
         self.assertEqual(1, self.run_main(["Y", "Y", "Y"], inventory=failing))
         self.assertEqual([p.name for p in self.prepared.glob("*.inputs.json")], ["20261229T005650Z.inputs.json"])
 
+    def legacy_folder(self, valid=True):
+        """What the first repair run left: stage 1 and stage 2 saved, the latter under the key R31OB2."""
+        base = Path(self.tmp.name) / "saved"
+        for name, folder in (("R31INS", "R31INS"), ("R31OBJ", "R31OB2")):
+            plan = self.built[name][1]
+            report, summary = self.stub(name, plan)
+            if name == "R31OBJ" and not valid:
+                report = report.replace(f"    {self.names[2]}        00      4B0", "    OTHER        00      10")
+            (base / folder).mkdir(parents=True)
+            (base / folder / "jes.report").write_text(report)
+            (base / folder / "jes.summary").write_text(summary)
+        (base / "revision.txt").write_text("86b10c4a\n")
+        return base
+
+    def run_continue(self, saved, answers):
+        replies = iter(answers)
+        with patch.dict(M["main"].__globals__, {"COLLECT": self.collect_stub(), "A": {**M["A"], "gate": lambda: None},
+                                                "R1": {**M["R1"], "check_inventory": lambda root, rows: 451}}), \
+             patch("builtins.input", lambda prompt="": next(replies)), \
+             patch("sys.argv", ["run-rel3-bsl-obj", "--continue-from", str(saved), "--prepared-out", str(self.prepared)]):
+            return M["main"]()
+
+    def collect_stub(self):
+        def collect(name, deck, plan, config, folder, judge=None, limit=8):
+            self.calls.append(name)
+            card = re.match(r"//(\w+)\s+JOB\b", deck)
+            self.assertEqual(card.group(1), name)
+            folder.mkdir()
+            report, summary = self.stub(name, plan)
+            (folder / "jes.report").write_text(report)
+            (folder / "jes.summary").write_text(summary)
+            judge(name, plan, report, summary, folder)
+        return collect
+
+    def test_continue_from_a_saved_stage_two_runs_stage_three_only(self):
+        saved = self.legacy_folder()
+        self.assertEqual(0, self.run_continue(saved, ["Y"]))
+        self.assertEqual(["R31CMP", "R31SRD", "R31SMP"], self.calls)          # no inspection, no replacement
+        [new] = [p for p in self.prepared.glob("*.inputs.json") if p.name != "20261229T005650Z.inputs.json"]
+        flat = Path(json.loads(new.read_text())["evidence"])
+        names = sorted(p.name for p in flat.iterdir())
+        for want in ("R31INS.summary.txt", "R31OBJ.summary.txt", "R31CMP.summary.txt", "R31SMP.summary.txt", "repair-revision.txt",
+                     "round1-R31RB.summary.txt"):
+            self.assertIn(want, names)
+        self.assertNotIn("R31OB2.summary.txt", names)                          # the job is named by its real card everywhere
+        self.assertIn("JOB 5831  R31OBJ", (flat / "R31OBJ.summary.txt").read_text())
+        self.assertEqual((flat / "repair-revision.txt").read_text(), "86b10c4a\n")
+        self.assertTrue(list(saved.glob("stage3-*/R31SMP/jes.report")))        # stage 3 wrote beside, not over, the saved jobs
+
+    def test_continue_refuses_a_saved_stage_two_that_does_not_pass(self):
+        self.assertEqual(1, self.run_continue(self.legacy_folder(valid=False), ["Y"]))
+        self.assertEqual([], self.calls)
+        self.assertEqual([p.name for p in self.prepared.glob("*.inputs.json")], ["20261229T005650Z.inputs.json"])
+
+    def test_continue_needs_a_saved_stage_two_and_a_capital_y(self):
+        with self.assertRaises(ValueError):
+            self.run_continue(Path(self.tmp.name), ["Y"])
+        self.assertEqual(1, self.run_continue(self.legacy_folder(), ["y"]))
+        self.assertEqual([], self.calls)
+
+    def test_every_deck_is_submitted_under_the_name_on_its_job_card(self):
+        for name, (deck, plan) in self.built.items():
+            self.assertRegex(deck, rf"^//{name}\s+JOB\b", name)
+        built, _, _, _ = M["R1"]["jobs"](CONFIG)
+        for name, (deck, plan) in built.items():
+            self.assertRegex(deck, rf"^//{name}\s+JOB\b", name)
+        for name, (deck, plan) in M["PF"]["read_jobs"](CONFIG, "BC0006").items():
+            self.assertRegex(deck, rf"^//{name}\s+JOB\b", name)
+
+
     def test_replay_rejudges_saved_reports(self):
         self.run_main(["Y", "Y", "Y"])
         saved = next(self.last_out.iterdir())
         with patch("sys.argv", ["run-rel3-bsl-obj", "--replay", str(saved)]):
             self.assertEqual(0, M["main"]())
-        (saved / "R31OB2" / "jes.report").write_text(
-            (saved / "R31OB2" / "jes.report").read_text().replace(f"    {self.names[0]}        00      4B0", "    OTHER        00      10"))
+        (saved / "R31OBJ" / "jes.report").write_text(
+            (saved / "R31OBJ" / "jes.report").read_text().replace(f"    {self.names[0]}        00      4B0", "    OTHER        00      10"))
         with patch("sys.argv", ["run-rel3-bsl-obj", "--replay", str(saved)]):
             self.assertEqual(1, M["main"]())
 

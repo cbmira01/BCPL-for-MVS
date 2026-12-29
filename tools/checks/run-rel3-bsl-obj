@@ -102,6 +102,17 @@ def judge_compare(name, plan, report, summary, folder):
     print(f"  {len(plan['checked'])} copied data sets equal their managed originals", flush=True)
 
 
+LEGACY = {"R31OBJ": "R31OB2"}     # the first repair run saved the stage 2 job under the key R31OB2 (its JOB card said R31OBJ)
+
+
+def saved_folder(base, name):
+    """The saved evidence folder of a job: its own name, else the name an earlier run of this script used."""
+    for candidate in (name, LEGACY.get(name)):
+        if candidate and (base / candidate / "jes.report").is_file():
+            return base / candidate
+    return None
+
+
 def installed_prefix():
     return f"HERC02.BCPL.R{VOLSER[2:]}NT"
 
@@ -141,7 +152,7 @@ def stand_in_installed():
 def jobs(config):
     built, rows, alloc, texts = R1["jobs"](config)
     out = {"R31INS": inspect_deck(config),
-           "R31OB2": R1["stage2_deck"](config, rows, alloc, replace=True),
+           "R31OBJ": R1["stage2_deck"](config, rows, alloc, replace=True),
            "R31CMP": compare_deck(config, rows),
            "R31SRD": read_job(config)}
     body = trial_body(stand_in_installed())
@@ -163,8 +174,9 @@ def previous_inputs(directory, explicit):
     return found[-1].resolve()
 
 
-def write_refreshed(args, head, alloc, root, built, stamp):
-    """New sealed evidence folder (this repair's summaries plus the earlier round's) and the refreshed inputs file."""
+def write_refreshed(args, head, alloc, folders, built, stamp):
+    """New sealed evidence folder (this repair's summaries plus the earlier round's) and the refreshed inputs file.
+    folders: the evidence folders holding this repair's saved jobs (a continuation has two)."""
     old_file = previous_inputs(args.prepared_out, args.previous_inputs)
     old = json.loads(old_file.read_text())
     old_dir = (ROOT / old["evidence"]) if not Path(old["evidence"]).is_absolute() else Path(old["evidence"])
@@ -173,9 +185,15 @@ def write_refreshed(args, head, alloc, root, built, stamp):
              "supersedes.txt": f"BT0029 rebuilt; supersedes {old_file.name} (seal {old['evidence_seal_sha256']})\n"}
     for item in sorted(old_dir.glob("*.summary.txt")):
         files[f"round1-{item.name}"] = item.read_text()
+    for folder in folders:
+        if (folder / "revision.txt").is_file() and folder == folders[0]:
+            files["repair-revision.txt"] = (folder / "revision.txt").read_text()
     for name in built:
-        if (root / name / "jes.summary").is_file():
-            files[f"{name}.summary.txt"] = (root / name / "jes.summary").read_text()
+        for folder in folders:
+            saved = saved_folder(folder, name)
+            if saved:
+                files[f"{name}.summary.txt"] = (saved / "jes.summary").read_text()      # always under the job's real name
+                break
     flat = args.prepared_out.resolve() / stamp
     flat.mkdir(parents=True)
     seal = R1["seal_evidence"](flat, files)
@@ -191,6 +209,9 @@ def main():
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true", help="offline: build and check the decks")
     mode.add_argument("--run", action="store_true", help="three stages on the bench, each behind your Y")
+    mode.add_argument("--continue-from", type=Path, dest="continue_from",
+                      help="after a stage 2 that completed on MVS but was not judged: re-judge its saved report, then run stage 3 "
+                           "only (BT0029 is not replaced again)")
     mode.add_argument("--replay", type=Path, help="re-judge a saved folder's reports offline")
     ap.add_argument("--previous-inputs", type=Path, help="the round 1 inputs file to supersede (default: the newest)")
     ap.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
@@ -202,6 +223,7 @@ def main():
     built, rows, alloc = jobs(config)
     for name, (deck, plan) in built.items():
         A["check_deck"](name, deck)
+        REQUIRE(re.match(rf"//{name}\s+JOB\b", deck), f"{name}: the deck's JOB card is not named {name}")
     print(f"REL.3 BSL object repair deck check PASS: {len(built)} jobs; BT0029 is the only data set written", flush=True)
     names = object_names()
     if args.check:
@@ -209,12 +231,13 @@ def main():
     if args.replay:
         base = args.replay.resolve()
         failed = []
-        for name, verdict in (("R31INS", judge_inspect), ("R31OB2", R1["judge_objects"](names)), ("R31CMP", judge_compare)):
-            if not (base / name / "jes.report").is_file():
+        for name, verdict in (("R31INS", judge_inspect), ("R31OBJ", R1["judge_objects"](names)), ("R31CMP", judge_compare)):
+            folder = saved_folder(base, name)
+            if folder is None:
                 print(f"{name}: no saved report; skipped.")
                 continue
             try:
-                verdict(name, built[name][1], (base / name / "jes.report").read_text(), (base / name / "jes.summary").read_text(), base / name)
+                verdict(name, built[name][1], (folder / "jes.report").read_text(), (folder / "jes.summary").read_text(), folder)
             except (RuntimeError, ValueError) as exc:
                 failed.append(name)
                 print(f"{name}: {exc}")
@@ -231,35 +254,56 @@ def main():
     A["gate"]()
     os.umask(0o077)
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    root = args.out.resolve() / stamp
-    root.mkdir(parents=True)
     head = EXECUTE(["git", "rev-parse", "HEAD"]).stdout.strip()
-    (root / "revision.txt").write_text(head + "\n")
     failed = []
+
+    if args.continue_from:
+        root = args.continue_from.resolve()
+        saved = saved_folder(root, "R31OBJ")
+        REQUIRE(saved, f"no saved stage 2 report (R31OBJ) under {root}")
+        try:
+            R1["judge_objects"](names)("R31OBJ", built["R31OBJ"][1], (saved / "jes.report").read_text(),
+                                       (saved / "jes.summary").read_text(), saved)
+        except (RuntimeError, ValueError) as exc:
+            print(f"R31OBJ: {exc}\nThe saved stage 2 does not pass; stage 3 not run.")
+            return 1
+        work = root / f"stage3-{stamp}"
+        work.mkdir()
+        (work / "revision.txt").write_text(head + "\n")
+        folders = [root, work]
+    else:
+        root = args.out.resolve() / stamp
+        root.mkdir(parents=True)
+        (root / "revision.txt").write_text(head + "\n")
+        work, folders = root, [root]
 
     def submit(name, judge, deck_plan=None):
         deck, plan = deck_plan or built[name]
         try:
-            COLLECT(name, deck, plan, config, root / name, judge=judge, limit=8)
+            COLLECT(name, deck, plan, config, work / name, judge=judge, limit=8)
             return True
         except (RuntimeError, ValueError) as exc:
             failed.append(name)
             print(f"{name}: {exc}", flush=True)
             return False
 
-    if not confirm(f"Stage 1 (read-only) prints the first records of the six existing members of {pds(29)}.", args):
-        print("Declined; nothing submitted.")
-        return 1
-    submit("R31INS", judge_inspect)
-    failed.clear()          # the inspection informs; it does not decide
-    if not confirm(f"Stage 2 DELETES AND RECREATES {pds(29)} ONLY ({', '.join(names)}) on {R1['VOLUME']}, then compiles each "
-                   "section to a temporary data set, copies it in, compares it and links it alone. "
-                   "The other 26 prepared data sets and every installed data set are not touched.", args):
-        print("Declined; stage 2 not run.")
-        return 1
-    if not submit("R31OB2", R1["judge_objects"](names)):
-        print(f"Evidence: {root}\nFailed: {', '.join(failed)}")
-        return 1
+    if not args.continue_from:
+        if not confirm(f"Stage 1 (read-only) prints the first records of the six existing members of {pds(29)}.", args):
+            print("Declined; nothing submitted.")
+            return 1
+        submit("R31INS", judge_inspect)
+        failed.clear()          # the inspection informs; it does not decide
+        if not confirm(f"Stage 2 DELETES AND RECREATES {pds(29)} ONLY ({', '.join(names)}) on {R1['VOLUME']}, then compiles each "
+                       "section to a temporary data set, copies it in, compares it and links it alone. "
+                       "The other 26 prepared data sets and every installed data set are not touched.", args):
+            print("Declined; stage 2 not run.")
+            return 1
+        if not submit("R31OBJ", R1["judge_objects"](names)):
+            print(f"Evidence: {root}\nFailed: {', '.join(failed)}")
+            print(f"If stage 2 completed on MVS, continue without replacing again: {Path(sys.argv[0]).name} --continue-from {root}")
+            return 1
+    else:
+        print("  saved stage 2 passes: all six BT0029 members are valid objects; BT0029 is not replaced again")
     if not confirm("Stage 3 (read-only) checks the 27 directories and DCBs, compares the copied data sets with their managed "
                    f"originals, and runs the installed sample job of {installed_prefix()} with only its BSL DD pointed at {pds(29)} "
                    "(private temporary data sets only).", args):
@@ -267,7 +311,7 @@ def main():
         return 1
     ok = True
     try:
-        count = R1["check_inventory"](root, rows)
+        count = R1["check_inventory"](work, rows)
         print(f"  inventory: 27 PDSes, {count} members, directories and DCBs equal the manifest", flush=True)
     except Exception as exc:  # noqa: BLE001 - report every refusal of the helper
         failed.append("inventory")
@@ -277,7 +321,7 @@ def main():
     prefix = installed_prefix()
     read_ok = submit("R31SRD", PF["judge_read"](prefix))
     if read_ok:
-        installed = json.loads((root / "R31SRD" / "bodies.json").read_text())["BSL.SAMPLE(SAMPJCL)"]
+        installed = json.loads((work / "R31SRD" / "bodies.json").read_text())["BSL.SAMPLE(SAMPJCL)"]
         body = trial_body(installed)
         deck = NCC["start"](config, "R31SMP") + body
         A["check_deck"]("R31SMP", deck)
@@ -286,11 +330,13 @@ def main():
     else:
         ok = False
     if ok and not failed:
-        target = write_refreshed(args, head, alloc, root, built, stamp)
+        target = write_refreshed(args, head, alloc, folders, built, stamp)
         print(f"Refreshed inputs: {target}")
         print("Next (offline, the version is the owner's choice): tools/distribution/create-release --prepare --version <VERSION> "
               f"--template {R1['DRAFT'].relative_to(ROOT)} --inputs {target}")
-    print(f"Evidence: {root}")
+    elif failed:
+        print(f"To rerun only stage 3 after fixing the cause: {Path(sys.argv[0]).name} --continue-from {root}")
+    print(f"Evidence: {work}")
     print("Failed: " + (", ".join(failed) if failed else "none"))
     return 1 if failed else 0
 
