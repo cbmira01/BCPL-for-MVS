@@ -86,10 +86,16 @@ class Freeze(unittest.TestCase):
         self.assertIn("Agent: Claude Code", git(self.root, "log", "-1", "--format=%B"))
 
     def test_first_decline_applies_nothing(self):
-        rc, out, _ = self.go("--run", answers=["y"])
+        rc, out, _ = self.go("--run", answers=["n"])
         self.assertEqual((rc, "DECLINED" in out), (0, True))
         self.assertEqual(git(self.root, "status", "--porcelain", "--untracked-files=no"), "")
         self.assertFalse((self.root / "packaging/distribution/manifest/releases/BCPL-0.2.0-tooltest1.yaml").exists())
+
+    def test_lower_case_y_is_reprompted_not_declined(self):
+        rc, out, err = self.go("--run", answers=["y", "Y", "y", "Y"])
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(out.count("Lower-case y is not accepted"), 2)
+        self.assertIn("PUSHED", out)
 
     def test_second_decline_leaves_uncommitted_files(self):
         head = git(self.root, "rev-parse", "HEAD")
