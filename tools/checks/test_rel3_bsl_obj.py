@@ -44,7 +44,17 @@ class Decks(unittest.TestCase):
         self.assertNotIn(26, checked)
         deck = self.built["R31CMP"][0]
         self.assertEqual(deck.count("PGM=IEBCOMPR"), 18)
-        self.assertIn(f"DSN={M['pds'](25)},DISP=SHR\n//SYSUT2   DD DSN=HERC02.BCPL.CAMBRIDG.OBJ,DISP=SHR", deck)
+        # each prepared copy is compared with a temporary copy of ONLY the shipped members of its original: the originals
+        # hold members that are deliberately not shipped, which made the whole-PDS compare unequal (RC 8) on the bench
+        self.assertEqual(deck.count("PGM=IEBCOPY"), 18)
+        self.assertIn(f"//V25      EXEC PGM=IEBCOMPR,COND=EVEN\n//SYSPRINT DD SYSOUT=*\n//SYSUT1   DD DSN={M['pds'](25)},DISP=SHR\n"
+                      "//SYSUT2   DD DSN=&&KT25,DISP=(OLD,PASS)", deck)
+        for row in self.rows:
+            if row["sequence"] in checked:
+                n = row["sequence"]
+                part = deck[deck.index(f"//K{n:<7} EXEC PGM=IEBCOPY"):deck.index(f"//V{n:<7} EXEC PGM=IEBCOMPR")]
+                self.assertEqual(re.findall(r" SELECT MEMBER=\((\w+)\)", part), list(row["members"]), n)
+        self.assertNotRegex(re.sub(r"//IN       DD DSN=HERC02[^\n]*\n", "", deck), r"SYSUT2   DD DSN=HERC02")
 
     def test_trial_changes_only_the_bsl_dd_of_the_installed_sample(self):
         installed = TP.installed("SAMPJCL")
@@ -79,7 +89,7 @@ class Judges(unittest.TestCase):
 
     def test_compare_fails_and_names_the_unequal_copies(self):
         plan = self.built["R31CMP"][1]
-        ok = "JOB RESULT: SUCCESS\n" + "".join(f"  {s:<8} IEBCOMPR    RC=0000\n" for s in plan["steps"])
+        ok = "JOB RESULT: SUCCESS\n" + "".join(f"  {s:<8} {'IEBCOPY' if s.startswith('K') else 'IEBCOMPR'}    RC=0000\n" for s in plan["steps"])
         with tempfile.TemporaryDirectory() as tmp:
             M["judge_compare"]("R31CMP", plan, "", ok, Path(tmp))
             with self.assertRaises(ValueError) as caught:
