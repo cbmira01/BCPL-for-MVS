@@ -2,6 +2,7 @@
 from copy import deepcopy
 from contextlib import ExitStack, redirect_stdout, redirect_stderr
 import io
+import runpy
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 import hashlib
@@ -235,12 +236,21 @@ class ReleaseDriverTests(unittest.TestCase):
             if not p.exists(): p.write_text('synthetic notice\n')
         core=SimpleNamespace(load_config=lambda:cfg,require_reader_ready=lambda cfg:None,stat_deck=lambda cfg,names:
             '//DSPALST JOB X\n//             USER=X\n//             MSGLEVEL=(1,1)\n//SYSIN DD *\n/*\n',
-            dataset_missing=lambda report,name:True,extract_listds_block=lambda report,name:[],batch_password=lambda cfg:'password')
-        self.vtoc_calls=[]
-        vtoc=SimpleNamespace(inspect_vtoc=lambda report,volume,names,**kw:self.vtoc_calls.append(kw) or {'iehlist_reported_free_total_tracks':8000})
-        state=keep if keep is not None else {'mounted':False,'jobs':[],'commands':[]}; before={p for p in cr.OUT.iterdir() if p.is_dir()}
+            dataset_missing=lambda report,name:name not in state['present'],extract_listds_block=lambda report,name:[],batch_password=lambda cfg:'password')
+        self.vtoc_calls=[]; self.vtoc_names=[]
+        def fake_vtoc(report,volume,names,**kw):
+            # The formatted VTOC lists what earlier runs left; a name that is there is refused, as the real check does.
+            self.vtoc_calls.append(kw); self.vtoc_names.append(list(names))
+            hit=[n for n in names if n in state['present']]
+            if hit: raise r.Refusal(hit[0]+': possible uncataloged VTOC presence')
+            return {'iehlist_reported_free_total_tracks':8000}
+        vtoc=SimpleNamespace(inspect_vtoc=fake_vtoc)
+        state=keep if keep is not None else {'mounted':False,'jobs':[],'commands':[],'present':set()}; before={p for p in cr.OUT.iterdir() if p.is_dir()}
         def fake_job(core,cfg,folder,key,name,body,expected,max_rc=0,**kwargs):
             state['jobs'].append(key); report='synthetic report'
+            if key=='stage': state['present'].update(plan['stage']+f'BT{n:04d}' for n in (1,2,3))
+            for label,(_,_,rows,_) in plan['profiles'].items():
+                if key==label.lower()+'-restore': state['present'].update(row[1] for row in rows)
             if (key=='write' and fail_write) or key==fail_key: raise RuntimeError('synthetic failure at '+key)
             if key=='boot': report=plan['boot']
             for label,(_,_,_,canonical) in plan['profiles'].items():
@@ -350,6 +360,17 @@ class ReleaseDriverTests(unittest.TestCase):
         self.assertEqual(result['restored_by_halted_run'],['MR10'])
         self.assertEqual((sum(x['pdses'] for x in result['profiles'].values()),sum(x['members'] for x in result['profiles'].values())),(60,451))
         self.assertEqual(marker.read_text(),marker_text); self.assertEqual(cr.digest(image),sha)
+        # The continuation checked (catalog and VTOC) only what it creates; the stage and MR10 data sets it left alone are present.
+        resumed=self.vtoc_names[-1]
+        self.assertTrue(resumed and all('.R0006NT.' in n or '.R0006CB.' in n for n in resumed))
+        self.assertFalse(any('.R0006ST.' in n or '.R0006MR.' in n for n in resumed))
+        # The recipient proof reads exactly what the install left: its namespaces, data sets and members exist in the plan.
+        proof=runpy.run_path(str(ROOT/'tools/checks/run-rel3-recipient-proof'))
+        plan=cr.materials(m)
+        for sfx,label,site,prefix,items in proof['plan_of']('BC0006'):
+            profile=plan['profiles'][{'NT':'NATIVE','CB':'COMBINED'}[sfx]]
+            self.assertEqual(prefix,profile[0]); rows={row[1]:row[2] for row in profile[2]}
+            for dataset,member in items: self.assertIn(member,rows[prefix+'.'+dataset])
         self.assertFalse(list(folder.glob('*.zip')))
 
     def test_resume_arguments_are_parsed_and_gated(self):
