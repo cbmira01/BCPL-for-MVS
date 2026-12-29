@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-29; the results are owner-reported output, the closure, the cleanup and everything after it are proposals for the owner
 
-**Status** — The `0.2.0-rc1` candidate on **BC0007 PASSED in one uninterrupted run on the bench**, owner-reported 29/30 December 2026 (`main` 3ef3e2f0). REL.3 is **OPEN**: closing it, any deletion, opening REL.4 or REL.5, recording the candidate in the registry lifecycle and any publication are the owner's decisions and none is taken here.
+**Status** — The `0.2.0-rc1` candidate on **BC0007 PASSED in one uninterrupted run on the bench**, owner-reported 29/30 December 2026 (`main` 3ef3e2f0). REL.3 **CLOSED (qualified)** by the owner on 29 December 2026 23:12Z ("Yes to close REL3, record the candidate in the registry, and delete trial leftovers"); the eight qualifications below stand. The owner also approved recording the candidate in the registry lifecycle and deleting the trial leftovers listed below; each runs from its own script behind the owner's Y (see the revision notes for what has run). REL.4 and REL.5 are **not opened**; publication is not authorized.
 
 ## Results (owner-reported, from the pasted script output)
 
@@ -34,9 +34,9 @@ The earlier steps of REL.3 are in [the REL.3 record](rel3-opening-and-path-20261
 7. The recipient proof reads the installed job bodies and runs them under their installed prefix with no hand edits; it proves what the tape contains, not how a stranger finds and follows it. Only the owner has run the quick start.
 8. Whether the tape holds only the two compilers the TAPE RULE allows (MR10 kit compiler and native Cambridge compiler, no bootstrap compiler) was checked by the manifest validator and the dataset counts, not by a separate content audit of the tape.
 
-## Proposed cleanup round (a list only; nothing is deleted, nothing is authorized)
+## Cleanup round (approved by the owner for the trial leftovers; each deletion still needs the owner's Y at the prompt)
 
-This lists what **would** be removed or kept and why. Each deletion needs the owner's own upper-case Y with the exact list shown first, run through the manifest-driven tools (`tools/mvs/audit-datasets.py`, `tools/mvs/cleanup-datasets.py`), and a check afterwards that does not rely on `IEFBR14` RC 0.
+This lists what is removed or kept and why. The deletion shows the exact list first and needs the owner's own upper-case Y, run through the manifest-driven tools (`tools/mvs/audit-datasets.py`, `tools/mvs/cleanup-datasets.py`), and a check afterwards that does not rely on `IEFBR14` RC 0.
 
 | Group | Contents | Recommendation |
 | --- | --- | --- |
@@ -49,13 +49,14 @@ This lists what **would** be removed or kept and why. Each deletion needs the ow
 
 Free space before the BC0007 run was 12022 tracks; the two integration and candidate namespaces together hold about 126 data sets, so a cleanup is a tidiness step, not a space need.
 
-## Decisions for the owner (none taken here)
+## Decisions
 
-1. Close REL.3 (qualified) with the qualifications above, or amend them.
-2. Approve, shorten or decline the cleanup list; each deletion is a separate Y.
-3. Whether to record `BCPL-0.2.0-rc1` / BC0007 in the registry lifecycle as privately verified and qualified (`create-release --record`, one prompt, then an owner commit); it is not recorded yet.
-4. Open REL.4 (the untouched-TK5 proof) and/or REL.5 (rights and publication); both are proposed only and need the owner's separate yes.
+1. Close REL.3 (qualified) with the qualifications above: **approved by the owner**, 29 December 2026 23:12Z.
+2. Cleanup: **approved by the owner** in the same message for the trial leftovers: the BC0006 namespaces (`R0006ST`, `R0006MR`, `R0006NT`, `R0006CB`) and the BC0007 staging (`R0007ST`). Kept, as listed above: `R3PREP`, the installed `R0007MR`, `R0007NT` and `R0007CB`, all tape images and markers, and all evidence. The deletion runs through `tools/mvs/cleanup-datasets.py`, which prints every name and asks for the owner's upper-case Y first (new family `rel3-trials`; the kept sets are protected in code).
+3. Record `BCPL-0.2.0-rc1` / BC0007 in the registry lifecycle as privately verified and qualified: **approved by the owner**; runs through `tools/checks/run-rel3-record` (one `create-release --record` prompt, then an upper-case Y before the commit). Not published.
+4. REL.4 (untouched-TK5 proof) and REL.5 (rights and publication): **not opened**; each needs the owner's separate yes. A GitHub release artifact belongs to REL.5.
 
 ## Revision notes
 
 - 2026-12-29 — Claude Code (Claude Sonnet 5.5): created; the BC0007 run and recipient proof recorded as owner-reported; closure, cleanup list and next marches proposed, not decided.
+- 2026-12-29 — Claude Code (Claude Sonnet 5.5): recorded the owner's decisions of 23:12Z (REL.3 closed qualified; registry recording and trial-leftover deletion approved; REL.4 and REL.5 not opened); added the `rel3-trials` cleanup family with kept-set protection and `run-rel3-record`. Neither script has run yet.
