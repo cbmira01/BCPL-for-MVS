@@ -235,7 +235,8 @@ class ReleaseDriverTests(unittest.TestCase):
         core=SimpleNamespace(load_config=lambda:cfg,require_reader_ready=lambda cfg:None,stat_deck=lambda cfg,names:
             '//DSPALST JOB X\n//             USER=X\n//             MSGLEVEL=(1,1)\n//SYSIN DD *\n/*\n',
             dataset_missing=lambda report,name:True,extract_listds_block=lambda report,name:[],batch_password=lambda cfg:'password')
-        vtoc=SimpleNamespace(inspect_vtoc=lambda report,volume,names:{'iehlist_reported_free_total_tracks':8000})
+        self.vtoc_calls=[]
+        vtoc=SimpleNamespace(inspect_vtoc=lambda report,volume,names,**kw:self.vtoc_calls.append(kw) or {'iehlist_reported_free_total_tracks':8000})
         state={'mounted':False,'jobs':[],'commands':[]}
         def fake_job(core,cfg,folder,key,name,body,expected,max_rc=0,**kwargs):
             state['jobs'].append(key); report='synthetic report'
@@ -305,6 +306,16 @@ class ReleaseDriverTests(unittest.TestCase):
         self.assertEqual(rc,0,(folder/'failure.json').read_text() if (folder/'failure.json').exists() else '')
         self.assertEqual(json.loads((folder/'result.json').read_text())['status'],'PRIVATE_CANDIDATE_VERIFIED_QUALIFIED')
         self.assertEqual(sum(1 for j in state['jobs'] if j=='write'),1)
+
+    def test_free_space_check_tolerates_a_fragmented_volume(self):
+        """IEHLIST's second figure can exceed one cylinder after many deletions (BC0006 preflight halted on it)."""
+        rc,state,folder=self.simulate_run()
+        self.assertEqual(rc,0); self.assertEqual(self.vtoc_calls,[{'fragmented_ok':True}])
+        review=cr.load(ROOT/'packaging/distribution/create-tape/scripts/ta2-target-review')
+        report=('CONTENTS OF VTOC ON VOL TSO002 <THIS IS DATA SET NAME LISTING>\n DATA SET NAME SER NO\n'
+                ' SYS1.LINKLIB 1 TSO002 1 00001\n THERE ARE   40 EMPTY CYLINDERS PLUS   133 EMPTY TRACKS ON THIS VOLUME\n')
+        with self.assertRaises(review.Refusal): review.inspect_vtoc(report,'TSO002',['HERC02.NOT.THERE'])
+        self.assertEqual(review.inspect_vtoc(report,'TSO002',['HERC02.NOT.THERE'],fragmented_ok=True)['iehlist_reported_free_total_tracks'],733)
 
     def test_simulated_decline(self):
         rc,state,folder=self.simulate_run(approve=False)
