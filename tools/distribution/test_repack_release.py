@@ -128,6 +128,16 @@ class Pure(unittest.TestCase):
         self.assertEqual(1, update.count("archive_path:"))
         self.assertEqual(1, update.count("guide_revision:"))
 
+    def test_a_second_repack_edit_on_the_real_registry_text(self):
+        text = (ROOT / M.REGISTRY).read_text()
+        row = yaml.safe_load(text)["lifecycle"][CID]
+        if "archive_path" not in row:
+            self.skipTest("the registry on this checkout has no first repack yet")
+        update = M.registry_update(text, CID, row["archive_sha256"], "ab" * 32, "workarea/x/repack-2/z.zip")
+        new = yaml.safe_load(update)["lifecycle"][CID]
+        self.assertEqual(row["superseded_archive_sha256"] + [row["archive_sha256"]], new["superseded_archive_sha256"])
+        self.assertEqual(row["guide_revision"] + 1, new["guide_revision"])
+
     def test_the_real_registry_and_guide_render_offline(self):
         self.assertEqual(0, M.check(ROOT, CID))
 
