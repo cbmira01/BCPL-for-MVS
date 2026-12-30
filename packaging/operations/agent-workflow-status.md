@@ -14,7 +14,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/bsl2-closure-proposal` | BSL.2 closure proposal record and milestone index line | PR pending | Owner decides closure (qualified) or asks for more |
 | Claude Code | `claude/bsl3-closure-proposal` | BSL.3 closure proposal record and milestone index line | PR pending | Owner decides closure (qualified) or asks for more |
 | Claude Code | `claude/bsl4-implementation` | BSL.4 offline implementation: suite 025, examples, manual, checker, scripts, evidence summary, distribution proposal | PR pending | Owner merges, then runs round A |
-| Claude Code | `claude/rel4-round-b-*` | REL.4 OPEN. Round A PASSED (owner-reported 30 Dec 00:17Z, `main` 26a55345; container `mvs-recipient` running). Round B prepared: `tools/checks/run-rel4-round-b`, walk-through `packaging/milestones/release/rel4-round-b-walkthrough-20261230.md` | PR pending | Owner merges, then runs round B |
+| Claude Code | `claude/rel4-round-c-*` | REL.4 OPEN. Round A PASSED (owner-reported 30 Dec 00:27Z, `main` 26a55345). Round B PASSED (owner-reported 30 Dec 01:32Z, `main` 51fab282; HERC03.BCPL.R8MR/R8NT/R8CB installed, 14/29/42 steps all 0000). Round C prepared: `tools/checks/run-rel4-round-c` (judges the installs, runs the 80 MR10 cases and the recipient jobs on `mvs-recipient` only; `--replay` re-judges saved reports offline) | PR pending | Owner merges, then runs round C |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 

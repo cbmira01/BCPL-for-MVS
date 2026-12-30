@@ -1,0 +1,572 @@
+#!/usr/bin/env python3
+"""REL.4 round C: judge what round B installed on mvs-recipient, then run it. Recipient system only.
+
+Target: container mvs-recipient (JES reader 127.0.0.1:3506, Hercules 8039, printer workarea/rel4/state/prt/prt00e.txt).
+It never uses mvs38j, port 3505, mvs-state/, config/dspal*.yaml or a HERC02 password, and refuses to start when the
+target cannot be shown to be the recipient container. The target is printed before the one upper-case Y.
+
+What it checks, as HERC03 on the three sites <prefix>MR, <prefix>NT, <prefix>CB (default R8):
+  inventory   every PDS of each profile is cataloged on TSO002 with the manifest's DCB, and its member directory
+              equals the manifest (11/94, 20/139, 29/218 PDSes/members)
+  content     the seven DIST.DOCS members equal the tape's text; every tailored JCL member has no @HLQ@/@SITE@ left,
+              names no HERC02 or other site, and every HERC03 name lies inside its own site (a refused EDIT CHANGE
+              still ends RC 0, so step codes alone do not prove the tailoring)
+  MR10 suites MRLANGDM, MRBCDEMO and MRREGRES of MR10 and COMBINED, read back from the installed MR10KIT.JCL, equal
+              to the tailored tape copy, then run: 2 x (11 + 17 + 12) = 80 cases
+  recipient   NCCRT, NCCAPP and the sample SAMPJCL in NATIVE and COMBINED, NCCREB in NATIVE: the installed job bodies
+              are read, checked closed inside their site, submitted behind a recipient job card and judged with the
+              accepted NCC.5 judge, the sample's EX1EXP block, and a scan for data sets outside the site
+
+Every check runs even when an earlier one failed; a check whose input is missing is NOT RUN, never PASS. Jobs write
+only job-private temporary datasets. The passwords are never stored or printed. Each job's printer text is saved
+(redacted) so --replay DIR re-judges a run without submitting anything.
+Offline: --check (decks and plan), --replay DIR. Evidence: workarea/rel4/round-c/<stamp>/.
+"""
+import argparse
+import datetime
+import getpass
+import json
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "tools/distribution"))
+
+
+def load(path, name):
+    loader = SourceFileLoader(name, str(path))
+    mod = module_from_spec(spec_from_loader(name, loader))
+    loader.exec_module(mod)
+    return mod
+
+
+B = load(ROOT / "tools/checks/run-rel4-round-b", "rel4b")
+A = B.load_round_a()
+B.A = A
+CR = load(ROOT / "tools/distribution/create-release", "createrelease")
+mvs, REL = CR.mvs, CR.r
+CORE = CR.load(ROOT / "tools/datasets/dspal-core.py")
+LS = CR.load(ROOT / "tools/datasets/dspal-ls.py")
+J = runpy.run_path(str(ROOT / "tools/checks/judge-ncc5"))
+P = runpy.run_path(str(ROOT / "tools/checks/run-rel3-recipient-proof"))
+
+HLQ, USER, PROFILES = B.HLQ, B.USER, B.PROFILES
+VOLUME = CR.DASD
+CANDIDATE = B.CANDIDATE
+MARK = re.compile(r"^.?@@RL4C (\S+)@@[ ]*$", re.M)
+# recipient jobs: profile -> (dataset suffix, member) in run order
+RECIPIENT = {"NATIVE": (("CAMBRIDG.JCL", "NCCRT"), ("CAMBRIDG.JCL", "NCCAPP"), ("CAMBRIDG.JCL", "NCCREB"), ("BSL.SAMPLE", "SAMPJCL")),
+             "COMBINED": (("CAMBRIDG.JCL", "NCCRT"), ("CAMBRIDG.JCL", "NCCAPP"), ("BSL.SAMPLE", "SAMPJCL"))}
+SUITE_PROFILES = ("MR10", "COMBINED")
+LONG = {"ms": 900, "run": 900}   # per-job wait (seconds) by label kind; the default is 300
+
+
+def fail(msg):
+    sys.exit(f"ERROR: {msg}")
+
+
+# ---------------------------------------------------------------- the plan: what the manifest says is installed
+
+def build_plan(prefix):
+    manifest = REL.read_manifest(CR.MANIFESTS / f"{CANDIDATE}.yaml")
+    plan = CR.materials(manifest)
+    profiles = {}
+    for label, (old, _positions, rows, _canonical) in plan["profiles"].items():
+        site = f"{prefix}{old[-2:]}"
+        new = f"{HLQ}.BCPL.{site}"
+        profiles[label] = {"prefix": new, "site": site, "old": old,
+                           "rows": [(n, dsn.replace(old, new, 1), members, *rest) for n, dsn, members, *rest in rows],
+                           "tailored": [(n, f"{new}.{sfx}", m) for n, sfx, m in REL.tailor_members(manifest, CR.PROFILE_OF[label])]}
+    return plan, profiles
+
+
+def labels_in_order():
+    out = []
+    for p, _, _ in PROFILES:
+        out += [("cat", p), ("dir", p), ("read", p)]
+    for p in SUITE_PROFILES:
+        out += [("msread", p)] + [("ms-" + s[0], p) for s in CR.SUITES]
+    for p, items in RECIPIENT.items():
+        out += [("rread", p)] + [(f"run-{m}", p) for _, m in items]
+    return [f"{k}-{p}" for k, p in out]
+
+
+JOB_NAMES = {label: f"RL4C{i:02d}" for i, label in enumerate(labels_in_order(), 1)}
+
+
+# ---------------------------------------------------------------- decks
+
+def check_deck(deck):
+    for i, line in enumerate(deck.splitlines(), 1):
+        if len(line) > 80 or (line.startswith("//") and not line.startswith("//*") and len(line) > 71):
+            fail(f"JCL record {i} too long")
+    if "mvs-state" in deck:
+        fail("deck names bench state")
+    return deck
+
+
+def with_card(job, body, password):
+    return check_deck("\n".join(B.job_card(job, password)) + "\n" + body.rstrip("\n") + "\n")
+
+
+def tso_deck(dsns, how):
+    lines = ["//STAT     EXEC PGM=IKJEFT01", "//SYSTSPRT DD  SYSOUT=*", "//SYSTSIN  DD  *"]
+    lines += [f" LISTDS '{d}' {how}" for d in dsns]
+    return "\n".join(lines + ["/*"]) + "\n"
+
+
+def read_deck(items):
+    """items: (label, dsn(member)). A marker data set before each member and one at the end, so one failing read
+    cannot hide the others (COND=EVEN)."""
+    def marker(tag, n):
+        return [f"//MK{n:04d}   EXEC PGM=IEBGENER,COND=EVEN", "//SYSPRINT DD DUMMY", "//SYSIN    DD DUMMY",
+                "//SYSUT1   DD DATA,DLM=Z8", f"@@RL4C {tag}@@", "Z8",
+                "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)"]
+    lines = []
+    for n, (tag, dsn) in enumerate(items, 1):
+        lines += marker(tag, n)
+        lines += [f"//G{n:04d}   EXEC PGM=IEBGENER,COND=EVEN", "//SYSPRINT DD DUMMY", "//SYSIN    DD DUMMY",
+                  f"//SYSUT1   DD DSN={dsn},DISP=SHR", "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)"]
+    lines += marker("END", len(items) + 1)
+    return "\n".join(lines) + "\n"
+
+
+# ---------------------------------------------------------------- printer text
+
+def clean(text):
+    return text.replace("\r", "")
+
+
+def view_of(slice_text, name):
+    """The job `name` out of a slice of the printer file: (job number, report, ended). The report is what
+    tools/mvs/dump-report-for-job would print (lines after the last START banner up to the first END banner, a form
+    feed turned into a line break); the summary comes from tools/mvs/job-summary run on the saved slice."""
+    text = clean(slice_text)
+    starts = {int(m[1]) for m in re.finditer(rf"\*+A\s+START\s+JOB\s+(\d+)\s+{name}\b", text)}
+    if len(starts) != 1:
+        return None, "", False
+    no = starts.pop()
+    start = re.compile(rf"\*+A\s+START\s+JOB\s+0*{no}\b")
+    end = re.compile(rf"\*+A\s+END\s+JOB\s+0*{no}\b")
+    buf, inside, done = [], False, False
+    for line in text.split("\n"):
+        if start.search(line):
+            inside, done, buf = True, False, []
+        elif inside and end.search(line):
+            inside, done = False, True
+        elif inside:
+            buf.append(line.replace("\f", "\n"))
+    return no, "\n".join(buf) + "\n", done
+
+
+def summary_of(path, no):
+    cp = subprocess.run([sys.executable, str(ROOT / "tools/mvs/job-summary"), "--file", str(path), "--verbose",
+                         "--max-rc", "8", str(no)], capture_output=True, text=True, cwd=ROOT)
+    return cp.stdout + cp.stderr
+
+
+def segments(report):
+    marks = list(MARK.finditer(report))
+    return {m[1]: report[m.end():(marks[i + 1].start() if i + 1 < len(marks) else len(report))] for i, m in enumerate(marks)}
+
+
+def member_lines(seg):
+    lines = [l.rstrip() for l in seg.splitlines()]
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if lines and "//" in lines[0] and not lines[0].startswith("//"):
+        lines[0] = lines[0][lines[0].index("//"):]  # a stray carriage-control character before the first card
+    return lines
+
+
+def step_codes(report, job):
+    return re.findall(rf"IEF142I\s+{job}\s+(\S+)\s+(?:\S+\s+)?-\s+STEP WAS EXECUTED\s+-\s+COND CODE\s+(\d+)", report)
+
+
+# ---------------------------------------------------------------- where job output comes from: the system or a saved run
+
+class View:
+    def __init__(self, label, job, no, report, summary, ended, why=""):
+        self.label, self.job, self.no, self.report, self.summary, self.ended, self.why = label, job, no, report, summary, ended, why
+
+
+class Source:
+    def __init__(self, folder, live, password="", job_timeout=300):
+        self.folder, self.live, self.password, self.timeout = folder, live, password, job_timeout
+        self.halted = ""
+        self.prt = A.WORK / "state/prt/prt00e.txt"
+
+    def red(self, text):
+        return A.redact(text, {USER: self.password})
+
+    def get(self, label, build):
+        """build(job) -> full deck text. Live: submit and wait. Replay: load the saved slice (nothing is submitted)."""
+        job = JOB_NAMES[label]
+        saved = self.folder / f"{label}.printer.txt"
+        if self.live:
+            if self.halted:
+                return View(label, job, None, "", "", False, f"not submitted: {self.halted}")
+            deck = build(job)
+            (self.folder / f"{label}.jcl").write_text(self.red(deck))
+            before = self.prt.stat().st_size if self.prt.exists() else 0
+            A.submit(deck)
+            kind = label.split("-")[0]
+            limit = LONG.get(kind, self.timeout)
+            ok = A.wait_for(lambda: self._done(job, before), limit, step=3)
+            time.sleep(2)
+            text = self.prt.read_bytes()[before:].decode("latin-1") if self.prt.exists() else ""
+            saved.write_text(self.red(text))
+            if not ok:
+                self.halted = f"{job} did not end within {limit} s; nothing further is submitted"
+        elif saved.is_file():
+            text = saved.read_text(errors="replace")
+        else:
+            return View(label, job, None, "", "", False, "no saved report")
+        no, report, ended = view_of(text, job)
+        summary = summary_of(saved, no) if no is not None and ended else ""
+        why = "" if ended else ("the job never started" if no is None else "no END banner (job did not finish printing)")
+        return View(label, job, no, report, summary, ended, why)
+
+    def _done(self, job, before):
+        if not self.prt.exists():
+            return False
+        return view_of(self.prt.read_bytes()[before:].decode("latin-1"), job)[2]
+
+
+# ---------------------------------------------------------------- judges (pure functions of printer text)
+
+def need_view(v):
+    if not v.ended:
+        raise RuntimeError(f"{v.job}: {v.why}")
+
+
+def judge_steps(v, expect=None, allowed=None):
+    """Every step of the job executed with COND CODE 0000 (allowed: step -> set of other accepted codes)."""
+    need_view(v)
+    codes = step_codes(v.report, v.job)
+    bad = [(s, c) for s, c in codes if int(c) != 0 and int(c) not in (allowed or {}).get(s, ())]
+    if not codes:
+        raise RuntimeError(f"{v.job}: no step result in the job log")
+    if bad:
+        raise RuntimeError(f"{v.job}: step codes {bad[:6]}")
+    if expect is not None and len(codes) != expect:
+        raise RuntimeError(f"{v.job}: {len(codes)} steps executed, {expect} expected")
+    if re.search(r"JCL ERROR|NOT AUTHORIZED|\bABEND\b|IEF450I|IEF452I", v.report):
+        raise RuntimeError(f"{v.job}: the job log shows an error")
+    return len(codes)
+
+
+def judge_catalog(v, rows):
+    need_view(v)
+    judge_steps(v)
+    problems = []
+    for n, dsn, members, *rest in rows:
+        dcb = {"recfm": "FB", "lrecl": 80, "blksize": 800} if n == 2 else rest[0]
+        try:
+            actual, _ = mvs.exact_listds(CORE, v.report, dsn)
+        except Exception as exc:  # the repo helper refuses when the exact label block is absent
+            problems.append(f"{dsn}: {exc}")
+            continue
+        for key, want in (("volume", VOLUME), ("dsorg", "PO"), ("recfm", dcb["recfm"]), ("lrecl", str(dcb["lrecl"])),
+                          ("blksize", str(dcb["blksize"]))):
+            if actual.get(key) != want:
+                problems.append(f"{dsn}: {key} {actual.get(key)!r}, manifest {want!r}")
+    if problems:
+        raise RuntimeError(f"{len(problems)} catalog/DCB differences, first: " + "; ".join(problems[:3]))
+    return f"{len(rows)} PDSes cataloged on {VOLUME} with the manifest DCBs"
+
+
+def judge_directory(v, rows, members_total):
+    need_view(v)
+    judge_steps(v)
+    names = [dsn for _, dsn, *_ in rows]
+    blocks = LS.member_blocks(v.report, names)
+    problems, total = [], 0
+    for n, dsn, members, *_ in rows:
+        if dsn.upper() not in blocks:
+            problems.append(f"{dsn}: no member directory printed")
+            continue
+        actual = LS.parse_members(blocks[dsn.upper()])
+        total += len(actual)
+        if len(actual) != len(set(actual)) or set(actual) != set(members) or len(actual) != len(members):
+            missing, extra = sorted(set(members) - set(actual)), sorted(set(actual) - set(members))
+            problems.append(f"{dsn}: missing {missing[:3]} extra {extra[:3]}")
+    if problems:
+        raise RuntimeError(f"{len(problems)} directory differences, first: " + "; ".join(problems[:3]))
+    if total != members_total:
+        raise RuntimeError(f"{total} members found, manifest {members_total}")
+    return f"{len(rows)} PDSes, {total} members equal the manifest"
+
+
+def site_closure(name, body, hlq, prefix, site):
+    """Problems of an installed job body: left-over placeholders, other users, other sites, names outside the site."""
+    out = []
+    if "@HLQ@" in body or "@SITE@" in body:
+        out.append(f"{name}: a placeholder is left")
+    for other in sorted(set(re.findall(r"\bHERC0\d\b", body)) - {hlq}):
+        out.append(f"{name}: names {other}")
+    for token in sorted(set(re.findall(r"\bR\d{4}[A-Z]{2}\b", body))):
+        out.append(f"{name}: names the old site {token}")
+    for token in sorted(set(re.findall(rf"\b{hlq}\.BCPL\.[A-Z0-9@$#.]+", body))):
+        if not token.startswith(prefix + "."):
+            out.append(f"{name}: {token} lies outside {prefix}")
+    for dsn in re.findall(r"\bDSN=([A-Z0-9@$#.&]+)", body):
+        if not dsn.startswith((prefix + ".", "&&", "SYS1.")):
+            out.append(f"{name}: DSN {dsn} lies outside the site")
+    return out
+
+
+def judge_content(v, prof, plan):
+    need_view(v)
+    judge_steps(v)
+    parts = segments(v.report)
+    problems = []
+    for name, body in plan["docs"].items():
+        seg = parts.get("doc-" + name)
+        try:
+            if seg is None:
+                raise RuntimeError("not printed")
+            mvs.read_cards(seg, body)
+        except Exception as exc:
+            problems.append(f"DIST.DOCS({name}): {exc}")
+    for n, dsn, member in prof["tailored"]:
+        tag = f"{dsn}({member})"
+        seg = parts.get("jcl-" + tag)
+        lines = member_lines(seg) if seg is not None else []
+        if len(lines) < 5:
+            problems.append(f"{tag}: printed nothing usable")
+            continue
+        problems += site_closure(tag, "\n".join(lines) + "\n", HLQ, prof["prefix"], prof["site"])
+    if problems:
+        raise RuntimeError(f"{len(problems)} problems, first: " + "; ".join(problems[:4]))
+    return f"{len(plan['docs'])} documents equal the tape; {len(prof['tailored'])} tailored members are closed inside {prof['site']}"
+
+
+def suite_sources():
+    return {m: (ROOT / "mr10-kit-compiler/jcl" / f).read_text("ascii") for _, m, f, _, _ in CR.SUITES}
+
+
+def judge_suite_run(v, suite, selection, steps, cases):
+    need_view(v)
+    judge_steps(v, expect=len(steps))
+    if suite == "regression":
+        result = REL.inspect_mr10(v.report, cases)
+        if not (result["exp_contract_met"] and result["golden_rp_and_code_match"]):
+            raise RuntimeError(f"{v.job}: MR10 regression differs from the goldens ({result['status']})")
+        return len(cases)
+    mvs.verify_demos(v.report, selection, steps)
+    return len(selection)
+
+
+def judge_recipient(v, member, body, prefix, folder):
+    need_view(v)
+    problems, note = [], ""
+    if member == "SAMPJCL":
+        try:
+            P["sample_judge"](prefix, body)(v.job, {"steps": P["step_names"](body)}, v.report, v.summary, folder)
+        except Exception as exc:
+            problems.append(str(exc))
+    else:
+        try:
+            note = J["judge"](member, v.summary, v.report, body)
+        except Exception as exc:
+            problems.append(str(exc))
+    extra = P["foreign_datasets"](v.report, prefix, v.no)
+    if extra:
+        problems.append(f"datasets outside the site: {extra[:4]}")
+    if problems:
+        raise RuntimeError("; ".join(problems))
+    return "sample prints EX1EXP exactly once" if member == "SAMPJCL" else note
+
+
+# ---------------------------------------------------------------- the checks
+
+class Results:
+    def __init__(self):
+        self.rows = []
+
+    def add(self, name, status, detail):
+        self.rows.append((name, status, detail))
+        print(f"  {status:<8} {name}: {detail}", flush=True)
+
+    def attempt(self, name, fn):
+        try:
+            self.add(name, "PASS", fn())
+        except Exception as exc:
+            self.add(name, "FAIL", str(exc))
+
+    def skip(self, name, why):
+        self.add(name, "NOT RUN", why)
+
+    def ok(self):
+        return bool(self.rows) and all(s == "PASS" for _, s, _ in self.rows)
+
+
+def run_checks(src, plan, profiles, res, password_ph):
+    pw = src.password or password_ph
+    folder = src.folder
+
+    # --- inventory, documents and tailoring: read-only jobs
+    for label, prof in profiles.items():
+        dsns = [d for _, d, *_ in prof["rows"]]
+        total = sum(len(r[2]) for r in prof["rows"])
+        v = src.get(f"cat-{label}", lambda job, d=dsns: with_card(job, tso_deck(d, "LABEL"), pw))
+        res.attempt(f"{label} catalog and DCBs", lambda v=v, p=prof: judge_catalog(v, p["rows"]))
+        v = src.get(f"dir-{label}", lambda job, d=dsns: with_card(job, tso_deck(d, "MEMBERS"), pw))
+        res.attempt(f"{label} member directories", lambda v=v, p=prof, t=total: judge_directory(v, p["rows"], t))
+        items = [("doc-" + n, f"{prof['prefix']}.DIST.DOCS({n})") for n in plan["docs"]]
+        items += [("jcl-" + f"{dsn}({m})", f"{dsn}({m})") for _, dsn, m in prof["tailored"]]
+        v = src.get(f"read-{label}", lambda job, i=items: with_card(job, read_deck(i), pw))
+        res.attempt(f"{label} documents and tailoring", lambda v=v, p=prof: judge_content(v, p, plan))
+
+    # --- the 80 MR10 cases
+    sources, cases = suite_sources(), REL.read_mr10_panel(
+        ROOT, ROOT / "mr10-kit-compiler/tests/00-regression-panel/manifest.tsv", ROOT / "mr10-kit-compiler/jcl/run-regression-tests.jcl")
+    cases_run = 0
+    for label in SUITE_PROFILES:
+        prof = profiles[label]
+        items = [(m, f"{prof['prefix']}.MR10KIT.JCL({m})") for _, m, _, _, _ in CR.SUITES]
+        rv = src.get(f"msread-{label}", lambda job, i=items: with_card(job, read_deck(i), pw))
+        parts = segments(rv.report) if rv.ended else {}
+        allowed = {row[1] for row in prof["rows"]}
+        for suite, member, _, count, selection in CR.SUITES:
+            name = f"{label} {member}"
+            built = {}
+
+            def make(job, member=member, count=count, parts=parts, prof=prof, allowed=allowed, built=built):
+                text = mvs.read_cards(parts[member], CR.expected_installed(sources[member], member, prof["prefix"], plan["native"]))
+                body, steps = mvs.suite_deck(text, prof["prefix"], count, allowed)
+                built["steps"] = steps
+                return with_card(job, body, pw)
+
+            if member not in parts:
+                res.skip(name, f"installed member not read back ({rv.why or 'not printed'})")
+                continue
+            try:
+                make("RL4CXX")  # the readback must equal the tailored tape copy, or nothing is submitted
+            except Exception as exc:
+                res.add(name, "FAIL", f"installed member differs from the tailored tape copy: {exc}")
+                continue
+            v = src.get(f"ms-{suite}-{label}", make)
+            def judge(v=v, suite=suite, selection=selection, built=built):
+                n = judge_suite_run(v, suite, selection, built["steps"], cases)
+                return f"{n} cases"
+            res.attempt(name, judge)
+            if res.rows[-1][1] == "PASS":
+                cases_run += int(res.rows[-1][2].split()[0])
+    res.add("MR10 cases in total", "PASS" if cases_run == 80 else "FAIL", f"{cases_run} of 80 cases passed")
+
+    # --- the recipient jobs
+    for label, items in RECIPIENT.items():
+        prof = profiles[label]
+        read_items = [(m, f"{prof['prefix']}.{sfx}({m})") for sfx, m in items]
+        rv = src.get(f"rread-{label}", lambda job, i=read_items: with_card(job, read_deck(i), pw))
+        parts = segments(rv.report) if rv.ended else {}
+        for sfx, member in items:
+            name = f"{label} {member}"
+            seg = parts.get(member)
+            lines = member_lines(seg) if seg is not None else []
+            body = "\n".join(lines) + "\n" if len(lines) > 5 else ""
+            if not body:
+                res.skip(name, f"installed body not read ({rv.why or 'printed nothing usable'})")
+                continue
+            closed = site_closure(name, body, HLQ, prof["prefix"], prof["site"])
+            if closed:
+                res.add(name, "FAIL", "; ".join(closed[:3]))
+                continue
+            v = src.get(f"run-{member}-{label}", lambda job, b=body: with_card(job, b, pw))
+            res.attempt(name, lambda v=v, m=member, b=body, p=prof: judge_recipient(v, m, b, p["prefix"], folder))
+
+
+# ---------------------------------------------------------------- the target
+
+def banner():
+    return (f"Target: container {A.CONTAINER} (Compose project {A.PROJECT}); JES reader 127.0.0.1:{A.PORTS['3505']}, "
+            f"Hercules 127.0.0.1:{A.PORTS['8038']}, printer {(A.WORK / 'state/prt/prt00e.txt').relative_to(ROOT)}.\n"
+            f"The working system {A.WORKING_CONTAINER} (port 3505, mvs-state/) is not used.")
+
+
+def target_guard():
+    """Refuse unless every route leads to the recipient container."""
+    prt = (A.WORK / "state/prt/prt00e.txt").resolve()
+    if A.CONTAINER == A.WORKING_CONTAINER or A.PORTS["3505"] in (3505, 3270, 8038) or A.PORTS["8038"] == 8038:
+        fail("the transport constants point at the working system")
+    if "mvs-state" in str(prt) or not str(prt).startswith(str((ROOT / "workarea/rel4").resolve())):
+        fail(f"printer file {prt} is not under workarea/rel4")
+    if A.container_state() != "true":
+        fail(f"container {A.CONTAINER} is not running; round A starts it")
+    cp = subprocess.run(["docker", "port", A.CONTAINER, "3505/tcp"], capture_output=True, text=True)
+    if cp.returncode != 0 or f":{A.PORTS['3505']}" not in cp.stdout:
+        fail(f"docker does not publish {A.CONTAINER} 3505 on host port {A.PORTS['3505']}: {cp.stdout.strip() or cp.stderr.strip()}")
+    cp = subprocess.run(["docker", "inspect", "-f", "{{range .Mounts}}{{.Source}} {{end}}", A.CONTAINER], capture_output=True, text=True)
+    if cp.returncode != 0 or "mvs-state" in cp.stdout:
+        fail(f"{A.CONTAINER} mounts bench state: {cp.stdout.strip()}")
+    if not prt.exists():
+        fail(f"printer file {prt} does not exist")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--run", action="store_true")
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--replay", type=Path, metavar="DIR", help="re-judge a saved run offline; submits nothing")
+    ap.add_argument("--site-prefix", default="R8", help="site names are <prefix>MR, <prefix>NT, <prefix>CB (round B used R8)")
+    ap.add_argument("--job-timeout", type=int, default=300)
+    args = ap.parse_args()
+    if not re.fullmatch(r"R\d", args.site_prefix):
+        fail("--site-prefix must be R and one digit, for example R8")
+    plan, profiles = build_plan(args.site_prefix)
+    print(banner())
+    if args.check:
+        for label, p in profiles.items():
+            print(f"{label}: {p['prefix']}: {len(p['rows'])} PDSes, {sum(len(r[2]) for r in p['rows'])} members, {len(p['tailored'])} tailored members")
+        for label, job in JOB_NAMES.items():
+            if label.startswith(("cat-", "dir-")):
+                p = profiles[label.split("-")[1]]
+                check_deck(with_card(job, tso_deck([d for _, d, *_ in p["rows"]], "LABEL" if label.startswith("cat") else "MEMBERS"), "XXXXXXXX"))
+        print(f"REL.4 round C offline check PASS: {len(JOB_NAMES)} jobs planned, names {min(JOB_NAMES.values())}..{max(JOB_NAMES.values())}")
+        return 0
+    res = Results()
+    if args.replay:
+        folder = args.replay.resolve()
+        if not folder.is_dir():
+            fail(f"{folder} is not a folder")
+        print(f"Replay of {folder.relative_to(ROOT) if folder.is_relative_to(ROOT) else folder}: nothing is submitted.")
+        run_checks(Source(folder, False), plan, profiles, res, "XXXXXXXX")
+        print("\nReplay " + ("PASS" if res.ok() else "has failures or checks not run"))
+        return 0 if res.ok() else 1
+    A.git_gate()
+    target_guard()
+    print("Round C reads and runs the three installed sites " + ", ".join(p["site"] for p in profiles.values()) +
+          f" as {USER}. The jobs write only job-private temporary datasets.")
+    if input("Type upper-case Y to continue: ").strip() != "Y":
+        print("declined; nothing submitted")
+        return 1
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    folder = A.WORK / "round-c" / stamp
+    folder.mkdir(parents=True)
+    password = getpass.getpass(f"Stock TK5 password for {USER} (not echoed, not saved): ").strip()
+    src = Source(folder, True, password, args.job_timeout)
+    print()
+    run_checks(src, plan, profiles, res, password)
+    (folder / "result.json").write_text(json.dumps({"candidate": CANDIDATE, "sites": {k: v["site"] for k, v in profiles.items()},
+                                                    "container": A.CONTAINER, "halted": src.halted,
+                                                    "results": [list(r) for r in res.rows]}, indent=2) + "\n")
+    bad = [r for r in res.rows if r[1] != "PASS"]
+    print(f"\nRound C {'PASS' if res.ok() else 'FAILED'}: {len(res.rows) - len(bad)} of {len(res.rows)} checks passed"
+          + (f"; {src.halted}" if src.halted else "") + f".\nEvidence: {folder.relative_to(ROOT)} (re-judge with --replay)")
+    return 0 if res.ok() else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
