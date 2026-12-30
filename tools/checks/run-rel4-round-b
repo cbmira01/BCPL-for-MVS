@@ -68,7 +68,10 @@ def registry_digests():
 
 def default_zip():
     """The archive create-release wrote next to its evidence: <private_evidence>/<candidate>-<volser>.zip."""
-    return ROOT / registry_row()["private_evidence"] / f"{CANDIDATE}-{VOLSER}.zip"
+    row = registry_row()
+    if row.get("archive_path"):  # a repacked archive (REL.4 guide revision) is named by the registry
+        return ROOT / row["archive_path"]
+    return ROOT / row["private_evidence"] / f"{CANDIDATE}-{VOLSER}.zip"
 
 
 DRIVE = re.compile(r"\bHHC02279I\s+(?:[0-9A-Fa-f]+:)?0480\s+3420\s+(.*)")
