@@ -14,7 +14,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/bsl2-closure-proposal` | BSL.2 closure proposal record and milestone index line | PR pending | Owner decides closure (qualified) or asks for more |
 | Claude Code | `claude/bsl3-closure-proposal` | BSL.3 closure proposal record and milestone index line | PR pending | Owner decides closure (qualified) or asks for more |
 | Claude Code | `claude/bsl4-implementation` | BSL.4 offline implementation: suite 025, examples, manual, checker, scripts, evidence summary, distribution proposal | PR pending | Owner merges, then runs round A |
-| Claude Code | `claude/rel4-round-a-*` | REL.4 (untouched-TK5 proof of `0.2.0-rc1` / BC0007) OPEN: record `packaging/milestones/release/rel4-opening-and-decisions-20261229.md` (G1 to G8 approved 30 Dec 00:09Z); round A script `tools/checks/run-rel4-round-a` (PR 220). REL.3 closeout done by the owner 30 Dec 00:10Z (registry `fa2ca82b`, 66 trial datasets deleted) | PR 220 | Owner merges, then runs round A |
+| Claude Code | `claude/rel4-round-b-*` | REL.4 OPEN. Round A PASSED (owner-reported 30 Dec 00:17Z, `main` 26a55345; container `mvs-recipient` running). Round B prepared: `tools/checks/run-rel4-round-b`, walk-through `packaging/milestones/release/rel4-round-b-walkthrough-20261230.md` | PR pending | Owner merges, then runs round B |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
