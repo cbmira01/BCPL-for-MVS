@@ -58,6 +58,14 @@ STALE = ("23:59:50 HHC01603I devlist\n23:59:50 HHC02279I 0:0480 3420 /tk5/tape/b
          "23:59:51 HHC01603I devinit 480 /tk5/tape/old.aws\n")
 
 
+def printed_report(member_text, job, crlf=False):
+    """A job's printer output as the printer file holds it: banner pages, a form feed glued to the front of the first
+    line of every SYSOUT data set, IEBGENER's blank first record, the job log after the data sets."""
+    text = ("****A  START JOB    10 RL4P ****\n\f@@RL4B MEMBER@@\n"
+            "\f\n" + member_text + "\f@@RL4B END@@\n" + log(job, 3) + "****A   END  JOB    10 RL4P ****\n")
+    return text.replace("\n", "\r\n") if crlf else text
+
+
 def log(job, steps, rc="0000"):
     body = "".join(f"IEF142I {job} S{i:04d} - STEP WAS EXECUTED - COND CODE {rc}\n" for i in range(steps))
     return f"{body}IEF404I {job} - ENDED\n"
@@ -109,6 +117,37 @@ class Offline(unittest.TestCase):
         self.assertFalse(j("J", log("J", 2), 3)[0])
         self.assertFalse(j("J", "", 1)[0])
         self.assertFalse(j("J", log("J", 1) + "IEF450I J ABEND", 1)[0])
+
+    def test_member_is_read_from_a_printer_report_with_form_feeds(self):
+        m = member("native-only")
+        for crlf in (False, True):
+            body = self.m.member_text(printed_report(m, "RL4PNT", crlf))
+            self.assertEqual(m, body)
+            self.assertTrue(self.m.check_member(body))
+        self.assertIsNone(self.m.member_text("no markers here\n"))
+
+    def test_member_with_a_stray_carriage_control_character_still_reads(self):
+        m = member("mr10-only")
+        report = "\f@@RL4B MEMBER@@\n\f1" + m + "\f@@RL4B END@@\n"
+        self.assertEqual(m, self.m.member_text(report))
+
+    def test_truncated_member_is_refused(self):
+        m = member("native-only")
+        cut = "\n".join(m.splitlines()[:-1]) + "\n"
+        self.assertFalse(self.m.check_member(self.m.member_text(printed_report(cut, "J"))))
+
+    def test_check_report_offline_on_a_saved_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "MR10-print.report.txt"
+            f.write_text(printed_report(member("mr10-only"), "RL4PMR"), newline="")
+            r = subprocess.run([str(SCRIPT), "--check-report", str(f), "--profile", "MR10", "--site-prefix", "R8"],
+                               capture_output=True, text=True)
+            self.assertEqual(0, r.returncode, r.stderr)
+            self.assertIn("//GO EXEC M10PROC,HLQ=HERC03,SITE=R8MR", r.stdout)
+            self.assertIn("4 EDIT steps", r.stdout)
+            f.write_text("garbage")
+            r = subprocess.run([str(SCRIPT), "--check-report", str(f)], capture_output=True, text=True)
+            self.assertNotEqual(0, r.returncode)
 
     def test_check_mode(self):
         r = subprocess.run([str(SCRIPT), "--check"], capture_output=True, text=True)
@@ -188,7 +227,7 @@ class Rehearsal(unittest.TestCase):
                 prt = m.A.WORK / "state/prt/prt00e.txt"
                 if "@@RL4B MEMBER@@" in deck:
                     suffix = re.search(r"BCPL\.R\d(\w\w)\.DIST\.INST", deck)[1]
-                    out = "\n@@RL4B MEMBER@@\n\n" + members[suffix] + "@@RL4B END@@\n" + log(job, 3)
+                    out = printed_report(members[suffix], job)
                 elif job.startswith("RL4I"):
                     r = len(re.findall(r"(?m)^//R\d{4} EXEC", deck))
                     t = len(re.findall(r"(?m)^//T\d{4} EXEC", deck))
