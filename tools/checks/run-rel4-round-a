@@ -30,7 +30,6 @@ PORTS = {"3270": 3271, "3505": 3506, "8038": 8039}
 WORKING_CONTAINER = "mvs38j"
 HLQS = ("HERC01", "HERC02", "HERC03", "HERC04")
 NEED_TRACKS = 6000  # candidate install needs 5656
-MARK = re.compile(r"^@@RL4 (\w+)@@\s*$", re.M)
 
 
 def fail(msg):
@@ -52,58 +51,75 @@ def compose_text(state):
     return "\n".join(lines) + "\n"
 
 
-def marker(name):
-    return (f"//MK{name:<6} EXEC PGM=IEBGENER,COND=EVEN\n//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
-            f"//SYSUT1   DD DATA,DLM=Z8\n@@RL4 {name}@@\nZ8\n//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n")
+USER_ORDER = ("HERC03", "HERC04", "HERC02", "HERC01")  # which user carries the space and volume probes: first that works
 
 
-def alloc(step, dsn, extra="", tracks=1, delete=False):
-    disp = "(MOD,DELETE)" if delete else "(NEW,DELETE)"
-    return (f"//{step:<8} EXEC PGM=IEFBR14,COND=EVEN\n//D        DD DSN={dsn},DISP={disp},UNIT=SYSDA,\n"
-            f"//             {extra}SPACE=(TRK,({tracks},1)),\n"
-            f"//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)\n")
+def card(job, user=None, password=None):
+    lines = [f"//{job:<8} JOB (BCPL),'REL4 PROBE',CLASS=A,MSGCLASS=A,"]
+    if user:
+        lines.append(f"//             USER={user},PASSWORD={password or 'XXXXXXXX'},")
+    lines.append("//             MSGLEVEL=(1,1)")
+    return lines
 
 
-def probe_deck():
-    """One job: per candidate HLQ allocate+scratch a tiny dataset; then space and volume probes under HERC03."""
-    out = ["//RL4PRB   JOB (1),'REL4 PROBE',CLASS=A,MSGCLASS=A,MSGLEVEL=(1,1)"]
+def alloc_step(dsn, tracks=1, vol=None):
+    """One IEFBR14 step that allocates and scratches a dataset (DISP=(NEW,DELETE)): nothing is left behind."""
+    return ["//STEP1    EXEC PGM=IEFBR14", f"//D        DD DSN={dsn},DISP=(NEW,DELETE),UNIT=SYSDA,",
+            f"//             {'VOL=SER=' + vol + ',' if vol else ''}SPACE=(TRK,({tracks},1)),",
+            "//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)"]
+
+
+def job_text(job, body, user=None, password=None):
+    return "\n".join(card(job, user, password) + body) + "\n"
+
+
+def ready_deck(n):
+    return job_text(f"RL4RDY{n}", ["//STEP1    EXEC PGM=IEFBR14"])
+
+
+def probe_jobs(passwords, carrier=None):
+    """(label, jobname, user, deck builder). One job per probe so a failure cannot hide a later probe."""
+    out = [("ANON", "RL4ANON", None, alloc_step("HERC03.RL4A.ANON"))]
     for h in HLQS:
-        n = h[-1]
-        out += [marker("H" + n), alloc("AH" + n, f"{h}.RL4A.PROBE")]
-    out += [marker("SPACE"), alloc("ASPACE", "HERC03.RL4A.SPACE", "", NEED_TRACKS),
-            marker("VOL"), alloc("AVOL", "HERC03.RL4A.VOL", "VOL=SER=TSO002,"), marker("END")]
-    return "\n".join(x.rstrip("\n") for x in out) + "\n"
+        if passwords.get(h):
+            out.append((h, f"RL4U{h[-1]}", h, alloc_step(f"{h}.RL4A.PROBE")))
+    if carrier:
+        out.append(("SPACE", "RL4SPC", carrier, alloc_step(f"{carrier}.RL4A.SPACE", NEED_TRACKS)))
+        out.append(("VOL", "RL4VOL", carrier, alloc_step(f"{carrier}.RL4A.VOL", 1, "TSO002")))
+    return out
 
 
 def check_deck(deck):
     for i, line in enumerate(deck.splitlines(), 1):
-        if len(line) > 71 and not line.startswith("@@"):
+        if len(line) > 71:
             fail(f"JCL record {i} over 71 columns")
     if "mvs-state" in deck or "/workspace" in deck:
         fail("deck names repo state")
 
 
-def segments(report):
-    marks = list(MARK.finditer(report))
-    return {a[1]: report[a.end():b.start() if b else len(report)] for a, b in zip(marks, marks[1:] + [None])}
+def judge_job(job, report):
+    """Verdict for one probe job from its job log. Never from the absence of a later marker."""
+    if job not in report:
+        return "NOT SEEN"
+    m = re.search(rf"IEF142I\s+{job}\s+\w+\s+(?:\w+\s+)?-\s+STEP WAS EXECUTED\s+-\s+COND CODE\s+(\d+)", report)
+    if m:
+        return "ALLOCATED" if int(m[1]) == 0 else f"RC {int(m[1])}"
+    if re.search(r"JCL ERROR|NOT RUN|NOT AUTHORIZED|SECURITY|INVALID|IEF\d+I.*FAILED|NOT EXECUTED|ABEND", report):
+        return "REFUSED (job did not run the step)"
+    if re.search(rf"IEF404I\s+{job}\b", report):
+        return "ENDED WITHOUT STEP RESULT"
+    return "NOT SEEN"
 
 
-STEPS = {**{f"AH{h[-1]}": f"H{h[-1]}" for h in HLQS}, "ASPACE": "SPACE", "AVOL": "VOL"}
-EXEC = re.compile(r"IEF142I\s+RL4PRB\s+(\w+)\s+(?:\w+\s+)?-\s+STEP WAS EXECUTED\s+-\s+COND CODE\s+(\d+)")
-BAD = re.compile(r"JCL ERROR|IEF272I\s+RL4PRB\s+(\w+)\s+.*NOT EXECUTED|IEF450I\s+RL4PRB\s+(\w+)\s+.*ABEND|IEF\d+I\s+RL4PRB\s+\w*\s*.*NOT CATLGD")
+def ended(job, report):
+    return job in report and re.search(rf"IEF404I\s+{job}\b|IEF452I\s+{job}\b|NOT RUN|JCL ERROR|NOT AUTHORIZED", report)
 
 
-def judge(report):
-    """Evidence-only verdicts from the job log: a probe step that executed with COND CODE 0000 allocated its
-    dataset; anything else is REFUSED or NOT REACHED. The raw report is always kept for the owner to read."""
-    ran = {m[1]: int(m[2]) for m in EXEC.finditer(report)}
-    out = {}
-    for step, key in STEPS.items():
-        if step in ran:
-            out[key] = "ALLOCATED" if ran[step] == 0 else f"RC {ran[step]}"
-        else:
-            out[key] = "NOT EXECUTED/NOT SEEN" if BAD.search(report) or "RL4PRB" in report else "NOT REACHED"
-    return out, segments(report)
+def redact(text, passwords):
+    for pw in passwords.values():
+        if pw:
+            text = text.replace(pw, "[REDACTED]")
+    return text
 
 
 def run(cmd, **kw):
@@ -166,71 +182,129 @@ def wait_for(fn, seconds, step=5):
     return None
 
 
+def ask_passwords(getpass_fn):
+    """Stock TK5 passwords are asked for, never stored, printed or written. Blank skips that user."""
+    print("Stock TK5 user passwords (see the TK5 documentation; blank skips that user; nothing is echoed or saved):")
+    return {h: getpass_fn(f"  {h}: ").strip() for h in HLQS}
+
+
+def run_probes(passwords, prt, folder, job_timeout):
+    """Submit the ready test, then each probe as its own job; every report is kept (password redacted)."""
+    verdicts = {}
+
+    def one(job, deck):
+        before = prt.stat().st_size if prt.exists() else 0
+        submit(deck)
+        wait_for(lambda: prt.exists() and ended(job, prt.read_bytes()[before:].decode("latin-1")), job_timeout)
+        time.sleep(5)
+        text = prt.read_bytes()[before:].decode("latin-1") if prt.exists() else ""
+        (folder / f"{job}.txt").write_text(redact(text, passwords))
+        return text
+
+    # Readiness: a harmless anonymous job (the dspal status job pattern) until its job log is printed.
+    ready = False
+    for n in range(1, 9):
+        text = one(f"RL4RDY{n}", ready_deck(n))
+        if f"RL4RDY{n}" in text and ended(f"RL4RDY{n}", text):
+            ready = True
+            break
+    verdicts["READY"] = "yes" if ready else "NO: no test job finished"
+    if not ready:
+        return verdicts, False
+    carrier = None
+    for label, job, user, body in probe_jobs(passwords):
+        deck = job_text(job, body, user, passwords.get(user))
+        check_deck(deck)
+        verdicts[label] = judge_job(job, one(job, deck))
+    for h in USER_ORDER:
+        if verdicts.get(h) == "ALLOCATED":
+            carrier = h
+            break
+    if carrier:
+        for label, job, user, body in probe_jobs(passwords, carrier)[-2:]:
+            deck = job_text(job, body, user, passwords.get(user))
+            check_deck(deck)
+            verdicts[label] = judge_job(job, one(job, deck))
+    else:
+        verdicts["SPACE"] = verdicts["VOL"] = "NOT RUN (no user allocated a dataset)"
+    return verdicts, True
+
+
+def container_state():
+    r = run(["docker", "inspect", "-f", "{{.State.Running}}", CONTAINER])
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--check", action="store_true", help="offline: print the compose file and probe deck, validate, exit")
+    ap.add_argument("--check", action="store_true", help="offline: print the compose file and example decks, exit")
     ap.add_argument("--run", action="store_true", help="start the second container and probe it (asks for Y)")
+    ap.add_argument("--probe-only", action="store_true",
+                    help="rerun only the probes against the already running container (no compose, no new state)")
     ap.add_argument("--ipl-timeout", type=int, default=420)
-    ap.add_argument("--job-timeout", type=int, default=240)
+    ap.add_argument("--job-timeout", type=int, default=90)
     args = ap.parse_args()
-    deck = probe_deck()
-    check_deck(deck)
-    if args.check or not args.run:
+    if args.check or not (args.run or args.probe_only):
+        check_deck(ready_deck(1))
+        for _, job, user, body in probe_jobs(dict.fromkeys(HLQS, "x"), "HERC03"):
+            check_deck(job_text(job, body, user, "x"))
         print(compose_text(WORK / "state"))
-        print(deck)
+        print(job_text("RL4U3", alloc_step("HERC03.RL4A.PROBE"), "HERC03", None))
         print("REL.4 round A offline check PASS (no docker, no network)")
         return 0
     git_gate()
-    preflight()
-    print(f"Round A creates workarea/rel4/ and container {CONTAINER} (project {PROJECT}, ports "
-          f"{', '.join(map(str, PORTS.values()))}) from {IMAGE}. mvs38j and mvs-state/ are not touched.")
+    state = WORK / "state"
+    if args.probe_only:
+        if container_state() != "true":
+            fail(f"container {CONTAINER} is not running; use --run")
+        print(f"Probe-only: submits scratch probe jobs to the running {CONTAINER} (reader port {PORTS['3505']}).")
+    else:
+        preflight()
+        print(f"Round A creates workarea/rel4/ and container {CONTAINER} (project {PROJECT}, ports "
+              f"{', '.join(map(str, PORTS.values()))}) from {IMAGE}. mvs38j and mvs-state/ are not touched.")
     if input("Type upper-case Y to continue: ").strip() != "Y":
-        print("declined; nothing created")
+        print("declined; nothing created or submitted")
         return 1
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    state = WORK / "state"
-    for name in ("tape", "prt", "pch", "log"):
-        (state / name).mkdir(parents=True)
-    folder = WORK / "round-a" / stamp
+    folder = WORK / ("probe-only" if args.probe_only else "round-a") / stamp
+    if not args.probe_only:
+        for name in ("tape", "prt", "pch", "log"):
+            (state / name).mkdir(parents=True)
     folder.mkdir(parents=True)
-    compose = WORK / "compose.rel4.yaml"
-    compose.write_text(compose_text(state))
-    uid = run(["id", "-u"]).stdout.strip()
-    gid = run(["id", "-g"]).stdout.strip()
-    env = {**__import__("os").environ, "MVS_UID": uid, "MVS_GID": gid}
-    up = run(["docker", "compose", "-p", PROJECT, "-f", str(compose), "up", "-d"], env=env)
-    (folder / "compose-up.txt").write_text(up.stdout + up.stderr)
-    print(f"compose up RC={up.returncode}")
-    if up.returncode:
-        print("HALTED: compose up failed; nothing else attempted. Evidence: " + str(folder.relative_to(ROOT)))
-        return 2
-    image_id = run(["docker", "inspect", "-f", "{{.Image}}", CONTAINER]).stdout.strip()
-    (folder / "identity.json").write_text(json.dumps({"image": IMAGE, "image_id": image_id, "container": CONTAINER}, indent=2) + "\n")
+    if not args.probe_only:
+        compose = WORK / "compose.rel4.yaml"
+        compose.write_text(compose_text(state))
+        env = {**__import__("os").environ, "MVS_UID": run(["id", "-u"]).stdout.strip(), "MVS_GID": run(["id", "-g"]).stdout.strip()}
+        up = run(["docker", "compose", "-p", PROJECT, "-f", str(compose), "up", "-d"], env=env)
+        (folder / "compose-up.txt").write_text(up.stdout + up.stderr)
+        print(f"compose up RC={up.returncode}")
+        if up.returncode:
+            print("HALTED: compose up failed; nothing else attempted. Evidence: " + str(folder.relative_to(ROOT)))
+            return 2
+        image_id = run(["docker", "inspect", "-f", "{{.Image}}", CONTAINER]).stdout.strip()
+        (folder / "identity.json").write_text(json.dumps({"image": IMAGE, "image_id": image_id, "container": CONTAINER}, indent=2) + "\n")
     print("waiting for Hercules and the JES card reader ...")
     up_ok = wait_for(lambda: hercules("devlist") and not port_free(PORTS["3505"]), args.ipl_timeout)
     (folder / "devlist.txt").write_text(wait_for(lambda: hercules("devlist"), 20) or "")
-    logs = run(["docker", "logs", "--tail", "200", CONTAINER])
-    (folder / "container-log-tail.txt").write_text(logs.stdout + logs.stderr)
+    for name, cmd in (("container-log-tail.txt", ["docker", "logs", "--tail", "200", CONTAINER]),
+                      ("tk5-dirs.txt", ["docker", "exec", CONTAINER, "sh", "-c",
+                                        "id; ls -ln /tk5/dasd /tk5/dasd.usr /tk5/tape 2>&1; test -w /tk5/dasd.usr && echo dasd.usr writable || echo dasd.usr not writable or absent"])):
+        r = run(cmd)
+        (folder / name).write_text(r.stdout + r.stderr)
     if not up_ok:
-        print("HALTED: Hercules or the reader did not come up in time; the container is left running for inspection. "
+        print("HALTED: Hercules or the reader did not come up in time; the container is left running. "
               "Evidence: " + str(folder.relative_to(ROOT)))
         return 2
-    time.sleep(60)  # JES2 needs a while after the reader device is listening
+    import getpass
+    passwords = ask_passwords(getpass.getpass)
     prt = state / "prt" / "prt00e.txt"
-    before = prt.stat().st_size if prt.exists() else 0
-    submit(deck)
-    done = wait_for(lambda: prt.exists() and "@@RL4 END@@" in prt.read_bytes()[before:].decode("latin-1"), args.job_timeout)
-    time.sleep(20)  # the job log is printed after the job's SYSOUT
-    report = prt.read_bytes()[before:].decode("latin-1") if prt.exists() else ""
-    (folder / "probe-report.txt").write_text(report)
-    verdict, seg = judge(report)
-    (folder / "result.json").write_text(json.dumps({"finished": bool(done), "verdict": verdict}, indent=2) + "\n")
-    print("probe job " + ("finished" if done else "DID NOT FINISH in time"))
-    for k, v in verdict.items():
+    verdicts, ready = run_probes(passwords, prt, folder, args.job_timeout)
+    (folder / "result.json").write_text(json.dumps({"verdict": verdicts}, indent=2) + "\n")
+    for k, v in verdicts.items():
         print(f"  {k:6} {v}")
     print("Evidence: " + str(folder.relative_to(ROOT)))
-    print(f"Container {CONTAINER} is left running for round B. Nothing was stopped or deleted.")
-    return 0 if done else 2
+    print(f"Container {CONTAINER} is left running. Nothing was stopped or deleted. Rerun the probes only with --probe-only.")
+    return 0 if ready else 2
 
 
 if __name__ == "__main__":
