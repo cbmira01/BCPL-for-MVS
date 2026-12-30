@@ -96,4 +96,15 @@ In the project's runs these jobs wrote only job-private temporary datasets and d
 
 Original work is MIT licensed unless marked otherwise. Historical material is not relicensed; rights remain unresolved. Keep the complete LICENSE, THIRD-PARTY-NOTICES, original archival notes and INDEX with the tape. Hercules, TK5 and MVS are not distributed. This is a release candidate: it carries no warranty and no claim of final release.
 
+### Origin of the parts
+
+`THIRD-PARTY-NOTICES.md` in this archive states the rule: the tape material and everything derived from it is historical evidence under its authors' rights, and the MIT licence covers only the project's own work. It was written before the native compiler and the Standard Library, so it does not list them. This list does. Items marked (documented) are recorded in the project's notices or audit; items marked (project's reading) are the project's own classification and have not been confirmed by anyone else.
+
+- **Historical, byte-identical copies of files from Martin Richards' transport tape (documented):** `MR10KIT.SOURCE` members `SYNI`, `TRNI`, `CGI`, `BLIBI`; in `CAMBRIDG.SOURCE`, the members `SYN`, `TRN`, `MAKELIB`, `MAKEOBJ`.
+- **Other historical Cambridge sources (documented):** the rest of `CAMBRIDG.SOURCE`, and `BOOT.SOURCE(BLIB)`, the historical Base Library.
+- **Derived from historical material (project's reading, except where marked):** the `ICINT19` interpreter source, object and load module in `MR10KIT` (a reconstruction closely based on the historical `icint`, documented); the demoted compiler sections and other members of `CAMBRIDG.LIBRARY`; `CAMBRIDG.OBJ`; `BOOT.OBJ(BLIB)`; and the native compiler `CBRCOMP` in `CAMBRIDG.LOAD`, which the project built from the historical Cambridge sources.
+- **The project's own work, MIT (project's reading):** the native-compiler runtime and jobs (`NCC*`), the Core Runtime, Coroutine Support Library and System Extensions, the MR10 library, demonstrations and tests (the Richards factorial demonstration `RFACT` is historical), the installer and documents, and the BCPL Standard Library (`BSL.*`) with its sample.
+
+Whether the derived items are derivative works, and whether any of this may be redistributed, is not settled; see above. This is not legal advice.
+
 The seven short documents inside the tape (`DIST.DOCS`, tape file `BT0003`) are the tape's own notes and are older than this guide; where they differ, follow this guide.
