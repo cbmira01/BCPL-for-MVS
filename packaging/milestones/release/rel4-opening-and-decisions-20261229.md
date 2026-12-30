@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-29; owner direction: "Open REL4" (29 December 2026 23:14Z)
 
-**Status** — REL.4 **OPEN (proposal stage), offline planning only.** The decisions G1 to G8 below are **proposed and not yet approved**. Nothing is created, started or run: no container, no tape, no MVS job. Each bench round needs the owner's separate upper-case Y when its script is handed over. REL.3 closure is being recorded by another thread; this record does not change the milestone index, the registry or the status record.
+**Status** — REL.4 **OPEN, offline work only.** The decisions G1 to G8 below were **approved by the owner's card choice "Y, approve G1-G8" (30 December 2026 00:09Z)**. Round A script and tests are in the round A pull request; no container exists and nothing has run. Nothing is created, started or run: no container, no tape, no MVS job. Each bench round needs the owner's separate upper-case Y when its script is handed over. REL.3 closure is being recorded by another thread; this record does not change the milestone index, the registry or the status record.
 
 ## Goal
 
@@ -45,7 +45,7 @@ The script refuses to start if the container name or project already exists, if 
 3. Every place where the guide did not say enough and something had to be guessed is logged as a **guide gap** in the result record, with the text that was missing. A gap is a finding even if the install then succeeds.
 4. Only after the install is finished may the repo tools be pointed at the second container to judge it (G4).
 
-## Decisions G1 to G8 (proposed)
+## Decisions G1 to G8 (approved 30 December 2026 00:09Z)
 
 | ID | Decision | Recommendation |
 | --- | --- | --- |
@@ -75,3 +75,4 @@ The script refuses to start if the container name or project already exists, if 
 
 - 2026-12-29 — Claude Code (Claude Sonnet 5.5): created; REL.4 opened at proposal stage, decisions proposed, nothing run.
 - 2026-12-29 — Claude Code (Claude Sonnet 5.5): corrected the finding about stale DIST.DOCS text (it is not on the tape); listed the known guide gaps as the starting list.
+- 2026-12-30 — Claude Code (Claude Sonnet 5.5): decisions G1 to G8 approved by the owner. Round A written (`tools/checks/run-rel4-round-a`, 11 offline tests including a stubbed end-to-end rehearsal). Design points added while writing it: (1) the second container mounts **no** `dasd.usr` and no `conf` directories, so a stock TK5 keeps its own user DASD in the container layer instead of an empty bind mount hiding it; it also means teardown removes the whole system; (2) round A uses no repo tools on the second system (plain reader socket, Hercules HTTP, printer file), so the discipline of G2 already holds for the probe; (3) the probe allocates and scratches (`DISP=(NEW,DELETE)`) one tiny dataset under each of HERC01 to HERC04, one 6000-track dataset (the candidate needs 5656) and one dataset on `VOL=SER=TSO002`; (4) the judge reads the job log step codes and is evidence only, the raw report is always kept; (5) the readiness wait is by time (Hercules command interface, reader port, then 60 s), not by a TK5 message that has not been observed. The dspal-based judging tools (G4) already read an untracked `config/dspal.local.yaml`; pointing them at the second container without disturbing the working checkout needs a way to name another config file, which is a separate small change before round C.

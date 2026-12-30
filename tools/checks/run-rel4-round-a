@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""REL.4 round A: start a second, untouched TK5 container and probe it. No tape, no project data.
+
+Creates (after one upper-case Y): workarea/rel4/ state directories, a generated compose file, and the container
+`mvs-recipient` (Compose project `bcplrecipient`, ports 3271/3506/8039) from the existing unmodified image.
+It never stops, renames, recreates or removes `mvs38j`, never touches `mvs-state/`, never mounts the repository,
+and mounts no user DASD (a stock TK5 keeps its own in the container layer).
+The probe job writes only scratch datasets named HERCn.RL4A.* (allocated, then deleted).
+Offline: --check (no docker, no network). Evidence: workarea/rel4/round-a/<stamp>/.
+"""
+import argparse
+import datetime
+import json
+from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[2]
+WORK = ROOT / "workarea" / "rel4"
+IMAGE = "mvs38j-tk5:local"
+PROJECT = "bcplrecipient"
+CONTAINER = "mvs-recipient"
+PORTS = {"3270": 3271, "3505": 3506, "8038": 8039}
+WORKING_CONTAINER = "mvs38j"
+HLQS = ("HERC01", "HERC02", "HERC03", "HERC04")
+NEED_TRACKS = 6000  # candidate install needs 5656
+MARK = re.compile(r"^@@RL4 (\w+)@@\s*$", re.M)
+
+
+def fail(msg):
+    raise SystemExit("REFUSED: " + msg)
+
+
+def compose_text(state):
+    """Generated compose file. No repo mount, no dasd.usr, no conf mounts: the stock system stays untouched."""
+    for name in ("tape", "prt", "pch", "log"):
+        if "mvs-state" in str(Path(state, name).resolve()):
+            fail("mount source resolves into mvs-state/")
+    lines = [f"name: {PROJECT}", "services:", "  mvs:", f"    image: {IMAGE}", f"    container_name: {CONTAINER}",
+             "    platform: linux/amd64", "    environment:", '      MVS_UID: "${MVS_UID:-}"', '      MVS_GID: "${MVS_GID:-}"',
+             "    stdin_open: true", "    tty: true", "    stop_grace_period: 180s", "    ports:"]
+    lines += [f'      - "{host}:{cont}"' for cont, host in PORTS.items()]
+    lines.append("    volumes:")
+    for name, target in (("tape", "/tk5/tape"), ("prt", "/tk5/prt"), ("pch", "/tk5/pch"), ("log", "/tk5/log")):
+        lines += ["      - type: bind", f"        source: {Path(state, name).resolve()}", f"        target: {target}"]
+    return "\n".join(lines) + "\n"
+
+
+def marker(name):
+    return (f"//MK{name:<6} EXEC PGM=IEBGENER,COND=EVEN\n//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
+            f"//SYSUT1   DD DATA,DLM=Z8\n@@RL4 {name}@@\nZ8\n//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)\n")
+
+
+def alloc(step, dsn, extra="", tracks=1, delete=False):
+    disp = "(MOD,DELETE)" if delete else "(NEW,DELETE)"
+    return (f"//{step:<8} EXEC PGM=IEFBR14,COND=EVEN\n//D        DD DSN={dsn},DISP={disp},UNIT=SYSDA,\n"
+            f"//             {extra}SPACE=(TRK,({tracks},1)),\n"
+            f"//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)\n")
+
+
+def probe_deck():
+    """One job: per candidate HLQ allocate+scratch a tiny dataset; then space and volume probes under HERC03."""
+    out = ["//RL4PRB   JOB (1),'REL4 PROBE',CLASS=A,MSGCLASS=A,MSGLEVEL=(1,1)"]
+    for h in HLQS:
+        n = h[-1]
+        out += [marker("H" + n), alloc("AH" + n, f"{h}.RL4A.PROBE")]
+    out += [marker("SPACE"), alloc("ASPACE", "HERC03.RL4A.SPACE", "", NEED_TRACKS),
+            marker("VOL"), alloc("AVOL", "HERC03.RL4A.VOL", "VOL=SER=TSO002,"), marker("END")]
+    return "\n".join(x.rstrip("\n") for x in out) + "\n"
+
+
+def check_deck(deck):
+    for i, line in enumerate(deck.splitlines(), 1):
+        if len(line) > 71 and not line.startswith("@@"):
+            fail(f"JCL record {i} over 71 columns")
+    if "mvs-state" in deck or "/workspace" in deck:
+        fail("deck names repo state")
+
+
+def segments(report):
+    marks = list(MARK.finditer(report))
+    return {a[1]: report[a.end():b.start() if b else len(report)] for a, b in zip(marks, marks[1:] + [None])}
+
+
+STEPS = {**{f"AH{h[-1]}": f"H{h[-1]}" for h in HLQS}, "ASPACE": "SPACE", "AVOL": "VOL"}
+EXEC = re.compile(r"IEF142I\s+RL4PRB\s+(\w+)\s+(?:\w+\s+)?-\s+STEP WAS EXECUTED\s+-\s+COND CODE\s+(\d+)")
+BAD = re.compile(r"JCL ERROR|IEF272I\s+RL4PRB\s+(\w+)\s+.*NOT EXECUTED|IEF450I\s+RL4PRB\s+(\w+)\s+.*ABEND|IEF\d+I\s+RL4PRB\s+\w*\s*.*NOT CATLGD")
+
+
+def judge(report):
+    """Evidence-only verdicts from the job log: a probe step that executed with COND CODE 0000 allocated its
+    dataset; anything else is REFUSED or NOT REACHED. The raw report is always kept for the owner to read."""
+    ran = {m[1]: int(m[2]) for m in EXEC.finditer(report)}
+    out = {}
+    for step, key in STEPS.items():
+        if step in ran:
+            out[key] = "ALLOCATED" if ran[step] == 0 else f"RC {ran[step]}"
+        else:
+            out[key] = "NOT EXECUTED/NOT SEEN" if BAD.search(report) or "RL4PRB" in report else "NOT REACHED"
+    return out, segments(report)
+
+
+def run(cmd, **kw):
+    return subprocess.run(cmd, capture_output=True, text=True, **kw)
+
+
+def git_gate():
+    if run(["git", "-C", str(ROOT), "branch", "--show-current"]).stdout.strip() != "main":
+        fail("not on main")
+    if run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"]).stdout.strip():
+        fail("modified tracked files")
+    run(["git", "-C", str(ROOT), "fetch", "-q", "origin", "main"])
+    if run(["git", "-C", str(ROOT), "rev-parse", "HEAD"]).stdout != run(["git", "-C", str(ROOT), "rev-parse", "origin/main"]).stdout:
+        fail("main differs from origin/main")
+
+
+def port_free(port):
+    with socket.socket() as s:
+        s.settimeout(1)
+        return s.connect_ex(("127.0.0.1", port)) != 0
+
+
+def preflight():
+    if run(["docker", "version"]).returncode:
+        fail("docker unavailable")
+    if run(["docker", "image", "inspect", IMAGE]).returncode:
+        fail(f"image {IMAGE} missing")
+    if run(["docker", "inspect", CONTAINER]).returncode == 0:
+        fail(f"container {CONTAINER} already exists")
+    if run(["docker", "inspect", "-f", "{{.State.Running}}", WORKING_CONTAINER]).stdout.strip() not in ("true", "false"):
+        print("note: working container mvs38j not found (not required)")
+    for port in PORTS.values():
+        if not port_free(port):
+            fail(f"host port {port} is in use")
+    if WORK.exists() and any(WORK.iterdir()):
+        fail(f"{WORK} already exists and is not empty; move it aside, nothing is overwritten")
+
+
+def hercules(cmd, port=PORTS["8038"]):
+    url = f"http://127.0.0.1:{port}/cgi-bin/tasks/cmd?" + urllib.parse.urlencode({"cmd": cmd})
+    with urllib.request.urlopen(url, timeout=10) as r:
+        return r.read().decode("latin-1")
+
+
+def submit(deck, port=PORTS["3505"]):
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as s:
+        s.sendall(deck.encode("ascii"))
+
+
+def wait_for(fn, seconds, step=5):
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            got = fn()
+            if got:
+                return got
+        except Exception:
+            pass
+        time.sleep(step)
+    return None
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--check", action="store_true", help="offline: print the compose file and probe deck, validate, exit")
+    ap.add_argument("--run", action="store_true", help="start the second container and probe it (asks for Y)")
+    ap.add_argument("--ipl-timeout", type=int, default=420)
+    ap.add_argument("--job-timeout", type=int, default=240)
+    args = ap.parse_args()
+    deck = probe_deck()
+    check_deck(deck)
+    if args.check or not args.run:
+        print(compose_text(WORK / "state"))
+        print(deck)
+        print("REL.4 round A offline check PASS (no docker, no network)")
+        return 0
+    git_gate()
+    preflight()
+    print(f"Round A creates workarea/rel4/ and container {CONTAINER} (project {PROJECT}, ports "
+          f"{', '.join(map(str, PORTS.values()))}) from {IMAGE}. mvs38j and mvs-state/ are not touched.")
+    if input("Type upper-case Y to continue: ").strip() != "Y":
+        print("declined; nothing created")
+        return 1
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    state = WORK / "state"
+    for name in ("tape", "prt", "pch", "log"):
+        (state / name).mkdir(parents=True)
+    folder = WORK / "round-a" / stamp
+    folder.mkdir(parents=True)
+    compose = WORK / "compose.rel4.yaml"
+    compose.write_text(compose_text(state))
+    uid = run(["id", "-u"]).stdout.strip()
+    gid = run(["id", "-g"]).stdout.strip()
+    env = {**__import__("os").environ, "MVS_UID": uid, "MVS_GID": gid}
+    up = run(["docker", "compose", "-p", PROJECT, "-f", str(compose), "up", "-d"], env=env)
+    (folder / "compose-up.txt").write_text(up.stdout + up.stderr)
+    print(f"compose up RC={up.returncode}")
+    if up.returncode:
+        print("HALTED: compose up failed; nothing else attempted. Evidence: " + str(folder.relative_to(ROOT)))
+        return 2
+    image_id = run(["docker", "inspect", "-f", "{{.Image}}", CONTAINER]).stdout.strip()
+    (folder / "identity.json").write_text(json.dumps({"image": IMAGE, "image_id": image_id, "container": CONTAINER}, indent=2) + "\n")
+    print("waiting for Hercules and the JES card reader ...")
+    up_ok = wait_for(lambda: hercules("devlist") and not port_free(PORTS["3505"]), args.ipl_timeout)
+    (folder / "devlist.txt").write_text(wait_for(lambda: hercules("devlist"), 20) or "")
+    logs = run(["docker", "logs", "--tail", "200", CONTAINER])
+    (folder / "container-log-tail.txt").write_text(logs.stdout + logs.stderr)
+    if not up_ok:
+        print("HALTED: Hercules or the reader did not come up in time; the container is left running for inspection. "
+              "Evidence: " + str(folder.relative_to(ROOT)))
+        return 2
+    time.sleep(60)  # JES2 needs a while after the reader device is listening
+    prt = state / "prt" / "prt00e.txt"
+    before = prt.stat().st_size if prt.exists() else 0
+    submit(deck)
+    done = wait_for(lambda: prt.exists() and "@@RL4 END@@" in prt.read_bytes()[before:].decode("latin-1"), args.job_timeout)
+    time.sleep(20)  # the job log is printed after the job's SYSOUT
+    report = prt.read_bytes()[before:].decode("latin-1") if prt.exists() else ""
+    (folder / "probe-report.txt").write_text(report)
+    verdict, seg = judge(report)
+    (folder / "result.json").write_text(json.dumps({"finished": bool(done), "verdict": verdict}, indent=2) + "\n")
+    print("probe job " + ("finished" if done else "DID NOT FINISH in time"))
+    for k, v in verdict.items():
+        print(f"  {k:6} {v}")
+    print("Evidence: " + str(folder.relative_to(ROOT)))
+    print(f"Container {CONTAINER} is left running for round B. Nothing was stopped or deleted.")
+    return 0 if done else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
