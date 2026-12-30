@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-30; owner direction: personal review of the project, repository, documents and trial programs of various sizes (30 December 2026 18:21Z); programs and JCL written by the agent and kept untracked (18:27Z)
 
-**Status** — PROPOSAL. The milestone is not open until the owner confirms the decisions at the end. Nothing here has run on MVS or Docker. Source read at `main` 4ee3012.
+**Status** — **OPEN**, 30 December 2026 22:14Z (owner chose "Open both" on the decision card). The plan, rules OR1 to OR6 and decisions 1 to 5 are approved as recommended. Nothing here has run on MVS or Docker. Source read at `main` 4ee3012.
 
 ## Goal
 
@@ -84,7 +84,12 @@ They stay untracked. The agent cannot write to the bench, so the route is: the a
 4. Findings reported in chat and kept by the agent as `findings.md` in the shared folder (OR4), with program sources copied there too. **Recommend yes.**
 5. Order: Owner Review opens first; Execution Modes marches that need no bench (EM.0, offline) may run alongside it, and bench rounds for Execution Modes wait until you are ready for them. **Recommend yes**; R.3 doubles as the guide's first hands-on trial.
 
+## Owner approval
+
+The owner approved opening the milestone, rules OR1 to OR6 and decisions 1 to 5 as recommended (30 December 2026 22:14Z). Approval covers the plan and offline work only; each bench batch is still run by the owner.
+
 ## Revision notes
 
 - 2026-12-30 — Claude Code (Claude Sonnet 5.5): proposal written.
 - 2026-12-30 — Claude Code (Claude Sonnet 5.5): findings list moved to the shared folder, rules renamed OR1 to OR6, order stated.
+- 2026-12-30 — Claude Code (Claude Sonnet 5.5): recorded the owner's opening approval.
