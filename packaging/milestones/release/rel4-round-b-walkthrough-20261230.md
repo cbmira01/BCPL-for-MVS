@@ -60,6 +60,7 @@ The jobs are the zip's and the tape's own text plus the edits above. Judging rea
 1. The printed layout of a member (the stand-in prints exact records, as the REL.3 proof saw). The script refuses to submit a member that is not a complete job body.
 2. Whether MVS accepts the tape mounted just before each job (the bench driver does the same; the Hercules `ro` option is documented for 3.x builds, not seen on this image).
 3. Whether `devlist` shows the file name in full.
+4. Whether Hercules echoes `devinit` exactly as typed. Commands are read back as `tools/mvs/mvs-console` does it: the HTTP body is discarded and only the console log text added after the command was sent is parsed, from the command's own `HHC01603I` echo to the next echo. If the echo differs the script halts as delivery-uncertain without retrying; a rerun then finds the tape already mounted.
 
 ## Next, for the owner
 
@@ -69,3 +70,4 @@ Merge, then run the command in the thread (one Y at the start and one per profil
 
 - 2026-12-30 — Claude Code (Claude Sonnet 5.5): created.
 - 2026-12-30 — Claude Code (Claude Sonnet 5.5): after review of PR 221: remount before every tape-reading job (the drive unloads after a job), `ro` mount with fallback, rerun reuses a verified folder, default zip path from the registry, final tape digest check; gaps A5 reworded and A14 added.
+- 2026-12-30 — Claude Code (Claude Sonnet 5.5): drive state and command answers are now read from the console log after an offset (first complete response only), not from the HTTP response body; tests cover stale rows before the offset, a replayed conflicting response after it, an unlogged body, and the first devlist after a mount.

@@ -53,6 +53,11 @@ def make_zip(path, tamper=None):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+# older console text before any offset: a complete earlier devlist that shows the right tape mounted
+STALE = ("23:59:50 HHC01603I devlist\n23:59:50 HHC02279I 0:0480 3420 /tk5/tape/bcpl-0.2.0-rc1-BC0007.aws [1:0] IO[0] open\n"
+         "23:59:51 HHC01603I devinit 480 /tk5/tape/old.aws\n")
+
+
 def log(job, steps, rc="0000"):
     body = "".join(f"IEF142I {job} S{i:04d} - STEP WAS EXECUTED - COND CODE {rc}\n" for i in range(steps))
     return f"{body}IEF404I {job} - ENDED\n"
@@ -120,7 +125,7 @@ class Rehearsal(unittest.TestCase):
     and a tape job submitted to an empty drive never finishes, as on the bench."""
 
     def go(self, argv_extra=(), fail_job=None, answers=("Y",) * 4, containers="true", pre_zip=False, mounted=False,
-           ro_ok=True, foreign=False, keep=None):
+           ro_ok=True, foreign=False, keep=None, no_echo=False, replay_after=None):
         m = load()
         m.A = m.load_round_a()
         with tempfile.TemporaryDirectory() as tmp:
@@ -138,17 +143,41 @@ class Rehearsal(unittest.TestCase):
             drive = {"mounted": mounted, "foreign": foreign}
             members = {"MR": member("mr10-only"), "NT": member("native-only"), "CB": member("combined")}
 
+            logdir = m.A.WORK / "state/log"
+            logdir.mkdir(parents=True, exist_ok=True)
+            real = logdir / "3033-20261230T000000.000000000Z.log"
+            real.write_text(STALE)
+            link = logdir / "3033.log"
+            if link.exists() or link.is_symlink():
+                link.unlink()
+            link.symlink_to(real.name)
+
+            def rows(mounted, foreign):
+                if foreign:
+                    return "HHC02279I 0:0480 3420 /tk5/tape/other.aws IO[0] open\n"
+                if mounted:
+                    return f"HHC02279I 0:0480 3420 /tk5/tape/{NAME} [1:00000000] IO[0] open\n"
+                return "HHC02279I 0:0480 3420 * IO[0] maxsize=0\n"
+
             def hercules(cmd, port=0):
                 cmds.append(cmd)
-                if cmd.startswith("devinit"):
-                    if " ro" in cmd and not ro_ok:
-                        return "HHC00000E option error"
-                    drive["mounted"] = True
-                    return "HHC01603I"
-                if drive["foreign"]:
-                    return "HHC02279I 0:0480 3420 /tk5/tape/other.aws IO[0] open"
-                return (f"HHC02279I 0:0480 3420 /tk5/tape/{NAME} [1:0] IO[0] open" if drive["mounted"]
-                        else "HHC02279I 0:0480 3420 * IO[0]")
+                with open(real, "a") as fh:
+                    if cmd.startswith("devinit"):
+                        if " ro" in cmd and not ro_ok:
+                            fh.write(f"00:00:01 HHC01603I {cmd}\n00:00:01 HHC00000E option error\n")
+                            return "<html>stale body</html>"
+                        drive["mounted"] = True
+                        fh.write(f"00:00:01 HHC01603I {cmd}\n00:00:01 HHC01300I tape mounted\n")
+                        return "<html>stale body</html>"
+                    if no_echo:
+                        return "<html>a clean-looking but unlogged body</html>"
+                    resp = (f"00:00:02 HHC01603I devlist\n00:00:02 HHC02279I 0:000E 1403 prt/prt00e.txt open\n"
+                            + "00:00:02 " + rows(drive["mounted"], drive["foreign"])
+                            + "00:00:02 HHC02279I 0:0390 3390 dasd/tk5res.390 open\n")
+                    fh.write(resp)
+                    fh.write(replay_after.get("text", "") if replay_after else "")
+                    fh.write(resp)  # a replayed copy of the same response
+                return "<html>stale body</html>"
 
             def submit(deck, port=0):
                 job = re.match(r"//(\w+)", deck)[1]
@@ -181,6 +210,7 @@ class Rehearsal(unittest.TestCase):
             m.A.submit = submit
             m.A.wait_for = lambda fn, sec, step=5: fn() or None
             m.time.sleep = lambda s: None
+            m.CONSOLE_WAIT = 0.2 if no_echo else 20
             answers = iter(answers)
             with patch("builtins.input", side_effect=lambda p: next(answers)), patch("getpass.getpass", return_value="PWD12345"), \
                     patch("sys.argv", ["x", "--run", "--zip", str(z), *argv_extra]), patch("builtins.print") as pr:
@@ -263,6 +293,36 @@ class Rehearsal(unittest.TestCase):
             rc, seen, *_ = self.go(["--site-prefix", "R8"], keep=work)
             self.assertIn("differs from the verified zip", str(rc))
             self.assertEqual([], seen)
+
+    def test_stale_log_rows_before_the_offset_are_ignored(self):
+        # STALE says the right tape is mounted; the drive is really empty, so a mount must happen
+        rc, _, _, _, _, _, cmds = self.go()
+        self.assertEqual(0, rc)
+        self.assertTrue(any(c.startswith("devinit") for c in cmds))
+
+    def test_a_replayed_conflicting_response_after_the_first_is_ignored(self):
+        conflicting = ("00:00:03 HHC01603I devlist\n"
+                       "00:00:03 HHC02279I 0:0480 3420 /tk5/tape/other.aws IO[0] open\n")
+        rc, seen, *_ = self.go(replay_after={"text": conflicting})
+        self.assertEqual(0, rc)
+        self.assertEqual(10, len(seen))
+
+    def test_body_of_the_http_response_is_never_trusted(self):
+        rc, seen, *_ = self.go(no_echo=True)
+        self.assertIn("cannot read the state", str(rc))
+        self.assertEqual([], seen)
+
+    def test_first_devlist_after_a_mount_is_not_the_one_before_it(self):
+        mod = load()
+        mod.A = mod.load_round_a()
+        text = ("00:00:01 HHC01603I devlist\n00:00:01 HHC02279I 0:0480 3420 * IO[0]\n"
+                "00:00:02 HHC01603I devinit 480 /tk5/tape/x.aws\n"
+                "00:00:03 HHC01603I devlist\n00:00:03 HHC02279I 0:0480 3420 /tk5/tape/x.aws [1:0] open\n")
+        before_mount = mod.first_response(text[:text.index("00:00:02")], "devlist")
+        after_offset = text[text.index("00:00:02"):]
+        self.assertEqual("EMPTY", mod.drive_row(before_mount)[0])
+        self.assertEqual("MOUNTED", mod.drive_row(mod.first_response(after_offset, "devlist"))[0])
+        self.assertIsNone(mod.first_response("00:00:01 HHC01603I devlist other\n", "devlist"))
 
     def test_declined_stage_one_creates_nothing(self):
         rc, seen, *_ = self.go(answers=("n",))

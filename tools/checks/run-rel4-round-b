@@ -71,39 +71,87 @@ def default_zip():
     return ROOT / registry_row()["private_evidence"] / f"{CANDIDATE}-{VOLSER}.zip"
 
 
-DRIVE = re.compile(r"\b0480\s+3420\s+(.*)")
+DRIVE = re.compile(r"\bHHC02279I\s+(?:[0-9A-Fa-f]+:)?0480\s+3420\s+(.*)")
+ECHO = re.compile(r"\bHHC01603I\s+(.+?)\s*$")
+CONSOLE_WAIT = 20
 
 
-def drive_row(devlist):
-    """EMPTY, MOUNTED (the expected image) or a refusal for anything else on unit 480."""
-    rows = [m[1].strip() for m in DRIVE.finditer(devlist)]
+def console_log():
+    log = A.WORK / "state/log/3033.log"  # a symlink to the current run's log
+    if not log.is_file():
+        fail(f"missing Hercules console log {log}")
+    return log
+
+
+def first_response(delta, command):
+    """The first complete response to `command` in the log text added after the command was sent: from its HHC01603I
+    echo to the next echo. Replays of the same response after it, and anything before the offset, never count."""
+    lines = delta.splitlines()
+    start = next((i for i, l in enumerate(lines) if (m := ECHO.search(l)) and m[1].casefold() == command.casefold()), None)
+    if start is None:
+        return None
+    end = next((i for i in range(start + 1, len(lines)) if ECHO.search(lines[i])), len(lines))
+    return "\n".join(lines[start:end])
+
+
+def console(command, wait=None):
+    """Send a Hercules command over the HTTP interface and read the answer the way tools/mvs/mvs-console does: the
+    HTTP body is discarded (it can be replayed or stale); the console log is read from the offset taken before the
+    send. Returns the first complete response, or None if no echo appeared in time."""
+    log = console_log()
+    before = log.stat().st_size
+    try:
+        A.hercules(command)
+    except Exception as exc:  # delivery is uncertain: say so, never retry a state-changing command silently
+        fail(f"Hercules command {command!r} not delivered ({exc}); not retrying")
+    deadline = time.time() + (CONSOLE_WAIT if wait is None else wait)
+    last, stable = -1, 0
+    while time.time() < deadline:
+        time.sleep(1)
+        size = log.stat().st_size
+        if size < before:
+            fail("Hercules console log was truncated during the command")
+        delta = log.read_bytes()[before:].decode("utf-8", "replace")
+        resp = first_response(delta, command)
+        if resp is not None:
+            stable = stable + 1 if size == last else 0
+            last = size
+            if stable >= 1:
+                return resp
+    return None
+
+
+def drive_row(response):
+    """EMPTY, MOUNTED or UNKNOWN for unit 480 from one devlist response."""
+    rows = [m[1].strip() for m in DRIVE.finditer(response or "")]
     if len(set(rows)) != 1:
-        return "UNKNOWN", rows
+        return "UNKNOWN", rows or ["no 0480 row in the devlist response"]
     row = rows[0]
-    if row.startswith("*"):
-        return "EMPTY", row
-    return "MOUNTED", row
+    return ("EMPTY", row) if row.startswith("*") else ("MOUNTED", row)
 
 
 def ensure_mounted(aws_name, log, readonly=True):
     """The drive unloads after a job that read the tape: check before every tape-reading job, mount only when empty."""
-    state, row = drive_row(A.hercules("devlist"))
+    resp = console("devlist")
+    state, row = drive_row(resp)
     if state == "MOUNTED":
-        if aws_name not in row:
+        if aws_name not in str(row):
             fail(f"unit {TAPE_UNIT} holds other media: {row}; not displacing it")
         return "already mounted"
     if state == "UNKNOWN":
-        fail(f"cannot read the state of unit {TAPE_UNIT} from devlist: {row}")
+        fail(f"cannot read the state of unit {TAPE_UNIT} from the console log: {row}")
     note = "mounted read-only (ro)"
-    out = A.hercules(f"devinit {TAPE_UNIT} /tk5/tape/{aws_name}" + (" ro" if readonly else ""))
-    time.sleep(3)
-    state, row = drive_row(A.hercules("devlist"))
+    cmd = f"devinit {TAPE_UNIT} /tk5/tape/{aws_name}"
+    ans = console(cmd + (" ro" if readonly else ""))
+    if ans is None:
+        fail("no answer to devinit in the console log; delivery uncertain, not retrying")
+    state, row = drive_row(console("devlist"))  # the offset is taken after the devinit answer: never the pre-mount state
     if state != "MOUNTED" and readonly:
         note = "mounted without ro (the 'ro' option was not accepted)"
-        out += A.hercules(f"devinit {TAPE_UNIT} /tk5/tape/{aws_name}")
-        time.sleep(3)
-        state, row = drive_row(A.hercules("devlist"))
-    if state != "MOUNTED" or aws_name not in row:
+        if console(cmd) is None:
+            fail("no answer to devinit in the console log; delivery uncertain, not retrying")
+        state, row = drive_row(console("devlist"))
+    if state != "MOUNTED" or aws_name not in str(row):
         fail(f"unit {TAPE_UNIT} did not mount {aws_name}: {row}")
     log.append(note)
     return note
@@ -281,7 +329,7 @@ def main():
     print("\n===== the zip's own guide (README.md) =====\n" + entries["README.md"].decode("utf-8") + "===== end of guide =====\n")
     mounts = []
     ensure_mounted(aws_name, mounts)
-    (folder / "devlist.txt").write_text(A.hercules("devlist"))
+    (folder / "devlist.txt").write_text(console("devlist") or "")
     password = getpass.getpass(f"Stock TK5 password for {USER} (not echoed, not saved): ").strip()
     prt = A.WORK / "state/prt/prt00e.txt"
     edits = Edits()
