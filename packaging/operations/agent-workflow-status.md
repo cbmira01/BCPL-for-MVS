@@ -15,11 +15,15 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/bsl3-closure-proposal` | BSL.3 closure proposal record and milestone index line | PR pending | Owner decides closure (qualified) or asks for more |
 | Claude Code | `claude/bsl4-implementation` | BSL.4 offline implementation: suite 025, examples, manual, checker, scripts, evidence summary, distribution proposal | PR pending | Owner merges, then runs round A |
 | Claude Code | `claude/rel4-guide-repack-*` | REL.4 CLOSED (qualified) by the owner 30 Dec 06:45Z; rounds A to C PASSED (owner-reported). In this change: guide revision 2 text, `repack-release` (tested, not run), round D teardown script (approved by the owner, not run), closure records | PR pending | Owner merges, runs round D, later runs the repack |
-| Claude Code | `claude/rel5-authorization-1` | REL.5 publication authorization record (owner's yes of 30 Dec 17:34Z), repack-2 result, `publish-release --tag` prints notes and the Windows path | PR pending | Owner merges, then tags and attaches the zip |
+| Claude Code | `claude/rel5-published-1` | Registry record of the published 0.2.0-rc1 prerelease, README and guide pointers, REL.5 and Release milestone closed (qualified) by the owner 30 Dec 17:53Z | PR 230 | Owner merges |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-30 — 0.2.0-rc1 published as a GitHub prerelease; REL.5 and the Release milestone closed (qualified)
+
+Tag `v0.2.0-rc1` on main 217d2f83, release id 504309729, asset `BCPL-0.2.0-rc1-BC0007.zip` SHA-256 `b7bb3d5e…2dc0` (repack-2, guide revision 3); `publish-release --verify` PASSED (owner-reported). Closed by the owner 17:53Z. Rights remain unresolved. Recorded in the [REL.5 record](../milestones/release/rel5-result-and-closure-proposal-20261230.md) (PR 230).
 
 ### 2026-12-28 — Release REL.0 gate passed (owner-reported); closure proposed
 

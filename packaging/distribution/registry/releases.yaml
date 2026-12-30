@@ -71,7 +71,23 @@ lifecycle:
     archive_path: workarea/create-release/20261229T230253Z-29357/repack-2/BCPL-0.2.0-rc1-BC0007.zip
     guide_revision: 3
     private_evidence: workarea/create-release/20261229T230253Z-29357
-    publication_authorized: false
+    publication_authorized: true
+    rights_status: preservation-policy-approved-rights-unresolved
+    publication_authorization: packaging/milestones/release/rel5-publication-authorization-20261230.md
+    publication_state: published-prerelease-verified
+    release_tag: v0.2.0-rc1
+    release_tag_commit: 217d2f83a7e5c483313010f43e4df6f4fcc83a71
+    release_tag_object: e507805d4a7508ada5d086168685acdfdfe0b50d
+    release_url: https://github.com/cbmira01/BCPL-for-MVS/releases/tag/v0.2.0-rc1
+    github_release_id: 504309729
+    github_asset_id: 973166192
+    published_at: "2026-12-30T17:50:38Z"
+    archive_size_bytes: 471147
+    published_asset_sha256: b7bb3d5e15e61a621de33372254e74160157d7f4e410207350bd643d47492dc0
+    publication_verification: github-reported-asset-digest-match
+    intended_release_type: prerelease
+    archive_name: BCPL-0.2.0-rc1-BC0007.zip
+    closure_record: packaging/milestones/release/rel5-result-and-closure-proposal-20261230.md
 
 # Private, non-publication tool verification volumes. Preserve permanently;
 # future allocation must exclude both candidates and integration_tests.
