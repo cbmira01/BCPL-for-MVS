@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""REL.3: record the verified candidate in the release registry lifecycle and commit the one changed file.
+
+One operator script for the owner's WSL checkout. It touches no MVS, no tape and no dataset. Order:
+
+  gate      branch main, no tracked changes, HEAD equals origin/main; the evidence folder holds a sealed
+            PRIVATE_CANDIDATE_VERIFIED_QUALIFIED result for the named candidate that is not yet recorded
+  record    create-release --record <folder>   (it asks its own y/N once, edits only the registry, commits nothing)
+  show      the registry change
+  Y         commit the registry on main and push; verify the pushed commit is origin/main
+
+Nothing is committed without the upper-case Y. Nothing is published. --check runs the gate only.
+--create-release and --root exist for rehearsal.
+"""
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+REPO = Path(__file__).resolve().parents[2]
+REGISTRY = "packaging/distribution/registry/releases.yaml"
+TRAILERS = ("Agent: Claude Code (Claude Sonnet 5.5)\n"
+            "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"
+            "Claude-Session: https://claude.ai/code/session_017BUf1ETjZnqgMDBkJde8iq")
+
+
+class Refused(Exception):
+    pass
+
+
+def need(ok, why):
+    if not ok:
+        raise Refused(why)
+
+
+def git(root, *args, check=True):
+    p = subprocess.run(("git",) + args, cwd=root, capture_output=True, text=True)
+    if check:
+        need(p.returncode == 0, f"git {' '.join(args[:2])} failed: {(p.stderr or p.stdout).strip()[-300:]}")
+    return p.stdout.strip()
+
+
+def gate(root, candidate, folder):
+    need(git(root, "symbolic-ref", "--short", "HEAD") == "main", "run this from the main branch")
+    need(not git(root, "status", "--porcelain", "--untracked-files=no"), "tracked files are modified; commit or restore them first")
+    git(root, "fetch", "-q", "origin", "main")
+    head = git(root, "rev-parse", "HEAD")
+    need(git(root, "rev-parse", "origin/main") == head, "local main differs from origin/main (git pull --ff-only origin main)")
+    need(folder.is_dir() and (folder / "result.json").is_file() and (folder / "SHA256SUMS").is_file(), f"no sealed result in {folder}")
+    result = json.loads((folder / "result.json").read_text())
+    need(result.get("candidate") == candidate and result.get("status") == "PRIVATE_CANDIDATE_VERIFIED_QUALIFIED"
+         and result.get("publication_authorized") is False,
+         f"{folder.name} is not a qualified, unpublished result for {candidate}: {result.get('status')}")
+    registry = (root / REGISTRY).read_text()
+    need(f"  {candidate}:\n" not in registry.split("\nlifecycle:", 1)[-1], f"{candidate} already has a lifecycle record")
+    return head, result
+
+
+def record(root, candidate, folder, tool, check_only):
+    head, result = gate(root, candidate, folder)
+    print(f"gate: main {head[:8]} equals origin/main; {candidate} / {result['volser']} result is sealed and unpublished")
+    if check_only:
+        print("check only: would run create-release --record and commit the registry; nothing written")
+        return
+    exe = [sys.executable, "-B", str(tool or root / "tools/distribution/create-release")]
+    rc = subprocess.run(exe + ["--record", str(folder)], cwd=root).returncode
+    need(rc == 0, f"create-release --record failed (rc {rc})")
+    changed = git(root, "status", "--porcelain", "--untracked-files=all").splitlines()
+    if not changed:
+        print("DECLINED: registry unchanged; nothing to commit")
+        return
+    need([x[2:].strip() for x in changed] == [REGISTRY], "unexpected changes beside the registry: " + ", ".join(changed))
+    print(git(root, "diff", REGISTRY))
+    if input("Type upper-case Y to commit the registry record and push to origin main: ") != "Y":
+        print(f"DECLINED: the registry edit is NOT committed. To undo: git checkout -- {REGISTRY}")
+        return
+    git(root, "add", REGISTRY)
+    git(root, "commit", "-q", "-m", f"Release REL.3: record {candidate} / {result['volser']} as privately verified and qualified\n\n"
+        f"Not published; publication needs separate approval. Evidence: {folder.name}.\n\n" + TRAILERS)
+    git(root, "push", "origin", "main")
+    new = git(root, "rev-parse", "HEAD")
+    remote = git(root, "ls-remote", "origin", "refs/heads/main").split()[0]
+    need(remote == new, f"pushed commit {new[:8]} is not origin/main ({remote[:8]})")
+    print(f"PUSHED {new} to origin/main. Check GitHub Actions for that commit.")
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    mode = p.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--run", action="store_true")
+    p.add_argument("--candidate", default="BCPL-0.2.0-rc1")
+    p.add_argument("--evidence", type=Path, required=True, help="the create-release run folder of the passed run")
+    p.add_argument("--root", type=Path, default=REPO)
+    p.add_argument("--create-release", type=Path, dest="tool")
+    a = p.parse_args(argv)
+    try:
+        root = a.root.resolve()
+        folder = (a.evidence if a.evidence.is_absolute() else root / a.evidence).resolve()
+        record(root, a.candidate, folder, a.tool, a.check)
+    except Refused as exc:
+        print("REFUSED: " + str(exc), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

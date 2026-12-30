@@ -25,6 +25,13 @@ class CleanupTests(unittest.TestCase):
         self.assertEqual(f("HERC02.BCPL.TPTEST.SRC"), "tape-test")
         self.assertEqual(f("HERC02.BCPL.NATIVE.ASM"), "native-old")
         self.assertEqual(f("HERC02.BCPL.TEST"), "old-naming")
+        self.assertEqual(f("HERC02.BCPL.R0006CB.CAMBRIDG.JCL"), "rel3-trials")
+        self.assertEqual(f("HERC02.BCPL.R0006ST.BT0001"), "rel3-trials")
+        self.assertEqual(f("HERC02.BCPL.R0007ST.BT0001"), "rel3-trials")
+        for kept in ("HERC02.BCPL.R0007NT.CAMBRIDG.JCL", "HERC02.BCPL.R0007CB.BSL.SAMPLE", "HERC02.BCPL.R0007MR.MR10KIT.LOAD",
+                     "HERC02.BCPL.R3PREP.BT0029"):
+            self.assertIsNone(f(kept), kept)                      # kept sets belong to no deletion family
+            self.assertTrue(clean.RELEASE_SOURCE.match(kept), kept)
         self.assertIsNone(f("HERC02.BCPL.MYSTERY.X"))
         self.assertIsNone(f("HERC02.BCPL.R4CB"))       # no deeper qualifier: not a trial install
         self.assertIsNone(f("HERC02.BCPL.TA2RB.INSTALL"))  # only BTnnnn copies are staging
@@ -55,6 +62,26 @@ class CleanupTests(unittest.TestCase):
                     "HERC02.BCPL.TA2R3S.BT0004", "HERC02.BCPL.WEIRD.THING", "HERC02.BCPL."):
             with self.assertRaises(ValueError, msg=bad):
                 clean.delete_deck(core, {}, [bad], "x", managed)
+
+class Rel3Tests(unittest.TestCase):
+    def test_rel3_names_are_split_into_deleted_and_kept(self):
+        r = lambda d: {"dsn": d}
+        trial = [f"HERC02.BCPL.R0006ST.BT{n:04d}" for n in (1, 2, 3)] + [f"HERC02.BCPL.R0007ST.BT{n:04d}" for n in (1, 2, 3)] + \
+                [f"HERC02.BCPL.{p}.DS{n}" for p in ("R0006MR", "R0006NT", "R0006CB") for n in range(1, 11)]
+        kept = [f"HERC02.BCPL.R3PREP.BT{n:04d}" for n in range(4, 31)] + \
+               [f"HERC02.BCPL.{p}.DS{n}" for p in ("R0007MR", "R0007NT", "R0007CB") for n in range(1, 11)]
+        rows = [(r(n), "leftover", "", "yes") for n in trial + kept]
+        fams, release, unc, nofam = clean.select(rows, set())
+        self.assertEqual(sorted(fams["rel3-trials"]), sorted(trial))
+        self.assertEqual(sorted(release), sorted(kept))
+        self.assertEqual((unc, nofam), ([], []))
+        self.assertEqual(sum(len(v) for k, v in fams.items() if k != "rel3-trials"), 0)
+        core = type("C", (), {"authenticated_job_card": staticmethod(lambda *a, **k: ["//J JOB"])})
+        clean.delete_deck(core, {}, trial[:5], "rel3-trials", set())
+        for name in kept:
+            with self.assertRaises(ValueError, msg=name):
+                clean.delete_deck(core, {}, [name], "rel3-trials", set())
+
 
 def fixture_names():
     """The 194 names that the owner's run of 27 December 2026 printed (171 unmatched, 23 protected)."""

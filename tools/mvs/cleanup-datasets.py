@@ -35,7 +35,10 @@ PREFIX = "HERC02.BCPL."
 OLD_NAMES = {"ASM", "BCPLDEMO", "DEVOBJ", "INTCODE", "JCL", "LANGDEMO", "LIBRARY", "LOAD",
              "OBJ", "REGRESS", "SOURCE", "TEST"}
 # Release producer source sets named in tools/distribution/create-release.
-RELEASE_SOURCE = re.compile(r"^HERC02\.BCPL\.TA\d+R\d+S\.")
+# REL.3 (owner decision 29 Dec 2026): the prepared payload sets (R3PREP) and the installed BC0007 candidate (R0007MR/NT/CB)
+# are kept; they are reported with the release sets and are never deleted.
+RELEASE_SOURCE = re.compile(r"^HERC02\.BCPL\.(TA\d+R\d+S|R3PREP|R0007(MR|NT|CB))\.")
+REL3_TRIALS = {"R0006ST", "R0006MR", "R0006NT", "R0006CB", "R0007ST"}      # BC0006 integration run; BC0007 staging
 INSTALL_TRIALS = {"R4CB", "R4MR", "R4NT", "T7CB", "T7MR", "T7NT",      # rc4 install and TA.7 acceptance
                   "TA2INS", "TA2R3I",                                      # rc2 and rc3 TA.2 installs
                   "TA3N1", "TA3N2", "TA3N3",                               # rc3 TA.3 recipient profiles
@@ -58,6 +61,10 @@ FAMILIES = [  # (key, description, third-qualifier test, note shown at the promp
     ("native-old", "October bootstrap NATIVE.* builds",
      lambda q: q[2] == "NATIVE",
      "Superseded by the managed BOOT.* datasets, which the rebuild recreates from Git."),
+    ("rel3-trials", "REL.3 trial namespaces (BC0006 integration run: R0006ST/MR/NT/CB; BC0007 staging: R0007ST)",
+     lambda q: q[2] in REL3_TRIALS and len(q) > 3,
+     "Recreatable from tape BC0006 or BC0007, which stay on the host. The installed BC0007 candidate (R0007MR/NT/CB) "
+     "and the prepared payload (R3PREP) are NOT in this list and are never deleted."),
     ("old-naming", "pre-M3 names that were KEPT ON PURPOSE (config comment: 'previous HERC02.BCPL.* datasets are not deleted')",
      lambda q: len(q) == 3 and q[2] in OLD_NAMES,
      "These were kept on purpose. Registered suites do not read them: BCPL_RUNTIME_PDS defaults to 1, "
@@ -218,7 +225,7 @@ def main() -> int:
     print(f"audit folder: {folder.name}\n")
     for key, desc, _t, _n in FAMILIES:
         print(f"{key:14} {len(fams[key]):4}  {desc}")
-    print(f"\nrelease source sets (never deleted): {', '.join(sorted(release)) or 'none'}")
+    print(f"\nrelease source and kept REL.3 sets (never deleted): {', '.join(sorted(release)) or 'none'}")
     print(f"skipped, not cataloged:              {', '.join(uncataloged) or 'none'}")
     if nofam:
         print("\nSTOP: leftovers that fit no known family (nothing will be deleted):", file=sys.stderr)
