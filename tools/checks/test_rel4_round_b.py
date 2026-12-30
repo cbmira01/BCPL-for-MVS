@@ -116,30 +116,49 @@ class Offline(unittest.TestCase):
 
 
 class Rehearsal(unittest.TestCase):
-    def go(self, fail_job=None, answers=("Y",) * 4, containers="true", pre_zip=False):
+    """End-to-end passes through main(). The stand-in tape drive unloads after every job that reads the tape,
+    and a tape job submitted to an empty drive never finishes, as on the bench."""
+
+    def go(self, argv_extra=(), fail_job=None, answers=("Y",) * 4, containers="true", pre_zip=False, mounted=False,
+           ro_ok=True, foreign=False, keep=None):
         m = load()
         m.A = m.load_round_a()
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             z = tmp / "a.zip"
             sha = make_zip(z)
-            m.A.WORK = tmp / "rel4"
-            m.A.ROOT = tmp
-            m.ROOT = tmp
-            (m.A.WORK / "state/tape").mkdir(parents=True)
-            (m.A.WORK / "state/prt").mkdir(parents=True)
+            m.A.WORK = keep or (tmp / "rel4")
+            m.A.ROOT = m.ROOT = m.A.WORK.parent
+            (m.A.WORK / "state/tape").mkdir(parents=True, exist_ok=True)
+            (m.A.WORK / "state/prt").mkdir(parents=True, exist_ok=True)
             (m.A.WORK / "state/prt/prt00e.txt").write_text("")
             if pre_zip:
-                (m.A.WORK / "zip").mkdir()
-            seen = []
+                (m.A.WORK / "zip").mkdir(exist_ok=True)
+            seen, cmds = [], []
+            drive = {"mounted": mounted, "foreign": foreign}
             members = {"MR": member("mr10-only"), "NT": member("native-only"), "CB": member("combined")}
+
+            def hercules(cmd, port=0):
+                cmds.append(cmd)
+                if cmd.startswith("devinit"):
+                    if " ro" in cmd and not ro_ok:
+                        return "HHC00000E option error"
+                    drive["mounted"] = True
+                    return "HHC01603I"
+                if drive["foreign"]:
+                    return "HHC02279I 0:0480 3420 /tk5/tape/other.aws IO[0] open"
+                return (f"HHC02279I 0:0480 3420 /tk5/tape/{NAME} [1:0] IO[0] open" if drive["mounted"]
+                        else "HHC02279I 0:0480 3420 * IO[0]")
 
             def submit(deck, port=0):
                 job = re.match(r"//(\w+)", deck)[1]
                 seen.append((job, deck))
+                uses_tape = "UNIT=480" in deck or "UNIT=&TU" in deck
+                if uses_tape and not drive["mounted"]:
+                    return  # waits for a mount that never comes
                 prt = m.A.WORK / "state/prt/prt00e.txt"
                 if "@@RL4B MEMBER@@" in deck:
-                    suffix = re.search(r"BCPL\.R7(\w\w)\.DIST\.INST", deck)[1]
+                    suffix = re.search(r"BCPL\.R\d(\w\w)\.DIST\.INST", deck)[1]
                     out = "\n@@RL4B MEMBER@@\n\n" + members[suffix] + "@@RL4B END@@\n" + log(job, 3)
                 elif job.startswith("RL4I"):
                     r = len(re.findall(r"(?m)^//R\d{4} EXEC", deck))
@@ -151,66 +170,103 @@ class Rehearsal(unittest.TestCase):
                     out = log(job, 1, "0008")
                 with open(prt, "a") as fh:
                     fh.write(out)
+                if uses_tape:
+                    drive["mounted"] = False  # unload at the end of the job
 
             m.registry_digests = lambda: (sha, hashlib.sha256(AWS).hexdigest())
+            m.default_zip = lambda: z
             m.A.git_gate = lambda: None
             m.A.container_state = lambda: containers
-            m.A.hercules = lambda cmd, port=0: f"0480 3420 /tk5/tape/{NAME} " if "devlist" in cmd or "devinit" in cmd else ""
+            m.A.hercules = hercules
             m.A.submit = submit
             m.A.wait_for = lambda fn, sec, step=5: fn() or None
             m.time.sleep = lambda s: None
             answers = iter(answers)
             with patch("builtins.input", side_effect=lambda p: next(answers)), patch("getpass.getpass", return_value="PWD12345"), \
-                    patch("sys.argv", ["x", "--run", "--zip", str(z)]), patch("builtins.print") as pr:
+                    patch("sys.argv", ["x", "--run", "--zip", str(z), *argv_extra]), patch("builtins.print") as pr:
                 try:
                     rc = m.main()
                 except SystemExit as e:
                     rc = str(e)
             res = None
-            for r in m.A.WORK.glob("round-b/*/result.json"):
+            for r in sorted(m.A.WORK.glob("round-b/*/result.json")):
                 res = json.loads(r.read_text())
             edits = None
-            for r in m.A.WORK.glob("round-b/*/edits.json"):
+            for r in sorted(m.A.WORK.glob("round-b/*/edits.json")):
                 edits = json.loads(r.read_text())
             evidence = "".join(p.read_text() for p in m.A.WORK.glob("round-b/*/*") if p.is_file())
             printed = "\n".join(str(c.args[0]) for c in pr.call_args_list if c.args)
-        return rc, seen, res, edits, evidence, printed
+        return rc, seen, res, edits, evidence, printed, cmds
 
-    def test_full_pass_installs_three_profiles(self):
-        rc, seen, res, edits, evidence, printed = self.go()
+    def test_full_pass_installs_three_profiles_and_remounts_between_jobs(self):
+        rc, seen, res, edits, evidence, printed, cmds = self.go()
         self.assertEqual(0, rc)
         jobs = [j for j, _ in seen]
         self.assertEqual(["RL4BOOT", "RL4BMR", "RL4PMR", "RL4IMR", "RL4BNT", "RL4PNT", "RL4INT", "RL4BCB", "RL4PCB", "RL4ICB"], jobs)
-        self.assertIn("round b pass".lower(), printed.lower())
+        mounts = [c for c in cmds if c.startswith("devinit")]
+        self.assertEqual(7, len(mounts))  # boot, 3 BT2 restores, 3 installs: the drive unloads after each
+        self.assertTrue(all(c.endswith(" ro") for c in mounts))
+        self.assertTrue(res["tape_image_unchanged"])
+        self.assertIn("round b pass", printed.lower())
         deck = dict(seen)["RL4INT"]
         self.assertIn("//GO EXEC NATPROC,HLQ=HERC03,SITE=R7NT", deck)
         self.assertIn("USER=HERC03,PASSWORD=PWD12345", deck)
-        bt2 = dict(seen)["RL4BNT"]
-        self.assertIn("HERC03.BCPL.R7NT.DIST.INST", bt2)
+        self.assertIn("HERC03.BCPL.R7NT.DIST.INST", dict(seen)["RL4BNT"])
         self.assertNotIn("PWD12345", evidence)
-        self.assertTrue(all("edit" in e or e["n"] for e in edits))
         self.assertIn("the zip's own guide", printed)
 
+    def test_ro_not_accepted_falls_back_and_says_so(self):
+        rc, _, res, _, _, _, cmds = self.go(ro_ok=False)
+        self.assertEqual(0, rc)
+        self.assertIn("mounted without ro", json.dumps(res["mounts"]))
+        self.assertTrue(any(c.startswith("devinit") and not c.endswith(" ro") for c in cmds))
+
+    def test_already_mounted_tape_is_not_remounted(self):
+        rc, _, _, _, _, _, cmds = self.go(mounted=True)
+        self.assertEqual(0, rc)
+        self.assertEqual(6, len([c for c in cmds if c.startswith("devinit")]))  # the first job found it mounted
+
+    def test_foreign_media_is_never_displaced(self):
+        rc, seen, _, _, _, _, cmds = self.go(foreign=True)
+        self.assertIn("other media", str(rc))
+        self.assertEqual([], seen)
+        self.assertFalse([c for c in cmds if c.startswith("devinit")])
+
     def test_failed_bt2_stops_the_round_and_names_the_next_step(self):
-        rc, seen, res, _, _, printed = self.go(fail_job="RL4BNT")
+        rc, seen, res, _, _, printed, _ = self.go(fail_job="RL4BNT")
         self.assertEqual(2, rc)
         self.assertEqual("RL4BNT", seen[-1][0])
         self.assertIn("--site-prefix R8", printed)
         self.assertIn("NATIVE BT2", res["stopped"])
+        self.assertTrue(res["tape_image_unchanged"])
 
     def test_failed_install_does_not_start_the_next_profile(self):
-        rc, seen, _, _, _, _ = self.go(fail_job="RL4IMR")
+        rc, seen, *_ = self.go(fail_job="RL4IMR")
         self.assertEqual(2, rc)
         self.assertNotIn("RL4BNT", [j for j, _ in seen])
 
-    def test_declined_stage_one_creates_nothing(self):
-        rc, seen, res, _, _, _ = self.go(answers=("n",))
-        self.assertEqual((1, []), (rc, seen))
+    def test_retry_with_fresh_site_reuses_the_verified_folder(self):
+        with tempfile.TemporaryDirectory() as keep:
+            work = Path(keep) / "rel4"
+            rc, *_ = self.go(fail_job="RL4BNT", keep=work)
+            self.assertEqual(2, rc)
+            rc, seen, res, _, _, printed, _ = self.go(["--site-prefix", "R8"], keep=work)
+            self.assertEqual(0, rc, printed)
+            self.assertIn("reusing the verified folder", printed)
+            self.assertIn("HERC03.BCPL.R8NT.DIST.INST", dict(seen)["RL4BNT"])
 
-    def test_existing_zip_directory_is_not_overwritten(self):
-        rc, seen, *_ = self.go(pre_zip=True)
-        self.assertIn("exists", str(rc))
-        self.assertEqual([], seen)
+    def test_modified_extracted_folder_is_refused_on_rerun(self):
+        with tempfile.TemporaryDirectory() as keep:
+            work = Path(keep) / "rel4"
+            self.go(fail_job="RL4BNT", keep=work)
+            (work / "zip/BT2.jcl").write_text("changed")
+            rc, seen, *_ = self.go(["--site-prefix", "R8"], keep=work)
+            self.assertIn("differs from the verified zip", str(rc))
+            self.assertEqual([], seen)
+
+    def test_declined_stage_one_creates_nothing(self):
+        rc, seen, *_ = self.go(answers=("n",))
+        self.assertEqual((1, []), (rc, seen))
 
     def test_requires_running_container(self):
         rc, seen, *_ = self.go(containers=None)
