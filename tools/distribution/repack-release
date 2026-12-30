@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""REL.4: repack a private release archive around its unchanged tape with a new guide, and record the old archive as superseded.
+
+Only README.md, SHA256SUMS and the zip itself change. The AWS tape image, BOOT.jcl, BT2.jcl, the manifest,
+VERIFICATION.json and the notices stay byte-identical (checked). The new guide is rendered from
+packaging/distribution/guide/README-<version>.template.md. It touches no MVS, no tape and no dataset, never
+overwrites the old archive and publishes nothing.
+
+  --check   offline: render the guide for the registry's candidate, print it and its SHA-256; writes nothing
+  --run     gate (main, clean, equals origin/main; the registry archive digest matches the old zip) ->
+            Y -> write <private_evidence>/repack-N/<archive>.zip, verify it against the old zip ->
+            show the registry change -> Y -> commit it on main and push
+
+The registry entry keeps the old digest as superseded_archive_sha256 and names the new archive with archive_path.
+"""
+import argparse
+from copy import deepcopy
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+from zipfile import ZIP_DEFLATED, ZipFile
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+REGISTRY = "packaging/distribution/registry/releases.yaml"
+GUIDE_DIR = "packaging/distribution/guide"
+TRAILERS = ("Agent: Claude Code (Claude Sonnet 5.5)\n"
+            "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"
+            "Claude-Session: https://claude.ai/code/session_017BUf1FP2KsWDT6D13N7Lay")
+SHA = re.compile(r"[a-f0-9]{64}\Z")
+KEEP_FIXED = ("README.md", "SHA256SUMS")
+
+
+class Refused(Exception):
+    pass
+
+
+def need(ok, why):
+    if not ok:
+        raise Refused(why)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def git(root, *args, check=True):
+    p = subprocess.run(("git",) + args, cwd=root, capture_output=True, text=True)
+    if check:
+        need(p.returncode == 0, f"git {' '.join(args)} failed: {p.stderr.strip()}")
+    return p.stdout.strip()
+
+
+def registry_row(root, candidate):
+    reg = yaml.safe_load((root / REGISTRY).read_text("utf-8"))
+    row = reg["lifecycle"].get(candidate)
+    need(row is not None, f"{candidate} is not in the registry lifecycle")
+    need(row.get("publication_authorized") is False, "the candidate is published or authorised; a repack is for private candidates only")
+    need(SHA.fullmatch(row.get("aws_sha256", "")) and SHA.fullmatch(row.get("archive_sha256", "")), "registry digests missing")
+    need("superseded_archive_sha256" not in row, "this candidate was already repacked once; a second repack needs a design change")
+    return row
+
+
+def render_guide(root, candidate, volser, aws_name, aws_sha, source_commit):
+    version = candidate.removeprefix("BCPL-")
+    template = (root / GUIDE_DIR / f"README-{version}.template.md").read_text("utf-8")
+    values = {"CANDIDATE": candidate, "VOLSER": volser, "AWS_NAME": aws_name, "AWS_SHA": aws_sha, "SOURCE_COMMIT": source_commit}
+    for key, value in values.items():
+        need(value, f"no value for {key}")
+        template = template.replace("{{" + key + "}}", value)
+    need("{{" not in template, "an unreplaced placeholder is left in the guide")
+    need(template.isascii() and "\t" not in template, "the guide must be plain ASCII without tabs")
+    return template
+
+
+def read_archive(path):
+    """name -> bytes for every entry, after checking SHA256SUMS lists exactly the other entries with their digests."""
+    with ZipFile(path) as z:
+        need(z.testzip() is None, f"{path.name}: damaged zip")
+        entries = {n: z.read(n) for n in z.namelist()}
+    need("SHA256SUMS" in entries and "README.md" in entries, f"{path.name}: README.md or SHA256SUMS missing")
+    listed = {}
+    for line in entries["SHA256SUMS"].decode("ascii").splitlines():
+        sha, _, name = line.partition("  ")
+        listed[name] = sha
+    others = {n: b for n, b in entries.items() if n != "SHA256SUMS"}
+    need(set(listed) == set(others) and all(listed[n] == digest(b) for n, b in others.items()), f"{path.name}: SHA256SUMS does not match its entries")
+    return entries
+
+
+def build_entries(old, guide):
+    new = {n: b for n, b in old.items() if n != "SHA256SUMS"}
+    new["README.md"] = guide.encode("ascii")
+    new["SHA256SUMS"] = "".join(f"{digest(b)}  {n}\n" for n, b in sorted(new.items())).encode("ascii")
+    return new
+
+
+def write_archive(path, entries):
+    with ZipFile(path, "x", compression=ZIP_DEFLATED) as z:
+        for name, content in sorted(entries.items()):
+            z.writestr(name, content)
+
+
+def verify_new(old, path, guide):
+    new = read_archive(path)
+    need(set(new) == set(old), "the repacked archive lists different files")
+    changed = sorted(n for n in old if old[n] != new[n])
+    need(changed == sorted(KEEP_FIXED), f"unexpected changes: {changed}")
+    need(new["README.md"] == guide.encode("ascii"), "README.md is not the rendered guide")
+    return changed
+
+
+def registry_update(text, candidate, old_sha, new_sha, archive_path):
+    """Edit only the candidate's own block: new archive_sha256, the old one as superseded, the new path, the guide revision."""
+    head, sep, tail = text.partition(f"  {candidate}:\n")
+    need(sep, "candidate block not found in the registry")
+    block, mid, rest = tail.partition("\n\n") if "\n\n" in tail else (tail, "", "")
+    line = f"    archive_sha256: {old_sha}\n"
+    need(block.count(line) == 1, "the registry archive_sha256 line is not unique in the candidate block")
+    block = block.replace(line, f"    archive_sha256: {new_sha}\n    superseded_archive_sha256:\n      - {old_sha}\n"
+                                f"    archive_path: {archive_path}\n    guide_revision: 2\n", 1)
+    update = head + sep + block + mid + rest
+    before, after = yaml.safe_load(text), yaml.safe_load(update)
+    want = deepcopy(before)
+    row = want["lifecycle"][candidate]
+    row.update(archive_sha256=new_sha, superseded_archive_sha256=[old_sha], archive_path=archive_path, guide_revision=2)
+    need(after == want, "the registry edit changed something beyond the candidate's archive fields")
+    return update
+
+
+def gate(root):
+    need(git(root, "branch", "--show-current") == "main", "not on main")
+    need(not git(root, "status", "--porcelain", "--untracked-files=no"), "modified tracked files")
+    git(root, "fetch", "-q", "origin", "main")
+    need(git(root, "rev-parse", "HEAD") == git(root, "rev-parse", "origin/main"), "main differs from origin/main")
+
+
+def locate(root, candidate, row):
+    path = root / row.get("archive_path", f"{row['private_evidence']}/{candidate}-{row['volser']}.zip")
+    need(path.is_file() and not path.is_symlink(), f"archive not found: {path}")
+    need(digest(path.read_bytes()) == row["archive_sha256"], f"{path.name} differs from its registry digest")
+    return path
+
+
+def source_commit_of(entries):
+    return json.loads(entries["VERIFICATION.json"])["source_commit"]
+
+
+def run(root, candidate, answer):
+    gate(root)
+    row = registry_row(root, candidate)
+    old_path = locate(root, candidate, row)
+    old = read_archive(old_path)
+    aws_names = [n for n in old if n.endswith(".aws")]
+    need(len(aws_names) == 1 and digest(old[aws_names[0]]) == row["aws_sha256"], "the tape image in the old archive differs from the registry")
+    guide = render_guide(root, candidate, row["volser"], aws_names[0], row["aws_sha256"], source_commit_of(old))
+    print(f"Repack {candidate} / {row['volser']}: new guide, same tape {row['aws_sha256'][:12]}…; old archive {row['archive_sha256'][:12]}… is kept.")
+    if answer("Type upper-case Y to write the repacked zip beside the private evidence: ") != "Y":
+        print("DECLINED: nothing written")
+        return 1
+    evidence = (root / row["private_evidence"]).resolve()
+    need(evidence.is_dir() and not evidence.is_symlink() and evidence.parent == (root / "workarea/create-release").resolve(), "unsafe evidence folder")
+    n = 1
+    while (evidence / f"repack-{n}").exists():
+        n += 1
+    folder = evidence / f"repack-{n}"
+    folder.mkdir(mode=0o700)
+    new_path = folder / old_path.name
+    write_archive(new_path, build_entries(old, guide))
+    changed = verify_new(old, new_path, guide)
+    new_sha = digest(new_path.read_bytes())
+    (folder / "repack.json").write_text(json.dumps({"candidate": candidate, "old_archive_sha256": row["archive_sha256"], "new_archive_sha256": new_sha,
+                                                    "aws_sha256": row["aws_sha256"], "changed_entries": changed, "guide_sha256": digest(guide.encode())}, indent=2) + "\n")
+    print(f"WROTE {new_path.relative_to(root)}\n  new archive SHA-256 {new_sha}\n  changed entries: {', '.join(changed)}; every other file is byte-identical, tape SHA-256 unchanged")
+    rel = str(new_path.relative_to(root))
+    text = (root / REGISTRY).read_text("utf-8")
+    update = registry_update(text, candidate, row["archive_sha256"], new_sha, rel)
+    print(f"Registry change to commit (candidate block of {REGISTRY}):\n    archive_sha256: {row['archive_sha256']}  ->  {new_sha}\n"
+          f"    + superseded_archive_sha256: [{row['archive_sha256']}]\n    + archive_path: {rel}\n    + guide_revision: 2")
+    if answer("Type upper-case Y to commit the registry change on main and push: ") != "Y":
+        print(f"DECLINED: the registry is NOT changed. The new zip stays in {folder.relative_to(root)}; rerun --run to record it (it then writes repack-{n + 1}).")
+        return 0
+    need(text == (root / REGISTRY).read_text("utf-8"), "the registry changed after confirmation")
+    (root / REGISTRY).write_text(update, "utf-8")
+    git(root, "add", REGISTRY)
+    git(root, "commit", "-q", "-m", f"Release REL.4: repack {candidate} with guide revision 2; old archive recorded as superseded\n\n"
+        f"Tape image and every other file unchanged. Not published. New archive {new_sha}.\n\n" + TRAILERS)
+    git(root, "push", "origin", "main")
+    head = git(root, "rev-parse", "HEAD")
+    need(git(root, "ls-remote", "origin", "refs/heads/main").split()[0] == head, "the pushed commit is not origin/main")
+    print(f"PUSHED {head} to origin/main. Check GitHub Actions for that commit.")
+    return 0
+
+
+def check(root, candidate):
+    row = registry_row(root, candidate)
+    manifest = yaml.safe_load((root / "packaging/distribution/manifest/releases" / f"{candidate}.yaml").read_text("utf-8"))
+    guide = render_guide(root, candidate, row["volser"], f"bcpl-{candidate.removeprefix('BCPL-')}-{row['volser']}.aws", row["aws_sha256"],
+                         manifest["release"]["source_commit"])
+    print(guide)
+    print(f"--- guide: {len(guide.splitlines())} lines, SHA-256 {digest(guide.encode())}; offline check PASS, nothing written")
+    return 0
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    mode = p.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--run", action="store_true")
+    p.add_argument("--candidate", default="BCPL-0.2.0-rc1")
+    p.add_argument("--root", type=Path, default=ROOT)
+    a = p.parse_args(argv)
+    try:
+        root = a.root.resolve()
+        return check(root, a.candidate) if a.check else run(root, a.candidate, input)
+    except Refused as exc:
+        print("REFUSED: " + str(exc), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
