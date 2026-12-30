@@ -72,7 +72,13 @@ class T(unittest.TestCase):
             M.tag(r, CID, ans("Y"))
         r = make()
         self.assertEqual(1, M.tag(r, CID, ans("y")))
-        self.assertEqual(0, M.tag(r, CID, ans("Y")))
+        import contextlib, io
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertEqual(0, M.tag(r, CID, ans("Y")))
+        self.assertIn("Asset to attach", buf.getvalue())
+        self.assertIn(sha(b"zip bytes"), buf.getvalue())
+        self.assertNotIn("<<", buf.getvalue())
         self.assertEqual(sh(r, "git", "rev-parse", "HEAD"), sh(r, "git", "ls-remote", "origin", "refs/tags/v0.2.0-rc1^{}").split()[0])
         with self.assertRaises(M.Refused):
             M.tag(r, CID, ans("Y"))
