@@ -71,7 +71,7 @@ If T3 to T5 show that line input and output work, the model program is a small i
 
 ## The one model program
 
-My reading, for the owner to correct: **one** example is kept in the tracked repository, built with the milestone's tooling and mentioned in the how-to page, and every other probe lives untracked in `workarea/execution-modes/`, written by the agent and delivered by a bench script as in the Owner Review proposal. The model program is chosen after the tests; the likely candidate is a prompt-and-reply loop.
+My reading, for the owner to correct: **one** example is kept in the tracked repository, built with the milestone's tooling and mentioned in the how-to page, and every other probe lives untracked in `workarea/execution-modes/`, written by the agent and delivered by a bench script as in the Owner Review proposal, with copies in the project's shared folder. The model program is chosen after the tests; the likely candidate is a prompt-and-reply loop.
 
 ## Rules (proposed)
 
@@ -95,7 +95,7 @@ My reading, for the owner to correct: **one** example is kept in the tracked rep
 
 ## Decisions for the owner
 
-1. Open the milestone with rules E1 to E6 and marches EM.0 to EM.3. **Recommend yes**, after Owner Review is open.
+1. Open the milestone with rules E1 to E6 and marches EM.0 to EM.3. **Recommend yes**, after Owner Review is open. EM.0 (offline) may run alongside Owner Review; bench rounds (EM.1 onward) wait until you are ready for them.
 2. Depth for modes 3 to 6 as in the table (short tests). **Recommend yes.** Mode 7 is documentation only.
 3. Is TSO enabled on your bench, with a user you can log on as? If not, EM.0 must find that out first. **Recommend** you check with a 3270 login before EM.1.
 4. Permission, when EM.2 comes, to add a candidate PROCLIB member for the started task. **Recommend** ask then, not now.
@@ -105,3 +105,4 @@ My reading, for the owner to correct: **one** example is kept in the tracked rep
 ## Revision notes
 
 - 2026-12-30 — Claude Code (Claude Sonnet 5.5): proposal written.
+- 2026-12-30 — Claude Code (Claude Sonnet 5.5): order with Owner Review stated.

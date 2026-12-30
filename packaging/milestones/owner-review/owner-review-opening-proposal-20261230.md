@@ -17,7 +17,7 @@ The owner has read the repository and the documents, has used the released syste
 | R.3 Run programs | The agent writes the programs and JCL, the owner compiles and runs them from the released guide's instructions, as far as the guide allows. | Bench |
 | R.4 Sort the findings | Every finding becomes FIX NOW, LATER or LEAVE. Fixes go in batches, one PR each. | Decision |
 
-Findings are kept in one running list (`workarea/owner-review/findings.md`, untracked while open). At R.4 the agent copies the sorted list into a tracked closure record.
+The owner reports findings in chat. The agent keeps them as one numbered list, `findings.md`, in the project's shared folder (`/mnt/project-files/owner-review/`), outside the bench's `workarea/`. At R.4 the agent copies the sorted list into a tracked closure record.
 
 ## R.1 Guided route through the repository
 
@@ -56,18 +56,18 @@ Sizes: small a page or less; medium 150 to 400 lines in one or two sections; lar
 
 ### Where the programs live
 
-They stay untracked. The agent cannot write to the bench, so the route is: the agent produces one bench script (no shell fail-fast, per the operator policy) that writes the sources, decks and expected outputs into `workarea/owner-review/` with heredocs, and refuses to overwrite files the owner has edited. The script is re-runnable and keeps a copy under the project's shared folder. `workarea/` is untracked, so a clean rebuild or `tools/clean-workarea` deletes everything in it, including the findings list. Rule R4 below makes the owner's copy of the findings list safe by keeping it outside `workarea/` until R.4.
+They stay untracked. The agent cannot write to the bench, so the route is: the agent produces one bench script (no shell fail-fast, per the operator policy) that writes the sources, decks and expected outputs into `workarea/owner-review/` with heredocs, and refuses to overwrite files the owner has edited. The script is re-runnable. A copy of every program source and the script is kept in `/mnt/project-files/owner-review/`, because `workarea/` is untracked and a clean rebuild or `tools/clean-workarea` deletes everything in it; the bench copy can always be regenerated from the shared copy. The findings list is in the shared folder too (see the Stages section).
 
-## Rules (proposed)
+## Rules (proposed; OR1 to OR6, to keep them apart from stages R.1 to R.4)
 
 | ID | Rule |
 | --- | --- |
-| R1 | No change to accepted baselines, no promotion, no installs, no tape. Nothing in the review is a release step. |
-| R2 | Programs, decks and findings are untracked. Only the one model program of the Execution Modes milestone and the R.4 closure record are committed. |
-| R3 | Each bench batch is one script and one reply; the owner pastes output once per batch. |
-| R4 | The findings list lives at `~/Source/BCPL-review/findings.md`, outside the repository, until R.4; no rebuild may run while the review's `workarea/` holds unrecorded evidence. |
-| R5 | Fixes are batched: one PR per batch, each finding cited by number, regression added where a contract was repaired. |
-| R6 | The agent does not triage for the owner: R.4 shows each finding with a recommendation and the owner decides. |
+| OR1 | No change to accepted baselines, no promotion, no installs, no tape. Nothing in the review is a release step. |
+| OR2 | Programs and decks are untracked: on the bench only in `workarea/`, with copies in the project's shared folder. Only the one model program of the Execution Modes milestone and the R.4 closure record are committed. |
+| OR3 | Each bench batch is one script and one reply; the owner pastes output once per batch. |
+| OR4 | The findings list is kept by the agent in the project's shared folder (`/mnt/project-files/owner-review/findings.md`); no bench file lives outside `workarea/`. |
+| OR5 | Fixes are batched: one PR per batch, each finding cited by number, regression added where a contract was repaired. |
+| OR6 | The agent does not triage for the owner: R.4 shows each finding with a recommendation and the owner decides. |
 
 ## Acceptance (proposed)
 
@@ -78,12 +78,13 @@ They stay untracked. The agent cannot write to the bench, so the route is: the a
 
 ## Decisions for the owner
 
-1. Open the milestone with rules R1 to R6. **Recommend yes.**
+1. Open the milestone with rules OR1 to OR6. **Recommend yes.**
 2. Program list: accept as is, or strike or add. **Recommend accept**; L3 is the first to drop.
 3. Native compiler first for every program, MR10 kit variants only for S1 to S4 and M1. **Recommend yes.**
-4. Findings list outside the repository (R4), at the path above. **Recommend yes.**
-5. Order: this milestone before Execution Modes. **Recommend yes**; R.3 doubles as the guide's first hands-on trial.
+4. Findings reported in chat and kept by the agent as `findings.md` in the shared folder (OR4), with program sources copied there too. **Recommend yes.**
+5. Order: Owner Review opens first; Execution Modes marches that need no bench (EM.0, offline) may run alongside it, and bench rounds for Execution Modes wait until you are ready for them. **Recommend yes**; R.3 doubles as the guide's first hands-on trial.
 
 ## Revision notes
 
 - 2026-12-30 — Claude Code (Claude Sonnet 5.5): proposal written.
+- 2026-12-30 — Claude Code (Claude Sonnet 5.5): findings list moved to the shared folder, rules renamed OR1 to OR6, order stated.
