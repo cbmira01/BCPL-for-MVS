@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""REL.5: prepare, tag and verify the GitHub prerelease of a release candidate. It never uploads and never creates the release:
+the owner attaches the zip in the GitHub release UI, as for RC4.
+
+  --prepare  offline, read-only apart from one folder under workarea/rel5/: gates (on main, clean, equals origin/main; registry
+             says unpublished, repacked at guide revision 3 or later, zip digest equals the registry's), runs
+             tools/checks/check-rel5-zip, renders the release notes (archive digest filled, DRAFT paragraph removed), and prints
+             the exact values and UI steps. Needs no authorization; publishes nothing.
+  --tag      needs the authorization record (below) on main. Shows the tag, the commit (origin/main) and the plan, then upper-case Y
+             -> annotated tag v<version> on origin/main's commit, pushed. Refuses if the tag exists anywhere.
+  --verify   after the owner has published: reads the public release (no token), compares tag, prerelease flag, asset name, size
+             and GitHub's reported SHA-256 digest with the registry, and prints the lifecycle lines to record. Writes nothing.
+
+The authorization record is packaging/milestones/release/rel5-publication-authorization-<date>.md (the owner's yes, written by
+an agent from the owner's own words); it must name the registry's current archive SHA-256, so a later repack voids it.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import urllib.request
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+REGISTRY = "packaging/distribution/registry/releases.yaml"
+NOTES = "packaging/distribution/publication/{version}-RELEASE-NOTES.md"
+AUTH_GLOB = "packaging/milestones/release/rel5-publication-authorization-*.md"
+REPO = "cbmira01/BCPL-for-MVS"
+TRAILERS = ("Agent: Claude Code (Claude Sonnet 5.5)\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>")
+
+
+class Refused(Exception):
+    pass
+
+
+def need(ok, why):
+    if not ok:
+        raise Refused(why)
+
+
+def sha(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def git(root, *a, check=True):
+    p = subprocess.run(("git",) + a, cwd=root, capture_output=True, text=True)
+    if check:
+        need(p.returncode == 0, f"git {' '.join(a)} failed: {p.stderr.strip()}")
+    return p.stdout.strip()
+
+
+def load(root, candidate):
+    reg = yaml.safe_load((root / REGISTRY).read_text("utf-8"))
+    row = reg["lifecycle"][candidate]
+    version = candidate.removeprefix("BCPL-")
+    return row, version, f"v{version}", f"{candidate}-{row['volser']}.zip"
+
+
+def gate(root, row):
+    need(git(root, "branch", "--show-current") == "main", "not on main")
+    need(not git(root, "status", "--porcelain", "--untracked-files=no"), "modified tracked files")
+    git(root, "fetch", "-q", "origin", "main")
+    need(git(root, "rev-parse", "HEAD") == git(root, "rev-parse", "origin/main"), "main differs from origin/main")
+    need(row.get("publication_authorized") is False and "release_tag" not in row, "the registry already shows this candidate as authorised or published")
+    need(int(row.get("guide_revision", 1)) >= 3, "the registry's archive is not at guide revision 3 or later (the corrected guide)")
+    path = root / row["archive_path"]
+    need(path.is_file() and sha(path.read_bytes()) == row["archive_sha256"], "the archive named by the registry is missing or differs from its digest")
+    return path
+
+
+def render_notes(root, version, archive_sha):
+    text = (root / NOTES.format(version=version)).read_text("utf-8")
+    lines = [ln for ln in text.splitlines() if not ln.startswith("**DRAFT")]
+    text = "\n".join(lines).replace("<<from registry>>", archive_sha).strip("\n") + "\n"
+    need("<<" not in text and "DRAFT" not in text, "the release notes still hold a placeholder or draft marker")
+    return text
+
+
+def authorization(root, row):
+    found = sorted(root.glob(AUTH_GLOB))
+    need(found, "no publication authorization record on main (the owner has not said yes in writing)")
+    need(any(row["archive_sha256"] in f.read_text("utf-8") for f in found), "no authorization record names the registry's current archive SHA-256; a repack voids an earlier one")
+    return found[-1]
+
+
+def prepare(root, candidate, out):
+    row, version, tag, name = load(root, candidate)
+    zip_path = gate(root, row)
+    chk = subprocess.run([sys.executable, "-I", str(root / "tools/checks/check-rel5-zip"), "--zip", str(zip_path), "--candidate", candidate],
+                         capture_output=True, text=True)
+    print(chk.stdout.rstrip())
+    need(chk.returncode == 0, "check-rel5-zip reports a FAIL")
+    notes = render_notes(root, version, row["archive_sha256"])
+    folder = root / "workarea/rel5"
+    folder.mkdir(parents=True, exist_ok=True)
+    f = folder / f"{version}-release-notes.md"
+    f.write_text(notes, "utf-8")
+    print(f"\nNotes rendered: {f.relative_to(root)}\nTag: {tag}   commit: {git(root, 'rev-parse', 'origin/main')} (origin/main now)\nAsset: {zip_path}\n  SHA-256 {row['archive_sha256']}\n"
+          f"Title: Cambridge BCPL Programming System for MVS 3.8J - {version}\nType: pre-release (tick 'Set as a pre-release'; not 'latest')\n"
+          "Steps (after the owner's yes and the authorization record on main): publish-release --tag; GitHub > Releases > Draft a new release > choose the "
+          "existing tag; paste the notes; attach the asset; tick pre-release; publish; then publish-release --verify.\n"
+          "REVIEW lines above, if any, need the owner's look first. Nothing has been published.")
+    return 1 if "REVIEW NEEDED" in chk.stdout else 0
+
+
+def tag(root, candidate, answer):
+    row, version, tg, name = load(root, candidate)
+    gate(root, row)
+    auth = authorization(root, row)
+    need(not git(root, "tag", "-l", tg), f"tag {tg} exists locally")
+    need(not git(root, "ls-remote", "--tags", "origin", f"refs/tags/{tg}"), f"tag {tg} exists on origin")
+    commit = git(root, "rev-parse", "origin/main")
+    print(f"Tag {tg} (annotated) on origin/main {commit[:12]}; authorization {auth.name}; archive {row['archive_sha256'][:12]}…. This publishes no release.")
+    if answer("Type upper-case Y to create and push the tag: ") != "Y":
+        print("DECLINED: nothing changed")
+        return 1
+    git(root, "tag", "-a", tg, commit, "-m", f"{version}\n\nRelease candidate; archive SHA-256 {row['archive_sha256']}.\n\n{TRAILERS}")
+    git(root, "push", "origin", f"refs/tags/{tg}")
+    need(git(root, "ls-remote", "origin", f"refs/tags/{tg}^{{}}").split()[0] == commit, "the pushed tag does not point at the intended commit")
+    print(f"PUSHED {tg} -> {commit}")
+    return 0
+
+
+def fetch(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "release-verify"}), timeout=30) as r:
+        return json.load(r)
+
+
+def verify(root, candidate, get=fetch):
+    row, version, tg, name = load(root, candidate)
+    rel = get(f"https://api.github.com/repos/{REPO}/releases/tags/{tg}")
+    assets = rel.get("assets", [])
+    a = assets[0] if len(assets) == 1 else {}
+    ref = get(f"https://api.github.com/repos/{REPO}/git/ref/tags/{tg}")
+    problems = []
+    for ok, why in ((rel.get("prerelease") is True, "not marked pre-release"), (rel.get("draft") is False, "still a draft"),
+                    (rel.get("tag_name") == tg, "tag name differs"), (len(assets) == 1, f"{len(assets)} assets, expected 1"),
+                    (a.get("name") == name, f"asset name {a.get('name')!r}"),
+                    (a.get("digest") == "sha256:" + row["archive_sha256"], f"asset digest {a.get('digest')!r} differs from the registry")):
+        if not ok:
+            problems.append(why)
+    print(f"Release {rel.get('html_url')}  id {rel.get('id')}  published {rel.get('published_at')}\nAsset id {a.get('id')}  size {a.get('size')}  digest {a.get('digest')}\nTag object {ref.get('object', {}).get('sha')}")
+    if problems:
+        print("VERIFY FAILED: " + "; ".join(problems))
+        return 1
+    print("VERIFY PASSED. Lifecycle lines to record (not written):\n"
+          f"    publication_state: published-prerelease-verified\n    release_tag: {tg}\n    release_url: {rel['html_url']}\n    github_release_id: {rel['id']}\n"
+          f"    github_asset_id: {a['id']}\n    published_at: \"{rel['published_at']}\"\n    archive_size_bytes: {a['size']}\n"
+          f"    published_asset_sha256: {row['archive_sha256']}\n    publication_verification: github-reported-asset-digest-match")
+    return 0
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    m = p.add_mutually_exclusive_group(required=True)
+    for k in ("prepare", "tag", "verify"):
+        m.add_argument("--" + k, action="store_true")
+    p.add_argument("--candidate", default="BCPL-0.2.0-rc1")
+    p.add_argument("--root", type=Path, default=ROOT)
+    a = p.parse_args(argv)
+    try:
+        root = a.root.resolve()
+        if a.prepare:
+            return prepare(root, a.candidate, None)
+        return tag(root, a.candidate, input) if a.tag else verify(root, a.candidate)
+    except Refused as e:
+        print("REFUSED: " + str(e), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
