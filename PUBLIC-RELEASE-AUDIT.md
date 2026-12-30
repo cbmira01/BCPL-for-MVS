@@ -127,3 +127,4 @@ The owner decided the open items of the refresh as follows. The audit-trail text
 
 - 13 December 2026 — Claude Code (Claude Sonnet 5.5): added the "Refresh: 13 December 2026" section (including the tape artifact scope direction); original text unchanged.
 - 13 December 2026 — Claude Code (Claude Sonnet 5.5): replaced the open-decisions list with the owner decisions applied and the history scan result.
+- 30 December 2026 — Claude Code (Claude Sonnet 5.5): `THIRD-PARTY-NOTICES.md` gained "Origin of the parts (updated 30 December 2026)", naming the native compiler and the Standard Library as the `0.2.0-rc1` guide does. The rights position (item 4 above) is unchanged. The published `0.2.0-rc1` zip and tape carry the notices frozen at commit `7630ffc4` and are not affected; `check-rel5-zip` compares against that commit, not against `main`.
