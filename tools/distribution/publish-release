@@ -122,6 +122,22 @@ def tag(root, candidate, answer):
     git(root, "push", "origin", f"refs/tags/{tg}")
     need(git(root, "ls-remote", "origin", f"refs/tags/{tg}^{{}}").split()[0] == commit, "the pushed tag does not point at the intended commit")
     print(f"PUSHED {tg} -> {commit}")
+    notes = render_notes(root, version, row["archive_sha256"])
+    folder = root / "workarea/rel5"
+    folder.mkdir(parents=True, exist_ok=True)
+    f = folder / f"{version}-release-notes.md"
+    f.write_text(notes, "utf-8")
+    zip_path = root / row["archive_path"]
+    try:
+        w = subprocess.run(["wslpath", "-w", str(zip_path)], capture_output=True, text=True)
+        win = w.stdout.strip() if w.returncode == 0 and w.stdout.strip() else "(wslpath failed) " + str(zip_path)
+    except OSError:
+        win = "(wslpath not available) " + str(zip_path)
+    print(f"\nRelease page: https://github.com/{REPO}/releases/new?tag={tg}&prerelease=1\n"
+          f"Title: Cambridge BCPL Programming System for MVS 3.8J - {version}\n"
+          f"Asset to attach (Windows path): {win}\n  SHA-256 {row['archive_sha256']}\n"
+          f"Notes file: {f.relative_to(root)}; paste everything between the lines:\n{'-' * 60}\n{notes}{'-' * 60}\n"
+          "Then: tick 'Set as a pre-release', untick 'latest', publish, and run tools/distribution/publish-release --verify")
     return 0
 
 
