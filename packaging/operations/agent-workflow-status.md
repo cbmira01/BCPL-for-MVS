@@ -17,7 +17,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/rel4-guide-repack-*` | REL.4 CLOSED (qualified) by the owner 30 Dec 06:45Z; rounds A to C PASSED (owner-reported). In this change: guide revision 2 text, `repack-release` (tested, not run), round D teardown script (approved by the owner, not run), closure records | PR pending | Owner merges, runs round D, later runs the repack |
 | Claude Code | `claude/rel5-published-1` | Registry record of the published 0.2.0-rc1 prerelease, README and guide pointers, REL.5 and Release milestone closed (qualified) by the owner 30 Dec 17:53Z | PR 230 | Owner merges |
 | Claude Code | `claude/third-party-notices-1` | `THIRD-PARTY-NOTICES.md`, `PUBLIC-RELEASE-AUDIT.md`, `LICENSE.md` origin-of-the-parts update | PR pending | Owner merges |
-| Claude Code | `claude/owner-review-modes-opening-1` | Owner Review and Execution Modes openings, both OPEN by the owner 30 Dec 22:14Z, under `packaging/milestones/owner-review/` and `execution-modes/` | PR pending | Owner decides the listed decisions |
+| Claude Code | `claude/owner-review-modes-opening-1` | Owner Review (marches OR.1 to OR.4) and Execution Modes (EM.0 to EM.3) openings, both OPEN by the owner 30 Dec 22:14Z, under `packaging/milestones/owner-review/` and `execution-modes/` | PR pending | Owner decides the listed decisions |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
