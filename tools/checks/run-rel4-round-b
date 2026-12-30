@@ -44,7 +44,7 @@ OLD_PREFIX, OLD_HLQ = "HERC02", "HERC02"
 # profile member on the tape, its PROC name, the site-name suffix of the shipped defaults (R0007<suffix>)
 PROFILES = (("MR10", "M10PROC", "MR"), ("NATIVE", "NATPROC", "NT"), ("COMBINED", "ALLPROC", "CB"))
 REQUIRED = {"README.md", "BOOT.jcl", "BT2.jcl", "VERIFICATION.json", "SHA256SUMS"}
-MARK = re.compile(r"^@@RL4B (\w+)@@\s*$", re.M)
+MARK = re.compile(r"^.?@@RL4B (\w+)@@[ ]*$", re.M)
 
 
 def fail(msg):
@@ -258,7 +258,15 @@ def print_deck(job, pds, member, password):
     return "\n".join(job_card(job, password) + body) + "\n"
 
 
+def clean(text):
+    """Printer text as the repo's own report tools see it: the printer file starts every SYSOUT data set on a new page,
+    so a form feed sits glued to the front of the first line of each data set (its first marker or card). Without
+    removing it a '^'-anchored marker is never found. (tools/mvs/dump-report-for-job turns it into a line break.)"""
+    return text.replace("\r", "").replace("\f", "")
+
+
 def member_text(report):
+    report = clean(report)
     marks = list(MARK.finditer(report))
     seg = {m[1]: report[m.end():(marks[i + 1].start() if i + 1 < len(marks) else len(report))] for i, m in enumerate(marks)}
     if "MEMBER" not in seg or "END" not in seg:
@@ -268,7 +276,33 @@ def member_text(report):
         lines.pop(0)
     while lines and not lines[-1]:
         lines.pop()
+    if lines and "//" in lines[0]:
+        lines[0] = lines[0][lines[0].index("//"):]  # a stray carriage-control character before the first card
     return "\n".join(lines) + "\n"
+
+
+def check_member(body):
+    """A complete installer job body: starts with its comment card, has //GO, ends with the null statement."""
+    return bool(body) and body.startswith("//* ") and "\n//GO EXEC " in body and body.rstrip().endswith("\n//")
+
+
+def check_report(path, member, site_prefix):
+    """Offline: take a saved print report and show what round B would submit for this profile. Submits nothing."""
+    row = next((r for r in PROFILES if r[0] == member), None)
+    if row is None:
+        fail(f"unknown profile {member}; choose one of {', '.join(r[0] for r in PROFILES)}")
+    _, proc, suffix = row
+    body = member_text(Path(path).read_text(errors="replace"))
+    if not check_member(body):
+        fail("the saved report does not hold a complete installer job body")
+    edits = Edits()
+    deck = install_deck(body, proc, f"{site_prefix}{suffix}", f"R0007{suffix}", edits, f"{member} member")
+    r = len(re.findall(r"(?m)^//R\d{4} EXEC", body))
+    t = len(re.findall(r"(?m)^//T\d{4} EXEC", body))
+    print(f"{member}: {len(body.splitlines())} cards printed, {r} restore steps and {t} EDIT steps; {len(edits.rows)} edits:")
+    print(plan_text(edits.rows))
+    print(f"deck to submit: {len(deck.splitlines())} cards, every JCL record within column 71.")
+    return 0
 
 
 def plan_text(edits_rows):
@@ -282,11 +316,15 @@ def main():
     ap.add_argument("--zip", help="path to BCPL-0.2.0-rc1-BC0007.zip (default: next to the registry's private evidence)")
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--check-report", metavar="FILE", help="offline: show what would be submitted from a saved print report")
+    ap.add_argument("--profile", choices=[r[0] for r in PROFILES], default="MR10")
     ap.add_argument("--site-prefix", default="R7", help="site names are <prefix>MR, <prefix>NT, <prefix>CB (default R7)")
     ap.add_argument("--job-timeout", type=int, default=240)
     args = ap.parse_args()
     if not re.fullmatch(r"R\d", args.site_prefix):
         fail("--site-prefix must be R and one digit, for example R7")
+    if args.check_report:
+        return check_report(args.check_report, args.profile, args.site_prefix)
     if args.check or not args.run:
         edits = Edits()
         bt2 = "//OUTPDS DD DSN=HERC02.BCPL.R0007MR.DIST.INST,\n"
@@ -355,7 +393,7 @@ def main():
         log = A.WORK / "state/log/3033.log"
         if not log.exists():
             return []
-        return [l for l in log.read_text(errors="replace").splitlines()[-400:] if re.search(r"IEF233A|IEC501A|IEF234E", l)][-3:]
+        return [l for l in log.read_text(errors="replace").splitlines()[-400:] if re.search(r"IEF233A|IEC501A", l)][-3:]
 
     def tape_unchanged():
         return digest(tape.read_bytes()) == aws_sha
@@ -366,7 +404,7 @@ def main():
         (folder / "result.json").write_text(json.dumps({"results": results, "stopped": why, "mount_messages": waiting,
                                                          "tape_image_unchanged": tape_unchanged()}, indent=2) + "\n")
         if waiting:
-            print("Recent mount messages in the console log (a job may still be waiting for a tape):\n  " + "\n  ".join(waiting) +
+            print("Mount requests in the console log (a job may be waiting for a tape):\n  " + "\n  ".join(waiting) +
                   "\nA rerun mounts the tape first, which releases a waiting job; check workarea/rel4/state/log/3033.log.")
         print("HALTED: " + why + f"\nEvidence: {folder.relative_to(ROOT)}\nNext attempt: --site-prefix R8 (fresh site names); "
               "a retry is a new run, not a continuation.")
@@ -399,7 +437,7 @@ def main():
         pjob = f"RL4P{short}"
         text = one(pjob, print_deck(pjob, f"{HLQ}.BCPL.{site}.DIST.INST", member, password), f"{member}-print")
         body = member_text(text)
-        if not body or "//GO EXEC" not in body or not body.rstrip().endswith("//"):
+        if not check_member(body):
             return stop(f"{member}: the installer member did not print as a complete job body")
         (folder / f"{member}-as-printed.jcl").write_text(body)
         expect_r = len(re.findall(r"(?m)^//R\d{4} EXEC", body))
