@@ -54,9 +54,15 @@ Free space before the BC0007 run was 12022 tracks; the two integration and candi
 1. Close REL.3 (qualified) with the qualifications above: **approved by the owner**, 29 December 2026 23:12Z.
 2. Cleanup: **approved by the owner** in the same message for the trial leftovers: the BC0006 namespaces (`R0006ST`, `R0006MR`, `R0006NT`, `R0006CB`) and the BC0007 staging (`R0007ST`). Kept, as listed above: `R3PREP`, the installed `R0007MR`, `R0007NT` and `R0007CB`, all tape images and markers, and all evidence. The deletion runs through `tools/mvs/cleanup-datasets.py`, which prints every name and asks for the owner's upper-case Y first (new family `rel3-trials`; the kept sets are protected in code).
 3. Record `BCPL-0.2.0-rc1` / BC0007 in the registry lifecycle as privately verified and qualified: **approved by the owner**; runs through `tools/checks/run-rel3-record` (one `create-release --record` prompt, then an upper-case Y before the commit). Not published.
-4. REL.4 (untouched-TK5 proof) and REL.5 (rights and publication): **not opened**; each needs the owner's separate yes. A GitHub release artifact belongs to REL.5.
+4. REL.4 (untouched-TK5 proof): **opened** by the owner 29 December 2026 23:14Z ([record](rel4-opening-and-decisions-20261229.md)). REL.5 (rights and publication): **not opened**; it needs the owner's separate yes. A GitHub release artifact belongs to REL.5.
+
+## Closeout results (owner-reported, 30 December 2026 00:10 to 00:11Z)
+
+- **Registry:** `run-rel3-record` recorded `BCPL-0.2.0-rc1` / BC0007 as `verified-qualified-pending-owner-review`, `publication_authorized: false`; pushed by the owner as `fa2ca82b` on `main`. Evidence it records: `workarea/create-release/20261229T230253Z-29357`.
+- **Cleanup:** 66 datasets of the `rel3-trials` family (R0006ST/MR/NT/CB and R0007ST) deleted in JOBs 5924 to 5926 after the exact list and the owner's Y. The fresh audit (`workarea/mvs-audit-20261230T001113Z`) shows 30 of 30 managed datasets present, none lost, no deleted names still present, no leftovers by family, 110 release-set datasets kept, 0 unfamilied. Kept as planned: R0007MR/NT/CB installs, R3PREP, TA2R3S, TA3R4S, tape images and no-retry markers.
 
 ## Revision notes
 
 - 2026-12-29 — Claude Code (Claude Sonnet 5.5): created; the BC0007 run and recipient proof recorded as owner-reported; closure, cleanup list and next marches proposed, not decided.
 - 2026-12-29 — Claude Code (Claude Sonnet 5.5): recorded the owner's decisions of 23:12Z (REL.3 closed qualified; registry recording and trial-leftover deletion approved; REL.4 and REL.5 not opened); added the `rel3-trials` cleanup family with kept-set protection and `run-rel3-record`. Neither script has run yet.
+- 2026-12-30 — Claude Code (Claude Sonnet 5.5): recorded the owner-reported closeout results (registry record `fa2ca82b`, cleanup JOBs 5924 to 5926, fresh audit) and that REL.4 was opened on 29 December 23:14Z.
