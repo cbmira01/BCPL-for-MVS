@@ -49,3 +49,4 @@ Recommended: (1) the owner chooses A or B and approves the text; (2) offline, wr
 ## Revision notes
 
 - 2026-12-30 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-30 — Claude Code (Claude Sonnet 5.5): the owner chose option A (repack) at 06:43Z and declined the guide trial at 06:45Z, so the order of work above is superseded; the text and tool are in [guide revision 2](rel4-guide-revision-2-20261230.md).

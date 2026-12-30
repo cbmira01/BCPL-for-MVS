@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""REL.4 round D: tear down the second container mvs-recipient. NOT approved to run until the owner says so.
+
+Removes exactly (after listing them and one upper-case Y):
+  - the container `mvs-recipient` of Compose project `bcplrecipient` (and the project's default network); with it go
+    the datasets inside it: HERC03.BCPL.R7MR.DIST.INST and the installs R8MR, R8NT and R8CB, and the stock system
+  - workarea/rel4/compose.rel4.yaml
+  - workarea/rel4/state/   (the container's tape copy, printer, punch and console-log folders)
+  - workarea/rel4/zip/     (the extracted copy of the BC0007 zip)
+Keeps: workarea/rel4/round-a, round-b, round-c (and probe-only) evidence, the BC0007 tape image in mvs-state/tape,
+the zip next to its create-release evidence, and the working container mvs38j, which is only inspected.
+Before removing anything it saves the raw printer file and console log as gzip files with SHA-256 sums under
+workarea/rel4/final-state/<stamp>/ and checks they read back equal. It refuses unless the three evidence folders exist.
+After removing it checks: the container is gone, its three ports are free, mvs38j is the same container still running,
+the BC0007 tape image and the zip still have their registry digests.
+Offline: --check lists what exists and would be removed (no docker). Evidence: workarea/rel4/round-d/<stamp>/.
+"""
+import argparse
+import datetime
+import gzip
+import hashlib
+import json
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+from pathlib import Path
+import shutil
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.dont_write_bytecode = True
+
+
+def load(path, name):
+    loader = SourceFileLoader(name, str(path))
+    mod = module_from_spec(spec_from_loader(name, loader))
+    loader.exec_module(mod)
+    return mod
+
+
+B = load(ROOT / "tools/checks/run-rel4-round-b", "rel4b")
+A = B.load_round_a()
+B.A = A
+REMOVE = ("compose.rel4.yaml", "state", "zip")
+KEEP_REQUIRED = ("round-a", "round-b", "round-c")
+SAVE = (("state/prt/prt00e.txt", "prt00e.txt"), ("state/log/3033.log", "3033.log"))
+
+
+def fail(msg):
+    raise SystemExit("REFUSED: " + msg)
+
+
+def digest_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def size_of(path):
+    if path.is_symlink() or path.is_file():
+        return 1, path.lstat().st_size
+    files = size = 0
+    for p in path.rglob("*"):
+        if p.is_file() and not p.is_symlink():
+            files += 1
+            size += p.stat().st_size
+    return files, size
+
+
+def plan(work):
+    """What exists and would be removed or kept, from the file system alone."""
+    remove = [(name, size_of(work / name)) for name in REMOVE if (work / name).exists() or (work / name).is_symlink()]
+    keep = sorted(p.name for p in work.iterdir() if p.is_dir() and p.name not in ("state", "zip")) if work.is_dir() else []
+    missing = [k for k in KEEP_REQUIRED if not (work / k).is_dir()]
+    return remove, keep, missing
+
+
+def describe(work, remove, keep):
+    lines = ["Will remove:",
+             f"  container {A.CONTAINER} of Compose project {A.PROJECT}, ports {', '.join(map(str, A.PORTS.values()))}, with every dataset inside it"]
+    lines += [f"  {work.relative_to(ROOT)}/{n}: {f} file(s), {s} bytes" for n, (f, s) in remove]
+    lines += ["Will keep:"] + [f"  {work.relative_to(ROOT)}/{k}" for k in keep] + [
+        "  the BC0007 tape image in mvs-state/tape, the zip beside its create-release evidence, and the container mvs38j (inspected only)"]
+    return "\n".join(lines)
+
+
+def docker_inspect(name, fmt):
+    r = A.run(["docker", "inspect", "-f", fmt, name])
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def working_snapshot():
+    return docker_inspect(A.WORKING_CONTAINER, "{{.Id}} {{.State.Running}} {{.State.StartedAt}}")
+
+
+def target_check():
+    """The container to remove must be the recipient and nothing else."""
+    if A.CONTAINER == A.WORKING_CONTAINER:
+        fail("the constants name the working container")
+    label = docker_inspect(A.CONTAINER, '{{index .Config.Labels "com.docker.compose.project"}}')
+    if label is None:
+        return None
+    if label != A.PROJECT:
+        fail(f"container {A.CONTAINER} belongs to Compose project {label!r}, not {A.PROJECT!r}")
+    return docker_inspect(A.CONTAINER, "{{.Id}}")
+
+
+def registry_files():
+    row = B.registry_row()
+    archive_sha, aws_sha = B.registry_digests()
+    return [(ROOT / "mvs-state/tape" / f"bcpl-0.2.0-rc1-{B.VOLSER}.aws", aws_sha), (B.default_zip(), archive_sha)]
+
+
+def preserve(work, folder):
+    """gzip the raw printer file and console log with SHA-256 sums; verify they read back equal."""
+    out = work / "final-state" / folder.name
+    out.mkdir(parents=True)
+    sums = []
+    for rel, name in SAVE:
+        src = work / rel
+        if not src.exists():
+            continue
+        real = src.resolve()
+        want = digest_file(real)
+        gz = out / (name + ".gz")
+        with open(real, "rb") as f, gzip.open(gz, "wb") as g:
+            shutil.copyfileobj(f, g)
+        h = hashlib.sha256()
+        with gzip.open(gz, "rb") as g:
+            for block in iter(lambda: g.read(1 << 20), b""):
+                h.update(block)
+        if h.hexdigest() != want:
+            fail(f"{gz} does not read back equal to {name}; nothing was removed")
+        sums.append(f"{want}  {name}  (gzip: {gz.name})")
+    (out / "SHA256SUMS").write_text("\n".join(sums) + "\n")
+    return out, sums
+
+
+def remove_paths(work):
+    done = []
+    for name in REMOVE:
+        p = work / name
+        if p.is_symlink():
+            fail(f"{p} is a symlink; refusing to follow it")
+        if p.is_dir():
+            if not str(p.resolve()).startswith(str(work.resolve()) + "/"):
+                fail(f"{p} resolves outside {work}")
+            shutil.rmtree(p)
+        elif p.exists():
+            p.unlink()
+        else:
+            continue
+        done.append(name)
+    return done
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true", help="offline: list what would be removed and kept")
+    mode.add_argument("--run", action="store_true")
+    args = ap.parse_args()
+    work = A.WORK
+    remove, keep, missing = plan(work)
+    print(describe(work, remove, keep))
+    if args.check:
+        if missing:
+            print("NOTE: evidence folders missing, --run would refuse: " + ", ".join(missing))
+        return 0
+    if missing:
+        fail("evidence folders missing: " + ", ".join(missing) + "; nothing removed")
+    A.git_gate()
+    cid = target_check()
+    if cid is None and not remove:
+        print("nothing to remove: no container and no files")
+        return 0
+    before = working_snapshot()
+    files = registry_files()
+    for path, want in files:
+        if not path.is_file() or digest_file(path) != want:
+            fail(f"{path} is missing or differs from its registry digest; resolve that first")
+    print(f"container to remove: {A.CONTAINER} ({cid[:12] if cid else 'not present'}); working container {A.WORKING_CONTAINER}: "
+          f"{(before or 'not found').split()[1] if before else 'not found'} (only inspected)")
+    if input("Type upper-case Y to remove exactly the items listed above: ").strip() != "Y":
+        print("declined; nothing removed")
+        return 1
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    folder = work / "round-d" / stamp
+    folder.mkdir(parents=True)
+    kept, sums = preserve(work, folder)
+    print(f"saved {len(sums)} raw file(s) under {kept.relative_to(ROOT)}")
+    compose = work / "compose.rel4.yaml"
+    if cid is not None:
+        if compose.is_file():
+            r = A.run(["docker", "compose", "-p", A.PROJECT, "-f", str(compose), "down"])
+        else:
+            r = A.run(["docker", "rm", "-f", cid])
+        (folder / "docker-down.txt").write_text(r.stdout + r.stderr)
+        if r.returncode:
+            fail(f"docker could not remove the container (RC {r.returncode}); the files are still there. Evidence: {folder.relative_to(ROOT)}")
+    removed = remove_paths(work)
+    problems = []
+    if docker_inspect(A.CONTAINER, "{{.Id}}") is not None:
+        problems.append("the container still exists")
+    problems += [f"port {p} is still in use" for p in A.PORTS.values() if not A.port_free(p)]
+    if working_snapshot() != before:
+        problems.append(f"{A.WORKING_CONTAINER} differs from before: {before!r} -> {working_snapshot()!r}")
+    problems += [f"{p} differs from its registry digest" for p, want in files if not p.is_file() or digest_file(p) != want]
+    problems += [f"evidence folder {k} is gone" for k in KEEP_REQUIRED if not (work / k).is_dir()]
+    result = {"container_removed": cid, "removed": removed, "saved": sums, "problems": problems}
+    (folder / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+    if problems:
+        print("Round D FINISHED WITH PROBLEMS: " + "; ".join(problems))
+        return 2
+    print(f"Round D PASS: removed the container and {', '.join(removed)}; {A.WORKING_CONTAINER} unchanged; tape image and zip digests unchanged; "
+          f"round A to C evidence kept. Evidence: {folder.relative_to(ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
