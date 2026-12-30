@@ -55,11 +55,106 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def registry_digests():
+def registry_row():
     import yaml
     rec = yaml.safe_load((ROOT / "packaging/distribution/registry/releases.yaml").read_text())
-    row = rec["lifecycle"][CANDIDATE]
+    return rec["lifecycle"][CANDIDATE]
+
+
+def registry_digests():
+    row = registry_row()
     return row["archive_sha256"], row["aws_sha256"]
+
+
+def default_zip():
+    """The archive create-release wrote next to its evidence: <private_evidence>/<candidate>-<volser>.zip."""
+    return ROOT / registry_row()["private_evidence"] / f"{CANDIDATE}-{VOLSER}.zip"
+
+
+DRIVE = re.compile(r"\bHHC02279I\s+(?:[0-9A-Fa-f]+:)?0480\s+3420\s+(.*)")
+ECHO = re.compile(r"\bHHC01603I\s+(.+?)\s*$")
+CONSOLE_WAIT = 20
+
+
+def console_log():
+    log = A.WORK / "state/log/3033.log"  # a symlink to the current run's log
+    if not log.is_file():
+        fail(f"missing Hercules console log {log}")
+    return log
+
+
+def first_response(delta, command):
+    """The first complete response to `command` in the log text added after the command was sent: from its HHC01603I
+    echo to the next echo. Replays of the same response after it, and anything before the offset, never count."""
+    lines = delta.splitlines()
+    start = next((i for i, l in enumerate(lines) if (m := ECHO.search(l)) and m[1].casefold() == command.casefold()), None)
+    if start is None:
+        return None
+    end = next((i for i in range(start + 1, len(lines)) if ECHO.search(lines[i])), len(lines))
+    return "\n".join(lines[start:end])
+
+
+def console(command, wait=None):
+    """Send a Hercules command over the HTTP interface and read the answer the way tools/mvs/mvs-console does: the
+    HTTP body is discarded (it can be replayed or stale); the console log is read from the offset taken before the
+    send. Returns the first complete response, or None if no echo appeared in time."""
+    log = console_log()
+    before = log.stat().st_size
+    try:
+        A.hercules(command)
+    except Exception as exc:  # delivery is uncertain: say so, never retry a state-changing command silently
+        fail(f"Hercules command {command!r} not delivered ({exc}); not retrying")
+    deadline = time.time() + (CONSOLE_WAIT if wait is None else wait)
+    last, stable = -1, 0
+    while time.time() < deadline:
+        time.sleep(1)
+        size = log.stat().st_size
+        if size < before:
+            fail("Hercules console log was truncated during the command")
+        delta = log.read_bytes()[before:].decode("utf-8", "replace")
+        resp = first_response(delta, command)
+        if resp is not None:
+            stable = stable + 1 if size == last else 0
+            last = size
+            if stable >= 1:
+                return resp
+    return None
+
+
+def drive_row(response):
+    """EMPTY, MOUNTED or UNKNOWN for unit 480 from one devlist response."""
+    rows = [m[1].strip() for m in DRIVE.finditer(response or "")]
+    if len(set(rows)) != 1:
+        return "UNKNOWN", rows or ["no 0480 row in the devlist response"]
+    row = rows[0]
+    return ("EMPTY", row) if row.startswith("*") else ("MOUNTED", row)
+
+
+def ensure_mounted(aws_name, log, readonly=True):
+    """The drive unloads after a job that read the tape: check before every tape-reading job, mount only when empty."""
+    resp = console("devlist")
+    state, row = drive_row(resp)
+    if state == "MOUNTED":
+        if aws_name not in str(row):
+            fail(f"unit {TAPE_UNIT} holds other media: {row}; not displacing it")
+        return "already mounted"
+    if state == "UNKNOWN":
+        fail(f"cannot read the state of unit {TAPE_UNIT} from the console log: {row}")
+    note = "mounted read-only (ro)"
+    cmd = f"devinit {TAPE_UNIT} /tk5/tape/{aws_name}"
+    ans = console(cmd + (" ro" if readonly else ""))
+    if ans is None:
+        fail("no answer to devinit in the console log; delivery uncertain, not retrying")
+    state, row = drive_row(console("devlist"))  # the offset is taken after the devinit answer: never the pre-mount state
+    if state != "MOUNTED" and readonly:
+        note = "mounted without ro (the 'ro' option was not accepted)"
+        if console(cmd) is None:
+            fail("no answer to devinit in the console log; delivery uncertain, not retrying")
+        state, row = drive_row(console("devlist"))
+    if state != "MOUNTED" or aws_name not in str(row):
+        fail(f"unit {TAPE_UNIT} did not mount {aws_name}: {row}")
+    log.append(note)
+    return note
 
 
 def verify_zip(path, archive_sha, aws_sha):
@@ -184,7 +279,7 @@ def main():
     global A
     A = A or load_round_a()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--zip", help="path to BCPL-0.2.0-rc1-BC0007.zip")
+    ap.add_argument("--zip", help="path to BCPL-0.2.0-rc1-BC0007.zip (default: next to the registry's private evidence)")
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--site-prefix", default="R7", help="site names are <prefix>MR, <prefix>NT, <prefix>CB (default R7)")
@@ -199,17 +294,22 @@ def main():
         print(plan_text(edits.rows))
         print("REL.4 round B offline check PASS (no docker, no network)")
         return 0
-    if not args.zip:
-        fail("--zip is required with --run")
+    args.zip = args.zip or str(default_zip())
     A.git_gate()
     if A.container_state() != "true":
         fail(f"container {A.CONTAINER} is not running; run round A first")
     archive_sha, aws_sha = registry_digests()
     entries, aws_name = verify_zip(args.zip, archive_sha, aws_sha)
     zdir = A.WORK / "zip"
-    if zdir.exists():
-        fail(f"{zdir} exists; move it aside, nothing is overwritten")
-    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    tape = A.WORK / "state/tape" / aws_name
+    reuse = zdir.exists()
+    if reuse:  # a rerun after a halt: reuse the folder only if every file still matches the verified zip
+        have = {p.name: digest(p.read_bytes()) for p in zdir.iterdir() if p.is_file()}
+        if have != {n: digest(b) for n, b in entries.items()}:
+            fail(f"{zdir} exists and differs from the verified zip; move it aside, nothing is overwritten")
+    if tape.exists() and digest(tape.read_bytes()) != aws_sha:
+        fail(f"{tape} exists and its SHA-256 differs; move it aside")
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     folder = A.WORK / "round-b" / stamp
     sites = {m: f"{args.site_prefix}{s}" for m, _, s in PROFILES}
     print(f"Round B installs {CANDIDATE} / {VOLSER} from the zip on {A.CONTAINER} as {HLQ}: sites "
@@ -217,47 +317,63 @@ def main():
     if input("Type upper-case Y to continue: ").strip() != "Y":
         print("declined; nothing created")
         return 1
-    zdir.mkdir(parents=True)
     folder.mkdir(parents=True)
-    for n, data in entries.items():
-        (zdir / n).write_bytes(data)
-    tape = A.WORK / "state/tape" / aws_name
-    shutil.copyfile(zdir / aws_name, tape)
-    print(f"archive and AWS digests match the registry; extracted to {zdir.relative_to(ROOT)}")
+    if not reuse:
+        zdir.mkdir(parents=True)
+        for n, data in entries.items():
+            (zdir / n).write_bytes(data)
+    if not tape.exists():
+        shutil.copyfile(zdir / aws_name, tape)
+    print(f"archive and AWS digests match the registry; "
+          + ("reusing the verified folder " if reuse else "extracted to ") + str(zdir.relative_to(ROOT)))
     print("\n===== the zip's own guide (README.md) =====\n" + entries["README.md"].decode("utf-8") + "===== end of guide =====\n")
-    out = A.hercules(f"devinit {TAPE_UNIT} /tk5/tape/{aws_name}")
-    (folder / "devinit.txt").write_text(out)
-    time.sleep(3)
-    devlist = A.hercules("devlist")
-    (folder / "devlist.txt").write_text(devlist)
-    if aws_name not in devlist:
-        print("HALTED: devlist does not show the AWS on unit " + TAPE_UNIT + ". Evidence: " + str(folder.relative_to(ROOT)))
-        return 2
+    mounts = []
+    ensure_mounted(aws_name, mounts)
+    (folder / "devlist.txt").write_text(console("devlist") or "")
     password = getpass.getpass(f"Stock TK5 password for {USER} (not echoed, not saved): ").strip()
     prt = A.WORK / "state/prt/prt00e.txt"
     edits = Edits()
     results = {}
 
-    def one(job, deck, label):
+    def one(job, deck, label, tape=False):
         check = card_ok(deck)
+        if tape:  # the drive unloads after each tape-reading job
+            ensure_mounted(aws_name, mounts)
         before = prt.stat().st_size if prt.exists() else 0
         (folder / f"{label}.jcl").write_text(A.redact(check, {USER: password}))
         A.submit(check)
-        A.wait_for(lambda: prt.exists() and A.ended(job, prt.read_bytes()[before:].decode("latin-1")), args.job_timeout)
+        done = lambda: prt.exists() and A.ended(job, prt.read_bytes()[before:].decode("latin-1"))
+        if not A.wait_for(done, args.job_timeout) and tape:
+            ensure_mounted(aws_name, mounts)  # a job waiting for its mount is released by a mounted tape
+            A.wait_for(done, 120)
         time.sleep(5)
         text = prt.read_bytes()[before:].decode("latin-1") if prt.exists() else ""
         (folder / f"{label}.report.txt").write_text(A.redact(text, {USER: password}))
         return text
 
+    def pending_mounts():
+        log = A.WORK / "state/log/3033.log"
+        if not log.exists():
+            return []
+        return [l for l in log.read_text(errors="replace").splitlines()[-400:] if re.search(r"IEF233A|IEC501A|IEF234E", l)][-3:]
+
+    def tape_unchanged():
+        return digest(tape.read_bytes()) == aws_sha
+
     def stop(why):
+        waiting = pending_mounts()
         (folder / "edits.json").write_text(json.dumps(edits.rows, indent=2) + "\n")
-        (folder / "result.json").write_text(json.dumps({"results": results, "stopped": why}, indent=2) + "\n")
+        (folder / "result.json").write_text(json.dumps({"results": results, "stopped": why, "mount_messages": waiting,
+                                                         "tape_image_unchanged": tape_unchanged()}, indent=2) + "\n")
+        if waiting:
+            print("Recent mount messages in the console log (a job may still be waiting for a tape):\n  " + "\n  ".join(waiting) +
+                  "\nA rerun mounts the tape first, which releases a waiting job; check workarea/rel4/state/log/3033.log.")
         print("HALTED: " + why + f"\nEvidence: {folder.relative_to(ROOT)}\nNext attempt: --site-prefix R8 (fresh site names); "
               "a retry is a new run, not a continuation.")
         return 2
 
     boot = "BOOT.jcl"
-    text = one("RL4BOOT", "\n".join(job_card("RL4BOOT", password)) + "\n" + entries[boot].decode() , "boot")
+    text = one("RL4BOOT", "\n".join(job_card("RL4BOOT", password)) + "\n" + entries[boot].decode(), "boot", tape=True)
     edits.add(boot, "(no job card)", "//RL4BOOT JOB ... USER=HERC03", "guide: add a site JOB card")
     ok, detail = judge_job("RL4BOOT", text)
     results["BOOT"] = detail
@@ -275,7 +391,7 @@ def main():
         print(f"\n[{member}] stage 2 restores BT0002 into {HLQ}.BCPL.{site}.DIST.INST and installs the {member} profile.")
         if input("Type upper-case Y to continue: ").strip() != "Y":
             return stop(f"declined at {member}")
-        text = one(job, "\n".join(job_card(job, password)) + "\n" + bt2, f"{member}-bt2")
+        text = one(job, "\n".join(job_card(job, password)) + "\n" + bt2, f"{member}-bt2", tape=True)
         ok, detail = judge_job(job, text, 1)
         results[f"{member} BT2"] = detail
         if not ok:
@@ -291,17 +407,21 @@ def main():
         deck = install_deck(body, proc, site, old_site, edits, f"{member} member")
         edits.add(f"{member} member", "(no job card)", f"//RL4I{short} JOB ... USER={USER}", "guide: supply an authorized JOB card")
         ijob = f"RL4I{short}"
-        text = one(ijob, "\n".join(job_card(ijob, password)) + "\n" + deck, f"{member}-install")
+        text = one(ijob, "\n".join(job_card(ijob, password)) + "\n" + deck, f"{member}-install", tape=True)
         ok, detail = judge_job(ijob, text, expect_r + expect_t)
         results[f"{member} install"] = detail
         if not ok:
             return stop(f"{member} install: {detail}")
         print(f"  {member}: installed ({detail})")
     (folder / "edits.json").write_text(json.dumps(edits.rows, indent=2) + "\n")
-    (folder / "result.json").write_text(json.dumps({"results": results, "sites": sites}, indent=2) + "\n")
     print("\nEdits made to the zip's and the tape's text (each is something the guide tells a recipient to do):")
     print(plan_text(edits.rows))
-    print(f"Round B PASS: three profile installs ended with every step COND CODE 0000. Evidence: {folder.relative_to(ROOT)}")
+    if not tape_unchanged():
+        return stop("the tape image's SHA-256 changed during the round")
+    (folder / "result.json").write_text(json.dumps({"results": results, "sites": sites, "mounts": mounts,
+                                                     "tape_image_unchanged": True}, indent=2) + "\n")
+    print(f"Round B PASS: three profile installs ended with every step COND CODE 0000; tape image digest unchanged. "
+          f"Evidence: {folder.relative_to(ROOT)}")
     print("Not yet judged: installed content and runs (round C).")
     return 0
 
