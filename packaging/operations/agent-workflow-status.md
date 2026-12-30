@@ -16,10 +16,15 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/bsl4-implementation` | BSL.4 offline implementation: suite 025, examples, manual, checker, scripts, evidence summary, distribution proposal | PR pending | Owner merges, then runs round A |
 | Claude Code | `claude/rel4-guide-repack-*` | REL.4 CLOSED (qualified) by the owner 30 Dec 06:45Z; rounds A to C PASSED (owner-reported). In this change: guide revision 2 text, `repack-release` (tested, not run), round D teardown script (approved by the owner, not run), closure records | PR pending | Owner merges, runs round D, later runs the repack |
 | Claude Code | `claude/rel5-published-1` | Registry record of the published 0.2.0-rc1 prerelease, README and guide pointers, REL.5 and Release milestone closed (qualified) by the owner 30 Dec 17:53Z | PR 230 | Owner merges |
+| Claude Code | `claude/third-party-notices-1` | `THIRD-PARTY-NOTICES.md`, `PUBLIC-RELEASE-AUDIT.md`, `LICENSE.md` origin-of-the-parts update | PR pending | Owner merges |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-30 — Third-party notices brought up to date (PR pending)
+
+`THIRD-PARTY-NOTICES.md` gains "Origin of the parts", matching the `0.2.0-rc1` guide (native compiler, Standard Library, extensions, owner statements of 30 Dec). Rights unchanged. The published zip and tape keep the notices frozen at `7630ffc4`; `check-rel5-zip` reads that commit, so it is unaffected. Agent-side read only; nothing run on the bench.
 
 ### 2026-12-30 — 0.2.0-rc1 published as a GitHub prerelease; REL.5 and the Release milestone closed (qualified)
 

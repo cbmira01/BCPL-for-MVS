@@ -5,7 +5,8 @@ The MIT License does **not** apply merely because third-party or historical mate
 - `richards-bcpltape/` or other preserved historical BCPL material;
 - byte-for-byte working copies of historical files elsewhere in the tree (listed in `THIRD-PARTY-NOTICES.md`), and derivatives of historical sources;
 - Hercules;
-- MVS Turnkey 5 / TK5 or its contents; or
+- MVS Turnkey 5 / TK5 or its contents;
+- the native Cambridge compiler and the Cambridge sources it is built from, which belong to their rights holders; or
 - other third-party software used by the build and test environment.
 
 Those materials retain their respective copyright and licensing status. See `THIRD-PARTY-NOTICES.md` and `PUBLIC-RELEASE-AUDIT.md` for provenance and release notes.

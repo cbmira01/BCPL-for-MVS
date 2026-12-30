@@ -52,6 +52,19 @@ These are project-generated or project-adapted works with historical provenance.
 - The restored compiler images (`RSTCOMP`, `ICINT20G`) and the other demoted sections (`BCPL`, `BLIB`, `CGA`–`CGE`) are generated on the build host from the sources above and the historical master/code-generator sources. They are build products and are not committed.
 - `cambridge-compiler/source/iclib.int` is a candidate derived from the MR10 `iclib.int`.
 
+## Origin of the parts (updated 30 December 2026)
+
+This section is newer than the `0.2.0-rc1` prerelease. The archive and tape of that release carry the earlier notices, frozen at commit `7630ffc4`, which do not name the native compiler or the Standard Library. This section gives the same classification as "Origin of the parts" in the `0.2.0-rc1` guide. It changes no rights position and grants nothing. "(documented)" means the project's notices or audit record it. "(owner's statement)" means the project owner stated it on 30 December 2026. "(project's reading)" means the project's own classification, which nobody outside the project has confirmed.
+
+- **Historical, byte-identical copies of files from Martin Richards' transport tape (documented):** the eight pairs in the table above.
+- **Other historical Cambridge sources (documented):** the Cambridge compiler sources and the historical Base Library (`BLIB`) taken from the tape.
+- **The Cambridge compiler, which belongs to its rights holders (owner's statement):** the native compiler `CBRCOMP` (built by the project from the historical Cambridge sources, see `native-cambridge-compiler/`), together with those sources.
+- **Derived from historical material (project's reading, except where marked):** the `ICINT19` interpreter source, object and load module (a reconstruction closely based on the historical `icint`, documented); the demoted compiler sections and the other members of the compiler libraries; the object libraries built from them.
+- **The project owner's own work, MIT (owner's statement):** the BCPL Standard Library (`bcpl-standard-library/`), the System Extensions (`system-extensions/`), the Coroutine Support Library, and the assembler and JCL code (including the `NCC*` and `BOOT` assembler and jobs and the installer). Written by the owner with the assistance of Claude (Anthropic) and ChatGPT (OpenAI).
+- **Not individually confirmed (project's reading):** the MR10 library, demonstrations and tests are the project's own, except the Richards factorial demonstration `RFACT`, which is historical; the documents are the project's own.
+
+Whether the derived items are derivative works, and whether any of this may be redistributed, is not settled. The rights position above stands unchanged: preserve-first, rights unresolved, no new grant. This is not legal advice.
+
 ## Hercules
 
 The project uses [Hercules](https://github.com/SDL-Hercules-390/hyperion), originally created by Roger Bowler and maintained by its contributors. Hercules has its own copyright and license terms. Those terms are not replaced by this repository's MIT license.
@@ -73,3 +86,7 @@ The container setup was informed by public Hercules/TK projects including `tk5-h
 ## AI assistance
 
 ChatGPT (Codex) and Claude have been used during parts of the reconstruction for research, code review, drafting, and editing. Since December 2026 agent-assisted commits carry `Agent:` and `Co-Authored-By:` trailers (see `AGENTS.md`); earlier commits are not marked and their history has not been rewritten. The checked-in work has been selected and revised as part of the project; AI assistance is not a provenance claim for the historical material.
+
+## Revision notes
+
+- 30 December 2026 — Claude Code (Claude Sonnet 5.5): added "Origin of the parts (updated 30 December 2026)"; owner statements as recorded in the project thread that day; earlier text unchanged.
