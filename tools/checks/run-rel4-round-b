@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""REL.4 round B: install the 0.2.0-rc1 / BC0007 tape on the untouched second TK5, as a recipient with only the zip.
+
+Inputs: the release zip and nothing else from the repository except the expected digests in the registry and the
+round A container. The jobs are the zip's own BOOT.jcl and BT2.jcl and the installer members printed from the tape;
+every change to them is a recorded, numbered edit (edits.json) that the zip's guide tells a recipient to make:
+a job card, the destination and site names, and the HLQ and SITE named again in the EDIT steps after //GO.
+Stages (each asks for an upper-case Y; a failed stage stops the round):
+  1  verify and extract the zip into a new empty directory, put the AWS into the container's tape directory, devinit 480
+  2  per profile (MR10 -> R7MR, NATIVE -> R7NT, COMBINED -> R7CB, under HERC03): read BT0001 once; restore BT0002 into
+     <HLQ>.BCPL.<SITE>.DIST.INST; print the installer member; edit; submit; judge the job log (every step COND CODE 0000)
+Nothing here judges the installed content; round C does that. Nothing is deleted. Offline: --check.
+A failure in a profile stops the round. Next attempt: a fresh --site-prefix (R8 ...); a fault in the tape or installer
+needs 0.2.0-rc2 on BC0008, a fault in how the zip is described is a guide gap, an environment fault is neither.
+"""
+import argparse
+import datetime
+import getpass
+import hashlib
+import json
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+from pathlib import Path
+import re
+import shutil
+import sys
+import time
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+A = None  # round A helpers (container constants, submit, wait, card, redact), loaded lazily
+
+
+def load_round_a():
+    loader = SourceFileLoader("rel4a", str(ROOT / "tools/checks/run-rel4-round-a"))
+    mod = module_from_spec(spec_from_loader("rel4a", loader))
+    loader.exec_module(mod)
+    return mod
+
+
+HLQ, USER, TAPE_UNIT, VOLSER = "HERC03", "HERC03", "480", "BC0007"
+CANDIDATE = "BCPL-0.2.0-rc1"
+OLD_PREFIX, OLD_HLQ = "HERC02", "HERC02"
+# profile member on the tape, its PROC name, the site-name suffix of the shipped defaults (R0007<suffix>)
+PROFILES = (("MR10", "M10PROC", "MR"), ("NATIVE", "NATPROC", "NT"), ("COMBINED", "ALLPROC", "CB"))
+REQUIRED = {"README.md", "BOOT.jcl", "BT2.jcl", "VERIFICATION.json", "SHA256SUMS"}
+MARK = re.compile(r"^@@RL4B (\w+)@@\s*$", re.M)
+
+
+def fail(msg):
+    raise SystemExit("REFUSED: " + msg)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def registry_digests():
+    import yaml
+    rec = yaml.safe_load((ROOT / "packaging/distribution/registry/releases.yaml").read_text())
+    row = rec["lifecycle"][CANDIDATE]
+    return row["archive_sha256"], row["aws_sha256"]
+
+
+def verify_zip(path, archive_sha, aws_sha):
+    path = Path(path)
+    if not path.is_file() or path.is_symlink():
+        fail(f"{path} is not a regular file")
+    if digest(path.read_bytes()) != archive_sha:
+        fail("archive SHA-256 differs from the registry")
+    with zipfile.ZipFile(path) as z:
+        if z.testzip() is not None:
+            fail("zip member fails its CRC")
+        names = z.namelist()
+        if any(n.startswith("/") or ".." in Path(n).parts or "/" in n for n in names):
+            fail("unsafe or nested member name")
+        entries = {n: z.read(n) for n in names}
+    if not REQUIRED <= set(entries):
+        fail("zip lacks " + ", ".join(sorted(REQUIRED - set(entries))))
+    aws = [n for n in entries if n.endswith(".aws")]
+    if len(aws) != 1 or digest(entries[aws[0]]) != aws_sha:
+        fail("AWS image missing, duplicated or its SHA-256 differs from the registry")
+    sums = dict(reversed(l.split("  ", 1)) for l in entries["SHA256SUMS"].decode("ascii").splitlines())
+    for n, data in entries.items():
+        if n != "SHA256SUMS" and sums.get(n) != digest(data):
+            fail(f"SHA256SUMS does not match {n}")
+    return entries, aws[0]
+
+
+def card_ok(text):
+    for i, line in enumerate(text.splitlines(), 1):
+        if len(line) > 80 or (line.startswith("//") and not line.startswith("//*") and len(line) > 71):
+            fail(f"JCL record {i} too long")
+    return text
+
+
+class Edits:
+    """Every change made to a zip or tape text before it is submitted."""
+
+    def __init__(self):
+        self.rows = []
+
+    def add(self, where, old, new, why):
+        self.rows.append({"n": len(self.rows) + 1, "in": where, "old": old, "new": new, "why": why})
+
+    def replace(self, where, text, old, new, why, count=None):
+        n = text.count(old)
+        if n == 0 or (count is not None and n != count):
+            fail(f"{where}: expected {count} occurrence(s) of {old!r}, found {n}")
+        self.add(where, old, new, why + (f" (x{n})" if n > 1 else ""))
+        return text.replace(old, new)
+
+
+def job_card(job, password):
+    return A.card(job, USER, password)
+
+
+def install_deck(text, proc, site, old_site, edits, name):
+    """The printed installer member with the guide's edits: GO overrides, and the EDIT-step names after //GO."""
+    lines = text.splitlines()
+    try:
+        go = next(i for i, l in enumerate(lines) if l.startswith(f"//GO EXEC {proc}"))
+    except StopIteration:
+        fail(f"{name}: no //GO EXEC {proc} card")
+    if lines[go].rstrip() != f"//GO EXEC {proc}":
+        fail(f"{name}: //GO card is not the plain default")
+    head, tail = "\n".join(lines[:go]), "\n".join(lines[go + 1:])
+    edits.add(name, lines[go], f"//GO EXEC {proc},HLQ={HLQ},SITE={site}", "guide: HLQ, SITE are overridable on //GO")
+    tail = edits.replace(name, tail, f"{OLD_HLQ}.BCPL.{old_site}.", f"{HLQ}.BCPL.{site}.",
+                         "guide: the EDIT steps name HLQ and SITE again; change both places together") if tail.count(f"{OLD_HLQ}.BCPL.{old_site}.") else tail
+    tail = edits.replace(name, tail, f"/{OLD_HLQ}/", f"/{HLQ}/", "guide: HLQ in the EDIT CHANGE command") if f"/{OLD_HLQ}/" in tail else tail
+    tail = edits.replace(name, tail, f"/{old_site}/", f"/{site}/", "guide: SITE in the EDIT CHANGE command") if f"/{old_site}/" in tail else tail
+    body = head + f"\n//GO EXEC {proc},HLQ={HLQ},SITE={site}\n" + tail + "\n"
+    return card_ok(body)
+
+
+def judge_job(job, report, expected_steps=None):
+    """All steps of a job executed with COND CODE 0000, and the job ended. Returns (ok, detail)."""
+    steps = re.findall(rf"IEF142I\s+{job}\s+(\S+)\s+(?:\S+\s+)?-\s+STEP WAS EXECUTED\s+-\s+COND CODE\s+(\d+)", report)
+    ended = re.search(rf"IEF404I\s+{job}\b", report)
+    bad = [(s, c) for s, c in steps if int(c) != 0]
+    if not ended:
+        return False, "job did not end"
+    if bad:
+        return False, f"step codes {bad}"
+    if re.search(r"JCL ERROR|NOT AUTHORIZED|ABEND|IEF450I", report):
+        return False, "job log shows an error"
+    if expected_steps is not None and len(steps) != expected_steps:
+        return False, f"{len(steps)} steps executed, {expected_steps} expected"
+    if not steps:
+        return False, "no step result"
+    return True, f"{len(steps)} steps, all COND CODE 0000"
+
+
+def print_deck(job, pds, member, password):
+    body = [f"//{'MKS':<8} EXEC PGM=IEBGENER", "//SYSPRINT DD DUMMY", "//SYSIN    DD DUMMY", "//SYSUT1   DD DATA,DLM=Z8",
+            "@@RL4B MEMBER@@", "Z8", "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)",
+            "//G        EXEC PGM=IEBGENER,COND=EVEN", "//SYSPRINT DD DUMMY", "//SYSIN    DD DUMMY",
+            f"//SYSUT1   DD DSN={pds}({member}),DISP=SHR", "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)",
+            "//MKE      EXEC PGM=IEBGENER,COND=EVEN", "//SYSPRINT DD DUMMY", "//SYSIN    DD DUMMY",
+            "//SYSUT1   DD DATA,DLM=Z8", "@@RL4B END@@", "Z8",
+            "//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)"]
+    return "\n".join(job_card(job, password) + body) + "\n"
+
+
+def member_text(report):
+    marks = list(MARK.finditer(report))
+    seg = {m[1]: report[m.end():(marks[i + 1].start() if i + 1 < len(marks) else len(report))] for i, m in enumerate(marks)}
+    if "MEMBER" not in seg or "END" not in seg:
+        return None
+    lines = [l.rstrip() for l in seg["MEMBER"].splitlines()]
+    while lines and not lines[0]:
+        lines.pop(0)
+    while lines and not lines[-1]:
+        lines.pop()
+    return "\n".join(lines) + "\n"
+
+
+def plan_text(edits_rows):
+    return "\n".join(f"  {r['n']:>2}. {r['in']}: {r['old']!r} -> {r['new']!r}  [{r['why']}]" for r in edits_rows)
+
+
+def main():
+    global A
+    A = A or load_round_a()
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--zip", help="path to BCPL-0.2.0-rc1-BC0007.zip")
+    ap.add_argument("--run", action="store_true")
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--site-prefix", default="R7", help="site names are <prefix>MR, <prefix>NT, <prefix>CB (default R7)")
+    ap.add_argument("--job-timeout", type=int, default=240)
+    args = ap.parse_args()
+    if not re.fullmatch(r"R\d", args.site_prefix):
+        fail("--site-prefix must be R and one digit, for example R7")
+    if args.check or not args.run:
+        edits = Edits()
+        bt2 = "//OUTPDS DD DSN=HERC02.BCPL.R0007MR.DIST.INST,\n"
+        edits.replace("BT2.jcl", bt2, "HERC02.BCPL.R0007MR.DIST.INST", f"{HLQ}.BCPL.{args.site_prefix}MR.DIST.INST", "dest")
+        print(plan_text(edits.rows))
+        print("REL.4 round B offline check PASS (no docker, no network)")
+        return 0
+    if not args.zip:
+        fail("--zip is required with --run")
+    A.git_gate()
+    if A.container_state() != "true":
+        fail(f"container {A.CONTAINER} is not running; run round A first")
+    archive_sha, aws_sha = registry_digests()
+    entries, aws_name = verify_zip(args.zip, archive_sha, aws_sha)
+    zdir = A.WORK / "zip"
+    if zdir.exists():
+        fail(f"{zdir} exists; move it aside, nothing is overwritten")
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    folder = A.WORK / "round-b" / stamp
+    sites = {m: f"{args.site_prefix}{s}" for m, _, s in PROFILES}
+    print(f"Round B installs {CANDIDATE} / {VOLSER} from the zip on {A.CONTAINER} as {HLQ}: sites "
+          + ", ".join(sites.values()) + ". Stage 1 extracts the zip and mounts the AWS on unit " + TAPE_UNIT + ".")
+    if input("Type upper-case Y to continue: ").strip() != "Y":
+        print("declined; nothing created")
+        return 1
+    zdir.mkdir(parents=True)
+    folder.mkdir(parents=True)
+    for n, data in entries.items():
+        (zdir / n).write_bytes(data)
+    tape = A.WORK / "state/tape" / aws_name
+    shutil.copyfile(zdir / aws_name, tape)
+    print(f"archive and AWS digests match the registry; extracted to {zdir.relative_to(ROOT)}")
+    print("\n===== the zip's own guide (README.md) =====\n" + entries["README.md"].decode("utf-8") + "===== end of guide =====\n")
+    out = A.hercules(f"devinit {TAPE_UNIT} /tk5/tape/{aws_name}")
+    (folder / "devinit.txt").write_text(out)
+    time.sleep(3)
+    devlist = A.hercules("devlist")
+    (folder / "devlist.txt").write_text(devlist)
+    if aws_name not in devlist:
+        print("HALTED: devlist does not show the AWS on unit " + TAPE_UNIT + ". Evidence: " + str(folder.relative_to(ROOT)))
+        return 2
+    password = getpass.getpass(f"Stock TK5 password for {USER} (not echoed, not saved): ").strip()
+    prt = A.WORK / "state/prt/prt00e.txt"
+    edits = Edits()
+    results = {}
+
+    def one(job, deck, label):
+        check = card_ok(deck)
+        before = prt.stat().st_size if prt.exists() else 0
+        (folder / f"{label}.jcl").write_text(A.redact(check, {USER: password}))
+        A.submit(check)
+        A.wait_for(lambda: prt.exists() and A.ended(job, prt.read_bytes()[before:].decode("latin-1")), args.job_timeout)
+        time.sleep(5)
+        text = prt.read_bytes()[before:].decode("latin-1") if prt.exists() else ""
+        (folder / f"{label}.report.txt").write_text(A.redact(text, {USER: password}))
+        return text
+
+    def stop(why):
+        (folder / "edits.json").write_text(json.dumps(edits.rows, indent=2) + "\n")
+        (folder / "result.json").write_text(json.dumps({"results": results, "stopped": why}, indent=2) + "\n")
+        print("HALTED: " + why + f"\nEvidence: {folder.relative_to(ROOT)}\nNext attempt: --site-prefix R8 (fresh site names); "
+              "a retry is a new run, not a continuation.")
+        return 2
+
+    boot = "BOOT.jcl"
+    text = one("RL4BOOT", "\n".join(job_card("RL4BOOT", password)) + "\n" + entries[boot].decode() , "boot")
+    edits.add(boot, "(no job card)", "//RL4BOOT JOB ... USER=HERC03", "guide: add a site JOB card")
+    ok, detail = judge_job("RL4BOOT", text)
+    results["BOOT"] = detail
+    if not ok:
+        return stop("BOOT read: " + detail)
+    for member, proc, suffix in PROFILES:
+        short = suffix
+        site = sites[member]
+        old_site = f"R0007{suffix}"
+        job = f"RL4B{short}"
+        bt2 = entries["BT2.jcl"].decode()
+        bt2 = edits.replace("BT2.jcl", bt2, f"{OLD_HLQ}.BCPL.R0007MR.DIST.INST", f"{HLQ}.BCPL.{site}.DIST.INST",
+                            f"guide: adapt the destination ({member})", 1)
+        edits.add("BT2.jcl", "(no job card)", f"//{job} JOB ... USER={USER}", "guide: add a site JOB card")
+        print(f"\n[{member}] stage 2 restores BT0002 into {HLQ}.BCPL.{site}.DIST.INST and installs the {member} profile.")
+        if input("Type upper-case Y to continue: ").strip() != "Y":
+            return stop(f"declined at {member}")
+        text = one(job, "\n".join(job_card(job, password)) + "\n" + bt2, f"{member}-bt2")
+        ok, detail = judge_job(job, text, 1)
+        results[f"{member} BT2"] = detail
+        if not ok:
+            return stop(f"{member} BT2 restore: {detail}")
+        pjob = f"RL4P{short}"
+        text = one(pjob, print_deck(pjob, f"{HLQ}.BCPL.{site}.DIST.INST", member, password), f"{member}-print")
+        body = member_text(text)
+        if not body or "//GO EXEC" not in body or not body.rstrip().endswith("//"):
+            return stop(f"{member}: the installer member did not print as a complete job body")
+        (folder / f"{member}-as-printed.jcl").write_text(body)
+        expect_r = len(re.findall(r"(?m)^//R\d{4} EXEC", body))
+        expect_t = len(re.findall(r"(?m)^//T\d{4} EXEC", body))
+        deck = install_deck(body, proc, site, old_site, edits, f"{member} member")
+        edits.add(f"{member} member", "(no job card)", f"//RL4I{short} JOB ... USER={USER}", "guide: supply an authorized JOB card")
+        ijob = f"RL4I{short}"
+        text = one(ijob, "\n".join(job_card(ijob, password)) + "\n" + deck, f"{member}-install")
+        ok, detail = judge_job(ijob, text, expect_r + expect_t)
+        results[f"{member} install"] = detail
+        if not ok:
+            return stop(f"{member} install: {detail}")
+        print(f"  {member}: installed ({detail})")
+    (folder / "edits.json").write_text(json.dumps(edits.rows, indent=2) + "\n")
+    (folder / "result.json").write_text(json.dumps({"results": results, "sites": sites}, indent=2) + "\n")
+    print("\nEdits made to the zip's and the tape's text (each is something the guide tells a recipient to do):")
+    print(plan_text(edits.rows))
+    print(f"Round B PASS: three profile installs ended with every step COND CODE 0000. Evidence: {folder.relative_to(ROOT)}")
+    print("Not yet judged: installed content and runs (round C).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
