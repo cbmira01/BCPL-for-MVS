@@ -1,8 +1,8 @@
-# REL.5 — publication result, and closure proposals for REL.5 and the Release milestone
+# REL.5 — publication result, and closure of REL.5 and the Release milestone
 
-**Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-30. The publication results are owner-reported bench output and a public GitHub reading by the owner's tool. **Both closures below are proposals only: the owner has not closed REL.5 or the Release milestone.**
+**Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-30. The publication results are owner-reported bench output and a public GitHub reading by the owner's tool.
 
-**Status** — `0.2.0-rc1` (volume BC0007) was **published as a GitHub prerelease** on 30 December 2026 at 17:50:38Z and **verified**. REL.5 is otherwise complete; closure awaits the owner. This is not legal advice.
+**Status** — `0.2.0-rc1` (volume BC0007) was **published as a GitHub prerelease** on 30 December 2026 at 17:50:38Z and **verified**. **REL.5 and the Release milestone were CLOSED (qualified) by the owner on 30 December 2026 at 17:53:54Z** ("Close REL5 and the milestone"), with the qualifications below. The owner asked for no follow-up. This is not legal advice.
 
 ## Result (owner-reported)
 
@@ -17,9 +17,9 @@
 
 Recorded in this change: the registry lifecycle for `BCPL-0.2.0-rc1` (publication fields, tag commit and object, release and asset ids, `publication_authorized: true`), the README and the distribution and install guides' pointers to the new prerelease. The RC4 records are unchanged.
 
-## REL.5 closure — PROPOSED
+## REL.5 — CLOSED (qualified), 30 December 2026
 
-REL.5's scope (rights position, release notes, tag, asset, last zip check, verification) is done. Qualifications to carry:
+REL.5's scope (rights position, release notes, tag, asset, last zip check, verification) is done. Qualifications (they stand as listed):
 
 1. **Rights are unresolved.** Preserve-first; no blanket licence for the tape was found; no grant is claimed; whether derived items are derivative works is unsettled. The Cambridge compiler belongs to its rights holders (owner's statement). The release says so in the notes and the guide.
 2. **The note to Martin Richards was not sent** (on hold by the owner, to be handled later). No published text says or implies he was contacted.
@@ -30,16 +30,17 @@ REL.5's scope (rights position, release notes, tag, asset, last zip check, verif
 7. **A published prerelease can be withdrawn but not recalled:** copies already downloaded stay. The archive and all private evidence remain only in the owner's `workarea/`, not in Git.
 8. **The GitHub release was created by hand** by the owner; the tools prepared, tagged and verified it but did not upload.
 
-## Release milestone closure — PROPOSED
+## Release milestone — CLOSED (qualified), 30 December 2026
 
-Marches REL.0 to REL.4 are closed (qualified) and REL.5 would be. The milestone's goal, a rebuilt, verified, installable and published release candidate, is met for `0.2.0-rc1`. Nothing in the milestone's plan is open apart from the REL.5 closure itself. Carried forward, not dropped:
+Marches REL.0 to REL.5 are all closed (qualified). The milestone's goal, a rebuilt, verified, installable and published release candidate, is met for `0.2.0-rc1`. Nothing in the milestone's plan is open. Carried forward, not dropped (the owner has not asked for any of these):
 
 - REL.3 and REL.4 qualifications stand (same long-lived bench; BC0006 consumed as integration evidence; NCCREB proved only in a NATIVE install; the recipient proof reads installed job bodies; no content audit beyond the manifest validator; evidence only in `workarea/`).
 - No `1.0.0`: the version rule stands (suggested after an untouched-TK5 tape install by someone else and rights settled).
-- Open follow-ups the owner may open as new work: notices update on `main` (H5), the Richards note, a guide trial by a person outside the project, a fresh-TK5 (`--no-cache`) build, and the cleanup-milestone items still listed in its records.
+- Possible follow-ups, none opened: notices update on `main` (H5), the Richards note, a guide trial by a person outside the project, a fresh-TK5 (`--no-cache`) build, and the cleanup-milestone items still listed in its records.
 
-Closing either is the owner's decision; this record changes no status by itself.
+The milestone's qualifications are the eight above plus the carried-forward REL.3 and REL.4 qualifications; closure converts none of them to unconditional acceptance.
 
 ## Revision notes
 
 - 2026-12-30 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-30 — Claude Code (Claude Sonnet 5.5): recorded the owner's closure of REL.5 and the Release milestone (17:53:54Z), replacing the proposals.
