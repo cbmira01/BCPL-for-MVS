@@ -1,8 +1,8 @@
 # MVS tape distribution
 
-**Status:** Tape artifact release formally CLOSED (qualified), 24 November 2026. The published prerelease is [0.1.0-rc4 / BC0004](https://github.com/cbmira01/BCPL-for-MVS/releases/tag/v0.1.0-rc4).
+**Status:** Tape artifact release formally CLOSED (qualified), 24 November 2026. The latest published prerelease is [0.2.0-rc1 / BC0007](https://github.com/cbmira01/BCPL-for-MVS/releases/tag/v0.2.0-rc1) (30 December 2026; installation guide is `README.md` in the zip; rights unresolved). The earlier prerelease is [0.1.0-rc4 / BC0004](https://github.com/cbmira01/BCPL-for-MVS/releases/tag/v0.1.0-rc4).
 
-Start with the [RC4 companion guide](publication/RC4-README.md), which supersedes the older BT0003 documentation. It describes installation using MVS utilities, MR10 use, limitations and provenance. The MR10 Kit Compiler is independently usable. The native compiler is absent; native components and historical Cambridge sources are work in progress. All three profiles passed inventory and installation; MR10 and COMBINED passed 80 functional cases on the existing MVS system in fresh namespaces. Historical redistribution rights remain unresolved.
+The paragraph below describes RC4 (the 0.2.0-rc1 guide is inside its zip). Start with the [RC4 companion guide](publication/RC4-README.md), which supersedes the older BT0003 documentation. It describes installation using MVS utilities, MR10 use, limitations and provenance. The MR10 Kit Compiler is independently usable. The native compiler is absent; native components and historical Cambridge sources are work in progress. All three profiles passed inventory and installation; MR10 and COMBINED passed 80 functional cases on the existing MVS system in fresh namespaces. Historical redistribution rights remain unresolved.
 
 ## Authoritative records and materials
 

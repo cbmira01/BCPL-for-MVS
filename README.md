@@ -12,7 +12,7 @@ or the [test registry](tests/registry/README.md). Run
 
 ## Public release and compiler environments
 
-The first public prerelease, [Cambridge BCPL Programming System for MVS 3.8J — 0.1.0-rc4](https://github.com/cbmira01/BCPL-for-MVS/releases/tag/v0.1.0-rc4), was published on 24 November 2026. Start with the [RC4 companion installation and usage guide](packaging/distribution/publication/RC4-README.md). It supersedes the draft documentation in BT0003.
+The latest public prerelease is [Cambridge BCPL Programming System for MVS 3.8J — 0.2.0-rc1](https://github.com/cbmira01/BCPL-for-MVS/releases/tag/v0.2.0-rc1), published on 30 December 2026. It adds the native Cambridge compiler and the BCPL Standard Library to the MR10 Kit Compiler. Its installation guide is the `README.md` inside the zip. Historical redistribution rights remain unresolved. The first public prerelease, [0.1.0-rc4](https://github.com/cbmira01/BCPL-for-MVS/releases/tag/v0.1.0-rc4), was published on 24 November 2026; its [companion guide](packaging/distribution/publication/RC4-README.md) supersedes the draft documentation in BT0003 and applies to RC4 only.
 
 | Environment | Status and purpose |
 | --- | --- |

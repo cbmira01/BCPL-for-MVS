@@ -2,7 +2,7 @@
 
 *Cambridge BCPL Programming System for MVS 3.8J*
 
-This guide explains how an MVS operator installs a distributed release into a fresh namespace. The worked release is **BCPL-0.1.0-rc4 / BC0004**. Its [mandatory companion guide](../../packaging/distribution/publication/RC4-README.md) and [frozen manifest](../../packaging/distribution/manifest/releases/BCPL-0.1.0-rc4.yaml) govern the exact bytes, tape positions, profiles and supported operations. For another release use that release's own companion and manifest; do not reuse RC4 positions by assumption.
+This guide explains how an MVS operator installs a distributed release into a fresh namespace. The worked release is **BCPL-0.1.0-rc4 / BC0004**. Its [mandatory companion guide](../../packaging/distribution/publication/RC4-README.md) and [frozen manifest](../../packaging/distribution/manifest/releases/BCPL-0.1.0-rc4.yaml) govern the exact bytes, tape positions, profiles and supported operations. For another release use that release's own companion and manifest; do not reuse RC4 positions by assumption. The latest prerelease is [0.2.0-rc1 / BC0007](https://github.com/cbmira01/BCPL-for-MVS/releases/tag/v0.2.0-rc1); its guide is the `README.md` inside the zip and its [manifest](../../packaging/distribution/manifest/releases/BCPL-0.2.0-rc1.yaml) governs its positions.
 
 ## 1. Identify release, media, checksum and target
 
