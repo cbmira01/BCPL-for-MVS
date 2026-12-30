@@ -64,11 +64,12 @@ lifecycle:
     technical_state: verified-qualified-pending-owner-review
     volser: BC0007
     aws_sha256: 0bc69bf2db4dfb20de10fd82e6867ac3b644016f00a51b134f1926700810a2db
-    archive_sha256: 137ad8eb90c5de071d2ac46622a2a16b9517baf44967f5259dc17ea8873e67ff
+    archive_sha256: b7bb3d5e15e61a621de33372254e74160157d7f4e410207350bd643d47492dc0
     superseded_archive_sha256:
       - 4dc4857c7027cfe9aa18ed97e07ea5e61fa707c15c6e67c600ee21aacfb47254
-    archive_path: workarea/create-release/20261229T230253Z-29357/repack-1/BCPL-0.2.0-rc1-BC0007.zip
-    guide_revision: 2
+      - 137ad8eb90c5de071d2ac46622a2a16b9517baf44967f5259dc17ea8873e67ff
+    archive_path: workarea/create-release/20261229T230253Z-29357/repack-2/BCPL-0.2.0-rc1-BC0007.zip
+    guide_revision: 3
     private_evidence: workarea/create-release/20261229T230253Z-29357
     publication_authorized: false
 
