@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-30; the results are owner-reported script output. The closure below is a **proposal**: the owner has not closed REL.4.
 
-**Status** — Rounds A, B and C **PASSED** on the bench, owner-reported 30 December 2026. REL.4 **CLOSED (qualified)** by the owner on 30 December 2026 06:45Z ("proceed to close REL4"), with the qualifications below and these decisions: the new guide goes into a repacked zip around the unchanged BC0007 tape; the owner **will not try the new guide by hand** (the guide trial is dropped); `mvs-recipient` is to be deleted (round D). The teardown is **not recorded as done** until the owner's output shows it. The guide and the repack are written and tested offline but **not yet run**: carried forward, not dropped. REL.5 is not opened.
+**Status** — Rounds A, B and C **PASSED** on the bench, owner-reported 30 December 2026. REL.4 **CLOSED (qualified)** by the owner on 30 December 2026 06:45Z ("proceed to close REL4"), with the qualifications below and these decisions: the new guide goes into a repacked zip around the unchanged BC0007 tape; the owner **will not try the new guide by hand** (the guide trial is dropped); `mvs-recipient` is to be deleted (round D). The teardown has since passed (see Round D). The guide and the repack are written and tested offline but **not yet run**: carried forward, not dropped. REL.5 is not opened.
 
 ## Results (owner-reported)
 
@@ -16,6 +16,10 @@
 
 - **Shows.** The BC0007 tape, restored from the zip's own `BOOT.jcl` and `BT2.jcl` on a TK5 that never held bench datasets, installs under another HLQ (HERC03) and fresh site names, and the installed contents, tailoring, MR10 suites and native recipient jobs all judge correct. No fault in the tape or the installer was found, so BC0007 stands and no `0.2.0-rc2` is needed for tape reasons.
 - **Does not show.** (a) That a person who has only the zip can follow its guide: the round B script printed the guide and then supplied everything the guide leaves out, 22 edits and a remount before every tape job; the 14 gaps A1 to A14 are the measure, not a pass. (b) Independence from the bench's TK5: `mvs-recipient` uses the same local image and the same host as `mvs38j`, so a TK5 download, Hercules build or Docker difference is not tested (G6's optional `--no-cache` round was not run). (c) An independent IPL, or any run by someone other than the owner.
+
+## Round D (teardown), owner-reported
+
+Round D **PASSED** on 30 December 2026 at 06:53Z on `main` 11544335 (evidence `workarea/rel4/round-d/20261230T065108567344Z`): `mvs-recipient` and its project network were removed, its ports are free, `mvs38j` is the same container and still running, and the BC0007 tape image and zip still match their registry digests. The R7 and R8 installs went with the container. Rounds A and B can recreate it. This is the owner's reported output; the thread that owns REL.4 did not see the evidence folder.
 
 ## Qualifications proposed for closure
 
@@ -39,3 +43,4 @@
 
 - 2026-12-30 — Claude Code (Claude Sonnet 5.5): created from the owner-reported output of rounds A to C.
 - 2026-12-30 — Claude Code (Claude Sonnet 5.5): recorded the owner's decisions of 06:43Z and 06:45Z: REL.4 closed (qualified), repacked zip chosen, guide trial dropped, teardown approved but not yet run; added the qualification that nobody has followed the guide by hand.
+- 2026-12-30 — Claude Code (Claude Sonnet 5.5): recorded round D (teardown) as passed, owner-reported, in the REL.5 opening change.

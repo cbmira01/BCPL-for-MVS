@@ -1,6 +1,6 @@
 # Cambridge BCPL Programming System for MVS 3.8J
 
-Candidate {{CANDIDATE}} / {{VOLSER}}, guide revision 2. This is a **private candidate**: it is not published and rights are unresolved (see the last section).
+Candidate {{CANDIDATE}} / {{VOLSER}}, guide revision {{GUIDE_REVISION}}. This is a **release candidate (prerelease)**, not a final release, and the rights to the historical material in it are unresolved (see the last section).
 
 Tape image `{{AWS_NAME}}`, SHA-256 `{{AWS_SHA}}`. Frozen program source: `{{SOURCE_COMMIT}}`.
 
@@ -94,6 +94,19 @@ In the project's runs these jobs wrote only job-private temporary datasets and d
 
 ## 10. Licence and status
 
-Original work is MIT licensed unless marked otherwise. Historical material is not relicensed; rights remain unresolved. Keep the complete LICENSE, THIRD-PARTY-NOTICES, original archival notes and INDEX with the tape. Hercules, TK5 and MVS are not distributed. This is a private candidate, pending separate publication approval.
+Original work is MIT licensed unless marked otherwise. Historical material is not relicensed; rights remain unresolved. Keep the complete LICENSE, THIRD-PARTY-NOTICES, original archival notes and INDEX with the tape. Hercules, TK5 and MVS are not distributed. This is a release candidate: it carries no warranty and no claim of final release.
+
+### Origin of the parts
+
+`THIRD-PARTY-NOTICES.md` in this archive states the rule: the tape material and everything derived from it is historical evidence under its authors' rights, and the MIT licence covers only the project's own work. It was written before the native compiler and the Standard Library, so it does not list them. This list does. "(documented)" means the project's notices or audit record it. "(owner's statement)" means the project owner stated it on 30 December 2026. "(project's reading)" means the project's own classification, which nobody outside the project has confirmed.
+
+- **Historical, byte-identical copies of files from Martin Richards' transport tape (documented):** `MR10KIT.SOURCE` members `SYNI`, `TRNI`, `CGI`, `BLIBI`; in `CAMBRIDG.SOURCE`, the members `SYN`, `TRN`, `MAKELIB`, `MAKEOBJ`.
+- **Other historical Cambridge sources (documented):** the rest of `CAMBRIDG.SOURCE`, and `BOOT.SOURCE(BLIB)`, the historical Base Library.
+- **The Cambridge compiler, which belongs to its rights holders (owner's statement):** the native compiler `CBRCOMP` in `CAMBRIDG.LOAD`, built by the project from the historical Cambridge sources, together with those sources.
+- **Derived from historical material (project's reading, except where marked):** the `ICINT19` interpreter source, object and load module in `MR10KIT` (a reconstruction closely based on the historical `icint`, documented); the demoted compiler sections and other members of `CAMBRIDG.LIBRARY`; `CAMBRIDG.OBJ`; `BOOT.OBJ(BLIB)`.
+- **The project owner's own work, MIT (owner's statement):** the BCPL Standard Library (`BSL.*`) with its sample, the System Extensions (`EXT.*` and their jobs), the Coroutine Support Library, and the assembler and JCL code (the `NCC*` assembler and jobs, the `BOOT` assembler and jobs, the installer). Written by the owner with the assistance of Claude (Anthropic) and ChatGPT (OpenAI).
+- **Not individually confirmed (project's reading):** the MR10 library, demonstrations and tests are the project's own, except the Richards factorial demonstration `RFACT`, which is historical; the documents, including this guide, are the project's own.
+
+Whether the derived items are derivative works, and whether any of this may be redistributed, is not settled; see above. This is not legal advice.
 
 The seven short documents inside the tape (`DIST.DOCS`, tape file `BT0003`) are the tape's own notes and are older than this guide; where they differ, follow this guide.
