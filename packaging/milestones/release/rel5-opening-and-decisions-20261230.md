@@ -13,7 +13,7 @@ The owner ran `repack-release --run` on `main` 1154433, before PR 228 was merged
 Cal's words: "Rights: publish as 0.1.0=rc4; hold off on note to Richards, I will address that later; The BSL, exteensions, coroutines, and assembler/jcl code is mine with assitance from Claude and ChatGPT. The Cambridge compiler belongs to their rights holders."
 
 - **H1, route A, decided.** I read "publish as 0.1.0-rc4" as: publish as a prerelease with rights stated as unresolved, the way RC4 was. The version stays `0.2.0-rc1` (the coordinator read it the same way). **This is the route, not the go-ahead to publish**: tagging and publishing still need a separate yes.
-- **Martin Richards: on hold.** The owner will deal with the note later. It is not known to have been sent, the guide, notes and records say no permission was sought, and none of them says or implies he was contacted.
+- **Martin Richards: on hold.** The owner will deal with the note later. It is not known to have been sent. The guide and release notes do not say or imply that he was contacted, and do not state that no permission was sought (the frozen notices in the zip do, as before); "rights remain unresolved" covers it.
 - **Origins.** BSL, System Extensions, coroutine support, and the assembler and JCL code are the owner's work, made with the assistance of Claude and ChatGPT. The Cambridge compiler belongs to its rights holders. The guide's origin list (H5) now marks those items "owner's statement" and credits the assistance. Items the owner did not name stay "project's reading": ICINT19 and the other derived library, object and runtime-object members, and the MR10 library, demonstrations and tests.
 
 ## Scope

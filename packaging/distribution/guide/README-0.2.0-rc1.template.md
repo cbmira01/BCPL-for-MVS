@@ -107,6 +107,6 @@ Original work is MIT licensed unless marked otherwise. Historical material is no
 - **The project owner's own work, MIT (owner's statement):** the BCPL Standard Library (`BSL.*`) with its sample, the System Extensions (`EXT.*` and their jobs), the Coroutine Support Library, and the assembler and JCL code (the `NCC*` assembler and jobs, the `BOOT` assembler and jobs, the installer). Written by the owner with the assistance of Claude (Anthropic) and ChatGPT (OpenAI).
 - **Not individually confirmed (project's reading):** the MR10 library, demonstrations and tests are the project's own, except the Richards factorial demonstration `RFACT`, which is historical; the documents, including this guide, are the project's own.
 
-Whether the derived items are derivative works, and whether any of this may be redistributed, is not settled; see above. No permission has been sought from the rights holders. This is not legal advice.
+Whether the derived items are derivative works, and whether any of this may be redistributed, is not settled; see above. This is not legal advice.
 
 The seven short documents inside the tape (`DIST.DOCS`, tape file `BT0003`) are the tape's own notes and are older than this guide; where they differ, follow this guide.
