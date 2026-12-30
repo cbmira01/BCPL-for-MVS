@@ -21,7 +21,7 @@ def build(tmp, mutate=None):
     notices = {n: f"notice {n}".encode() for n in M.NOTICES}
     e = {aws: tape, f"{CID}.yaml": b"manifest", "BOOT.jcl": b"//BOOT", "BT2.jcl": b"//BT2", "VERIFICATION.json": b"{}"}
     e.update({Path(n).name: b for n, b in notices.items()})
-    e["README.md"] = f"# Guide\n{CID} {VOL} {sha(tape)} release candidate\n".encode()
+    e["README.md"] = f"# Guide\n{CID} {VOL} {sha(tape)} guide revision 2. release candidate\n".encode()
     if mutate:
         mutate(e)
     e["SHA256SUMS"] = "".join(f"{sha(b)}  {n}\n" for n, b in sorted(e.items())).encode()
@@ -29,7 +29,7 @@ def build(tmp, mutate=None):
     with ZipFile(z, "w") as f:
         for n, b in e.items():
             f.writestr(n, b)
-    row = {"archive_sha256": sha(z.read_bytes()), "aws_sha256": sha(tape)}
+    row = {"archive_sha256": sha(z.read_bytes()), "aws_sha256": sha(tape), "guide_revision": 2}
     return z, row, sha(b"manifest"), notices
 
 
@@ -48,7 +48,7 @@ class T(unittest.TestCase):
 
     def test_private_wording_fails(self):
         with tempfile.TemporaryDirectory() as t:
-            r = run(t, lambda e: e.update({"README.md": f"{CID} {VOL} {sha(e['bcpl-0.2.0-rc1-BC0007.aws'])} This is a private candidate".encode()}))
+            r = run(t, lambda e: e.update({"README.md": f"{CID} {VOL} {sha(e['bcpl-0.2.0-rc1-BC0007.aws'])} guide revision 2. This is a private candidate".encode()}))
             self.assertEqual(r["guide"][0], "FAIL")
 
     def test_registry_mismatch_and_extra_entry(self):

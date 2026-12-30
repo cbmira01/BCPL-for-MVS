@@ -1,6 +1,6 @@
 # Cambridge BCPL Programming System for MVS 3.8J
 
-Candidate {{CANDIDATE}} / {{VOLSER}}, guide revision 2. This is a **release candidate (prerelease)**, not a final release, and the rights to the historical material in it are unresolved (see the last section).
+Candidate {{CANDIDATE}} / {{VOLSER}}, guide revision {{GUIDE_REVISION}}. This is a **release candidate (prerelease)**, not a final release, and the rights to the historical material in it are unresolved (see the last section).
 
 Tape image `{{AWS_NAME}}`, SHA-256 `{{AWS_SHA}}`. Frozen program source: `{{SOURCE_COMMIT}}`.
 

@@ -11,7 +11,10 @@ overwrites the old archive and publishes nothing.
             Y -> write <private_evidence>/repack-N/<archive>.zip, verify it against the old zip ->
             show the registry change -> Y -> commit it on main and push
 
-The registry entry keeps the old digest as superseded_archive_sha256 and names the new archive with archive_path.
+The registry entry keeps every earlier digest in superseded_archive_sha256, names the new archive with archive_path and
+counts guide_revision (the first repack is revision 2, a second one revision 3, and so on). A repack is allowed only while
+the candidate is unpublished; it writes a new repack-N folder and never touches an earlier archive. Each repack starts from
+the archive the registry names now.
 """
 import argparse
 from copy import deepcopy
@@ -61,14 +64,17 @@ def registry_row(root, candidate):
     need(row is not None, f"{candidate} is not in the registry lifecycle")
     need(row.get("publication_authorized") is False, "the candidate is published or authorised; a repack is for private candidates only")
     need(SHA.fullmatch(row.get("aws_sha256", "")) and SHA.fullmatch(row.get("archive_sha256", "")), "registry digests missing")
-    need("superseded_archive_sha256" not in row, "this candidate was already repacked once; a second repack needs a design change")
     return row
 
 
-def render_guide(root, candidate, volser, aws_name, aws_sha, source_commit):
+def next_revision(row):
+    return int(row.get("guide_revision", 1)) + 1
+
+
+def render_guide(root, candidate, volser, aws_name, aws_sha, source_commit, revision=2):
     version = candidate.removeprefix("BCPL-")
     template = (root / GUIDE_DIR / f"README-{version}.template.md").read_text("utf-8")
-    values = {"CANDIDATE": candidate, "VOLSER": volser, "AWS_NAME": aws_name, "AWS_SHA": aws_sha, "SOURCE_COMMIT": source_commit}
+    values = {"CANDIDATE": candidate, "VOLSER": volser, "AWS_NAME": aws_name, "AWS_SHA": aws_sha, "SOURCE_COMMIT": source_commit, "GUIDE_REVISION": str(revision)}
     for key, value in values.items():
         need(value, f"no value for {key}")
         template = template.replace("{{" + key + "}}", value)
@@ -115,19 +121,32 @@ def verify_new(old, path, guide):
 
 
 def registry_update(text, candidate, old_sha, new_sha, archive_path):
-    """Edit only the candidate's own block: new archive_sha256, the old one as superseded, the new path, the guide revision."""
+    """Edit only the candidate's own block: new archive_sha256, the old one added to the superseded list, the new path and guide revision."""
     head, sep, tail = text.partition(f"  {candidate}:\n")
     need(sep, "candidate block not found in the registry")
     block, mid, rest = tail.partition("\n\n") if "\n\n" in tail else (tail, "", "")
     line = f"    archive_sha256: {old_sha}\n"
     need(block.count(line) == 1, "the registry archive_sha256 line is not unique in the candidate block")
-    block = block.replace(line, f"    archive_sha256: {new_sha}\n    superseded_archive_sha256:\n      - {old_sha}\n"
-                                f"    archive_path: {archive_path}\n    guide_revision: 2\n", 1)
-    update = head + sep + block + mid + rest
-    before, after = yaml.safe_load(text), yaml.safe_load(update)
+    before = yaml.safe_load(text)
+    row0 = before["lifecycle"][candidate]
+    superseded = list(row0.get("superseded_archive_sha256", [])) + [old_sha]
+    revision = next_revision(row0)
+    out, skip = [], False
+    for ln in block.splitlines(keepends=True):
+        if skip and ln.startswith("      - "):
+            continue
+        skip = False
+        if ln == line:
+            out.append(f"    archive_sha256: {new_sha}\n    superseded_archive_sha256:\n" + "".join(f"      - {h}\n" for h in superseded)
+                       + f"    archive_path: {archive_path}\n    guide_revision: {revision}\n")
+        elif re.match(r"    (superseded_archive_sha256|archive_path|guide_revision):", ln):
+            skip = ln.startswith("    superseded_archive_sha256:")
+        else:
+            out.append(ln)
+    update = head + sep + "".join(out) + mid + rest
+    after = yaml.safe_load(update)
     want = deepcopy(before)
-    row = want["lifecycle"][candidate]
-    row.update(archive_sha256=new_sha, superseded_archive_sha256=[old_sha], archive_path=archive_path, guide_revision=2)
+    want["lifecycle"][candidate].update(archive_sha256=new_sha, superseded_archive_sha256=superseded, archive_path=archive_path, guide_revision=revision)
     need(after == want, "the registry edit changed something beyond the candidate's archive fields")
     return update
 
@@ -157,8 +176,9 @@ def run(root, candidate, answer):
     old = read_archive(old_path)
     aws_names = [n for n in old if n.endswith(".aws")]
     need(len(aws_names) == 1 and digest(old[aws_names[0]]) == row["aws_sha256"], "the tape image in the old archive differs from the registry")
-    guide = render_guide(root, candidate, row["volser"], aws_names[0], row["aws_sha256"], source_commit_of(old))
-    print(f"Repack {candidate} / {row['volser']}: new guide, same tape {row['aws_sha256'][:12]}…; old archive {row['archive_sha256'][:12]}… is kept.")
+    revision = next_revision(row)
+    guide = render_guide(root, candidate, row["volser"], aws_names[0], row["aws_sha256"], source_commit_of(old), revision)
+    print(f"Repack {candidate} / {row['volser']}: new guide (revision {revision}), same tape {row['aws_sha256'][:12]}…; old archive {row['archive_sha256'][:12]}… is kept.")
     if answer("Type upper-case Y to write the repacked zip beside the private evidence: ") != "Y":
         print("DECLINED: nothing written")
         return 1
@@ -180,14 +200,14 @@ def run(root, candidate, answer):
     text = (root / REGISTRY).read_text("utf-8")
     update = registry_update(text, candidate, row["archive_sha256"], new_sha, rel)
     print(f"Registry change to commit (candidate block of {REGISTRY}):\n    archive_sha256: {row['archive_sha256']}  ->  {new_sha}\n"
-          f"    + superseded_archive_sha256: [{row['archive_sha256']}]\n    + archive_path: {rel}\n    + guide_revision: 2")
+          f"    + superseded_archive_sha256: [{', '.join(row.get('superseded_archive_sha256', []) + [row['archive_sha256']])}]\n    + archive_path: {rel}\n    + guide_revision: {revision}")
     if answer("Type upper-case Y to commit the registry change on main and push: ") != "Y":
         print(f"DECLINED: the registry is NOT changed. The new zip stays in {folder.relative_to(root)}; rerun --run to record it (it then writes repack-{n + 1}).")
         return 0
     need(text == (root / REGISTRY).read_text("utf-8"), "the registry changed after confirmation")
     (root / REGISTRY).write_text(update, "utf-8")
     git(root, "add", REGISTRY)
-    git(root, "commit", "-q", "-m", f"Release REL.4: repack {candidate} with guide revision 2; old archive recorded as superseded\n\n"
+    git(root, "commit", "-q", "-m", f"Release REL.5: repack {candidate} with guide revision {revision}; old archive recorded as superseded\n\n"
         f"Tape image and every other file unchanged. Not published. New archive {new_sha}.\n\n" + TRAILERS)
     git(root, "push", "origin", "main")
     head = git(root, "rev-parse", "HEAD")
@@ -200,7 +220,7 @@ def check(root, candidate):
     row = registry_row(root, candidate)
     manifest = yaml.safe_load((root / "packaging/distribution/manifest/releases" / f"{candidate}.yaml").read_text("utf-8"))
     guide = render_guide(root, candidate, row["volser"], f"bcpl-{candidate.removeprefix('BCPL-')}-{row['volser']}.aws", row["aws_sha256"],
-                         manifest["release"]["source_commit"])
+                         manifest["release"]["source_commit"], next_revision(row))
     print(guide)
     print(f"--- guide: {len(guide.splitlines())} lines, SHA-256 {digest(guide.encode())}; offline check PASS, nothing written")
     return 0

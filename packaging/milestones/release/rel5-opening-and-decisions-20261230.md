@@ -4,6 +4,10 @@
 
 **Status** — OPEN, offline stage only. Opened by the owner on 30 December 2026 11:57Z. **Nothing is tagged, published or sent to anyone**, and nothing here authorizes that: every outward step below needs the owner's separate yes. Decisions H1 to H8 are **proposals**, not yet decided.
 
+## Update, 30 December 2026 15:23Z: the first repack ran on the old guide
+
+The owner ran `repack-release --run` on `main` 1154433, before PR 228 was merged. It wrote `repack-1` (archive SHA-256 `137ad8eb…`, guide revision 2 as it stood on `main`, still calling the release a "private candidate" and without the origin list), and `main` 3e6e498 recorded it, with `4dc4857c…` as superseded. Only README.md and SHA256SUMS differ from the original; the tape is unchanged (owner-reported output). **`repack-1` must not be published.** PR 228 therefore also lets `repack-release` repack again while the candidate is unpublished: a new `repack-N` folder, `guide_revision` counted up (3 next), every earlier digest kept in `superseded_archive_sha256`, earlier archives never touched. The second repack waits until H1 and the origin table are settled, so that it is the last. `check-rel5-zip` follows the registry's path, digest and guide revision.
+
 ## Scope
 
 REL.5 decides whether and how `0.2.0-rc1` (tape BC0007) goes out as a GitHub prerelease, as RC4 did, and records the rights position it goes out under. It does not change the tape, the candidate or the version. The repacked zip is the only thing that can be published; the original zip (archive SHA-256 `4dc4857c…`, guide revision 1) never is. The repack itself belongs to the REL.4 thread and is run by the owner (two upper-case Ys); REL.5 starts from its result.
@@ -74,4 +78,5 @@ What changes against RC4: the zip adds the **native compiler binary** and the **
 ## Revision notes
 
 - 2026-12-30 — Claude Code (Claude Sonnet 5.5): created.
+- 2026-12-30 — Claude Code (Claude Sonnet 5.5): recorded that the first repack ran on the old guide; `repack-release` allows a repack while unpublished.
 - 2026-12-30 — Claude Code (Claude Sonnet 5.5): H5 changed at the coordinator's request: the derived-parts list goes into the guide (section 10), not only `main`.

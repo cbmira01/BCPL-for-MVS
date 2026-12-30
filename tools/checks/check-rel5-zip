@@ -81,6 +81,7 @@ def check(zip_path, row, manifest_sha, source_commit, notice_bytes, candidate, v
     guide = entries.get("README.md", b"").decode("utf-8", "replace")
     problems = [w for w, bad_ in (("placeholder", "{{" in guide), ("no candidate id", candidate not in guide),
                                    ("no volser", volser not in guide), ("no tape digest", row.get("aws_sha256", "?") not in guide),
+                                   ("wrong guide revision", f"guide revision {row.get('guide_revision', 1)}." not in guide),
                                    ("says private", bool(re.search(r"private candidate|not published|pending separate publication", guide, re.I))))
                 if bad_]
     add("guide", "PASS" if not problems else "FAIL", ", ".join(problems))

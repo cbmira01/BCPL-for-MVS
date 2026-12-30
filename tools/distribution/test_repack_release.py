@@ -119,6 +119,15 @@ class Pure(unittest.TestCase):
         with self.assertRaises(M.Refused):
             M.registry_update(text, CID, "z" * 64, "e" * 64, "p")
 
+    def test_registry_edit_on_an_already_repacked_block(self):
+        text = M.registry_update(registry("a" * 64, "b" * 64), CID, "a" * 64, "e" * 64, "workarea/x/r1.zip")
+        update = M.registry_update(text, CID, "e" * 64, "f" * 64, "workarea/x/r2.zip")
+        row = yaml.safe_load(update)["lifecycle"][CID]
+        self.assertEqual(("f" * 64, ["a" * 64, "e" * 64], "workarea/x/r2.zip", 3),
+                         (row["archive_sha256"], row["superseded_archive_sha256"], row["archive_path"], row["guide_revision"]))
+        self.assertEqual(1, update.count("archive_path:"))
+        self.assertEqual(1, update.count("guide_revision:"))
+
     def test_the_real_registry_and_guide_render_offline(self):
         self.assertEqual(0, M.check(ROOT, CID))
 
@@ -141,8 +150,20 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual([sha(old_bytes)], row["superseded_archive_sha256"])
         self.assertEqual(sh(root, "git", "rev-parse", "HEAD"), sh(root, "git", "ls-remote", "origin", "refs/heads/main").split()[0])
         self.assertIn("guide revision 2", sh(root, "git", "log", "-1", "--format=%B"))
-        with self.assertRaises(M.Refused):  # a second repack is not supported
-            M.run(root, CID, answers("Y", "Y"))
+        self.assertIn(b"guide revision 2.", got["README.md"])
+        # a second repack while unpublished: starts from repack-1, keeps both earlier archives, revision 3
+        first_bytes = new.read_bytes()
+        self.assertEqual(0, M.run(root, CID, answers("Y", "Y")))
+        new2 = root / "workarea/create-release/EV1/repack-2" / zpath.name
+        self.assertTrue(new2.is_file())
+        self.assertEqual(old_bytes, zpath.read_bytes())
+        self.assertEqual(first_bytes, new.read_bytes())
+        self.assertIn(b"guide revision 3.", M.read_archive(new2)["README.md"])
+        row = yaml.safe_load((root / M.REGISTRY).read_text())["lifecycle"][CID]
+        self.assertEqual((sha(new2.read_bytes()), [sha(old_bytes), sha(first_bytes)], 3, str(new2.relative_to(root))),
+                         (row["archive_sha256"], row["superseded_archive_sha256"], row["guide_revision"], row["archive_path"]))
+        self.assertIn("guide revision 3", sh(root, "git", "log", "-1", "--format=%B"))
+        self.assertEqual(sh(root, "git", "rev-parse", "HEAD"), sh(root, "git", "ls-remote", "origin", "refs/heads/main").split()[0])
 
     def test_declining_the_first_prompt_writes_nothing(self):
         root, origin, zpath, _ = make_repo()
