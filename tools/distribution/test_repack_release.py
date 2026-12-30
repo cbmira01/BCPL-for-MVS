@@ -139,6 +139,9 @@ class Pure(unittest.TestCase):
         self.assertEqual(row["guide_revision"] + 1, new["guide_revision"])
 
     def test_the_real_registry_and_guide_render_offline(self):
+        row = yaml.safe_load((ROOT / M.REGISTRY).read_text())["lifecycle"][CID]
+        if row.get("publication_authorized") is not False:
+            self.skipTest("0.2.0-rc1 is published; repack-release now refuses it by design")
         self.assertEqual(0, M.check(ROOT, CID))
 
 
