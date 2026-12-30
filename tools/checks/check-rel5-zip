@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""REL.5: read-only last check of a release archive before anyone publishes it. Touches no MVS, no network, no Git write.
+
+  tools/checks/check-rel5-zip [--zip PATH] [--candidate BCPL-0.2.0-rc1]
+
+Default zip: the registry's archive_path, else <private_evidence>/<candidate>-<volser>.zip.
+Checks (each prints PASS, FAIL or REVIEW; exit 1 on any FAIL, REVIEW needs a human):
+  entries   exactly the expected 12 files, no directories, no path tricks
+  sums      zip is intact; SHA256SUMS matches every entry
+  registry  archive SHA-256, tape image SHA-256 and manifest SHA-256 equal the registry's values
+  notices   LICENSE.md, THIRD-PARTY-NOTICES.md, README.Nordier, README.orig.Yap and INDEX equal those at the frozen source commit
+  guide     README.md has no unreplaced placeholder, names the candidate, volser and tape digest, and does not call the
+            candidate private or unpublished
+  privacy   text entries hold no e-mail address, home or workarea path, or password (REVIEW), and the same scan of the
+            tape image decoded as CP037 (REVIEW; binary data can produce false hits)
+"""
+import argparse
+import hashlib
+import re
+import subprocess
+import sys
+from pathlib import Path
+from zipfile import ZipFile
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+REGISTRY = ROOT / "packaging/distribution/registry/releases.yaml"
+NOTICES = ("LICENSE.md", "THIRD-PARTY-NOTICES.md", "richards-bcpltape/README.Nordier",
+           "richards-bcpltape/README.orig.Yap", "richards-bcpltape/INDEX")
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+EMAIL_OK = re.compile(r"noreply|example\.invalid|git@github\.com|@hlq@|@site@", re.I)
+PATHS = re.compile(r"/home/\w+|/mnt/\w+|workarea/|C:\\Users|~/Source")
+PASSWORD = re.compile(r"PASSWORD=(?!<password>)\S+|batch_password\s*:\s*\S+", re.I)
+
+
+def sha(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def scan(label, text, out):
+    for rx, what in ((EMAIL, "e-mail"), (PATHS, "path"), (PASSWORD, "password")):
+        for m in rx.finditer(text):
+            hit = m.group(0)
+            if what == "e-mail" and EMAIL_OK.search(hit):
+                continue
+            out.append(f"{label}: {what} {hit!r}")
+
+
+def check(zip_path, row, manifest_sha, source_commit, notice_bytes, candidate, volser):
+    results = []
+
+    def add(name, status, detail=""):
+        results.append((name, status, detail))
+
+    with ZipFile(zip_path) as z:
+        names = z.namelist()
+        entries = {n: z.read(n) for n in names}
+        broken = z.testzip()
+    aws = f"bcpl-{candidate.removeprefix('BCPL-')}-{volser}.aws"
+    expected = {aws, f"{candidate}.yaml", "README.md", "BOOT.jcl", "BT2.jcl", "VERIFICATION.json", "SHA256SUMS",
+                *(Path(n).name for n in NOTICES)}
+    bad = [n for n in names if n.startswith("/") or ".." in Path(n).parts or n.endswith("/")]
+    add("entries", "PASS" if set(names) == expected and len(names) == len(expected) and not bad else "FAIL",
+        f"missing={sorted(expected - set(names))} extra={sorted(set(names) - expected)} odd={bad}" if set(names) != expected or bad else f"{len(names)} files")
+    listed = {}
+    for line in entries.get("SHA256SUMS", b"").decode("ascii", "replace").splitlines():
+        h, _, n = line.partition("  ")
+        listed[n] = h
+    others = {n: b for n, b in entries.items() if n != "SHA256SUMS"}
+    ok = broken is None and set(listed) == set(others) and all(listed[n] == sha(b) for n, b in others.items())
+    add("sums", "PASS" if ok else "FAIL", "" if ok else f"testzip={broken} listed/entries differ or digest mismatch")
+    arch = sha(Path(zip_path).read_bytes())
+    reg = [(arch == row.get("archive_sha256"), "archive"),
+           (sha(entries.get(aws, b"")) == row.get("aws_sha256"), "tape image"),
+           (sha(entries.get(f"{candidate}.yaml", b"")) == manifest_sha, "manifest")]
+    add("registry", "PASS" if all(ok for ok, _ in reg) else "FAIL",
+        "; ".join(f"{w} {'equal' if ok else 'DIFFERS'}" for ok, w in reg) + f" (archive {arch})")
+    diff = [n for n in NOTICES if entries.get(Path(n).name) != notice_bytes.get(n)]
+    add("notices", "PASS" if not diff else "FAIL", f"differ from {source_commit[:8]}: {diff}" if diff else f"5 files equal at {source_commit[:8]}")
+    guide = entries.get("README.md", b"").decode("utf-8", "replace")
+    problems = [w for w, bad_ in (("placeholder", "{{" in guide), ("no candidate id", candidate not in guide),
+                                   ("no volser", volser not in guide), ("no tape digest", row.get("aws_sha256", "?") not in guide),
+                                   ("says private", bool(re.search(r"private candidate|not published|pending separate publication", guide, re.I))))
+                if bad_]
+    add("guide", "PASS" if not problems else "FAIL", ", ".join(problems))
+    hits = []
+    for n, b in entries.items():
+        if n == aws:
+            scan("tape image (CP037)", b.decode("cp037", "replace"), hits)
+        elif n != "SHA256SUMS":
+            scan(n, b.decode("utf-8", "replace"), hits)
+    add("privacy", "PASS" if not hits else "REVIEW", "; ".join(sorted(set(hits))[:40]))
+    return results
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--zip")
+    ap.add_argument("--candidate", default="BCPL-0.2.0-rc1")
+    a = ap.parse_args()
+    reg = yaml.safe_load(REGISTRY.read_text("utf-8"))
+    row, cand = reg["lifecycle"][a.candidate], next(c for c in reg["candidates"] if c["candidate_id"] == a.candidate)
+    volser, commit = cand["volser"], cand["source_commit"]
+    zip_path = Path(a.zip) if a.zip else ROOT / (row.get("archive_path") or f"{row['private_evidence']}/{a.candidate}-{volser}.zip")
+    if not zip_path.is_file():
+        print(f"BLOCKED: {zip_path} not found (the archive lives only on the bench)")
+        return 2
+    notice_bytes = {}
+    for n in NOTICES:
+        p = subprocess.run(["git", "show", f"{commit}:{n}"], cwd=ROOT, capture_output=True)
+        if p.returncode:
+            print(f"BLOCKED: cannot read {n} at {commit[:8]}: {p.stderr.decode().strip()}")
+            return 2
+        notice_bytes[n] = p.stdout
+    res = check(zip_path, row, cand["manifest_sha256"], commit, notice_bytes, a.candidate, volser)
+    print(f"Archive: {zip_path}")
+    for n, s, d in res:
+        print(f"  {s:6} {n:9} {d}")
+    print("RESULT:", "FAIL" if any(s == "FAIL" for _, s, _ in res) else "REVIEW NEEDED" if any(s == "REVIEW" for _, s, _ in res) else "PASS")
+    return 1 if any(s == "FAIL" for _, s, _ in res) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

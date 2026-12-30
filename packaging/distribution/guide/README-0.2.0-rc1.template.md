@@ -1,6 +1,6 @@
 # Cambridge BCPL Programming System for MVS 3.8J
 
-Candidate {{CANDIDATE}} / {{VOLSER}}, guide revision 2. This is a **private candidate**: it is not published and rights are unresolved (see the last section).
+Candidate {{CANDIDATE}} / {{VOLSER}}, guide revision 2. This is a **release candidate (prerelease)**, not a final release, and the rights to the historical material in it are unresolved (see the last section).
 
 Tape image `{{AWS_NAME}}`, SHA-256 `{{AWS_SHA}}`. Frozen program source: `{{SOURCE_COMMIT}}`.
 
@@ -94,6 +94,6 @@ In the project's runs these jobs wrote only job-private temporary datasets and d
 
 ## 10. Licence and status
 
-Original work is MIT licensed unless marked otherwise. Historical material is not relicensed; rights remain unresolved. Keep the complete LICENSE, THIRD-PARTY-NOTICES, original archival notes and INDEX with the tape. Hercules, TK5 and MVS are not distributed. This is a private candidate, pending separate publication approval.
+Original work is MIT licensed unless marked otherwise. Historical material is not relicensed; rights remain unresolved. Keep the complete LICENSE, THIRD-PARTY-NOTICES, original archival notes and INDEX with the tape. Hercules, TK5 and MVS are not distributed. This is a release candidate: it carries no warranty and no claim of final release.
 
 The seven short documents inside the tape (`DIST.DOCS`, tape file `BT0003`) are the tape's own notes and are older than this guide; where they differ, follow this guide.
