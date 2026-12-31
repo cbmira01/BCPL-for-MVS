@@ -16,11 +16,11 @@ The latest public prerelease is [Cambridge BCPL Programming System for MVS 3.8J 
 
 | Environment | Status and purpose |
 | --- | --- |
-| [MR10 Kit Compiler](mr10-kit-compiler/) | Independently usable on MVS through ICINT19; included and functionally verified in RC4. |
-| [Bootstrap toolchain](bootstrap-toolchain/) | Development toolchain: interpreter-hosted demoted Cambridge Compiler and CG370 generate native System/370 applications. The compiler itself runs as INTCODE (RSTCOMP under ICINT20G since CBR.9). The development compiler is not included in RC4. |
-| [Cambridge Compiler](cambridge-compiler/) | Native-running MVS compiler reconstruction is unfinished. Historical Cambridge sources, native runtime, libraries and System Extensions are distributed in RC4 as work in progress. |
+| [MR10 Kit Compiler](mr10-kit-compiler/) | Independently usable on MVS through ICINT19; included and functionally verified in RC4 and 0.2.0-rc1. |
+| [Bootstrap toolchain](bootstrap-toolchain/) | Development toolchain: interpreter-hosted demoted Cambridge Compiler and CG370 generate native System/370 applications. The compiler itself runs as INTCODE (RSTCOMP under ICINT20G since CBR.9). The bootstrap compiler is repository-only and is not on the release tapes. |
+| [Cambridge Compiler](cambridge-compiler/) | The native Cambridge compiler `CBRCOMP` ([native-cambridge-compiler/](native-cambridge-compiler/)) runs on MVS as a System/370 load module and compiles applications. It ships in 0.2.0-rc1 with the Core Runtime, Base Library, System Extensions and Standard Library. RC4 shipped only the historical sources and native runtime pieces as work in progress. Native self-compilation is not claimed as a supported workflow. |
 
-All three installation profiles passed on actual MVS 3.8J in fresh namespaces on the existing system. MR10 and COMBINED passed 80 functional cases in total. Independent IPL, alternate HLQ/site verification and native functional certification were not established.
+For RC4, all three installation profiles passed on actual MVS 3.8J in fresh namespaces on the existing system; MR10 and COMBINED passed 80 functional cases in total, and independent IPL, alternate HLQ/site verification and native functional certification were not established. For 0.2.0-rc1, see the [release notes](packaging/distribution/publication/0.2.0-rc1-RELEASE-NOTES.md) for what was verified and what is not claimed.
 
 The [Tape artifact release closure](packaging/milestones/tape-artifact-release/ta8-formal-qualified-closure-and-milestone-completion-20261124.md) records scope and qualifications. TA.5 is closed (qualified); TA.6 is N/A for RC4. Historical redistribution rights remain unresolved under the preservation-first policy. See [third-party notices](THIRD-PARTY-NOTICES.md).
 
@@ -34,9 +34,9 @@ The regression suite therefore demonstrates the behavior explicitly tested by th
 
 ## Development and reconstruction
 
-The established development bootstrap runs under ICINT19 and generates native code using the demoted Cambridge Compiler. This is not a native-running compiler.
+The development bootstrap runs the demoted Cambridge Compiler as INTCODE under the interpreter (RSTCOMP under ICINT20G) and generates native code; that compiler is not itself native. The native-running compiler is `CBRCOMP`, restored in [native-cambridge-compiler/](native-cambridge-compiler/).
 
-For reconstruction from source, follow the [canonical clean-room runbook](docs/Rebuild-BCPL-for-MVS-from-source.md). For current architecture and accepted interfaces, see [architecture and contracts](packaging/architecture/README.md); for milestone status, see the [milestone index](packaging/milestones/README.md). Historical native development results remain in the accepted milestone records and [earlier README](https://github.com/cbmira01/BCPL-for-MVS/blob/9f382203fcd6a5424cd916f304e3210c0f650212/README.md); they are not RC4 functional certification.
+For reconstruction from source, follow the [canonical clean-room runbook](docs/Rebuild-BCPL-for-MVS-from-source.md). For current architecture and accepted interfaces, see [architecture and contracts](packaging/architecture/README.md); for milestone status, see the [milestone index](packaging/milestones/README.md). Historical native development results remain in the accepted milestone records and [earlier README](https://github.com/cbmira01/BCPL-for-MVS/blob/9f382203fcd6a5424cd916f304e3210c0f650212/README.md); they are not release functional certification.
 
 ## Repository organization
 
@@ -44,8 +44,12 @@ For reconstruction from source, follow the [canonical clean-room runbook](docs/R
 | --- | --- |
 | `mr10-kit-compiler/` | ICINT19 assembler, preserved compiler phases, test panels, interpreted demos, and MVS JCL |
 | `bootstrap-toolchain/` | Demoted Cambridge source machinery, S/370 runtime ASM, authoritative native build JCL, native regressions |
+| `cambridge-compiler/` | Interpreter-side support for the Cambridge compiler (ICINT20 assembler and interpreted library, JCL, tests) |
+| `native-cambridge-compiler/` | Native Cambridge compiler (`CBRCOMP`): maintained compiler sources, headers, build and test JCL, seed |
+| `core-runtime/` | Core Runtime and historical Base Library (BLIB) sources shared by native applications and the compiler |
+| `bcpl-standard-library/` | BCPL Standard Library (BSL): headers, sources, module manifest, examples and tests; [README](bcpl-standard-library/README.md) |
 | `system-extensions/` | Optional System/370 and MVS services and shared extension selection assets; Git-backed source/headers |
-| `standard-library/` | Proposed BCPL Standard Library (BSL); design-only placeholder, no modules implemented |
+| `standard-library/` | Original design-only placeholder; the library itself is in `bcpl-standard-library/` |
 | `tools/datasets/` | `dspal` manifest-driven MVS PDS access and lifecycle |
 | `tools/mr10/` | MR10 interpreter, interpreted compiler, demos, and regression runners |
 | `tools/bootstrap/` | Native bootstrap preparation, deployment, compilation, and regression runner |

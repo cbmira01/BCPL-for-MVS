@@ -8,12 +8,12 @@ This guide separates recipient MVS application JCL from development-host automat
 
 | Environment | Compilation | Execution |
 | --- | --- | --- |
-| RC4 MR10 or COMBINED | SYNI/TRNI then CGI under installed ICINT19 | Application INTCODE under ICINT19 |
-| RC4 NATIVE | No supported compiler | Inventory/source study |
-| Reconstructed development system | Interpreter-hosted restored Cambridge Compiler (RSTCOMP under ICINT20G) | Generated native System/370 through IFOX/IEWL |
-| Native-running Cambridge Compiler | Unfinished | Not a supported workflow |
+| MR10 or COMBINED install (RC4, 0.2.0-rc1) | SYNI/TRNI then CGI under installed ICINT19 | Application INTCODE under ICINT19 |
+| NATIVE or COMBINED install (0.2.0-rc1) | Native Cambridge compiler `CBRCOMP` (a System/370 load module in `CAMBRIDG.LOAD`) | Native System/370 through IFOX00/IEWL |
+| RC4 NATIVE | No compiler | Inventory/source study |
+| Reconstructed development system | Also the interpreter-hosted bootstrap compiler (RSTCOMP under ICINT20G), repository-only and not on any tape | Generated native System/370 through IFOX/IEWL |
 
-RC4 does not include CAMBCOMP or a usable native-running Cambridge Compiler. The native development pipeline is not an RC4 functional acceptance claim. See [Explanation of BCPL Compilers](Explanation-of-BCPL-Compilers.md).
+The 0.2.0-rc1 tape ships `CBRCOMP`; RC4 did not. The native self-compilation of the compiler is not claimed as a supported workflow. The tested forms of the native recipient jobs are `CAMBRIDG.JCL(NCCAPP)` (three fixture programs, direct path `PARM='/'` and text path `PARM='/LN/'` then IFOX00) and `BSL.SAMPLE(SAMPJCL)`; their sources are [nccapp.jcl](../../native-cambridge-compiler/jcl/nccapp.jcl) and the [Standard Library sample](../../bcpl-standard-library/examples). See section 5 and [Explanation of BCPL Compilers](Explanation-of-BCPL-Compilers.md).
 
 ## 2. Prepare source members, headers and DDs
 
@@ -245,9 +245,17 @@ tools/mr10/compile-and-run --installed-icint MR10_LOAD --results \
 
 This submits real MVS jobs and resolves the development manifest, not a recipient site prefix; do not use it blindly against RC4 libraries.
 
-## 5. Compile native applications on the development system — CAMBCOMP, IFOX, IEWL and GO
+## 5. Compile native applications
 
-Prerequisites: installed CAMB_LOAD(ICINT20G), resident CAMB_INTCODE(RSTCOMP), appropriate BOOT_SOURCE headers (options pass by EXEC PARM), accepted production BOOT_OBJ and MVS IFOX/IEWL. The [bootstrap guide](../../bootstrap-toolchain/bootstrap-cambridge/README.md) explains the compiler image. This is a development workflow, not supported RC4 recipient use.
+### 5.1 With the native compiler CBRCOMP (0.2.0-rc1 NATIVE and COMBINED)
+
+Run `CBRCOMP` as a batch step with `STEPLIB` on the installed `CAMBRIDG.LOAD`. `PARM='/'` is the direct path: object records come out on `SYSGO`. `PARM='/LN/'` is the text path: assembler text comes out and IFOX00 assembles it. The `HEADERS` and `LIBHDR` DDs supply the headers read by `GET`; `SYSIN` is the source. Link with IEWL against the Cambridge runtime objects (`NCCLIB`, `NCCAPT`, `NCCIO`, `NCCMAIN`, `NCCSEC`, `NCCLEV`) and the boot object members, then run the load module. A complete tested example (compile, link and run, 37 steps) is `CAMBRIDG.JCL(NCCAPP)`; the sketch in the [Standard Library reference](Reference-for-the-BCPL-Standard-Library.md) shows the same pattern for a program that uses Standard Library sections. Substitute your installation's data set names and check the record formats; an adapted job needs its own verification.
+
+Not claimed here: self-compilation of `CBRCOMP`, and coroutines (COROUTIN, BCPLCO) with `CBRCOMP`. Coroutines are proven on the bootstrap path only; whether they work with the native compiler has not been tested.
+
+### 5.2 With the bootstrap compiler on the development system — RSTCOMP, IFOX, IEWL and GO
+
+Prerequisites: installed CAMB_LOAD(ICINT20G), resident CAMB_INTCODE(RSTCOMP), appropriate BOOT_SOURCE headers (options pass by EXEC PARM), accepted production BOOT_OBJ and MVS IFOX/IEWL. The [bootstrap guide](../../bootstrap-toolchain/bootstrap-cambridge/README.md) explains the compiler image. This is a development workflow, not recipient use; the bootstrap compiler is not on the release tapes.
 
 Use [native regression 075](../../tests/bootstrap/075-blib-writef-mixed-object/source.bcpl) as a complete known application:
 

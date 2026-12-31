@@ -92,15 +92,15 @@ Application BCPL source
 
 The compiler remains interpreted. The resulting application is native; it does not use ICINT19 to execute its generated System/370 instructions. The [first native code-generation checkpoint](../../packaging/evidence/bootstrap-cambridge/native-codegen-checkpoint.md) records the factorial probe and the host/target packing correction. The current normal parameter record is /N/ followed by slash fill; the earlier A/N/ experiment was not the correct character-translation direction.
 
-## 6. Native-running Cambridge Compiler — recovered design and unfinished reconstruction
+## 6. Native-running Cambridge Compiler — recovered design and CBRCOMP
 
 The historical native Cambridge compiler was itself a System/370 program. Its master could use separately loaded compiler segments (SYN, TRN, CG and PROGRAM), or use a resident generator. The historical [MAKEOBJ](../../richards-bcpltape/bcplib/jcl/makeobj) and [MAKELIB](../../richards-bcpltape/bcplib/jcl/makelib) describe object and load libraries, including COMPBLIB with its special ABORT assignment, the BCPL root segment, and separate compiler segments.
 
 The historical design also includes native runtime parameter processing and direct object-deck generation. The reconstructed application Core Runtime and the compiler's own required runtime services overlap, but successful application execution does not establish that all services needed by a native compiler are implemented.
 
-The project reserves [cambridge-compiler](../../cambridge-compiler/) for this unfinished subsystem. Its copied MAKEOBJ/MAKELIB jobs are historical evidence, not an accepted installation procedure; they refer to original site resources and include deletion steps. Do not submit them as current jobs.
+The maintained native compiler sources, headers and build and test JCL are in [native-cambridge-compiler](../../native-cambridge-compiler/); [cambridge-compiler](../../cambridge-compiler/) holds the interpreter-side support. The native compiler `CBRCOMP` (a System/370 MVS load module built from the historical Cambridge sources) ships in 0.2.0-rc1 and compiles applications; see [How to Compile and Run BCPL Programs](How-to-Compile-and-Run-BCPL-Programs.md). Native self-compilation is not claimed as a supported workflow. The copied MAKEOBJ/MAKELIB jobs are historical evidence, not an accepted installation procedure; they refer to original site resources and include deletion steps. Do not submit them as current jobs.
 
-The eventual native-running compiler must execute as an MVS load module and generate valid native programs, including a demonstrated native compiler rebuild/self-compilation where required by its acceptance. No such completion or release is claimed by this manual.
+`CBRCOMP` executes as an MVS load module and generates native programs. It passed the NCC milestone and the installed-job checks recorded for 0.2.0-rc1 (see the [release notes](../../packaging/distribution/publication/0.2.0-rc1-RELEASE-NOTES.md)). Self-compilation as a supported workflow, and a source rebuild of the compilers from the tape alone, are not claimed.
 
 ## 7. Assembly, link-edit, runtime and application relationships
 
@@ -123,11 +123,11 @@ A successful compiler run proves neither IFOX acceptance of the generated listin
 
 | Environment | Compiler executes as | Application executes as | Status |
 | --- | --- | --- | --- |
-| MR10 Kit Compiler | INTCODE under ICINT19 | INTCODE under ICINT19 | Independently usable, distributed in RC4 |
-| Interpreter-hosted demoted Cambridge Compiler | RSTCOMP INTCODE under ICINT20G (formerly CAMBCOMP under ICINT19) | System/370 machine code after IFOX/IEWL | Verified development toolchain; CAMBCOMP not distributed in RC4 |
-| Native-running Cambridge Compiler | Intended System/370 MVS load module | Intended System/370 machine code | Unfinished; historical sources and native components distributed as work in progress |
+| MR10 Kit Compiler | INTCODE under ICINT19 | INTCODE under ICINT19 | Independently usable, distributed in RC4 and 0.2.0-rc1 |
+| Interpreter-hosted demoted Cambridge Compiler | RSTCOMP INTCODE under ICINT20G (formerly CAMBCOMP under ICINT19) | System/370 machine code after IFOX/IEWL | Verified development toolchain; repository-only, not on any release tape |
+| Native-running Cambridge Compiler | Intended System/370 MVS load module | Intended System/370 machine code | `CBRCOMP`, distributed in 0.2.0-rc1; in RC4 only historical sources and native components as work in progress. Self-compilation not claimed |
 
-The [RC4 companion](../../packaging/distribution/publication/RC4-README.md) records 80/80 functional cases across MR10 and COMBINED installations. Native-only installation acceptance is inventory acceptance, not native functional certification. No independent IPL or alternate HLQ/site test is claimed.
+For RC4, the [RC4 companion](../../packaging/distribution/publication/RC4-README.md) records 80/80 functional cases across MR10 and COMBINED installations; the 0.2.0-rc1 release notes record the later verification. Native-only installation acceptance is inventory acceptance, not native functional certification. No independent IPL or alternate HLQ/site test is claimed.
 
 The [CO.6 qualified closure](../../packaging/milestones/coroutines/co6-formal-acceptance-and-closure-20261116.md) records 208 supported development passes and one expected skip, including two paired interpreted/native coroutine oracles. It retains a genuine failure in the original manually constructed MR10 fixed-stack fixture. Passing the common application behavior does not imply matching internal ABIs, pointer values, stack layouts, packed bytes or compiler dialect coverage. Historical options that produce assembler do not necessarily have working runtime support.
 
