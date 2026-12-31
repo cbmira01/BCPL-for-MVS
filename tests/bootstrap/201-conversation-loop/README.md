@@ -1,8 +1,11 @@
 # Regression 201 — conversation loop (CONVERSE)
 
-Status: PENDING TK5. The expected output below was worked out by hand and
-by a short script that does not share code with the program; it has not
-been compared with an MVS run. The source has never been compiled.
+Status: **PASSED on TK5** (owner-reported, 31 December 2026 17:52Z, `main`
+708e1f8d, production profile, first compile; an earlier attempt that day
+stopped with a runner RC 65 before any job ran, see the EM.3 decision
+record). Only the production profile has run. The expected output was worked
+out by hand and by a short script that does not share code with the program;
+the MVS run confirmed it.
 
 CONVERSE is the one model program kept for the Execution Modes milestone
 (EM.3). It prompts with `YOU?`, reads a line from DD BCPIN, answers with the
@@ -18,5 +21,9 @@ upper-casing by table lookup (EBCDIC letters are not consecutive). Run from
 a 3270 it is the demonstration of the how-to page
 `docs/product/How-to-Run-BCPL-in-Other-MVS-Modes.md`.
 
-Not covered: terminal folding of typed text, the screen, attention keys.
-Those need a person at a terminal.
+The case is unattended: BCPIN is in-stream data and nothing needs a person.
+The 3270 conversation is a one-time demonstration, by the owner's decision of
+31 December 2026 22:41Z ("not an interactive test as part of a standing
+regression test"); no regression run, suite or gate may require it.
+Not covered here: terminal folding of typed text, the screen, attention
+keys. Those can only be seen at a terminal and stay outside the panel.

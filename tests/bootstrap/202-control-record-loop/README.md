@@ -1,8 +1,11 @@
 # Regression 202 — stop by control record
 
-Status: PENDING TK5. The expected output was computed by hand (each beat
-adds 1+2+...+1000 = 500500 to ACC, so four beats give 2002000); it has not
-been compared with an MVS run. The source has never been compiled.
+Status: **PASSED on TK5** (owner-reported, 31 December 2026 17:52Z, `main`
+708e1f8d, production profile, first compile; an earlier attempt that day
+stopped with a runner RC 65 before any job ran, see the EM.3 decision
+record). Only the production profile has run. The expected output was
+computed by hand (each beat adds 1+2+...+1000 = 500500 to ACC, so four beats
+give 2002000); the MVS run confirmed it.
 
 Part 1 opens DD BCPIN, reads one character and closes it with ENDREAD,
 three times. Each reopen restarts at the first record (the policy tested by

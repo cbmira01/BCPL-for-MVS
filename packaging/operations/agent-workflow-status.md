@@ -23,11 +23,19 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/em0-closed-em1-open-1` | EM.0 closed and EM.1 open (owner, 31 Dec 12:33Z): EM.0 record, milestone index line | PR pending | Owner merges |
 | Claude Code | `claude/em1-update-1` | Execution Modes EM.1 record update: EM.1 CLOSED (qualified) and EM.2 open for offline preparation (owner, 31 Dec 15:21Z) | PR pending | Owner merges |
 | Claude Code | `claude/em2-results-1` | Execution Modes EM.2 results record (`packaging/milestones/execution-modes/`) and milestone index line; probes stay untracked | PR pending | Owner merges; owner decides EM.2 closure |
-| Claude Code | `claude/em3-model-program-1` | Execution Modes EM.3: cases 201 and 202 (`tests/bootstrap/`, registry 005, `run-test.sh`, `run-suite`, three unit tests), how-to page `docs/product/How-to-Run-BCPL-in-Other-MVS-Modes.md`, decision record `packaging/milestones/execution-modes/em3-decisions-20261231.md` | PR pending | Owner merges, then gives a yes for one bench round of cases 201 and 202 |
+| Claude Code | `claude/em3-closure-1` | EM.3 result of the first passing bench round: case READMEs, EM.3 decision record, how-to page build steps, milestone index line; closure wording drafted, held until the owner decides | PR pending | Owner decides closure (now, or after a 3270 trial of CONVERSE) and merges |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2026-12-31 — EM.3 closure proposed on merge; CONVERSE worked at a 3270 (owner-reported, PR pending)
+
+`CONVERSE` built into `HERC02.BCPL.EMODES.LOAD` (jobs 5963 to 5966, RC 0) and run at a 3270 by the owner, 22:49Z. The merge of this change closes EM.3 and the Execution Modes milestone (qualified). Recorded in the [EM.3 record](../milestones/execution-modes/em3-decisions-20261231.md).
+
+### 2026-12-31 — EM.3 cases 201 and 202 passed on TK5 (owner-reported)
+
+PRs 241 and 242 merged. The first bench round stopped with runner RC 65 (`run-regression` did not list 201 and 202); after the fix, `em3-run-cases` at `main` 708e1f8d ran both cases: 2 PASS, 0 FAIL, run-suite rc 0, first compile (production profile). Recorded in the [EM.3 record](../milestones/execution-modes/em3-decisions-20261231.md). Agent-side checks and owner-reported results are kept apart there.
 
 ### 2026-12-30 — Third-party notices brought up to date (PR pending)
 
