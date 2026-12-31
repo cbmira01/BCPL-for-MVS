@@ -20,6 +20,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/owner-review-modes-opening-1` | Owner Review (marches OR.1 to OR.4) and Execution Modes (EM.0 to EM.3) openings, both OPEN by the owner 30 Dec 22:14Z, under `packaging/milestones/owner-review/` and `execution-modes/` | PR pending | Owner decides the listed decisions |
 | Claude Code | `claude/em0-record-1` | Execution Modes EM.0 record (`packaging/milestones/execution-modes/`) and milestone index line; probes stay untracked | PR pending | Owner merges |
 | Claude Code | `claude/readme-refresh-1` | Owner Review findings 1 to 3: `README.md`, `system-extensions/README.md`, compile-and-run how-to, Standard Library reference (documentation only) | PR pending | Owner merges |
+| Claude Code | `claude/em0-closed-em1-open-1` | EM.0 closed and EM.1 open (owner, 31 Dec 12:33Z): EM.0 record, milestone index line | PR pending | Owner merges |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
