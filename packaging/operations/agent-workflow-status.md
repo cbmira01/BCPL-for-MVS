@@ -23,6 +23,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/em0-closed-em1-open-1` | EM.0 closed and EM.1 open (owner, 31 Dec 12:33Z): EM.0 record, milestone index line | PR pending | Owner merges |
 | Claude Code | `claude/em1-update-1` | Execution Modes EM.1 record update: EM.1 CLOSED (qualified) and EM.2 open for offline preparation (owner, 31 Dec 15:21Z) | PR pending | Owner merges |
 | Claude Code | `claude/em2-results-1` | Execution Modes EM.2 results record (`packaging/milestones/execution-modes/`) and milestone index line; probes stay untracked | PR pending | Owner merges; owner decides EM.2 closure |
+| Claude Code | `claude/em3-model-program-1` | Execution Modes EM.3: cases 201 and 202 (`tests/bootstrap/`, registry 005, `run-test.sh`, `run-suite`, three unit tests), how-to page `docs/product/How-to-Run-BCPL-in-Other-MVS-Modes.md`, decision record `packaging/milestones/execution-modes/em3-decisions-20261231.md` | PR pending | Owner merges, then gives a yes for one bench round of cases 201 and 202 |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 

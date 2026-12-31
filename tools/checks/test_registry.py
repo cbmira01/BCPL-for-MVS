@@ -25,8 +25,8 @@ class RegistryTests(unittest.TestCase):
 
     def test_inventory_and_manifests(self):
         validate(self.reg)
-        self.assertEqual(len(self.reg.tests), 390)
-        self.assertEqual(sum(map(len, self.reg.selections.values())), 399)
+        self.assertEqual(len(self.reg.tests), 392)
+        self.assertEqual(sum(map(len, self.reg.selections.values())), 401)
 
     def test_scopes_and_aliases(self):
         for no, name, owned, selected in (
@@ -187,8 +187,8 @@ class RegistryTests(unittest.TestCase):
 
     def test_append_to_existing_selection(self):
         reg = deepcopy(self.reg)
-        reg.add_test("005", dict(reg.tests["005-0001"], test_no="0151", legacy_id="201",
-                                 unit="201", test_name="example"), set())
+        reg.add_test("005", dict(reg.tests["005-0001"], test_no="0153", legacy_id="203",
+                                 unit="203", test_name="example"), set())
         baseline(reg)
         reg.selections["bootstrap"].insert(0, reg.selections["bootstrap"].pop())
         self.assertRaisesRegex(ValueError, "order", baseline, reg)

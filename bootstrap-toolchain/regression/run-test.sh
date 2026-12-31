@@ -41,6 +41,8 @@ elif (( test_num <= 197 )); then
     case_root="$root/tests/runtime-extensions"
 elif (( test_num <= 200 )); then
     case_root="$root/tests/system-extensions/bcplqsam"
+elif (( test_num <= 202 )); then
+    case_root="$root/tests/bootstrap"
 else
     echo "run-test: no owning suite for test $test_num" >&2
     exit 65
@@ -772,7 +774,7 @@ text = text.replace(plain if plain in text else timed, new, 1)
 # Resolve the actual case directory from the test identity, not JCL path.
 root = path.parents[3]
 number = int(test_no)
-base = (root / "tests/bootstrap" if number <= 145 else
+base = (root / "tests/bootstrap" if number <= 145 or 201 <= number <= 202 else
         root / "tests/runtime-extensions" if number <= 158 else
         root / "tests/system-extensions/bcpltime" if number <= 162 else
         root / "tests/system-extensions/bcplqsam")

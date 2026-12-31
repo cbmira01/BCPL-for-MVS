@@ -14,6 +14,7 @@
 - [How to Operate the BCPL Programming System](product/How-to-Operate-the-BCPL-Programming-System.md)
 - [How to Compile and Run BCPL Programs](product/How-to-Compile-and-Run-BCPL-Programs.md)
 - [How to Use System Extensions](product/How-to-Use-System-Extensions.md)
+- [How to Run BCPL in Other MVS Modes](product/How-to-Run-BCPL-in-Other-MVS-Modes.md)
 
 ### Explanations
 
