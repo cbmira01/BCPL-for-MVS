@@ -1,6 +1,6 @@
 # Execution Modes EM.3 decisions: document the limits, one model program, two regression cases
 
-**Status** — March EM.3 **OPEN** (opened by the owner 31 December 2026 17:15Z). Decisions below recorded; offline work done; **no bench round has run**. Cases 201 and 202 are **PENDING TK5**. Closure is not proposed yet.
+**Status** — March EM.3 **OPEN** (opened by the owner 31 December 2026 17:15Z). Decisions recorded; cases 201 and 202 **PASSED on TK5** (owner-reported, 31 December 2026 17:52Z). **Closure of EM.3 and of the Execution Modes milestone is proposed below; the owner has not decided.**
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 31 December 2026; owner direction: the owner's answers on three decision cards, 31 December 2026 17:15Z, 17:24Z and 17:25Z (quoted below)
 
@@ -23,15 +23,44 @@ The tests (EM.1, EM.2) show that every candidate for a runtime change has a work
 - Registry entries `005-0151` and `005-0152`; `run-test.sh` and `tools/tests/run-suite` accept IDs 201 and 202; three offline unit tests updated for the new counts; counts in `tests/README.md`.
 - The how-to page `docs/product/How-to-Run-BCPL-in-Other-MVS-Modes.md` with a link in `docs/README.md`.
 
-## Evidence and what is unverified
+## Evidence
 
 Agent-side, offline: `tools/tests/run-suite bootstrap --check` passes (203 cases, bootstrap 152); the fixture-injection step of `run-test.sh` was run against a stand-in JCL file for 201 and 202 and adds the expected `BCPIN` and `BCPINB` in-stream data; `test_stage2b_suite`, `test_registry_plan` and the changed assertions of `test_registry` pass. `check-registry` still reports one unresolved reference in `packaging/milestones/release/rel3-opening-and-path-20261228.md:55` and `test_registry` has one error (`test_growth_and_retirement`, a missing `registry_plan` import) that exists on `main` without this change.
 
-**Unverified, owner bench required:** neither source has been compiled or run. **The expected outputs are computed by hand and by a script that does not use the program's code, but they cannot be trusted until a run on MVS has compared them.** A compile error or a mismatch is possible, and the likely places are the first use of `ENDREAD` with a second input DD open (202) and the output of `%S` after in-place upper-casing (201). Owner-reported results will be recorded separately from these checks.
+Agent-side and owner-reported evidence are kept apart: this section is the agent's offline work before the bench; the owner's results are in "Bench results" below.
 
 ## First bench round: runner fault (31 December 2026, 17:45Z, owner-reported)
 
-The owner ran `em3-run-cases` after PR 241 merged. Both cases ended `native runner RC=65` within seconds, before any job was submitted. Cause, reproduced offline: `tools/bootstrap/run-regression` has its own table of case directories (`CASE_ROOTS`) that did not list 201 and 202, so its `discover()` raised `unowned case`. That blocks **every** numbered native case through this runner, not only the new ones, until the table is fixed. PR 241 changed `run-test.sh` and `run-suite` but missed this third copy of the map, and the offline rehearsal then stubbed the runner and could not see it. The fix adds `(201, 202, tests/bootstrap)` to the table and adds `tools/checks/test_regression_runner_owners.py`, which fails if any registered native case has no owner in `run-regression` (the test fails on the old table and passes on the new). A rehearsal of the whole chain (`run-suite`, `run-production-regression`, `run-regression`, `run-test.sh`) with only the compiler driver and the MVS submit and report tools stubbed passed for 201, 202 and 00 with the fix, produced the expected `BCPIN` and `BCPINB` in-stream data for both new cases, and failed with the same RC 65 on the old table. No job reached MVS in the owner's round, so the cases are still PENDING TK5.
+The owner ran `em3-run-cases` after PR 241 merged. Both cases ended `native runner RC=65` within seconds, before any job was submitted. Cause, reproduced offline: `tools/bootstrap/run-regression` has its own table of case directories (`CASE_ROOTS`) that did not list 201 and 202, so its `discover()` raised `unowned case`. That blocks **every** numbered native case through this runner, not only the new ones, until the table is fixed. PR 241 changed `run-test.sh` and `run-suite` but missed this third copy of the map, and the offline rehearsal then stubbed the runner and could not see it. The fix adds `(201, 202, tests/bootstrap)` to the table and adds `tools/checks/test_regression_runner_owners.py`, which fails if any registered native case has no owner in `run-regression` (the test fails on the old table and passes on the new). A rehearsal of the whole chain (`run-suite`, `run-production-regression`, `run-regression`, `run-test.sh`) with only the compiler driver and the MVS submit and report tools stubbed passed for 201, 202 and 00 with the fix, produced the expected `BCPIN` and `BCPINB` in-stream data for both new cases, and failed with the same RC 65 on the old table. No job reached MVS in that round.
+
+## Bench results (owner-reported)
+
+After PR 242 merged, the owner pulled `main` (708e1f8d) and ran `em3-run-cases`, which runs `tools/tests/run-suite bootstrap --run --profile production --case 201 --case 202`, on 31 December 2026 at 17:52Z:
+
+| Case | Result |
+| --- | --- |
+| 201 conversation loop | **PASS**, native runner RC 0, first compile |
+| 202 control-record loop | **PASS**, native runner RC 0, first compile |
+
+Totals: PASS 2, FAIL 0, SKIP 0, BLOCKED 0; run-suite rc 0. The expected outputs, worked out by hand before any run, were confirmed. Job numbers and the job reports are in the owner's `workarea/native-regression/201-*/` and `202-*/` and were not pasted into the project; the agent saw only the summary lines. Scope of the result: the production profile with `BOOT_OBJ`, the bootstrap compiler; the installed profile was not run; CONVERSE has not been run from a 3270.
+
+## Closure (proposed, not decided)
+
+Close March EM.3 and the Execution Modes milestone as **CLOSED (qualified)**. Every mode in the opening proposal has a tested answer or is written up as manuals-only, the how-to page exists, one model program and one control-record case are in the Bootstrap suite and passed, and no runtime change was made.
+
+Qualifications carried with the closure:
+
+1. **TSO** (EM.1, works with limits): programs start only through `CALL`; a program that computes without output cannot be interrupted from the 3270, and one attention attempt left the terminal on the X clock for 17 minutes until the operator cancelled the session (cause not established); Attn was not recorded as tested; `TERMINAL SECONDS` is refused; running by name needs a system library or logon-procedure change (not tested).
+2. **Started task and long-running** (EM.2): `STOP` and `MODIFY` have no effect and an unanswered `STOP` blocks the next `MODIFY`; only `CANCEL` and a polled control record end the task; with no wait service the loop uses CPU between beats.
+3. **LINK and ATTACH**: shared `SYSPRINT` between two attached tasks lost output once, in a run where the caller also failed (not explained); `ESTAE` in the caller untested.
+4. **Regression coverage:** only cases 201 and 202 are in the panel and only the production profile has run. The TSO-in-batch and `LINK`/`ATTACH` probes, the started task and the 3270 session are demonstrations or untracked scripts, by the owner's choice.
+5. **Case 202** tests the reading side of a stop-by-record loop; a batch case cannot change its own in-stream data.
+6. **Mode 7** (APF, V=R, checkpoint/restart, transaction monitors) is from the manuals only.
+7. **CONVERSE at a 3270** has not been tried (strike this line if the owner tries it before closing, and record the result).
+8. **Left on MVS:** `HERC02.BCPL.EMODES.LOAD` (members `EMPROBE`, `EM2SVC`, `EMCALL`) and `HERC02.EMODES.T2OUT`. Cleanup needs the owner's separate Y; nothing is removed by closing.
+9. **Not built (owner decision, 17:24Z):** a wait service, a `STOP`/`MODIFY` listener, an attention exit, `TIME` in the installed runtime, line services, full screen; possible later work, each with its own decision and registry entry where numbers are involved.
+
+Downstream obligations: none. The Owner Review milestone is separate and unaffected.
 
 ## Observation, not changed
 
@@ -43,9 +72,10 @@ A wait service and an operator-command listener (`STOP`, `MODIFY`) as a System E
 
 ## Bench round
 
-One round, run by the owner after merge: the script `em3-run-cases` (untracked, in the project folder) runs only cases 201 and 202 through `tools/tests/run-suite`. It needs the owner's separate yes.
+The script `em3-run-cases` (untracked, in the project folder) runs only cases 201 and 202 through `tools/tests/run-suite`. It needed, and had, the owner's separate yes for each of the two rounds; the second round is reported above. Later versions of the script also run `test_regression_runner_owners` offline before asking.
 
 ## Revision notes
 
 - 2026-12-31 — Claude Code (Claude Sonnet 5.5): record written.
 - 2026-12-31 — Claude Code (Claude Sonnet 5.5): added the first-round runner fault (RC 65) and its fix.
+- 2026-12-31 — Claude Code (Claude Sonnet 5.5): recorded the owner-reported pass of cases 201 and 202 (17:52Z) and drafted the closure proposal.

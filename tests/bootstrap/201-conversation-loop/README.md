@@ -1,8 +1,11 @@
 # Regression 201 — conversation loop (CONVERSE)
 
-Status: PENDING TK5. The expected output below was worked out by hand and
-by a short script that does not share code with the program; it has not
-been compared with an MVS run. The source has never been compiled.
+Status: **PASSED on TK5** (owner-reported, 31 December 2026 17:52Z, `main`
+708e1f8d, production profile, first compile; an earlier attempt that day
+stopped with a runner RC 65 before any job ran, see the EM.3 decision
+record). Only the production profile has run. The expected output was worked
+out by hand and by a short script that does not share code with the program;
+the MVS run confirmed it.
 
 CONVERSE is the one model program kept for the Execution Modes milestone
 (EM.3). It prompts with `YOU?`, reads a line from DD BCPIN, answers with the

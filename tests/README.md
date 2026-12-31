@@ -20,7 +20,7 @@ describes shared invocations and private construction.
 ## Numbered native suites
 
 Stage 2B established ownership of the original **177** native cases (00–176).
-EM.3 adds two Execution Modes cases to Bootstrap (201 conversation loop, 202 control-record loop; status PENDING TK5).
+EM.3 adds two Execution Modes cases to Bootstrap (201 conversation loop, 202 control-record loop; both PASSED on TK5, production profile, 31 December 2026).
 CO.5 adds thirteen independently named source-selected coroutine cases
 177–189 without changing the earlier identities or their acceptance contracts.
 Stage 2C physically organizes the unchanged case directories by suite.
