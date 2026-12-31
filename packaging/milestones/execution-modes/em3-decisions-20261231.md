@@ -81,7 +81,7 @@ Qualifications carried with the closure:
 5. **Case 202** tests the reading side of a stop-by-record loop; a batch case cannot change its own in-stream data.
 6. **Mode 7** (APF, V=R, checkpoint/restart, transaction monitors) is from the manuals only.
 7. **CONVERSE at a 3270** worked once (above). It has not been repeated, the 3270 run is not a test, and the terminal facts (upper-case folding, 78-column file, no attention handling) are those of the EM.1 session.
-8. **Left on MVS:** `HERC02.BCPL.EMODES.LOAD` (members `EMPROBE`, `EM2SVC`, `EMCALL`) and `HERC02.EMODES.T2OUT`. Cleanup needs the owner's separate Y; nothing is removed by closing.
+8. **Left on MVS:** `HERC02.BCPL.EMODES.LOAD` (members `EMPROBE`, `EM2SVC`, `EMCALL`) and `HERC02.EMODES.T2OUT`. Cleanup needs the owner's separate Y; nothing is removed by closing. **Later:** the owner deleted both on 31 December 2026 (job 5967), with `IDC0550I` DELETED shown for each (owner-reported, 23:09Z); nothing of Execution Modes is left on MVS.
 9. **Not built (owner decision, 17:24Z):** a wait service, a `STOP`/`MODIFY` listener, an attention exit, `TIME` in the installed runtime, line services, full screen; possible later work, each with its own decision and registry entry where numbers are involved.
 
 Downstream obligations: none. The Owner Review milestone is separate and unaffected.
@@ -104,3 +104,4 @@ The script `em3-run-cases` (untracked, in the project folder) runs only cases 20
 - 2026-12-31 — Claude Code (Claude Sonnet 5.5): added the first-round runner fault (RC 65) and its fix.
 - 2026-12-31 — Claude Code (Claude Sonnet 5.5): recorded the owner-reported pass of cases 201 and 202 (17:52Z) and drafted the closure proposal.
 - 2026-12-31 — Claude Code (Claude Sonnet 5.5): recorded the 3270 trial of CONVERSE (22:49Z), replaced qualification 7, and made the owner's merge the closing approval.
+- 2026-12-31 — Claude Code (Claude Sonnet 5.5): recorded the owner's deletion of the test library and `T2OUT` (job 5967) under qualification 8.
