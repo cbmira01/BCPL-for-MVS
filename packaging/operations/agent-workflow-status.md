@@ -29,6 +29,10 @@ Add a row before starting work that spans more than one commit or PR; remove it 
 
 ## Completed work log
 
+### 2026-12-31 — EM.3 closure proposed on merge; CONVERSE worked at a 3270 (owner-reported, PR pending)
+
+`CONVERSE` built into `HERC02.BCPL.EMODES.LOAD` (jobs 5963 to 5966, RC 0) and run at a 3270 by the owner, 22:49Z. The merge of this change closes EM.3 and the Execution Modes milestone (qualified). Recorded in the [EM.3 record](../milestones/execution-modes/em3-decisions-20261231.md).
+
 ### 2026-12-31 — EM.3 cases 201 and 202 passed on TK5 (owner-reported)
 
 PRs 241 and 242 merged. The first bench round stopped with runner RC 65 (`run-regression` did not list 201 and 202); after the fix, `em3-run-cases` at `main` 708e1f8d ran both cases: 2 PASS, 0 FAIL, run-suite rc 0, first compile (production profile). Recorded in the [EM.3 record](../milestones/execution-modes/em3-decisions-20261231.md). Agent-side checks and owner-reported results are kept apart there.

@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-30; owner direction: test BCPL under the modes of MVS execution, most curious about TSO from a 3270 session, keep one model program only (30 December 2026 18:27Z)
 
-**Status** — **OPEN**, 30 December 2026 22:14Z (owner chose "Open both" on the decision card). Rules E1 to E6, marches EM.0 to EM.3 and decisions 1, 2, 5 and 6 are approved as recommended. **Exceptions:** each bench round (EM.1 onward) needs the owner's separate yes, so does adding a started-task procedure to MVS (decision 4), and whether the owner can log on to TSO (decision 3) is unanswered. Nothing here has run on MVS or Docker. Source read at `main` 4ee3012. MVS facts are marked **[manual]** (IBM manuals on bitsavers, OS/VS2 releases 3.7 and 3.8) or **[unverified]** (needs the bench).
+**Status** — **OPEN**, 30 December 2026 22:14Z (owner chose "Open both" on the decision card). Rules E1 to E6, marches EM.0 to EM.3 and decisions 1, 2, 5 and 6 are approved as recommended. **Exceptions:** each bench round (EM.1 onward) needs the owner's separate yes, so does adding a started-task procedure to MVS (decision 4), and whether the owner can log on to TSO (decision 3) is unanswered. Nothing here has run on MVS or Docker. Source read at `main` 4ee3012. MVS facts are marked **[manual]** (IBM manuals on bitsavers, OS/VS2 releases 3.7 and 3.8) or **[unverified]** (needs the bench). **Later: CLOSED (qualified)** by the owner's merge of the EM.3 closure change, 31 December 2026; see the [EM.3 record](em3-decisions-20261231.md).
 
 ## Goal
 
@@ -111,3 +111,4 @@ The owner approved opening the milestone (30 December 2026 22:14Z). Approval cov
 - 2026-12-30 — Claude Code (Claude Sonnet 5.5): proposal written.
 - 2026-12-30 — Claude Code (Claude Sonnet 5.5): order with Owner Review stated.
 - 2026-12-30 — Claude Code (Claude Sonnet 5.5): recorded the owner's opening approval and its exceptions.
+- 2026-12-31 — Claude Code (Claude Sonnet 5.5): recorded the milestone's closure on the owner's merge of the EM.3 closure change.

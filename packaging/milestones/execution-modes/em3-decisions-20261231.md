@@ -1,6 +1,6 @@
 # Execution Modes EM.3 decisions: document the limits, one model program, two regression cases
 
-**Status** — March EM.3 **OPEN** (opened by the owner 31 December 2026 17:15Z). Decisions recorded; cases 201 and 202 **PASSED on TK5** (owner-reported, 31 December 2026 17:52Z). **Closure of EM.3 and of the Execution Modes milestone is proposed below; the owner has not decided.**
+**Status** — March EM.3 **OPEN** (opened by the owner 31 December 2026 17:15Z). Decisions recorded; cases 201 and 202 **PASSED on TK5** (owner-reported, 31 December 2026 17:52Z). **The owner's merge of the change that carries this text is the approval that closes EM.3 and the Execution Modes milestone as CLOSED (qualified)**, with the qualifications listed under "Closure" below. `CONVERSE` was run at a 3270 and worked (owner-reported, 31 December 2026 22:49Z).
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 31 December 2026; owner direction: the owner's answers on three decision cards, 31 December 2026 17:15Z, 17:24Z and 17:25Z (quoted below)
 
@@ -43,11 +43,34 @@ After PR 242 merged, the owner pulled `main` (708e1f8d) and ran `em3-run-cases`,
 | 201 conversation loop | **PASS**, native runner RC 0, first compile |
 | 202 control-record loop | **PASS**, native runner RC 0, first compile |
 
-Totals: PASS 2, FAIL 0, SKIP 0, BLOCKED 0; run-suite rc 0. The expected outputs, worked out by hand before any run, were confirmed. Job numbers and the job reports are in the owner's `workarea/native-regression/201-*/` and `202-*/` and were not pasted into the project; the agent saw only the summary lines. Scope of the result: the production profile with `BOOT_OBJ`, the bootstrap compiler; the installed profile was not run; CONVERSE has not been run from a 3270.
+Totals: PASS 2, FAIL 0, SKIP 0, BLOCKED 0; run-suite rc 0. The expected outputs, worked out by hand before any run, were confirmed. Job numbers and the job reports are in the owner's `workarea/native-regression/201-*/` and `202-*/` and were not pasted into the project; the agent saw only the summary lines. Scope of the result: the production profile with `BOOT_OBJ`, the bootstrap compiler; the installed profile was not run. The 3270 trial of `CONVERSE` is reported in the next section.
 
-## Closure (proposed, not decided)
+## 3270 trial of CONVERSE (owner-reported, one-time demonstration)
 
-Close March EM.3 and the Execution Modes milestone as **CLOSED (qualified)**. Every mode in the opening proposal has a tested answer or is written up as manuals-only, the how-to page exists, one model program and one control-record case are in the Bootstrap suite and passed, and no runtime change was made.
+On 31 December 2026 the owner built `CONVERSE` into `HERC02.BCPL.EMODES.LOAD` as a new member with the untracked script `em3-converse-build`, at `main` 708e1f8d: jobs 5963 (listing, no `CONVERSE` yet), 5964 (compile), 5965 (`ASMAP` and `LKED` RC 0000, no assembler statements flagged, severity 0) and 5966 (listing, member present), all RC 0000. Then, logged on as `HERC02` with `SYSPRINT` and `BCPIN` allocated to the terminal (`USING(A78)` and `USING(A80)`), the owner entered `CALL 'HERC02.BCPL.EMODES.LOAD(CONVERSE)'` and typed three lines (22:49Z):
+
+```text
+ CONVERSE: TYPE A LINE, OR AN EMPTY LINE TO END
+ YOU?
+hello world
+ 1: <HELLO WORLD> 11 CHARS, 2 WORDS, BACKWARDS <DLROW OLLEH>
+ YOU?
+Mixed case 123, ok?
+ 2: <MIXED CASE 123, OK?> 19 CHARS, 4 WORDS, BACKWARDS <?KO ,321 ESAC DEXIM>
+ YOU?
+last test
+ 3: <LAST TEST> 9 CHARS, 2 WORDS, BACKWARDS <TSET TSAL>
+ YOU?
+
+ CONVERSE: 3 LINES, GOODBYE
+ READY
+```
+
+Observed from the screen text the owner pasted: the banner and every prompt appeared before input; each answer matches the program's rule; no line wrapped (the longest answer is 75 characters on the 78-column file); an Enter on an empty line ended the program with `CONVERSE: 3 LINES, GOODBYE` and `READY`; no `/*` was needed; the session was normal afterwards. The owner reported the text only; the agent did not see the terminal. This is a one-time demonstration, not a test (decision 6), and the build route of the how-to page was exercised by the script that makes the same edits.
+
+## Closure
+
+March EM.3 and the Execution Modes milestone are **CLOSED (qualified)** on the owner's merge of this change. Every mode in the opening proposal has a tested answer or is written up as manuals-only, the how-to page exists, one model program and one control-record case are in the Bootstrap suite and passed, and no runtime change was made.
 
 Qualifications carried with the closure:
 
@@ -57,7 +80,7 @@ Qualifications carried with the closure:
 4. **Regression coverage:** only cases 201 and 202 are in the panel and only the production profile has run. Both run unattended in batch. The TSO-in-batch and `LINK`/`ATTACH` probes, the started task and the 3270 session are demonstrations or untracked scripts, by the owner's choice; **no interactive test is part of any standing regression run** (owner, 22:41Z).
 5. **Case 202** tests the reading side of a stop-by-record loop; a batch case cannot change its own in-stream data.
 6. **Mode 7** (APF, V=R, checkpoint/restart, transaction monitors) is from the manuals only.
-7. **CONVERSE at a 3270** has not been tried (strike this line if the owner tries it before closing, and record the result).
+7. **CONVERSE at a 3270** worked once (above). It has not been repeated, the 3270 run is not a test, and the terminal facts (upper-case folding, 78-column file, no attention handling) are those of the EM.1 session.
 8. **Left on MVS:** `HERC02.BCPL.EMODES.LOAD` (members `EMPROBE`, `EM2SVC`, `EMCALL`) and `HERC02.EMODES.T2OUT`. Cleanup needs the owner's separate Y; nothing is removed by closing.
 9. **Not built (owner decision, 17:24Z):** a wait service, a `STOP`/`MODIFY` listener, an attention exit, `TIME` in the installed runtime, line services, full screen; possible later work, each with its own decision and registry entry where numbers are involved.
 
@@ -80,3 +103,4 @@ The script `em3-run-cases` (untracked, in the project folder) runs only cases 20
 - 2026-12-31 — Claude Code (Claude Sonnet 5.5): record written.
 - 2026-12-31 — Claude Code (Claude Sonnet 5.5): added the first-round runner fault (RC 65) and its fix.
 - 2026-12-31 — Claude Code (Claude Sonnet 5.5): recorded the owner-reported pass of cases 201 and 202 (17:52Z) and drafted the closure proposal.
+- 2026-12-31 — Claude Code (Claude Sonnet 5.5): recorded the 3270 trial of CONVERSE (22:49Z), replaced qualification 7, and made the owner's merge the closing approval.
