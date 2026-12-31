@@ -29,6 +29,10 @@ Agent-side, offline: `tools/tests/run-suite bootstrap --check` passes (203 cases
 
 **Unverified, owner bench required:** neither source has been compiled or run. **The expected outputs are computed by hand and by a script that does not use the program's code, but they cannot be trusted until a run on MVS has compared them.** A compile error or a mismatch is possible, and the likely places are the first use of `ENDREAD` with a second input DD open (202) and the output of `%S` after in-place upper-casing (201). Owner-reported results will be recorded separately from these checks.
 
+## First bench round: runner fault (31 December 2026, 17:45Z, owner-reported)
+
+The owner ran `em3-run-cases` after PR 241 merged. Both cases ended `native runner RC=65` within seconds, before any job was submitted. Cause, reproduced offline: `tools/bootstrap/run-regression` has its own table of case directories (`CASE_ROOTS`) that did not list 201 and 202, so its `discover()` raised `unowned case`. That blocks **every** numbered native case through this runner, not only the new ones, until the table is fixed. PR 241 changed `run-test.sh` and `run-suite` but missed this third copy of the map, and the offline rehearsal then stubbed the runner and could not see it. The fix adds `(201, 202, tests/bootstrap)` to the table and adds `tools/checks/test_regression_runner_owners.py`, which fails if any registered native case has no owner in `run-regression` (the test fails on the old table and passes on the new). A rehearsal of the whole chain (`run-suite`, `run-production-regression`, `run-regression`, `run-test.sh`) with only the compiler driver and the MVS submit and report tools stubbed passed for 201, 202 and 00 with the fix, produced the expected `BCPIN` and `BCPINB` in-stream data for both new cases, and failed with the same RC 65 on the old table. No job reached MVS in the owner's round, so the cases are still PENDING TK5.
+
 ## Observation, not changed
 
 In `bootstrap-toolchain/regression/run-test.sh` the step that adds the `BCPIN` records resolves a case directory with a fixed chain (tests 0 to 145 `tests/bootstrap`, then the other suites, the rest `bcplqsam`). Run offline for 193 it finds no case directory. 193 has accepted evidence, so some other path may serve it; I did not follow it. This change only adds 201 and 202 to the bootstrap branch of that chain.
@@ -44,3 +48,4 @@ One round, run by the owner after merge: the script `em3-run-cases` (untracked, 
 ## Revision notes
 
 - 2026-12-31 — Claude Code (Claude Sonnet 5.5): record written.
+- 2026-12-31 — Claude Code (Claude Sonnet 5.5): added the first-round runner fault (RC 65) and its fix.
