@@ -1353,3 +1353,21 @@ tests:
   - boot-obj
   policy: standard
   tags: ["core", "dynamic-io"]
+- test_no: "0151"
+  test_name: conversation-loop
+  legacy_id: "201"
+  unit: "201"
+  fixture: tests/bootstrap/201-conversation-loop
+  requires:
+  - boot-obj
+  policy: standard
+  tags: ["core", "execution-modes", "bcpin"]
+- test_no: "0152"
+  test_name: control-record-loop
+  legacy_id: "202"
+  unit: "202"
+  fixture: tests/bootstrap/202-control-record-loop
+  requires:
+  - boot-obj
+  policy: standard
+  tags: ["core", "execution-modes", "bcpin"]

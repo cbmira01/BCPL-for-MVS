@@ -1,0 +1,99 @@
+// CONVERSE: the model program for BCPL in batch and under TSO.
+// It writes a prompt line, reads one line from DD BCPIN, shouts it back in
+// upper case with a character count, a word count and the reversed text, and
+// repeats until an empty line or the end of the data.
+// The same load module runs as a regression case (BCPIN is an in-stream
+// data set) and from a 3270 (BCPIN allocated to the terminal).
+// Notes: every prompt ends in a newline, because a prompt without one stays
+// hidden at the terminal. Upper case is done here, by table lookup, because
+// the terminal folds typed text but a batch data set does not, and because
+// EBCDIC letters are not consecutive. Square brackets are not used in
+// strings (they compile to X'42' and X'43').
+GLOBAL $( START:1; SELECTINPUT:11; RDCH:13; WRCH:14
+          STOP:30; FINDINPUT:42
+          WRITES:60; NEWLINE:63; WRITEF:76
+          GETBYTE:85; PUTBYTE:86 $)
+
+LET INDEX(C, S) = VALOF
+$(1
+    FOR I = 1 TO GETBYTE(S, 0) DO
+        IF GETBYTE(S, I) = C DO RESULTIS I
+    RESULTIS 0
+$)1
+
+LET READLINE(V, MAX) = VALOF
+$(1
+    LET N = 0
+    LET C = RDCH()
+    IF C = -1 DO RESULTIS -1
+    UNTIL C = 10 | C = -1 DO
+    $(2
+        IF N < MAX DO
+        $(3
+            N := N + 1
+            PUTBYTE(V, N, C)
+        $)3
+        C := RDCH()
+    $)2
+    PUTBYTE(V, 0, N)
+    RESULTIS N
+$)1
+
+LET SHOUT(V, N) BE
+$(1
+    FOR I = 1 TO N DO
+    $(2
+        LET K = INDEX(GETBYTE(V, I), "abcdefghijklmnopqrstuvwxyz")
+        LET U = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        IF K > 0 DO PUTBYTE(V, I, GETBYTE(U, K))
+    $)2
+$)1
+
+LET BACKWARDS(V, W, N) BE
+$(1
+    FOR I = 1 TO N DO PUTBYTE(W, I, GETBYTE(V, N + 1 - I))
+    PUTBYTE(W, 0, N)
+$)1
+
+LET WORDS(V, N) = VALOF
+$(1
+    LET COUNT = 0
+    LET INWORD = 0
+    FOR I = 1 TO N DO
+        TEST GETBYTE(V, I) = ' '
+        THEN INWORD := 0
+        ELSE
+        $(2
+            IF INWORD = 0 DO COUNT := COUNT + 1
+            INWORD := 1
+        $)2
+    RESULTIS COUNT
+$)1
+
+LET START() BE
+$(1
+    LET V = VEC 25
+    LET W = VEC 25
+    LET S = FINDINPUT("BCPIN")
+    LET LINE = 0
+    LET N = 0
+    IF S = 0 DO
+    $(2
+        WRITES("CONVERSE: NO BCPIN DD*N")
+        STOP(8)
+    $)2
+    SELECTINPUT(S)
+    WRITES("CONVERSE: TYPE A LINE, OR AN EMPTY LINE TO END*N")
+    $(2
+        WRITES("YOU?*N")
+        N := READLINE(V, 80)
+        IF N <= 0 DO BREAK
+        LINE := LINE + 1
+        SHOUT(V, N)
+        BACKWARDS(V, W, N)
+        WRITEF("%N: <%S> %N CHARS, ", LINE, V, N)
+        WRITEF("%N WORDS, BACKWARDS <%S>*N", WORDS(V, N), W)
+    $)2 REPEAT
+    WRITEF("CONVERSE: %N LINES, GOODBYE*N", LINE)
+    FINISH
+$)1

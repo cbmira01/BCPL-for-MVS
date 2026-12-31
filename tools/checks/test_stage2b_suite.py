@@ -44,8 +44,8 @@ class TestStage2BSuites(unittest.TestCase):
             location.mkdir(parents=True)
         lines = {name: ["\t".join(MOD.HEADERS)] for name in MOD.SUITES}
         for i in range(sum(MOD.COUNTS)):
-            name = ("bootstrap" if i <= 145 or 190 <= i <= 193 else "runtime-extensions" if i <= 158 or 194 <= i <= 197
-                    else "bcpltime" if i <= 162 else "bcplqsam" if i <= 176 or i >= 198
+            name = ("bootstrap" if i <= 145 or 190 <= i <= 193 or i >= 201 else "runtime-extensions" if i <= 158 or 194 <= i <= 197
+                    else "bcpltime" if i <= 162 else "bcplqsam" if i <= 176 or 198 <= i <= 200
                     else "coroutines")
             ident = MOD.canonical(i)
             directory = f"{ident}-fake-case"
@@ -119,7 +119,7 @@ print('PASS  1\\nFAIL  0\\nSKIP  0\\nTOTAL 1')
         self.assertEqual(suites["bcplqsam"][-1].ident, "200")
         self.assertEqual(suites["coroutines"][0].ident, "177")
         self.assertEqual(suites["coroutines"][-1].ident, "189")
-        self.assertEqual([x.ident for x in suites["bootstrap"][-4:]], ["190", "191", "192", "193"])
+        self.assertEqual([x.ident for x in suites["bootstrap"][-6:-2]], ["190", "191", "192", "193"])
 
     def test_registrar_cases_require_exact_markers_and_dispatch(self):
         rows = MOD.validate(self.root)["runtime-extensions"][-4:]

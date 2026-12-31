@@ -24,6 +24,8 @@ class PlanTests(unittest.TestCase):
         extra = [("native-checking", f"014-{i:04}") for i in range(13, 31)]
         pos = original.index(("native-checking", "014-0012")) + 1
         original[pos:pos] = extra
+        pos = original.index(("bootstrap", "005-0150")) + 1
+        original[pos:pos] = [("bootstrap", "005-0151"), ("bootstrap", "005-0152")]
         for suite, no, count in (("native-compiler-equivalence", 17, 18),
                                  ("native-section-contract", 18, 13),
                                  ("core-runtime-diagnostics", 19, 4),
@@ -40,6 +42,7 @@ class PlanTests(unittest.TestCase):
         c, = plan(self.reg, suites=list(self.reg.owned))
         owners = [r["identity"] for r in frozen("inventory")]
         owners.extend(f"014-{i:04}" for i in range(13, 31))
+        owners.extend(("005-0151", "005-0152"))
         for no, count in ((17, 18), (18, 13), (19, 4), (20, 2), (21, 4), (22, 2), (23, 2), (24, 2), (25, 5)):
             owners.extend(f"{no:03}-{i:04}" for i in range(1, count + 1))
         self.assertEqual(list(c.requested), sorted(owners))
@@ -73,9 +76,9 @@ class PlanTests(unittest.TestCase):
 
     def test_families(self):
         c, = plan(self.reg, families=["mr10-kit", "numbered-native"])
-        self.assertEqual(len(c.requested), 228)
-        self.assertEqual(len(set(c.requested)), 228)
-        self.assertEqual(sum(len(x.outcomes) for x in c.invocations), 233)
+        self.assertEqual(len(c.requested), 230)
+        self.assertEqual(len(set(c.requested)), 230)
+        self.assertEqual(sum(len(x.outcomes) for x in c.invocations), 235)
 
     def test_shared_units(self):
         for no, count in (("011", 9), ("013", 5), ("014", 12)):

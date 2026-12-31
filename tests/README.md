@@ -13,13 +13,14 @@ records both expected exceptions and actual failures.
 
 Suite [017](registry/017-native-compiler-equivalence.yaml) adds 18
 Native Cambridge Compiler equivalence tests. The live registry now has
-17 suites in six families, 338 identities and 347 ordered references.
+17 suites in six families, 340 identities and 349 ordered references.
 The [operator guide](../tools/tests/README.md#native-cambridge-compiler-equivalence)
 describes shared invocations and private construction.
 
 ## Numbered native suites
 
 Stage 2B established ownership of the original **177** native cases (00–176).
+EM.3 adds two Execution Modes cases to Bootstrap (201 conversation loop, 202 control-record loop; status PENDING TK5).
 CO.5 adds thirteen independently named source-selected coroutine cases
 177–189 without changing the earlier identities or their acceptance contracts.
 Stage 2C physically organizes the unchanged case directories by suite.
@@ -30,7 +31,7 @@ metadata. Shared execution machinery remains in `bootstrap-toolchain/regression/
 
 | Suite | Registry | Case IDs | Cases |
 | --- | --- | --- | ---: |
-| Bootstrap | `registry/005-bootstrap.yaml` | 00–145, 190–193 | 150 |
+| Bootstrap | `registry/005-bootstrap.yaml` | 00–145, 190–193, 201–202 | 152 |
 | Runtime Extensions | `registry/006-runtime-extensions.yaml` | 146–158, 194–197 | 17 |
 | BCPLTIME | `registry/007-bcpltime.yaml` | 159–162 | 4 |
 | BCPLQSAM | `registry/008-bcplqsam.yaml` | 163–176, 198–200 | 17 |
@@ -97,7 +98,7 @@ tools/tests/run-suite bcplqsam --list --tag integration
 tools/tests/run-suite bcplqsam --run --profile production --case 163
 ```
 
-`--check` validates **all five** native selections against all 201 physical cases (00–200),
+`--check` validates **all five** native selections against all 203 physical cases (00–202),
 including marker files, canonical IDs, complete coverage, ownership and
 case-directory identity; it is entirely offline. `--list` is also offline.
 `--case ID` can be repeated; `--tag TAG` can be repeated as an AND filter.

@@ -1,0 +1,68 @@
+// CONTROLLOOP: stop by control record, the only stop the runtime can honour.
+// A long-running program polls a control record between beats of work.
+// Part 1 shows that an input DD can be opened, read and closed again and
+// again (the polling of DD EMCTL in the started-task probe). Part 2 reads
+// one control record per beat from DD BCPINB: RUN goes on, a record that
+// starts with S ends the loop. Each beat adds 500500 to ACC, so the output
+// can be checked by hand. The loop gives up after 10 beats in any case.
+GLOBAL $( START:1; SELECTINPUT:11; RDCH:13; WRCH:14
+          STOP:30; FINDINPUT:42; ENDREAD:46
+          WRITES:60; NEWLINE:63; WRITEF:76 $)
+
+STATIC $( ACC = 0 $)
+
+LET BEAT() BE
+    FOR J = 1 TO 1000 DO ACC := ACC + J
+
+LET START() BE
+$(1
+    LET A = 0
+    LET B = 0
+    LET C = 0
+    LET D = 0
+    LET K = 0
+    WRITES("EM T11 START*N")
+    FOR I = 1 TO 3 DO
+    $(2
+        A := FINDINPUT("BCPIN")
+        IF A = 0 DO
+        $(3
+            WRITES("NO BCPIN DD*N")
+            STOP(8)
+        $)3
+        SELECTINPUT(A)
+        C := RDCH()
+        ENDREAD()
+        WRITEF("POLL %N FIRST=", I)
+        TEST C = -1 THEN WRCH('?') ELSE WRCH(C)
+        NEWLINE()
+    $)2
+    B := FINDINPUT("BCPINB")
+    IF B = 0 DO
+    $(2
+        WRITES("NO BCPINB DD*N")
+        STOP(8)
+    $)2
+    SELECTINPUT(B)
+    $(2
+        BEAT()
+        K := K + 1
+        C := RDCH()
+        D := C
+        UNTIL D = 10 | D = -1 DO D := RDCH()
+        IF C = -1 DO
+        $(3
+            WRITEF("BEAT %N CONTROL END OF DATA*N", K)
+            BREAK
+        $)3
+        IF C = 'S' DO
+        $(3
+            WRITEF("BEAT %N CONTROL STOP ACC=%N*N", K, ACC)
+            BREAK
+        $)3
+        WRITEF("BEAT %N CONTROL RUN ACC=%N*N", K, ACC)
+        IF K >= 10 DO BREAK
+    $)2 REPEAT
+    WRITES("EM T11 END, CONTROL STOP*N")
+    FINISH
+$)1
