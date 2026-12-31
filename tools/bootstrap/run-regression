@@ -22,6 +22,7 @@ CASE_ROOTS = (
     (190, 193, ROOT / "tests/bootstrap"),
     (194, 197, ROOT / "tests/runtime-extensions"),
     (198, 200, ROOT / "tests/system-extensions/bcplqsam"),
+    (201, 202, ROOT / "tests/bootstrap"),
 )
 
 
