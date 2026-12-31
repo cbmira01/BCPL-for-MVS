@@ -21,6 +21,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/em0-record-1` | Execution Modes EM.0 record (`packaging/milestones/execution-modes/`) and milestone index line; probes stay untracked | PR pending | Owner merges |
 | Claude Code | `claude/readme-refresh-1` | Owner Review findings 1 to 3: `README.md`, `system-extensions/README.md`, compile-and-run how-to, Standard Library reference (documentation only) | PR pending | Owner merges |
 | Claude Code | `claude/em0-closed-em1-open-1` | EM.0 closed and EM.1 open (owner, 31 Dec 12:33Z): EM.0 record, milestone index line | PR pending | Owner merges |
+| Claude Code | `claude/em1-results-1` | Execution Modes EM.1 results record and closure proposal (owner-reported bench evidence, jobs 5931 to 5938 and the 3270 session) | PR pending | Owner merges; owner decides EM.1 closure |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
