@@ -17,19 +17,20 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/rel4-guide-repack-*` | REL.4 CLOSED (qualified) by the owner 30 Dec 06:45Z; rounds A to C PASSED (owner-reported). In this change: guide revision 2 text, `repack-release` (tested, not run), round D teardown script (approved by the owner, not run), closure records | PR pending | Owner merges, runs round D, later runs the repack |
 | Claude Code | `claude/rel5-published-1` | Registry record of the published 0.2.0-rc1 prerelease, README and guide pointers, REL.5 and Release milestone closed (qualified) by the owner 30 Dec 17:53Z | PR 230 | Owner merges |
 | Claude Code | `claude/third-party-notices-1` | `THIRD-PARTY-NOTICES.md`, `PUBLIC-RELEASE-AUDIT.md`, `LICENSE.md` origin-of-the-parts update | PR pending | Owner merges |
-| Claude Code | `claude/owner-review-modes-opening-1` | Owner Review (marches OR.1 to OR.4) and Execution Modes (EM.0 to EM.3) openings, both OPEN by the owner 30 Dec 22:14Z, under `packaging/milestones/owner-review/` and `execution-modes/` | PR pending | Owner decides the listed decisions |
-| Claude Code | `claude/em0-record-1` | Execution Modes EM.0 record (`packaging/milestones/execution-modes/`) and milestone index line; probes stay untracked | PR pending | Owner merges |
-| Claude Code | `claude/readme-refresh-1` | Owner Review findings 1 to 3: `README.md`, `system-extensions/README.md`, compile-and-run how-to, Standard Library reference (documentation only) | PR pending | Owner merges |
-| Claude Code | `claude/em0-closed-em1-open-1` | EM.0 closed and EM.1 open (owner, 31 Dec 12:33Z): EM.0 record, milestone index line | PR pending | Owner merges |
-| Claude Code | `claude/em1-update-1` | Execution Modes EM.1 record update: EM.1 CLOSED (qualified) and EM.2 open for offline preparation (owner, 31 Dec 15:21Z) | PR pending | Owner merges |
-| Claude Code | `claude/em2-results-1` | Execution Modes EM.2 results record (`packaging/milestones/execution-modes/`) and milestone index line; probes stay untracked | PR pending | Owner merges; owner decides EM.2 closure |
-| Claude Code | `claude/em3-closure-1` | EM.3 result of the first passing bench round: case READMEs, EM.3 decision record, how-to page build steps, milestone index line; closure wording drafted, held until the owner decides | PR pending | Owner decides closure (now, or after a 3270 trial of CONVERSE) and merges |
+| Claude Code | `claude/owner-review-modes-opening-1` | Owner Review (marches OR.1 to OR.4) and Execution Modes (EM.0 to EM.3) openings, both OPEN by the owner 30 Dec 22:14Z, under `packaging/milestones/owner-review/` and `execution-modes/` | PR 232 merged | Owner decides the listed decisions |
+| Claude Code | `claude/em0-record-1` | Execution Modes EM.0 record (`packaging/milestones/execution-modes/`) and milestone index line; probes stay untracked | PR 234 merged | Owner merges |
+| Claude Code | `claude/readme-refresh-1` | Owner Review findings 1 to 3: `README.md`, `system-extensions/README.md`, compile-and-run how-to, Standard Library reference (documentation only) | PR 235 merged | Owner merges |
+| Claude Code | `claude/em0-closed-em1-open-1` | EM.0 closed and EM.1 open (owner, 31 Dec 12:33Z): EM.0 record, milestone index line | PR 236 merged | Owner merges |
+| Claude Code | `claude/em1-update-1` | Execution Modes EM.1 record update: EM.1 CLOSED (qualified) and EM.2 open for offline preparation (owner, 31 Dec 15:21Z) | PR 238 merged | Owner merges |
+| Claude Code | `claude/em2-results-1` | Execution Modes EM.2 results record (`packaging/milestones/execution-modes/`) and milestone index line; probes stay untracked | PR 239 merged | Owner merges; owner decides EM.2 closure |
+| Claude Code | `claude/em3-closure-1` | EM.3 result of the first passing bench round: case READMEs, EM.3 decision record, how-to page build steps, milestone index line; closure wording drafted, held until the owner decides | PR 243 merged | Owner decides closure (now, or after a 3270 trial of CONVERSE) and merges |
+| Claude Code | `claude/mvs-clock-milestone-definition` | MVS Clock milestone definition (`packaging/milestones/mvs-clock/`, defined, not open) and index line; record corrections for Execution Modes and the status rows | PR pending | Owner merges; opening needs the owner's separate yes |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
 
-### 2026-12-31 — EM.3 closure proposed on merge; CONVERSE worked at a 3270 (owner-reported, PR pending)
+### 2026-12-31 — EM.3 closure proposed on merge; CONVERSE worked at a 3270 (owner-reported, PR 243 merged)
 
 `CONVERSE` built into `HERC02.BCPL.EMODES.LOAD` (jobs 5963 to 5966, RC 0) and run at a 3270 by the owner, 22:49Z. The merge of this change closes EM.3 and the Execution Modes milestone (qualified). Recorded in the [EM.3 record](../milestones/execution-modes/em3-decisions-20261231.md).
 
