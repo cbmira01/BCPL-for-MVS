@@ -88,7 +88,7 @@ ALLOC F(BCPIN) DA(*) USING(A80)
 ```
 
 2. Start it with `CALL 'HLQ.BCPL.EMODES.LOAD(YOURPROG)' 'parameter text'`. For `CONVERSE`, build it as in section 2 (member `CONVERSE`) and type `CALL 'HLQ.BCPL.EMODES.LOAD(CONVERSE)'`. Expect `CONVERSE: TYPE A LINE, OR AN EMPTY LINE TO END`, then `YOU?`; type a line, read the answer, and press Enter on an empty line to finish (`CONVERSE: n LINES, GOODBYE`). Keep the lines short: an answer is longer than the line you typed, and `SYSPRINT` here is 78 columns wide.
-3. The model program is [regression case 201](../../tests/bootstrap/201-conversation-loop/source.bcpl), `CONVERSE`. It prompts `YOU?`, reads a line, and answers with the line in upper case, its length, its word count and the text reversed. An empty line ends it. The same load module also runs as a batch step, which is how it is tested.
+3. The model program is [regression case 201](../../tests/bootstrap/201-conversation-loop/source.bcpl), `CONVERSE`. It prompts `YOU?`, reads a line, and answers with the line in upper case, its length, its word count and the text reversed. An empty line ends it. The same load module also runs as an unattended batch step (input in the job stream), which is how it is tested. The 3270 dialogue is a demonstration only: no regression run needs a person at a terminal.
 
 What you will see:
 

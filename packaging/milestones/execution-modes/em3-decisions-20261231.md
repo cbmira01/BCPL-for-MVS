@@ -13,6 +13,7 @@
 | 3 | Which execution-mode tests join the regression panel | **"Only the two simple ones"**: `CONVERSE` and the stop-by-file loop join an existing suite as ordinary cases; no new suite, registry file or job template. The started task and the 3270 session stay demonstrations; TSO in batch and LINK/ATTACH stay as scripts to rerun by hand | 17:25Z |
 | 4 | The model program: `CONVERSE`, a prompt-and-reply loop | Proposed in the options paper (shared project folder, `execution-modes/em3/`) and in the project chat with a request to object; **no objection recorded, no explicit approval either**. Approval is by merge of this change | — |
 | 5 | The how-to page *How to Run BCPL in Other MVS Modes*, under `docs/product/` | Same as 4 | — |
+| 6 | No interactive test in a standing regression test | "Let's not make an interactive test part of a standing regression test." Read as: the 3270 conversation with `CONVERSE` is a one-time demonstration and is never a regression case or a required step of any regression run; case 201 stays because it runs unattended in batch | 22:41Z |
 
 The tests (EM.1, EM.2) show that every candidate for a runtime change has a workaround or can wait; the owner chose not to build.
 
@@ -53,7 +54,7 @@ Qualifications carried with the closure:
 1. **TSO** (EM.1, works with limits): programs start only through `CALL`; a program that computes without output cannot be interrupted from the 3270, and one attention attempt left the terminal on the X clock for 17 minutes until the operator cancelled the session (cause not established); Attn was not recorded as tested; `TERMINAL SECONDS` is refused; running by name needs a system library or logon-procedure change (not tested).
 2. **Started task and long-running** (EM.2): `STOP` and `MODIFY` have no effect and an unanswered `STOP` blocks the next `MODIFY`; only `CANCEL` and a polled control record end the task; with no wait service the loop uses CPU between beats.
 3. **LINK and ATTACH**: shared `SYSPRINT` between two attached tasks lost output once, in a run where the caller also failed (not explained); `ESTAE` in the caller untested.
-4. **Regression coverage:** only cases 201 and 202 are in the panel and only the production profile has run. The TSO-in-batch and `LINK`/`ATTACH` probes, the started task and the 3270 session are demonstrations or untracked scripts, by the owner's choice.
+4. **Regression coverage:** only cases 201 and 202 are in the panel and only the production profile has run. Both run unattended in batch. The TSO-in-batch and `LINK`/`ATTACH` probes, the started task and the 3270 session are demonstrations or untracked scripts, by the owner's choice; **no interactive test is part of any standing regression run** (owner, 22:41Z).
 5. **Case 202** tests the reading side of a stop-by-record loop; a batch case cannot change its own in-stream data.
 6. **Mode 7** (APF, V=R, checkpoint/restart, transaction monitors) is from the manuals only.
 7. **CONVERSE at a 3270** has not been tried (strike this line if the owner tries it before closing, and record the result).

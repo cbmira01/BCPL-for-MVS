@@ -21,5 +21,9 @@ upper-casing by table lookup (EBCDIC letters are not consecutive). Run from
 a 3270 it is the demonstration of the how-to page
 `docs/product/How-to-Run-BCPL-in-Other-MVS-Modes.md`.
 
-Not covered: terminal folding of typed text, the screen, attention keys.
-Those need a person at a terminal.
+The case is unattended: BCPIN is in-stream data and nothing needs a person.
+The 3270 conversation is a one-time demonstration, by the owner's decision of
+31 December 2026 22:41Z ("not an interactive test as part of a standing
+regression test"); no regression run, suite or gate may require it.
+Not covered here: terminal folding of typed text, the screen, attention
+keys. Those can only be seen at a terminal and stay outside the panel.
