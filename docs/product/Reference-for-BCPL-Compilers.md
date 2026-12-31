@@ -12,9 +12,9 @@ See the [compiler explanation](Explanation-of-BCPL-Compilers.md) for architectur
 | --- | --- | --- |
 | MR10 Kit Compiler | ICINT19 running SYNI/TRNI and CGI | Released compiler; interpreted applications |
 | Interpreter-hosted demoted Cambridge Compiler | ICINT20G running CAMB_INTCODE(RSTCOMP) (CBR.9; formerly ICINT19 with the BOOTHOST shim image CAMBCOMP) | Development compiler; native applications through textual CODE, IFOX, IEWL |
-| Native-running Cambridge Compiler | Historical PGM=BCPL interface, intended native load module | Unfinished reconstruction; historical interface only |
+| Native-running Cambridge Compiler | `PGM=CBRCOMP` from `CAMBRIDG.LOAD`, native load module (`PARM='/'` direct object path, `PARM='/LN/'` text path then IFOX00) | Shipped in 0.2.0-rc1; not in RC4. Self-compilation not claimed |
 
-RC4 (BCPL-0.1.0-rc4, volume BC0004) includes the MR10 Kit Compiler, ICINT19, sources, JCL, library and tests in the MR10 and COMBINED profiles. It does not include CAMBCOMP or a usable native-running compiler. Native components are supplied as work in progress. The [RC4 companion guide](../../packaging/distribution/publication/RC4-README.md) and frozen release manifest govern that distribution.
+RC4 (BCPL-0.1.0-rc4, volume BC0004) includes the MR10 Kit Compiler, ICINT19, sources, JCL, library and tests in the MR10 and COMBINED profiles. It does not include CAMBCOMP or a native-running compiler; native components are supplied as work in progress. The later 0.2.0-rc1 release (tape BC0007) adds the native compiler `CBRCOMP`; see its [release notes](../../packaging/distribution/publication/0.2.0-rc1-RELEASE-NOTES.md). The [RC4 companion guide](../../packaging/distribution/publication/RC4-README.md) and frozen release manifest govern that distribution.
 
 Dataset names such as MR10_LOAD, BOOT_INTCODE and BOOT_SOURCE in this manual are development manifest keys, not literal JCL DDs or DSNs. Consult [dataset configuration](../../config/dspal.yaml) for development mappings. Release datasets instead use the installed site namespace and the release manifest.
 
@@ -170,7 +170,7 @@ The surviving [BCPLCLG procedure](../../richards-bcpltape/sys1/userproc/bcplclg)
 
 Defaults include IOSPACE=60K, LISTC empty and PARMC='/CK', producing conceptually $0T60K.$/CK. The prefix belongs to native runtime parameter processing. The compiler consumes a pseudo-input stream through SELECTINPUT(FINDPARM()); [BCPLMAC](../../richards-bcpltape/km10/bcplmac) describes PARMAREA and PARMFLD. CAMBPARM is not the historical native transport.
 
-The historical procedure supplies STEPLIB, SYSPRINT, LIBHDR and SYSGO (FB80, BLKSIZE=2480), then passes SYSGO's dataset to IEWL via SYSLIN, with SYSLIB and SYSLMOD, and executes GO with separate run parameters. Source SYSIN is provided by the invoking job. Historical MAKEOBJ uses /C for compiler components BCPL, SYN, TRN, CG and COMPBLIB, and empty PARMC for BLIB, IOS, PM. These are historical site-specific interfaces, not a currently supported RC4 compile procedure.
+The historical procedure supplies STEPLIB, SYSPRINT, LIBHDR and SYSGO (FB80, BLKSIZE=2480), then passes SYSGO's dataset to IEWL via SYSLIN, with SYSLIB and SYSLMOD, and executes GO with separate run parameters. Source SYSIN is provided by the invoking job. Historical MAKEOBJ uses /C for compiler components BCPL, SYN, TRN, CG and COMPBLIB, and empty PARMC for BLIB, IOS, PM. These are historical site-specific interfaces, not a supported compile procedure; the native compiler is run as `CBRCOMP`, not through these historical jobs.
 
 ### 4.2 Implementation status
 
@@ -240,7 +240,7 @@ Historical compiler diagnostics include COMPILATION FAILED, INSUFFICIENT REGION 
 | Intermediate | Textual OCODE | In-memory Cambridge OCODE | Historical in-memory OCODE |
 | Normal output | INTCODE | Textual CODE | Historical SYSGO object deck and optional CODE |
 | Application execution | ICINT19 | Native after IFOX/IEWL | Intended native |
-| RC4 status | Supported | CAMBCOMP absent | Unfinished |
+| Release status | Supported (RC4, 0.2.0-rc1) | Repository-only (not on any tape) | `CBRCOMP` in 0.2.0-rc1; unfinished in RC4 |
 
 | Spelling | MR10 | Cambridge front end | Cambridge generator |
 | --- | --- | --- | --- |
