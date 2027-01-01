@@ -1,0 +1,314 @@
+#!/usr/bin/env python3
+"""BCPLQSAM with native coroutines (follow-up of NC.2, owner request 2027-01-01). Two private jobs; all
+datasets are job-private temporary ones and every read of an installed dataset is DISP=SHR. Nothing is
+installed, replaced or promoted.
+
+  NCQB  read-only comparison of the installed BCPLQSAM with the repository source
+        (system-extensions/bcplqsam/bcplqsam.asm): the installed EXT_ASM member is printed; it and the
+        repository text are each assembled with the Q.5 install options; both objects are compared with
+        the installed EXT_OBJ(BCPLQSAM) and with each other (IEBCOMPR); and the installed object, the two
+        fresh objects and the installed object with BOOT(BCPLCO) are each link-edited alone with MAP and
+        XREF, to show which of them carries unresolved CO2INIT, CHANGECO and CO3DROP. Diagnostic: the
+        verdict lists the findings; it fails only when a step could not run.
+  NCQA  four programs built by CBRCOMP (/C/) and linked with the coroutine library, the NCCOGLB bridge,
+        BCPLCO, EXTLIB(BCPLQSAM) and a BCXSEL table that replaces BOOT(BCPLREG):
+          NCQ1 one output handle written by the root and two coroutines between suspensions
+          NCQ2 a reader coroutine that opens QIN, yields a code per record and closes at end of file
+          NCQ3 a worker opens and writes, is deleted while the file is open, the root keeps writing and
+               ends with FINISH (the finalizer must close the file)
+          NCQ4 STOP(8) issued inside a worker with the file open (run must end RC 8, records flushed)
+        Each written dataset is listed by an independent IEBGENER step and compared with the expected
+        records; NCQ2 reads what NCQ1 wrote.
+
+Offline use (no argument) checks and prints the plan. --run submits (needs the owner's Y at the bench
+script) after a read-only check of the installed objects. --replay DIR judges saved reports offline."""
+from pathlib import Path
+import re
+import runpy
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[2]
+NB = runpy.run_path(str(ROOT / "tools/checks/run-nco-build"))
+P5, B, N, require, panel = NB["P5"], NB["B"], NB["N"], NB["require"], NB["panel"]
+lint, text_of, section_text = NB["lint"], NB["text_of"], NB["section_text"]
+compile_step, asm_step, link, prelude = NB["compile_step"], NB["asm_step"], NB["link"], NB["prelude"]
+table_step, run_marked, inline = NB["table_step"], NB["run_marked"], NB["inline"]
+EXT_OBJ, EXT_MAC, LIBSRC, LIBSEC, BRIDGE, COR = (NB[k] for k in ("EXT_OBJ", "EXT_MAC", "LIBSRC", "LIBSEC", "BRIDGE", "COR"))
+FAILURES = NB["FAILURES"]
+EXT_ASM = "HERC02.BCPL.EXT.ASM"
+QSRC = "system-extensions/bcplqsam/bcplqsam.asm"
+TDIR = f"{COR}/tests/qsam"
+PROGRAMS = ("ncq1-writers", "ncq2-reader", "ncq3-delete", "ncq4-stop")
+NQ = {1: "ncq1-writers", 2: "ncq2-reader", 3: "ncq3-delete", 4: "ncq4-stop"}
+WRITERS = (1, 3, 4)          # programs that write &&QT<k> and are listed afterwards
+MK = "((8,LT),EVEN)"         # a marker follows steps that may end RC 4 or 8 by design (or abend)
+DCB80 = "DCB=(RECFM=FB,LRECL=80,BLKSIZE=80)"
+
+
+def lines_of(rel):
+    text = (ROOT / rel).read_text("ascii")
+    return [r.rstrip() for r in text.splitlines() if r.strip()]
+
+
+def cond(tests, even=True):
+    """COND=((0,NE,S1),...,EVEN), wrapped inside 71 columns; tests are step names or ready (n,OP,step)."""
+    items = [t if t.startswith("(") else f"(0,NE,{t})" for t in tests] + (["EVEN"] if even else [])
+    require(1 <= len(items) <= 8, f"COND over {len(items)} tests")
+    lines, cur = [], "//             COND=("
+    for i, item in enumerate(items):
+        piece = item + ("," if i < len(items) - 1 else "")
+        if len(cur) + len(piece) > 68 and not cur.endswith("             "):
+            lines.append(cur)
+            cur = "//             "
+        cur += piece
+    return "\n".join(lines + [cur + ")"]) + "\n"
+
+
+def setcond(chunk, tests, even=True):
+    """Replace the first COND=(0,NE) of a helper-built step by explicit step tests, keeping the
+    parameter layout (own record or trailing the EXEC record, with or without a following comma)."""
+    text = cond(tests, even).rstrip("\n")
+    i = chunk.index("COND=(0,NE)")
+    j = i + len("COND=(0,NE)")
+    before, after = chunk[:i], chunk[j:]
+    if before.endswith("//             "):
+        before = before[:-len("//             ")]
+    else:
+        require(before.endswith(","), "unexpected COND position")
+        before += "\n"
+    return before + text + after
+
+
+def qsel_step(step):
+    """Assemble the BCXSEL selection: SYSGO &&OSQ (BCPLREG table) and SYSPUNCH &&PUQ (INCLUDE EXTLIB card)."""
+    t = P5["card"](step, "IFOX00", "REGION=4000K", "PARM='OBJECT,NODECK,LIST,NOXREF'", "COND=(0,NE)")
+    t += ("//SYSLIB   DD DSN=SYS1.MACLIB,DISP=SHR\n//SYSUT1   DD UNIT=SYSDA,SPACE=(1700,(2000,500))\n"
+          "//SYSUT2   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n//SYSUT3   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n"
+          "//SYSPRINT DD SYSOUT=*\n//SYSPUNCH DD DSN=&&PUQ,UNIT=SYSDA,\n"
+          "//             SPACE=(80,(100,20)),DISP=(NEW,PASS),\n//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)\n"
+          "//SYSGO    DD DSN=&&OSQ,UNIT=SYSDA,SPACE=(80,(500,100)),\n//             DISP=(NEW,PASS)\n"
+          f"//SYSIN    DD DSN={EXT_MAC}(BCXPRE),DISP=SHR\n//         DD DSN={EXT_MAC}(BCXCAT),DISP=SHR\n"
+          "//         DD DATA,DLM=Z9\n         BCXSEL BCPLQSAM\nZ9\n"
+          f"//         DD DSN={EXT_MAC}(BCXPOST),DISP=SHR\n")
+    return t
+
+
+def temp_dd(name, dsn, create):
+    if create:
+        return (f"//{name:<8} DD DSN={dsn},UNIT=SYSDA,SPACE=(TRK,(1,1)),\n"
+                "//             DISP=(NEW,PASS),DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)\n")
+    return f"//{name:<8} DD DSN={dsn},DISP=(OLD,PASS)\n"
+
+
+def listing(step, dsn):
+    return (P5["card"](step, "IEBGENER", "COND=(0,NE)") + "//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
+            f"//SYSUT1   DD DSN={dsn},DISP=(OLD,PASS)\n//SYSUT2   DD SYSOUT=*,{DCB80}\n")
+
+
+def body_combined(job):
+    t = prelude(job, "BCPLQSAM AND COROUTINES IN ONE PROGRAM")
+    hdr = [f"HDR{i}" for i in range(len(P5["HEADERS"]))]
+    t += compile_step("CLB", section_text(LIBSRC, LIBSEC), "&&OLB")
+    t += asm_step("ABR", text_of(f"{COR}/nccoglb.asm"), "&&OBR")
+    t += table_step("TBL", [LIBSEC, BRIDGE])
+    t += qsel_step("ASQ")
+    shared = ["CLB", "ABR", "TBL", "ASQ"]
+    expect = {}
+    for k, name in NQ.items():
+        text = section_text(f"{TDIR}/{name}.bcpl", f"NCQ{k}")
+        t += setcond(compile_step(f"CP{k}", text, f"&&OP{k}"), hdr)
+        objs = [f"&&OP{k}", "&&OLB", "&&OBR", "&&OTBL", "&&OSQ", "&&PUQ"]
+        lk = link(f"LK{k}", objs, f"NCQ{k}", extlib=EXT_OBJ, keep_reg=False, extra=("NCCTEMPT",))
+        t += setcond(lk, [f"CP{k}"] + shared)
+        t += P5["marker"](f"R{k}", MK)
+        t += setcond(P5["run"](f"R{k}", f"LK{k}"), [f"LK{k}"] + (["R1"] if k == 2 else []))
+        t += temp_dd("QIN", "&&QT1", False) if k == 2 else temp_dd("QOUT", f"&&QT{k}", True)
+        if k in WRITERS:
+            t += P5["marker"](f"L{k}", MK)
+            t += setcond(listing(f"LS{k}", f"&&QT{k}"), ["(8,NE,R4)"] if k == 4 else [f"R{k}"])
+        expect[f"R{k}"] = name
+    return t, expect
+
+
+def body_compare(job):
+    t = prelude(job, "INSTALLED BCPLQSAM AGAINST THE REPOSITORY SOURCE, READ-ONLY")
+    src = text_of(QSRC)
+
+    def asm(step, sysin, obj):
+        return (P5["card"](step, "IFOX00", "REGION=4000K", "PARM='OBJECT,NODECK,LIST,NOXREF,ESD,RLD'",
+                           "COND=(0,NE)")
+                + "//SYSLIB   DD DSN=SYS1.MACLIB,DISP=SHR\n//SYSUT1   DD UNIT=SYSDA,SPACE=(1700,(600,100))\n"
+                "//SYSUT2   DD UNIT=SYSDA,SPACE=(1700,(300,50))\n//SYSUT3   DD UNIT=SYSDA,SPACE=(1700,(300,50))\n"
+                "//SYSPRINT DD SYSOUT=*\n//SYSPUNCH DD DUMMY\n"
+                f"//SYSGO    DD DSN={obj},UNIT=SYSDA,SPACE=(80,(150,50)),\n//             DISP=(NEW,PASS),\n"
+                "//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)\n" + sysin)
+
+    def compare(step, first, second):
+        return (P5["card"](step, "IEBCOMPR", "COND=(0,NE)") + "//SYSPRINT DD SYSOUT=*\n"
+                f"//SYSUT1   DD DSN={first},DISP=(OLD,PASS)\n//SYSUT2   DD DSN={second},DISP=(OLD,PASS)\n"
+                "//SYSIN    DD *\n COMPARE TYPORG=PS\n/*\n")
+
+    def edit(step, modules, entry, *, extlib=False):
+        t = P5["card"](step, "IEWL", "REGION=1024K", "PARM='NCAL,LIST,XREF,MAP'", "COND=(0,NE)")
+        t += f"//BOOT     DD DSN={P5['BOOT_OBJ']},DISP=SHR\n"
+        t += f"//EXTLIB   DD DSN={EXT_OBJ},DISP=SHR\n"
+        t += "//SYSLIN   DD *\n" + "".join(f" INCLUDE {m}\n" for m in modules) + f" ENTRY {entry}\n NAME {step}(R)\n/*\n"
+        t += f"//SYSLMOD  DD DSN=&&L{step}({step}),UNIT=SYSDA,\n//             SPACE=(1024,(100,20,1)),DISP=(NEW,PASS)\n"
+        return t + "//SYSUT1   DD UNIT=SYSDA,SPACE=(1024,(300,80))\n//SYSPRINT DD SYSOUT=*\n"
+
+    def edit_obj(step, obj, entry):
+        t = P5["card"](step, "IEWL", "REGION=1024K", "PARM='NCAL,LIST,XREF,MAP'", "COND=(0,NE)")
+        t += f"//SYSLIN   DD DSN={obj},DISP=(OLD,PASS)\n//         DD *\n ENTRY {entry}\n NAME {step}(R)\n/*\n"
+        t += f"//SYSLMOD  DD DSN=&&L{step}({step}),UNIT=SYSDA,\n//             SPACE=(1024,(100,20,1)),DISP=(NEW,PASS)\n"
+        return t + "//SYSUT1   DD UNIT=SYSDA,SPACE=(1024,(300,80))\n//SYSPRINT DD SYSOUT=*\n"
+
+    mk = lambda label: P5["marker"](label, MK)
+    t += mk("SRC") + (P5["card"]("SRC", "IEBGENER", "COND=(0,NE)") + "//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
+                      f"//SYSUT1   DD DSN={EXT_ASM}(BCPLQSAM),DISP=SHR\n//SYSUT2   DD SYSOUT=*,{DCB80}\n")
+    t += setcond(asm("ASI", f"//SYSIN    DD DSN={EXT_ASM}(BCPLQSAM),DISP=SHR\n", "&&QOI"), ["SRC"], even=False)
+    t += setcond(asm("ASR", f"//SYSIN    DD DATA,DLM=Z9\n{src}Z9\n", "&&QOR"), ["SRC"], even=False)
+    t += mk("RDB") + setcond(P5["card"]("RDB", "IEBGENER", "COND=(0,NE)") + "//SYSPRINT DD SYSOUT=*\n//SYSIN    DD DUMMY\n"
+                      f"//SYSUT1   DD DSN={EXT_OBJ}(BCPLQSAM),DISP=SHR\n"
+                      "//SYSUT2   DD DSN=&&QOX,UNIT=SYSDA,SPACE=(80,(150,50)),DISP=(NEW,PASS),\n"
+                      "//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)\n", ["SRC"], even=False)
+    for label, first, second, deps in (("CMI", "&&QOI", "&&QOX", ["(4,LT,ASI)", "RDB"]),
+                                       ("CMR", "&&QOR", "&&QOX", ["(4,LT,ASR)", "RDB"]),
+                                       ("CMX", "&&QOI", "&&QOR", ["(4,LT,ASI)", "(4,LT,ASR)"])):
+        t += mk(label) + setcond(compare(label, first, second), deps, even=False)
+    for label, build in (("LKA", edit("LKA", ["EXTLIB(BCPLQSAM)"], "QSMDISP")),
+                         ("LKB", edit_obj("LKB", "&&QOI", "QSMDISP")),
+                         ("LKC", edit_obj("LKC", "&&QOR", "QSMDISP")),
+                         ("LKD", edit("LKD", ["EXTLIB(BCPLQSAM)", "BOOT(BCPLCO)"], "QSMDISP"))):
+        deps = {"LKA": [], "LKB": ["(4,LT,ASI)"], "LKC": ["(4,LT,ASR)"], "LKD": []}[label]
+        t += mk(label) + setcond(build, deps or ["SRC"], even=False)
+    return t, {}
+
+
+JOBS = {"NCQB": body_compare, "NCQA": body_combined}
+RC8 = {"NCQA": {"R4"}}
+
+
+def body(job):
+    return JOBS[job](job)
+
+
+def prepare(config):
+    tasks = {}
+    for name, build in JOBS.items():
+        text, expect = build(name)
+        deck = N["start"](config, name).replace("NCC1 PRIVATE", "NCQ BUILD") + text + "//\n"
+        steps = lint(name, deck)
+        tasks[name] = deck, dict(steps=steps, oracle=[16, expect], limit=16)
+    return tasks
+
+
+def rows_of(segment):
+    return [r.strip() for r in segment.splitlines() if r.strip()]
+
+
+def printed(rows, prefix):
+    return [r for r in rows if r.split() and r.split()[0] == prefix]
+
+
+def check_combined(plan, report, receipt):
+    seen = dict(B["RC"].findall(receipt))
+    seg = B["MAP"]["A"]["segments"](report)
+    bad = []
+    for k, name in NQ.items():
+        prefix = f"NCQ{k}"
+        want = lines_of(f"{TDIR}/ncq{k}.expected")
+        got = printed(rows_of(seg.get(f"R{k}", "")), prefix)
+        rc = "0008" if k == 4 else "0000"
+        if seen.get(f"R{k}") != rc or got != want:
+            bad.append(f"{prefix}: run RC {seen.get(f'R{k}')} (want {rc}), printed {got[:4]} of {len(want)} expected lines")
+        if k in WRITERS:
+            recs = lines_of(f"{TDIR}/ncq{k}.records")
+            have = rows_of(seg.get(f"L{k}", ""))
+            if have != recs:
+                bad.append(f"{prefix}: dataset holds {have}, expected {recs}")
+    if "IEW0461" in report or "$UNRESOLVED" in report:
+        bad.append("unresolved reference at link")
+    require(not bad, "; ".join(bad))
+
+
+def findings(report, receipt):
+    """NCQB: what the comparison shows (text, for the owner and the record)."""
+    seen = dict(B["RC"].findall(receipt))
+    seg = B["MAP"]["A"]["segments"](report)
+    want = [r.rstrip() for r in (ROOT / QSRC).read_text("ascii").splitlines()]
+    got = [r.rstrip() for r in seg.get("SRC", "").splitlines()]
+    while got and not got[0]:
+        got.pop(0)
+    while got and not got[-1]:
+        got.pop()
+    while want and not want[-1]:
+        want.pop()
+    out = []
+    if got == want:
+        out.append(f"SOURCE: installed EXT_ASM(BCPLQSAM) equals the repository file ({len(want)} records)")
+    else:
+        n = next((i for i, (a, b) in enumerate(zip(got, want)) if a != b), min(len(got), len(want)))
+        out.append(f"SOURCE: DIFFERS, installed {len(got)} records, repository {len(want)}; first difference at record {n + 1}")
+        out.append(f"  installed : {got[n] if n < len(got) else '(end)'}")
+        out.append(f"  repository: {want[n] if n < len(want) else '(end)'}")
+    meaning = {"0000": "equal", "0008": "DIFFER"}
+    for label, what in (("CMI", "object of installed EXT_ASM against installed EXT_OBJ(BCPLQSAM)"),
+                        ("CMR", "object of repository text against installed EXT_OBJ(BCPLQSAM)"),
+                        ("CMX", "object of installed EXT_ASM against object of repository text")):
+        rc = seen.get(label)
+        out.append(f"OBJECT {label}: {meaning.get(rc, 'RC ' + str(rc))}  ({what})")
+    for label, what in (("LKA", "installed EXT_OBJ(BCPLQSAM) alone"), ("LKB", "fresh object of installed EXT_ASM alone"),
+                        ("LKC", "fresh object of repository text alone"), ("LKD", "installed object with BOOT(BCPLCO)")):
+        names = sorted(set(re.findall(r"(?m)^IEW0461\s+(\S+)", seg.get(label, ""))))
+        out.append(f"LINK {label} ({what}): RC {seen.get(label)}, unresolved {names or 'none'}")
+    return out
+
+
+def check(name, plan, report, receipt, folder):
+    if name == "NCQB":
+        lines = findings(report, receipt)
+        print("\n".join("  " + r for r in lines), flush=True)
+        if folder is not None:
+            (folder / "compare-findings.txt").write_text("\n".join(lines) + "\n")
+        seen = dict(B["RC"].findall(receipt))
+        missing = [s for s in ("SRC", "ASI", "ASR", "CMI", "CMR", "CMX", "LKA", "LKB", "LKC", "LKD") if s not in seen]
+        require(not missing, f"steps did not run: {missing}")
+        print("PASS NCQB (diagnostic; the findings above are the result)", flush=True)
+        return
+    check_combined(plan, report, receipt)
+    print(f"PASS {name} ({len(plan['steps'])} steps, {len(NQ)} programs)", flush=True)
+
+
+def judge(name, plan, report, receipt, folder):
+    try:
+        check(name, plan, report, receipt, folder)
+    except (RuntimeError, ValueError) as error:
+        print(f"FAIL {name}: {error}", flush=True)
+        FAILURES.append(f"{name}: {error}")
+        for row in report.splitlines():
+            if re.search(r"IEW\d{4}|IFO\d{3}|IEF450I|PSW AT ENTRY|UNRESOLVED", row):
+                print("  " + row.strip(), flush=True)
+
+
+def installed():
+    need = [("CAMB_LOAD", "CBRCOMP"), ("CAMB_OBJ", "NCCLIB"), ("CAMB_LIBRARY", "LIBHDR"), ("BOOT_OBJ", "BCPLCO"),
+            ("EXT_OBJ", "BCPLQSAM"), ("EXT_ASM", "BCPLQSAM"), ("EXT_MAC", "BCXPRE"), ("EXT_MAC", "BCXCAT"),
+            ("EXT_MAC", "BCXPOST")]
+    for ds, member in need:
+        out = subprocess.run(["tools/datasets/dspal", "ls", ds], capture_output=True, text=True)
+        require(out.returncode == 0 and re.search(rf"(?m)^ +{member}$", out.stdout),
+                f"{ds}({member}) not found: run the NCC native restore and the extension installs first")
+    print("PASS installed objects present (read-only)")
+
+
+def main():
+    panel(prepare, judge, "NCQ (BCPLQSAM and coroutines)", "ncq-build-", __doc__, march="NCQ", before_run=installed)
+    if FAILURES:
+        raise ValueError("; ".join(FAILURES))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL NCQ build: {error}")

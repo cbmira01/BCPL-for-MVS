@@ -1,0 +1,71 @@
+SECTION "NCQ2"
+// A reader coroutine opens QIN, reads 80-byte records and yields one code
+// per record to the root; at end of file it closes the handle itself.
+GLOBAL $( START:1; STOP:30; WRITES:60; NEWLINE:63; WRITEF:76
+          GETBYTE:85; PUTBYTE:86; QSAMSVC:200
+          CO3INIT:289; CREATECO:290; DELETECO:291; CALLCO:292
+          COWAIT:293; CO3CURR:295; CO3ROOT:296; CO3LIST:297 $)
+
+LET FAIL(N,RC) BE
+$(1
+    WRITEF("NCQ2 FAIL %N RC=%N*N",N,RC)
+    FINISH
+$)1
+
+LET RDR(A) = VALOF
+$(1
+    LET Q=VEC 3
+    LET R=VEC 7
+    LET B=VEC 19
+    LET H=0
+    LET RC=0
+    Q!0 := "QIN"
+    Q!1 := 1
+    Q!2 := 0
+    Q!3 := 0
+    RC := QSAMSVC(1,Q,R)
+    IF RC NE 0 DO FAIL(20,RC)
+    H := R!1
+    UNTIL RC NE 0 DO
+    $(2
+        Q!0 := H
+        Q!1 := B
+        Q!2 := 80
+        RC := QSAMSVC(2,Q,R)
+        IF RC=0 DO
+        $(3
+            IF R!1 NE 80 DO FAIL(21,R!1)
+            A := COWAIT((GETBYTE(B,2)-240)*10+GETBYTE(B,4)-240)
+        $)3
+    $)2
+    IF RC NE 1 DO FAIL(22,RC)
+    Q!0 := H
+    Q!1 := 0
+    RC := QSAMSVC(4,Q,R)
+    IF RC NE 0 DO FAIL(23,RC)
+    RESULTIS -1
+$)1
+
+LET START() BE
+$(1
+    LET C=0
+    LET V=0
+    LET N=0
+    CO3ROOT := 0
+    CO3CURR := 0
+    CO3LIST := 0
+    IF CO3INIT()=0 DO FAIL(1,0)
+    C := CREATECO(RDR,1024)
+    IF C=0 DO FAIL(2,0)
+    V := CALLCO(C,0)
+    UNTIL V<0 DO
+    $(2
+        WRITEF("NCQ2 %N*N",V)
+        N := N+1
+        V := CALLCO(C,0)
+    $)2
+    WRITEF("NCQ2 EOF %N*N",N)
+    UNLESS DELETECO(C) DO FAIL(3,0)
+    WRITES("NCQ2 PASS*N")
+    FINISH
+$)1

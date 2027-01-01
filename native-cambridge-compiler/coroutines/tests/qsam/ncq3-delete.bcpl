@@ -1,0 +1,76 @@
+SECTION "NCQ3"
+// A worker opens the output file, writes, yields the handle and is
+// deleted while the file is still open. The root keeps using the handle
+// and ends with FINISH; the finalizer must close and flush the file.
+GLOBAL $( START:1; STOP:30; WRITES:60; NEWLINE:63; WRITEF:76
+          GETBYTE:85; PUTBYTE:86; QSAMSVC:200
+          CO3INIT:289; CREATECO:290; DELETECO:291; CALLCO:292
+          COWAIT:293; CO3CURR:295; CO3ROOT:296; CO3LIST:297 $)
+
+LET FAIL(N,RC) BE
+$(1
+    WRITEF("NCQ3 FAIL %N RC=%N*N",N,RC)
+    FINISH
+$)1
+
+LET PUT(H,W,N) BE
+$(1
+    LET Q=VEC 3
+    LET R=VEC 7
+    LET B=VEC 19
+    LET J=0
+    LET RC=0
+    FOR J=0 TO 79 DO PUTBYTE(B,J,64)
+    PUTBYTE(B,0,195)
+    PUTBYTE(B,1,214)
+    PUTBYTE(B,2,240+W)
+    PUTBYTE(B,3,96)
+    PUTBYTE(B,4,240+N)
+    Q!0 := H
+    Q!1 := B
+    Q!2 := 80
+    RC := QSAMSVC(3,Q,R)
+    IF RC NE 0 | R!1 NE 80 DO FAIL(100+W*10+N,RC)
+$)1
+
+LET OPENOUT() = VALOF
+$(1
+    LET Q=VEC 3
+    LET R=VEC 7
+    LET RC=0
+    Q!0 := "QOUT"
+    Q!1 := 2
+    Q!2 := 0
+    Q!3 := 0
+    RC := QSAMSVC(1,Q,R)
+    IF RC NE 0 DO FAIL(30,RC)
+    IF R!1 < 1 DO FAIL(31,R!1)
+    RESULTIS R!1
+$)1
+
+LET OWNER(A) = VALOF
+$(1
+    LET H=OPENOUT()
+    PUT(H,3,0)
+    PUT(H,3,1)
+    PUT(H,3,2)
+    RESULTIS H
+$)1
+
+LET START() BE
+$(1
+    LET C=0
+    LET H=0
+    CO3ROOT := 0
+    CO3CURR := 0
+    CO3LIST := 0
+    IF CO3INIT()=0 DO FAIL(1,0)
+    C := CREATECO(OWNER,1024)
+    IF C=0 DO FAIL(2,0)
+    H := CALLCO(C,0)
+    IF H<1 DO FAIL(4,H)
+    UNLESS DELETECO(C) DO FAIL(5,0)
+    PUT(H,3,3)
+    WRITES("NCQ3 PASS*N")
+    FINISH
+$)1
