@@ -27,4 +27,7 @@ $( LET ROOT = 0
    $)
    UNLESS DELETECO(CO) DO $( WRITES("NCOEX FAIL DELETE*N"); FINISH $)
    WRITES("NCOEX DONE*N")
+   // End with FINISH: returning from START after CO3INIT faults (S0C1 at
+   // address 4) in the NC.2 round A run; every accepted case ends this way.
+   FINISH
 $)

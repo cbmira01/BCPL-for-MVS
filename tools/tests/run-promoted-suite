@@ -34,7 +34,7 @@ Suites (cases in tests/registry; none takes --profile):
   bsl-integration         BSL.4: all six BSL sections in two workflows and four manual examples (both
                           compile paths), selective link of all 63 section subsets, and the duplicate-export
                           rejection. Job-private; nothing installed.
-  native-coroutines       NC.2: the accepted coroutine cases 177 to 189 and the manual example, and the
+  native-coroutines       NC.2: the accepted coroutine cases 177 to 189 (187 to 189 with the test-only CO4PROB probe) and the manual example, and the
                           BCPLQSAM cases 163 and 164, built by the native compiler (/C/) with the NCOGLB
                           bridge section or BCPLCO, linked and run; duplicate-export rejection.
                           Job-private; nothing installed.
