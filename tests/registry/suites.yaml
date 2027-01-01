@@ -205,6 +205,14 @@ suites:
   runner: tools/tests/run-promoted-suite
   engine: native
   profiles: [job-private]
+- suite_no: "026"
+  suite_name: native-coroutines
+  label: Coroutines and BCPLQSAM under the native compiler (NC.2)
+  family: native-cambridge-compiler
+  tests: 026-native-coroutines.yaml
+  runner: tools/tests/run-promoted-suite
+  engine: native
+  profiles: [job-private]
 selections:
   mr10: owned
   mr10-coroutines-supported: owned
@@ -277,6 +285,7 @@ selections:
   bsl-math-arrays: owned
   bsl-sorting-collections: owned
   bsl-integration: owned
+  native-coroutines: owned
 units:
   NC3FRAMES:
     adapter: native-checking
@@ -376,6 +385,30 @@ units:
     requires: [cbrcomp, camb-populated, boot-obj]
   BSL4E:
     adapter: bsl-integration
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [cbrcomp, camb-populated, boot-obj]
+  NCOA:
+    adapter: native-coroutines
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [cbrcomp, camb-populated, boot-obj]
+  NCOB:
+    adapter: native-coroutines
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [cbrcomp, camb-populated, boot-obj]
+  NCOC:
+    adapter: native-coroutines
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [cbrcomp, camb-populated, boot-obj]
+  NCOD:
+    adapter: native-coroutines
     runner: tools/tests/run-promoted-suite
     engine: native
     profiles: [job-private]

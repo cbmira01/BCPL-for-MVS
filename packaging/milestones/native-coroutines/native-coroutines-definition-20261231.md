@@ -64,3 +64,4 @@ Opened by the owner on 1 January 2027 18:12Z; see the [NC.0 record](nc0-opening-
 
 - 2026-12-31 — Claude Code (Claude Sonnet 5.5): definition written; milestone not open.
 - 2027-01-01 — Claude Code (Claude Sonnet 5.5): status and owner approval lines updated for the opening; nothing else changed.
+- 2027-01-01 — Claude Code (Claude Sonnet 5.5): NC.2 opened by the owner as a repair with regression tests; see the [NC.2 record](nc2-opening-20270101.md).

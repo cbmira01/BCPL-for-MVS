@@ -34,7 +34,7 @@ class PlanTests(unittest.TestCase):
                                  ("bsl-strings-conversion", 22, 2),
                                  ("bsl-math-arrays", 23, 2),
                                  ("bsl-sorting-collections", 24, 2),
-                                 ("bsl-integration", 25, 5)):
+                                 ("bsl-integration", 25, 5), ("native-coroutines", 26, 4)):
             original.extend((suite, f"{no:03}-{i:04}") for i in range(1, count + 1))
         self.assertEqual(actual, original)
 
@@ -43,7 +43,7 @@ class PlanTests(unittest.TestCase):
         owners = [r["identity"] for r in frozen("inventory")]
         owners.extend(f"014-{i:04}" for i in range(13, 31))
         owners.extend(("005-0151", "005-0152"))
-        for no, count in ((17, 18), (18, 13), (19, 4), (20, 2), (21, 4), (22, 2), (23, 2), (24, 2), (25, 5)):
+        for no, count in ((17, 18), (18, 13), (19, 4), (20, 2), (21, 4), (22, 2), (23, 2), (24, 2), (25, 5), (26, 4)):
             owners.extend(f"{no:03}-{i:04}" for i in range(1, count + 1))
         self.assertEqual(list(c.requested), sorted(owners))
         self.assertCountEqual([i for call in c.invocations for i in call.outcomes], c.requested)

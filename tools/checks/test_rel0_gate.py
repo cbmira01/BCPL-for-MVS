@@ -24,7 +24,9 @@ class Rel0Gate(unittest.TestCase):
 
     def test_selections_match_the_accepted_bsl4_gate_and_cover_every_registered_suite(self):
         for name in ("PRODUCTION", "PROMOTED"):
-            self.assertEqual(words(GATE, name), words(BSL4, name))
+            # NC.2 added suite 026 after the accepted BSL.4 gate; nothing else differs
+            added = ["native-coroutines"] if name == "PROMOTED" else []
+            self.assertEqual(words(GATE, name), words(BSL4, name) + added)
         listed = subprocess.run(["python3", "-B", str(ROOT / "tools/tests/run-project-regressions"), "--list"],
                                 capture_output=True, text=True, cwd=ROOT).stdout
         suites = {line.split("\t")[0] for line in listed.splitlines() if "\t" in line}

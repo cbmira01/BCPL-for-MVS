@@ -1,0 +1,5 @@
+SECTION "NCODUP"
+// A second exporter of G!298: with the bridge in the same table the
+// runtime must refuse the table (duplicate export, RC 16).
+GLOBAL $( CO2INIT:298 $)
+LET CO2INIT() = 0

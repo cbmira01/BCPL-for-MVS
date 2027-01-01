@@ -33,7 +33,7 @@ def fake_execute(args, cases, reg, campaigns):
     return 1 if any(n in fail for n in commands) else 0
 
 mod.execute = fake_execute
-# the real adapter inventory takes about 8 s per call; cache it so a rehearsal of 23 suites stays quick
+# the real adapter inventory takes about 8 s per call; cache it so a rehearsal of 24 suites stays quick
 import pickle
 real_inventory = mod.inventory
 def cached_inventory(reg=None):
@@ -107,7 +107,7 @@ class Rehearsal(unittest.TestCase):
                    K2_IDLE_WAIT=wait, K2_IDLE_TRIES="2",
                    K2_INV_CACHE=str(Path(self.shared.name) / "inventory.pickle"))
         if short:
-            # three real suites per group keep the rehearsal fast; one test runs all 23
+            # three real suites per group keep the rehearsal fast; one test runs all 24
             env.update(K2_PRODUCTION="mr10 bootstrap bcplqsam", K2_PROMOTED="icint20g native-float bsl-integration")
         cp = subprocess.run(["bash", "tools/checks/run-cleanup-k2-regression", str(self.root)],
                             cwd=self.root, input=answers, capture_output=True, text=True, env=env, timeout=900)
@@ -117,8 +117,8 @@ class Rehearsal(unittest.TestCase):
         rc, out = self.go("Y\nY\n", short=False)
         self.assertEqual(rc, 0, out)
         self.assertFalse((self.root / "FETCH_HEAD").exists())
-        self.assertEqual(out.count("FAKE-SUBMIT"), 23, out)
-        self.assertIn("suites passed=23 failed=0", out)
+        self.assertEqual(out.count("FAKE-SUBMIT"), 24, out)
+        self.assertIn("suites passed=24 failed=0", out)
         self.assertIn("FAKE-SUBMIT bcplqsam", out)
         qsam = [l for l in out.splitlines() if l.startswith("FAKE-SUBMIT bcplqsam")][0]
         self.assertIn("--allow-device", qsam)

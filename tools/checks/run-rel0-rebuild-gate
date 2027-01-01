@@ -20,7 +20,7 @@
 
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 PRODUCTION="mr10 mr10-coroutines-supported bootstrap runtime-extensions bcpltime bcplqsam coroutines coroutine-contract"
-PROMOTED="icint20g icint20-interp native-float native-checking native-compiler-build native-runtime-candidate native-compiler-equivalence native-section-contract core-runtime-diagnostics native-self-compilation native-build-cycle bsl-strings-conversion bsl-math-arrays bsl-sorting-collections bsl-integration"
+PROMOTED="icint20g icint20-interp native-float native-checking native-compiler-build native-runtime-candidate native-compiler-equivalence native-section-contract core-runtime-diagnostics native-self-compilation native-build-cycle bsl-strings-conversion bsl-math-arrays bsl-sorting-collections bsl-integration native-coroutines"
 
 say() { printf '\n== %s\n' "$*"; }
 
