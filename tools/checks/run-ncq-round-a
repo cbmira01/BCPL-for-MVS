@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# BCPLQSAM and native coroutines, round A: one consolidated owner-bench script. Drafted by an agent, run by
+# the owner. No fail-fast options and no top-level exit: every step reports its return code and a failed
+# gate skips what depends on it. The one MVS-submitting stage needs an upper-case Y.
+#
+#   usage: run-ncq-round-a [CHECKOUT]
+#   Offline checks (read-only) ........ always
+#   Stage 1  tools/checks/run-nco-qsam --run   private jobs NCQB and NCQA                      Y required
+#            NCQB: read-only comparison of the installed BCPLQSAM source and object with the repository
+#                  file (IEBGENER print, two IFOX assemblies, IEBCOMPR, four stand-alone link edits)
+#            NCQA: four programs that use BCPLQSAM inside native coroutines (shared handle, reader
+#                  coroutine, worker deleted with the file open, STOP(8) inside a worker; the last run
+#                  must end RC 8 by design)
+# Reads EXT_ASM, EXT_OBJ, EXT_MAC, BOOT_OBJ, CAMB_LOAD, CAMB_OBJ and CAMB_LIBRARY; writes only job-private
+# temporary datasets. Nothing is installed or promoted, so there is nothing to roll back.
+# Evidence goes to workarea/ncq-round-a-*/ and workarea/ncq-build-*/ (untracked).
+
+say() { printf '\n== %s\n' "$*"; }
+
+ask() {
+    local answer
+    printf '%s [Y to proceed, anything else skips]: ' "$1"
+    read -r answer
+    [ "$answer" = "Y" ]
+}
+
+gates() {
+    local root=${1:-$HOME/Source/Repos/BCPL-for-MVS} branch
+    cd "$root" 2>/dev/null || { echo "BLOCKED: no checkout at $root"; return 2; }
+    branch=$(git rev-parse --abbrev-ref HEAD)
+    if [ "$branch" != main ]; then
+        echo "BLOCKED: on branch '$branch'. Run: git switch main && git pull --ff-only origin main"
+        return 2
+    fi
+    git fetch -q origin main || { echo "BLOCKED: cannot fetch origin"; return 2; }
+    if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+        echo "BLOCKED: main is not at origin/main. Run: git pull --ff-only origin main"
+        return 2
+    fi
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        echo "BLOCKED: modified tracked files"; return 2
+    fi
+    [ -x tools/checks/run-nco-qsam ] || { echo "BLOCKED: tools/checks/run-nco-qsam missing (PR not merged?)"; return 2; }
+    echo "main at $(git rev-parse --short HEAD), clean"
+}
+
+offline() {
+    local rc=0
+    python3 -B tools/checks/run-nco-qsam || rc=1
+    ( cd tools/checks && python3 -B -m unittest test_nco_qsam test_nco_build test_registry_plan ) || rc=1
+    tools/tests/check-registry > /dev/null || rc=1
+    return $rc
+}
+
+main() {
+    local rc r1=skipped stamp out
+    gates "$@" || return $?
+    say "Offline checks (read-only)"
+    offline; rc=$?
+    echo "offline checks RC=$rc"
+    [ "$rc" -eq 0 ] || { echo "STOPPED: offline checks failed; nothing was submitted."; return 1; }
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    out="workarea/ncq-round-a-$stamp"
+    mkdir -p "$out" || return 2
+    git rev-parse HEAD > "$out/revision.txt"
+
+    say "Stage 1: submit NCQB and NCQA (job-private datasets; modifies nothing permanent)"
+    if ask "Submit the two jobs now?"; then
+        python3 -B tools/checks/run-nco-qsam --run 2>&1 | tee "$out/build.log"
+        r1=${PIPESTATUS[0]}
+        echo "build RC=$r1"
+    fi
+    say "Summary"
+    echo "build=$r1  (0 = ran to the end and printed verdicts, skipped = not run)"
+    echo "Evidence: $out and the workarea/ncq-build-* folder named in build.log"
+    echo "Paste the lines above and build.log to the agent; the folders hold jes.report, jes.summary and compare-findings.txt."
+    git status -sb | head -2
+}
+
+main "$@"

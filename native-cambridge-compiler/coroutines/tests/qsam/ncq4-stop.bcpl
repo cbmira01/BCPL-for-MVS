@@ -1,0 +1,73 @@
+SECTION "NCQ4"
+// STOP(8) issued from inside a worker with the output file still open:
+// the run must end RC 8 and the two records must still reach the file.
+GLOBAL $( START:1; STOP:30; WRITES:60; NEWLINE:63; WRITEF:76
+          GETBYTE:85; PUTBYTE:86; QSAMSVC:200
+          CO3INIT:289; CREATECO:290; DELETECO:291; CALLCO:292
+          COWAIT:293; CO3CURR:295; CO3ROOT:296; CO3LIST:297 $)
+
+LET FAIL(N,RC) BE
+$(1
+    WRITEF("NCQ4 FAIL %N RC=%N*N",N,RC)
+    FINISH
+$)1
+
+LET PUT(H,W,N) BE
+$(1
+    LET Q=VEC 3
+    LET R=VEC 7
+    LET B=VEC 19
+    LET J=0
+    LET RC=0
+    FOR J=0 TO 79 DO PUTBYTE(B,J,64)
+    PUTBYTE(B,0,195)
+    PUTBYTE(B,1,214)
+    PUTBYTE(B,2,240+W)
+    PUTBYTE(B,3,96)
+    PUTBYTE(B,4,240+N)
+    Q!0 := H
+    Q!1 := B
+    Q!2 := 80
+    RC := QSAMSVC(3,Q,R)
+    IF RC NE 0 | R!1 NE 80 DO FAIL(100+W*10+N,RC)
+$)1
+
+LET OPENOUT() = VALOF
+$(1
+    LET Q=VEC 3
+    LET R=VEC 7
+    LET RC=0
+    Q!0 := "QOUT"
+    Q!1 := 2
+    Q!2 := 0
+    Q!3 := 0
+    RC := QSAMSVC(1,Q,R)
+    IF RC NE 0 DO FAIL(30,RC)
+    IF R!1 < 1 DO FAIL(31,R!1)
+    RESULTIS R!1
+$)1
+
+LET STOPPER(A) = VALOF
+$(1
+    LET H=OPENOUT()
+    PUT(H,4,0)
+    PUT(H,4,1)
+    WRITES("NCQ4 STOPPING*N")
+    STOP(8)
+    RESULTIS 0
+$)1
+
+LET START() BE
+$(1
+    LET C=0
+    LET V=0
+    CO3ROOT := 0
+    CO3CURR := 0
+    CO3LIST := 0
+    IF CO3INIT()=0 DO FAIL(1,0)
+    C := CREATECO(STOPPER,1024)
+    IF C=0 DO FAIL(2,0)
+    V := CALLCO(C,0)
+    WRITEF("NCQ4 FAIL STOP RETURNED %N*N",V)
+    FINISH
+$)1

@@ -1,0 +1,101 @@
+SECTION "NCQ1"
+// One QSAM output handle used by the root and by two coroutines. The
+// workers are suspended and resumed between their writes. Exact records
+// are checked from the dataset by an independent IEBGENER listing.
+GLOBAL $( START:1; STOP:30; WRITES:60; NEWLINE:63; WRITEF:76
+          GETBYTE:85; PUTBYTE:86; QSAMSVC:200
+          CO3INIT:289; CREATECO:290; DELETECO:291; CALLCO:292
+          COWAIT:293; CO3CURR:295; CO3ROOT:296; CO3LIST:297 $)
+
+LET FAIL(N,RC) BE
+$(1
+    WRITEF("NCQ1 FAIL %N RC=%N*N",N,RC)
+    FINISH
+$)1
+
+LET PUT(H,W,N) BE
+$(1
+    LET Q=VEC 3
+    LET R=VEC 7
+    LET B=VEC 19
+    LET J=0
+    LET RC=0
+    FOR J=0 TO 79 DO PUTBYTE(B,J,64)
+    PUTBYTE(B,0,195)
+    PUTBYTE(B,1,214)
+    PUTBYTE(B,2,240+W)
+    PUTBYTE(B,3,96)
+    PUTBYTE(B,4,240+N)
+    Q!0 := H
+    Q!1 := B
+    Q!2 := 80
+    RC := QSAMSVC(3,Q,R)
+    IF RC NE 0 | R!1 NE 80 DO FAIL(100+W*10+N,RC)
+$)1
+
+LET OPENOUT() = VALOF
+$(1
+    LET Q=VEC 3
+    LET R=VEC 7
+    LET RC=0
+    Q!0 := "QOUT"
+    Q!1 := 2
+    Q!2 := 0
+    Q!3 := 0
+    RC := QSAMSVC(1,Q,R)
+    IF RC NE 0 DO FAIL(30,RC)
+    IF R!1 < 1 DO FAIL(31,R!1)
+    RESULTIS R!1
+$)1
+
+LET WK(W,H) = VALOF
+$(1
+    LET R=0
+    PUT(H,W,0)
+    PUT(H,W,1)
+    R := COWAIT(W+4)
+    IF R NE 0 DO FAIL(200+W,R)
+    PUT(H,W,2)
+    IF W=1 DO PUT(H,W,3)
+    RESULTIS 90+W
+$)1
+
+LET WORK1(A) = WK(1,A)
+
+LET WORK2(A) = WK(2,A)
+
+LET START() BE
+$(1
+    LET Q=VEC 3
+    LET R=VEC 7
+    LET H=0
+    LET C1=0
+    LET C2=0
+    LET V=0
+    CO3ROOT := 0
+    CO3CURR := 0
+    CO3LIST := 0
+    IF CO3INIT()=0 DO FAIL(1,0)
+    H := OPENOUT()
+    C1 := CREATECO(WORK1,1024)
+    C2 := CREATECO(WORK2,1024)
+    IF C1=0 | C2=0 DO FAIL(3,0)
+    PUT(H,0,0)
+    V := CALLCO(C1,H)
+    IF V NE 5 DO FAIL(4,V)
+    V := CALLCO(C2,H)
+    IF V NE 6 DO FAIL(5,V)
+    PUT(H,0,1)
+    V := CALLCO(C1,0)
+    IF V NE 91 DO FAIL(6,V)
+    V := CALLCO(C2,0)
+    IF V NE 92 DO FAIL(7,V)
+    UNLESS DELETECO(C1) DO FAIL(8,0)
+    UNLESS DELETECO(C2) DO FAIL(9,0)
+    Q!0 := H
+    Q!1 := 0
+    V := QSAMSVC(4,Q,R)
+    IF V NE 0 DO FAIL(10,V)
+    WRITES("NCQ1 PASS*N")
+    FINISH
+$)1
