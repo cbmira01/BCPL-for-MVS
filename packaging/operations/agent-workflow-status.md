@@ -27,6 +27,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/mvs-clock-milestone-definition` | MVS Clock milestone definition (`packaging/milestones/mvs-clock/`, defined, not open) and index line; record corrections for Execution Modes and the status rows | PR pending | Owner merges; opening needs the owner's separate yes |
 | Claude Code | `claude/define-five-milestones-1` | Seven milestone definitions (not open), proposed order, index lines (`packaging/milestones/`) | PR pending | Owner merges; opening each needs the owner's separate yes |
 | Claude Code | `claude/ac3-closure-1` | AC.3: `AGENTS.md` section 5 note on automatic checks, closure record (qualified), index line | PR pending | Owner merges; milestone closes on merge |
+| Claude Code | `claude/nc0-opening-1` | Native Coroutines opening and NC.0 record (`packaging/milestones/native-coroutines/`), NC.1 trial tooling (`tools/checks/run-nc1-trial`, `run-nc1-round-a`, `test_nc1_trial.py`), index line | PR pending | Owner merges; NC.1 bench round needs the owner's separate yes |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 

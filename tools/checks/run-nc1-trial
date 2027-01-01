@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+"""NC.1 trial: do coroutines work in programs built by the native compiler CBRCOMP?
+
+Three private jobs, built only from the installed CAMB_LOAD(CBRCOMP), the NCC runtime in CAMB_OBJ and
+read-only BOOT_OBJ / EXT_OBJ. Nothing permanent is written and nothing is installed (rule C1).
+
+  NC1A  as shipped: the coroutine library (bootstrap-toolchain/library/coroutines.bcpl, unchanged, plus one
+        SECTION line) compiled by CBRCOMP, registered through a section table, BOOT_OBJ(BCPLCO) linked.
+        Control program (only CO3INIT) first, then the accepted CO.3 first-lifecycle program last,
+        because it is predicted to abend (G!298 to G!300 unbound).
+  NC1B  probe: the same plus one job-private hand-built section (nc1/nc1bind.asm) that lets the table
+        register the three assembler entries. Runs the accepted CO.3 first-lifecycle and delete-reuse programs.
+  NC1C  BCPLQSAM: accepted QUERY case 163, compiled by CBRCOMP, with a BCXSEL table replacing BOOT(BCPLREG).
+
+Expected outputs are the accepted bootstrap oracles (tests/coroutines/*/expected.txt), not anything this
+script derives. Verdict words follow rule C3: WORKS, WORKS WITH LIMITS, DOES NOT WORK, BLOCKED, NOT RUN.
+
+  (no argument)     generate and lint the decks offline, print the plan
+  --run             submit (after a read-only installed-object check); needs the owner's Y at the bench script
+  --replay DIR      classify saved reports offline
+"""
+from pathlib import Path
+import argparse
+import os
+import re
+import runpy
+import subprocess
+import tempfile
+import textwrap
+
+ROOT = Path(__file__).resolve().parents[2]
+P5 = runpy.run_path(str(ROOT / "tools/checks/prepare-ncc5.py"))
+PARM = runpy.run_path(str(ROOT / "tools/checks/run-ncc1-parm"))
+B, N, require = PARM["B"], PARM["N"], PARM["require"]
+NC1 = ROOT / "packaging/milestones/native-coroutines/nc1"
+CAND = ROOT / "packaging/milestones/coroutines/candidates"
+SHARED, HLQ, FORBIDDEN = P5["SHARED"], P5["HLQ"], P5["FORBIDDEN"]
+EXT_OBJ, EXT_MAC = "HERC02.BCPL.EXT.OBJ", "HERC02.BCPL.EXT.MAC"
+STEP = re.compile(r"^//(\w+)\s+EXEC\b", re.M)
+QSAM_PASS = "BCPLQSAM Q4 QUERY CARRIAGE PASS"
+
+
+def text(path, prefix=""):
+    body = prefix + Path(path).read_text("ascii")
+    body = body if body.endswith("\n") else body + "\n"
+    require(all(len(r) <= 80 for r in body.splitlines()) and "Z9" not in body, f"{path}: bad source")
+    return body
+
+
+def expected(case):
+    return [r.strip() for r in (ROOT / "tests/coroutines" / case / "expected.txt").read_text().splitlines()
+            if r.strip()]
+
+
+# name, source text, SECTION name. The accepted programs carry no SECTION line; one is prepended.
+def sources():
+    sec = lambda n: f'SECTION "{n}"\n'
+    return {
+        "LIB": (text(ROOT / "bootstrap-toolchain/library/coroutines.bcpl", sec("NCCOROUT")), "NCCOROUT"),
+        "CTL": (text(NC1 / "nc1ctl.bcpl", sec("NC1CTL")), "NC1CTL"),
+        "L1": (text(CAND / "co3-first-lifecycle/source.bcpl", sec("NC1LIF1")), "NC1LIF1"),
+        "L2": (text(CAND / "co3-delete-reuse/source.bcpl", sec("NC1LIF2")), "NC1LIF2"),
+        "Q": (text(ROOT / "tests/system-extensions/bcplqsam/163-qsam-query-capabilities/source.bcpl",
+                   sec("NC1QSAM")), "NC1QSAM"),
+    }
+
+
+def inline(dd, body):
+    return f"//{dd:<8} DD DATA,DLM=Z9\n{body}Z9\n"
+
+
+def compile_step(step, body, obj):
+    """CBRCOMP direct path, checked entries (/C/): BCPLCO needs the checked frames the bootstrap /CN gave."""
+    t = P5["card"](step, "CBRCOMP", "REGION=1024K", "TIME=(,10)", "PARM='/C/'", "COND=(0,NE)")
+    t += f"//STEPLIB  DD DSN={P5['LOAD']},DISP=SHR\n"
+    t += "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n//SYSUDUMP DD SYSOUT=*\n"
+    t += inline("SYSIN", body) + "//LIBHDR   DD DSN=&&HDR,DISP=(OLD,PASS)\n"
+    return t + P5["sysgo"](obj)
+
+
+def asm_step(step, body, obj, *, punch=None):
+    t = P5["card"](step, "IFOX00", "REGION=4000K", "PARM='OBJECT,NODECK,NOLIST,NOXREF'", "COND=(0,NE)")
+    t += ("//SYSLIB   DD DSN=SYS1.MACLIB,DISP=SHR\n//SYSUT1   DD UNIT=SYSDA,SPACE=(1700,(2000,500))\n"
+          "//SYSUT2   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n//SYSUT3   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n"
+          "//SYSPRINT DD SYSOUT=*\n//SYSPUNCH DD DUMMY\n")
+    t += f"//SYSGO    DD DSN={obj},UNIT=SYSDA,SPACE=(80,(500,100)),\n//             DISP=(NEW,PASS)\n"
+    return t + inline("SYSIN", body)
+
+
+def table(step, sections, obj):
+    body = ("BCPLSTB  CSECT\n         ENTRY BSECBEG,BSECEND\n" + f"         EXTRN {','.join(sections)}\n"
+            + "BSECBEG  DS    0F\n" + "".join(f"         DC    A({s})\n" for s in sections)
+            + "BSECEND  EQU   *\n         END   BCPLSTB\n")
+    return asm_step(step, body, obj)
+
+
+def link(step, objects, entry, *, boot=(), extlib=None, extra=(), keep_reg=True, punch=None):
+    """IEWL with the NCC runtime. BOOT(BCPLREG) is left out when a BCXSEL table (punch) supplies BCPLREG."""
+    t = P5["card"](step, "IEWL", "REGION=1024K", "COND=(0,NE)", "PARM='NCAL,LIST,XREF,MAP'")
+    t += f"//OBJ      DD DSN={P5['OBJ']},DISP=SHR\n//BOOT     DD DSN={P5['BOOT_OBJ']},DISP=SHR\n"
+    if extlib:
+        t += f"//EXTLIB   DD DSN={extlib},DISP=SHR\n"
+    t += "".join(f"//{'SYSLIN' if not i else '':<8} DD DSN={o},DISP=(OLD,PASS)\n" for i, o in enumerate(objects))
+    t += "//         DD *\n"
+    t += "".join(f" INCLUDE OBJ({m})\n" for m in ("NCCLIB", *SHARED, *extra))
+    base = tuple(m for m in P5["BOOT_RUNTIME"] if keep_reg or m != "BCPLREG")
+    t += "".join(f" INCLUDE BOOT({m})\n" for m in (*base, *boot))
+    t += f" ENTRY {entry}\n NAME {step}(R)\n/*\n"
+    t += f"//SYSLMOD  DD DSN=&&L{step}({step}),UNIT=SYSDA,\n//             SPACE=(1024,(100,20,1)),DISP=(NEW,PASS)\n"
+    return t + "//SYSUT1   DD UNIT=SYSDA,SPACE=(1024,(300,80))\n//SYSPRINT DD SYSOUT=*\n"
+
+
+def run(label, load):
+    """Run and marker depend only on their own link step, so a predicted abend does not hide the next run."""
+    t = P5["marker"](label, cond=f"(0,NE,{load})")
+    t += P5["card"](label, f"*.{load}.SYSLMOD", "REGION=512K", "TIME=(,1)", f"COND=(0,NE,{load})")
+    return t + "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n//SYSUDUMP DD SYSOUT=*\n"
+
+
+def banner(name, lines):
+    rows = [f"{name} - NC.1 PRIVATE TRIAL, NOTHING PERMANENT OR INSTALLED", *lines]
+    return "".join(f"//* {w}\n" for r in rows for w in textwrap.wrap(r, 64))
+
+
+def job_a(s):
+    t = banner("NC1A", ["AS SHIPPED: CBRCOMP LIBRARY AND APPLICATION, SECTION TABLE, BOOT(BCPLCO).",
+                        "THE LAST RUN IS PREDICTED TO ABEND (G!298 TO G!300 UNBOUND)."]) + P5["stage_headers"]()
+    t += compile_step("CLB", s["LIB"][0], "&&OLB") + compile_step("CCT", s["CTL"][0], "&&OCT")
+    t += compile_step("CL1", s["L1"][0], "&&OL1") + table("ATB", [s["LIB"][1]], "&&OATB")
+    t += link("LCT", ["&&OCT", "&&OLB", "&&OATB"], s["CTL"][1], boot=("BCPLCO",)) + run("RCT", "LCT")
+    t += link("LL1", ["&&OL1", "&&OLB", "&&OATB"], s["L1"][1], boot=("BCPLCO",)) + run("RL1", "LL1")
+    return t
+
+
+def job_b(s):
+    t = banner("NC1B", ["PROBE: AS NC1A PLUS ONE JOB-PRIVATE HAND-BUILT SECTION FOR G!298 TO G!300.",
+                        "STEPS ARE ORDERED SO THAT A FAILING RUN DOES NOT HIDE THE NEXT."]) + P5["stage_headers"]()
+    t += compile_step("CLB", s["LIB"][0], "&&OLB") + compile_step("CL1", s["L1"][0], "&&OL1")
+    t += compile_step("CL2", s["L2"][0], "&&OL2")
+    t += asm_step("ABD", text(NC1 / "nc1bind.asm"), "&&OABD")
+    t += table("ATB", [s["LIB"][1], "NCCOGLB"], "&&OATB")
+    for n, k in (("1", "L1"), ("2", "L2")):
+        t += link(f"LL{n}", [f"&&O{k}", "&&OLB", "&&OABD", "&&OATB"], s[k][1], boot=("BCPLCO",))
+        t += run(f"RL{n}", f"LL{n}")
+    return t
+
+
+def job_c(s):
+    sel = "         BCXSEL BCPLQSAM\n"
+    t = banner("NC1C", ["BCPLQSAM QUERY CASE 163 WITH CBRCOMP. A BCXSEL TABLE REPLACES BOOT(BCPLREG)."])
+    t += P5["stage_headers"]() + compile_step("CQS", s["Q"][0], "&&OQS")
+    t += P5["card"]("ASEL", "IFOX00", "REGION=4000K", "PARM='OBJECT,NODECK,NOLIST,NOXREF'", "COND=(0,NE)")
+    t += ("//SYSLIB   DD DSN=SYS1.MACLIB,DISP=SHR\n//SYSUT1   DD UNIT=SYSDA,SPACE=(1700,(2000,500))\n"
+          "//SYSUT2   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n//SYSUT3   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n"
+          "//SYSPRINT DD SYSOUT=*\n//SYSPUNCH DD DSN=&&PUN,UNIT=SYSDA,\n"
+          "//             SPACE=(80,(100,20)),DISP=(NEW,PASS),\n"
+          "//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)\n"
+          "//SYSGO    DD DSN=&&OSEL,UNIT=SYSDA,SPACE=(80,(500,100)),\n"
+          "//             DISP=(NEW,PASS)\n"
+          f"//SYSIN    DD DSN={EXT_MAC}(BCXPRE),DISP=SHR\n//         DD DSN={EXT_MAC}(BCXCAT),DISP=SHR\n"
+          f"//         DD DATA,DLM=Z9\n{sel}Z9\n//         DD DSN={EXT_MAC}(BCXPOST),DISP=SHR\n")
+    t += link("LQS", ["&&OQS", "&&OSEL", "&&PUN"], s["Q"][1], extlib=EXT_OBJ, keep_reg=False,
+              extra=("NCCTEMPT",))
+    return t + run("RQS", "LQS")
+
+
+JOBS = {"NC1A": job_a, "NC1B": job_b, "NC1C": job_c}
+RUNS = {"NC1A": ["RCT", "RL1"], "NC1B": ["RL1", "RL2"], "NC1C": ["RQS"]}
+ORACLE = {"RCT": ["NC1 CTL PASS"], "RL1": "co3-first-lifecycle", "RL2": "co3-delete-reuse", "RQS": [QSAM_PASS]}
+CASE = {"co3-first-lifecycle": "179-co3-first-lifecycle", "co3-delete-reuse": "181-co3-delete-reuse"}
+
+
+def oracle(label):
+    want = ORACLE[label]
+    return want if isinstance(want, list) else expected(CASE[want])
+
+
+def lint(name, deck):
+    rows = deck.splitlines()
+    steps = STEP.findall(deck)
+    programs = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", deck, re.M)
+    require(len(steps) == len(set(steps)) <= 255, f"{name}: duplicate or too many steps")
+    require(not [p for p in programs if p in FORBIDDEN], f"{name}: bootstrap compiler in a native job")
+    require(deck.isascii() and deck.count("PASSWORD=REDACTED") == 1, f"{name}: card or encoding")
+    require(all(len(r) <= 80 for r in rows), f"{name}: record over 80 columns")
+    data, inline_rows = False, set()
+    for i, r in enumerate(rows):
+        if data:
+            data = r != "Z9" and r != "Z8"
+            if data:
+                inline_rows.add(i)
+        elif "DD DATA,DLM=Z9" in r or "DD DATA,DLM=Z8" in r:
+            data = True
+    require(all(len(r) <= 71 for i, r in enumerate(rows) if r.startswith("//") and i not in inline_rows),
+            f"{name}: JCL record over 71 columns")
+    perm = [r for r in rows if r.startswith("//") and "DSN=" in r and "&&" not in r and "DISP=SHR" not in r]
+    require(not perm, f"{name}: permanent write {perm}")
+    require("BOOT(BCPLCO)" in deck or name == "NC1C", f"{name}: BCPLCO not linked")
+    return steps
+
+
+def prepare(config):
+    s = sources()
+    tasks = {}
+    for name, build in JOBS.items():
+        deck = N["start"](config, name).replace("NCC1 PRIVATE", "NC1 TRIAL") + build(s) + "//\n"
+        steps = lint(name, deck)
+        tasks[name] = deck, dict(steps=steps, oracle=[255, {l: oracle(l) for l in RUNS[name]}], limit=255)
+    return tasks
+
+
+def verdict(name, label, plan_steps, report, receipt):
+    """One line per run: what happened, in the words of rule C3. Reads saved files; never raises on a failed job."""
+    rcs = {s: int(v) for s, v in B["RC"].findall(receipt)}
+    link_step = "L" + label[1:]
+    if "IEW0461" in report or "$UNRESOLVED" in report:
+        return "DOES NOT WORK", "unresolved reference at link"
+    if label not in rcs and link_step in rcs and rcs[link_step] != 0:
+        return "DOES NOT WORK", f"link {link_step} RC={rcs[link_step]}"
+    prior = [s for s in plan_steps[: plan_steps.index(link_step) if link_step in plan_steps else 0]
+             if rcs.get(s, 0) != 0 and not s.startswith(("R", "MK"))]
+    if prior:
+        return "BLOCKED", f"step {prior[0]} RC={rcs[prior[0]]} before the trial"
+    if link_step not in rcs:
+        return "NOT RUN", "link step did not run"
+    segments = B["MAP"]["A"]["segments"](report)
+    lines = [r.strip() for r in segments.get(label, "").splitlines() if r.strip()]
+    want = oracle(label)
+    got = [r for r in lines if r.startswith(("NC1 ", "CO3BCPL", "BCPLQSAM"))]
+    if label in rcs and rcs[label] == 0 and got == want:
+        return "WORKS", f"{len(want)} expected lines, RC 0"
+    abend = re.findall(r"(?m)ABEND[: ]+\S+", receipt + report)
+    return "DOES NOT WORK", f"run RC={rcs.get(label, 'none')} {abend[:1]} printed {got[:3]}..."
+
+
+def classify(folder, name, steps):
+    report = (folder / "jes.report").read_text() if (folder / "jes.report").exists() else ""
+    receipt = (folder / "jes.summary").read_text() if (folder / "jes.summary").exists() else ""
+    rows = []
+    for label in RUNS[name]:
+        word, why = ("NOT RUN", "no report saved") if not report else verdict(name, label, steps, report, receipt)
+        rows.append((name, label, word, why))
+        print(f"{name} {label}: {word} ({why})", flush=True)
+    return rows
+
+
+def installed(*, qsam):
+    """Read-only. Returns the set of jobs that can be submitted, and says why any is left out."""
+    need = [("CAMB_LOAD", "CBRCOMP"), ("CAMB_OBJ", "NCCLIB"), ("CAMB_LIBRARY", "LIBHDR"), ("BOOT_OBJ", "BCPLCO")]
+    qsam_need = [("EXT_OBJ", "BCPLQSAM"), ("EXT_MAC", "BCXPRE"), ("EXT_MAC", "BCXCAT"), ("EXT_MAC", "BCXPOST")]
+    def present(ds, member):
+        out = subprocess.run(["tools/datasets/dspal", "ls", ds], capture_output=True, text=True)
+        return out.returncode == 0 and re.search(rf"(?m)^ +{member}$", out.stdout) is not None
+    missing = [f"{d}({m})" for d, m in need if not present(d, m)]
+    require(not missing, f"not installed: {missing}: run the NCC native restore first")
+    jobs = {"NC1A", "NC1B"}
+    gone = [f"{d}({m})" for d, m in qsam_need if not present(d, m)]
+    if gone:
+        print(f"NC1C NOT RUN (Q4 left unanswered): not installed {gone}", flush=True)
+    else:
+        jobs.add("NC1C")
+    print("PASS installed objects present (read-only)")
+    return jobs
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--run", action="store_true")
+    ap.add_argument("--replay", type=Path)
+    args = ap.parse_args()
+    require(not (args.run and args.replay), "choose run or replay")
+    os.chdir(ROOT)
+    os.umask(0o077)
+    config = N["CORE"]["load_config"]()
+    tasks = prepare(config)
+    print(f"PASS {len(tasks)} private NC.1 decks (" + ", ".join(f"{k}: {len(v[1]['steps'])} steps" for k, v in tasks.items()) + ")")
+    rows = []
+    if args.replay:
+        for job, (_, plan) in tasks.items():
+            if (args.replay / job).exists():
+                rows += classify(args.replay / job, job, plan["steps"])
+    elif args.run:
+        wanted = installed(qsam=True)
+        clean = B["execute"](["git", "status", "--porcelain", "--untracked-files=no"])
+        require(clean.returncode == 0 and not clean.stdout.strip(), "dirty tracked checkout")
+        out = Path(tempfile.mkdtemp(dir=ROOT / "workarea", prefix="nc1-trial-"))
+        print(f"Reports: {out}", flush=True)
+        (out / "revision.txt").write_text(B["execute"](["git", "rev-parse", "HEAD"]).stdout)
+        idle = B["execute"](["tools/reconstruction/jes-idle", "--live"])
+        (out / "idle.log").write_text(idle.stdout + idle.stderr)
+        require(idle.returncode == 0, "JES idle preflight failed")
+        for job, (deck, plan) in tasks.items():
+            if job not in wanted:
+                continue
+            try:       # a predicted abend makes job-summary fail: keep the saved files and go on
+                B["collect"](job, deck, plan, config, out / job, judge=lambda *a: None, limit=255)
+            except (RuntimeError, ValueError) as error:
+                print(f"{job}: collect stopped: {error}", flush=True)
+            rows += classify(out / job, job, plan["steps"])
+        (out / "verdicts.txt").write_text("".join(f"{j} {l} {w} ({y})\n" for j, l, w, y in rows))
+        print(f"Verdicts: {out / 'verdicts.txt'}")
+        require(any(w != "NOT RUN" for _, _, w, _ in rows), "no job produced a report: nothing was learned")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL NC.1 trial: {error}")

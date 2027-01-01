@@ -2,7 +2,8 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-31; owner direction: define this milestone and do not start it (31 December 2026 23:29Z)
 
-**Status** — **DEFINED, NOT OPEN.** A definition only. Nothing here has run, no bench script exists, and no implementation is started. Opening the milestone, and each bench round in it, needs the owner's separate yes. Source read at `main` 22c50b1. Statements not checked against a source or a run are marked as **questions** or **[unverified]**.
+**Status** — **OPEN since 1 January 2027** (see the [NC.0 record](nc0-opening-20270101.md)). The text below is the definition as written on 31 December 2026; it is unchanged except for this line.  
+*Original status:* **DEFINED, NOT OPEN.** A definition only. Nothing here has run, no bench script exists, and no implementation is started. Opening the milestone, and each bench round in it, needs the owner's separate yes. Source read at `main` 22c50b1. Statements not checked against a source or a run are marked as **questions** or **[unverified]**.
 
 ## Goal
 
@@ -57,8 +58,9 @@ Self-compilation, performance, new coroutine features, and any global-number or 
 
 ## Owner approval
 
-None yet; the milestone is **not open**.
+Opened by the owner on 1 January 2027 18:12Z; see the [NC.0 record](nc0-opening-20270101.md).
 
 ## Revision notes
 
 - 2026-12-31 — Claude Code (Claude Sonnet 5.5): definition written; milestone not open.
+- 2027-01-01 — Claude Code (Claude Sonnet 5.5): status and owner approval lines updated for the opening; nothing else changed.
