@@ -61,6 +61,8 @@ Coroutines cooperate by explicitly transferring control. They do not execute con
 
 The native Coroutine Support Library is deliberately separate from historical BLIB. COROUTIN implements creation, parent ownership, transfer and deletion; BCPLCO implements machine-dependent context switching and registration/revocation. The Core Runtime and BCPLAPT must use the currently active stack limit. A worker stack is independent of the root stack.
 
+Programs built by the native compiler `CBRCOMP` can use the same library: the native section table only registers entries that lie inside a BCPL section, so a small assembler bridge section (`NCOGLB`) supplies three stubs that branch to the `BCPLCO` entries. See [How to Use Coroutines with the Native Compiler](How-to-Use-Coroutines-with-the-Native-Compiler.md) (development evidence, not in `0.2.0-rc1`).
+
 The accepted native Approach A/S1 domain is one root plus at most two live registered workers, each with a fixed checked 1024-word stack. Creation establishes a valid first activation; CALLCO transfers an argument to a worker; COWAIT yields to its parent; RESUMECO transfers to an inactive worker with the required parent relationship. Root-controlled deletion of a known-live inactive worker revokes its registration before reclaiming storage. The private descriptor layout is not an application interface.
 
 See the [CO.5 acceptance](../../packaging/milestones/coroutines/co5-formal-acceptance-and-closure-20261116.md) and [CO.6 common behavior contract](../../packaging/milestones/coroutines/co6-common-coroutine-contract-20261116.md). Matching observable interpreted/native results do not require matching internal representations.

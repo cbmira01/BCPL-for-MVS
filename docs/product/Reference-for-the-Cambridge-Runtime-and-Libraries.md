@@ -30,7 +30,7 @@ The [runtime interface conventions](../../packaging/architecture/runtime-interfa
 | [BCPLBYTE](../../bootstrap-toolchain/asm/bcplbyte.asm) | GETBYTE/PUTBYTE |
 | [BCPLAPT](../../bootstrap-toolchain/asm/bcplapt.asm) | Temporary callback vectors and active limit |
 | [BCPLRGS](../../bootstrap-toolchain/asm/bcplrgs.asm) and application BCPLREG | Optional package registration and finalization; exactly one application table, including the empty-table case |
-| [BCPLCO](../../bootstrap-toolchain/asm/bcplco-production.asm) | Native coroutine context bridge, with COROUTIN |
+| [BCPLCO](../../bootstrap-toolchain/asm/bcplco-production.asm) | Native coroutine context bridge, with COROUTIN; with `CBRCOMP` programs it needs the bridge section and `/C/` ([how-to](How-to-Use-Coroutines-with-the-Native-Compiler.md)) |
 
 BCPLMAIN initializes G!0 to 699 (maximum index) and G!1–699 to the historical unset sentinel X'C7D3F000'+4*N. It imports trusted compiler-generated application and independently compiled BLIB trailers as (global byte offset, relocated entry address) pairs, scanning backward to a zero-address sentinel. The application maximum and entry-offset checks use 2796 bytes; BLIB's entry-offset check uses 800 bytes (G!200), not an allocation entitlement. These checks do not establish safety for arbitrary malformed trailers. A declaration or object member alone is not an export.
 

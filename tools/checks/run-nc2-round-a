@@ -5,10 +5,11 @@
 #
 #   usage: run-nc2-round-a [CHECKOUT]
 #   Offline checks (read-only) ........ always
-#   Stage 1  tools/checks/run-nco-build --run --probe   private jobs NCOA, NCOB, NCOC, NCOD, NCOP   Y required
+#   Stage 1  tools/checks/run-nco-build --run --probe   private jobs NCOA, NCOB, NCOC, NCOD, NCOE, NCOP   Y required
 #            A: coroutine cases 177 to 183; B: cases 184 to 189 and the manual example
 #            C: BCPLQSAM cases 163 and 164 (BCPLCO linked, BOOT(BCPLREG) left out)
 #            D: duplicate export, whose run step must end RC 16 (the job summary then shows RC 16 by design)
+#            E: cases 187 to 189 with the test-only probe CO4PROB (private BCPLCO copy + four-stub bridge)
 #            P: diagnostic only, links case 163 ten times with one object left out to find which object
 #               references CO2INIT, CHANGECO and CO3DROP without BCPLCO
 # Reads CAMB_LOAD(CBRCOMP), CAMB_OBJ, CAMB_LIBRARY(LIBHDR), BOOT_OBJ(BCPLCO), EXT_OBJ and EXT_MAC; writes only
@@ -65,8 +66,8 @@ main() {
     mkdir -p "$out" || return 2
     git rev-parse HEAD > "$out/revision.txt"
 
-    say "Stage 1: submit NCOA to NCOD and the probe NCOP (job-private datasets; modifies nothing permanent)"
-    if ask "Submit the five jobs now?"; then
+    say "Stage 1: submit NCOA to NCOE and the probe NCOP (job-private datasets; modifies nothing permanent)"
+    if ask "Submit the six jobs now?"; then
         python3 -B tools/checks/run-nco-build --run --probe 2>&1 | tee "$out/build.log"
         r1=${PIPESTATUS[0]}
         echo "build RC=$r1"
