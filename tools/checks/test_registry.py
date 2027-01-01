@@ -135,6 +135,20 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(refs("case 999 and nr-unknown"), {"999", "nr-unknown"})
         self.assertEqual(refs("tools/mr10/run-dev-probes"), set())
 
+    def test_live_folder_names_and_count_phrase(self):
+        from registry_history import spellings
+        labels = spellings(self.reg)
+        self.assertEqual(labels["201-conversation-loop"], "201")
+        self.assertEqual(labels["202-control-record-loop"], "202")
+        self.assertNotIn("201-conversation-lop", labels)
+        pattern = re.compile("never-match")
+        line = "see tests/bootstrap/201-conversation-lop"
+        self.assertEqual(references("r.md", line, pattern, labels), {"201-conversation-lop"})
+        self.assertNotIn("201-conversation-lop", self.reg.aliases)
+        rel3 = "packaging/milestones/release/rel3-opening-and-path-20261228.md"
+        self.assertEqual(references(rel3, "manifest tests 402 OK", pattern, labels), set())
+        self.assertEqual(references("other.md", "manifest tests 402 OK", pattern, labels), {"402"})
+
     def test_legacy_adapter_inputs(self):
         """Digest of the original fourteen TSV inputs, grouped by suite at e738bb94."""
         import hashlib

@@ -14,6 +14,7 @@ NON_CASES = {
     ("packaging/milestones/bcplio-dynamic-stream/Milestone-BCPLIO-dynamic-stream-M4.2-plan.md",
      "registered regression 891. The operator output does not"),
     ("bootstrap-toolchain/regression/README.md", "through test 999."),
+    ("packaging/milestones/release/rel3-opening-and-path-20261228.md", "manifest tests 402 OK"),
     ("packaging/architecture/post-documentation-refactoring-development-direction-20261128.md",
      "production regression 219 PASS / 0 FAIL"),
 }
@@ -23,7 +24,7 @@ DIRECTORY_ID = re.compile(
 MR10_ID = re.compile(r"(?<![\w/{-])(?:10-coroutines|mr10)/[a-z][a-z0-9-]+(?![\w./-])")
 
 
-def spellings():
+def spellings(reg=None):
     labels = {}
     for t in frozen("inventory"):
         key = t["legacy_id"]
@@ -34,6 +35,13 @@ def spellings():
         if t["suite_name"] == "mr10":
             alias = "mr10/" + t["test_name"]
             labels[alias] = alias
+    # Tests added after the frozen inventory: cite them by fixture folder name.
+    for t in (reg.tests.values() if reg else ()):
+        fixtures = [t["fixture"]] if isinstance(t["fixture"], str) else t["fixture"]
+        for fixture in fixtures:
+            name = fixture.rsplit("/", 1)[-1]
+            if t["legacy_id"].isdecimal() and name.startswith(t["legacy_id"] + "-"):
+                labels.setdefault(name, t["legacy_id"])
     return labels
 
 
@@ -54,7 +62,7 @@ def references(file, line, pattern, labels):
 
 
 def citations(reg, report=False):
-    labels = spellings()
+    labels = spellings(reg)
     keys = sorted(labels, key=len, reverse=True)
     pattern = re.compile(r"(?<![\w-])(?:" + "|".join(map(re.escape, keys)) + r")(?![\w-])")
     files = subprocess.check_output(["git", "ls-files", "-z", "--", "*.md", "*.tsv",
