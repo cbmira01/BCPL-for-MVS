@@ -1,5 +1,4 @@
-# DRAFT (AC.0). Not active: GitHub reads only *.yml under .github/workflows/.
-# AC.1 would install this as .github/workflows/offline-checks.yml, after the owner's yes.
+# Offline checks (AC.1, Automatic Checks milestone): see packaging/milestones/automatic-checks/ac1-record-20270101.md.
 name: Offline checks
 
 # Offline only (rule A1): no MVS, JES or Hercules. A green run says nothing about target verdicts (A5).

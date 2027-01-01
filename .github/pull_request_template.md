@@ -1,4 +1,4 @@
-<!-- DRAFT (AC.0). AC.1 would install this as .github/pull_request_template.md. -->
+<!-- Installed by AC.1 (Automatic Checks milestone). -->
 ## What changed
 
 ## Checked by the agent (offline)
