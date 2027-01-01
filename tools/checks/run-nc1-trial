@@ -10,13 +10,14 @@ read-only BOOT_OBJ / EXT_OBJ. Nothing permanent is written and nothing is instal
         because it is predicted to abend (G!298 to G!300 unbound).
   NC1B  probe: the same plus one job-private hand-built section (nc1/nc1bind.asm) that lets the table
         register the three assembler entries. Runs the accepted CO.3 first-lifecycle and delete-reuse programs.
+  NC1D  NC1C with BOOT(BCPLCO) added, to separate the unresolved coroutine entries found in round A.
   NC1C  BCPLQSAM: accepted QUERY case 163, compiled by CBRCOMP, with a BCXSEL table replacing BOOT(BCPLREG).
 
 Expected outputs are the accepted bootstrap oracles (tests/coroutines/*/expected.txt), not anything this
 script derives. Verdict words follow rule C3: WORKS, WORKS WITH LIMITS, DOES NOT WORK, BLOCKED, NOT RUN.
 
   (no argument)     generate and lint the decks offline, print the plan
-  --run             submit (after a read-only installed-object check); needs the owner's Y at the bench script
+  --run [--jobs A,B] submit (after a read-only installed-object check); needs the owner's Y at the bench script
   --replay DIR      classify saved reports offline
 """
 from pathlib import Path
@@ -79,7 +80,8 @@ def compile_step(step, body, obj):
 
 
 def asm_step(step, body, obj, *, punch=None):
-    t = P5["card"](step, "IFOX00", "REGION=4000K", "PARM='OBJECT,NODECK,NOLIST,NOXREF'", "COND=(0,NE)")
+    """LIST so that a failing step prints its own messages (the earlier NOLIST hid them)."""
+    t = P5["card"](step, "IFOX00", "REGION=4000K", "PARM='OBJECT,NODECK,LIST,NOXREF'", "COND=(0,NE)")
     t += ("//SYSLIB   DD DSN=SYS1.MACLIB,DISP=SHR\n//SYSUT1   DD UNIT=SYSDA,SPACE=(1700,(2000,500))\n"
           "//SYSUT2   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n//SYSUT3   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n"
           "//SYSPRINT DD SYSOUT=*\n//SYSPUNCH DD DUMMY\n")
@@ -145,11 +147,12 @@ def job_b(s):
     return t
 
 
-def job_c(s):
+def job_c(s, boot=(), name="NC1C"):
     sel = "         BCXSEL BCPLQSAM\n"
-    t = banner("NC1C", ["BCPLQSAM QUERY CASE 163 WITH CBRCOMP. A BCXSEL TABLE REPLACES BOOT(BCPLREG)."])
+    t = banner(name, ["BCPLQSAM QUERY CASE 163 WITH CBRCOMP. A BCXSEL TABLE REPLACES BOOT(BCPLREG)."]
+               + (["BOOT(BCPLCO) ADDED: SEPARATES AN UNRESOLVED COROUTINE ENTRY FROM THE REST."] if boot else []))
     t += P5["stage_headers"]() + compile_step("CQS", s["Q"][0], "&&OQS")
-    t += P5["card"]("ASEL", "IFOX00", "REGION=4000K", "PARM='OBJECT,NODECK,NOLIST,NOXREF'", "COND=(0,NE)")
+    t += P5["card"]("ASEL", "IFOX00", "REGION=4000K", "PARM='OBJECT,NODECK,LIST,NOXREF'", "COND=(0,NE)")
     t += ("//SYSLIB   DD DSN=SYS1.MACLIB,DISP=SHR\n//SYSUT1   DD UNIT=SYSDA,SPACE=(1700,(2000,500))\n"
           "//SYSUT2   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n//SYSUT3   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n"
           "//SYSPRINT DD SYSOUT=*\n//SYSPUNCH DD DSN=&&PUN,UNIT=SYSDA,\n"
@@ -160,12 +163,13 @@ def job_c(s):
           f"//SYSIN    DD DSN={EXT_MAC}(BCXPRE),DISP=SHR\n//         DD DSN={EXT_MAC}(BCXCAT),DISP=SHR\n"
           f"//         DD DATA,DLM=Z9\n{sel}Z9\n//         DD DSN={EXT_MAC}(BCXPOST),DISP=SHR\n")
     t += link("LQS", ["&&OQS", "&&OSEL", "&&PUN"], s["Q"][1], extlib=EXT_OBJ, keep_reg=False,
-              extra=("NCCTEMPT",))
+              extra=("NCCTEMPT",), boot=boot)
     return t + run("RQS", "LQS")
 
 
-JOBS = {"NC1A": job_a, "NC1B": job_b, "NC1C": job_c}
-RUNS = {"NC1A": ["RCT", "RL1"], "NC1B": ["RL1", "RL2"], "NC1C": ["RQS"]}
+JOBS = {"NC1A": job_a, "NC1B": job_b, "NC1C": job_c,
+        "NC1D": lambda s: job_c(s, ("BCPLCO",), "NC1D")}
+RUNS = {"NC1A": ["RCT", "RL1"], "NC1B": ["RL1", "RL2"], "NC1C": ["RQS"], "NC1D": ["RQS"]}
 ORACLE = {"RCT": ["NC1 CTL PASS"], "RL1": "co3-first-lifecycle", "RL2": "co3-delete-reuse", "RQS": [QSAM_PASS]}
 CASE = {"co3-first-lifecycle": "179-co3-first-lifecycle", "co3-delete-reuse": "181-co3-delete-reuse"}
 
@@ -183,19 +187,23 @@ def lint(name, deck):
     require(not [p for p in programs if p in FORBIDDEN], f"{name}: bootstrap compiler in a native job")
     require(deck.isascii() and deck.count("PASSWORD=REDACTED") == 1, f"{name}: card or encoding")
     require(all(len(r) <= 80 for r in rows), f"{name}: record over 80 columns")
-    data, inline_rows = False, set()
+    data, inline_rows, program = False, set(), ""
     for i, r in enumerate(rows):
+        m = re.match(r"//\w+\s+EXEC PGM=([^,]+)", r)
+        program = m[1] if m else program
         if data:
             data = r != "Z9" and r != "Z8"
             if data:
                 inline_rows.add(i)
+                # column 72 of an assembler card is the continuation column: keep cards to 71
+                require(program != "IFOX00" or len(r) <= 71, f"{name}: assembler card over 71 columns: {r!r}")
         elif "DD DATA,DLM=Z9" in r or "DD DATA,DLM=Z8" in r:
             data = True
     require(all(len(r) <= 71 for i, r in enumerate(rows) if r.startswith("//") and i not in inline_rows),
             f"{name}: JCL record over 71 columns")
     perm = [r for r in rows if r.startswith("//") and "DSN=" in r and "&&" not in r and "DISP=SHR" not in r]
     require(not perm, f"{name}: permanent write {perm}")
-    require("BOOT(BCPLCO)" in deck or name == "NC1C", f"{name}: BCPLCO not linked")
+    require(("BOOT(BCPLCO)" in deck) == (name != "NC1C"), f"{name}: BCPLCO linked or missing wrongly")
     return steps
 
 
@@ -244,6 +252,25 @@ def classify(folder, name, steps):
     return rows
 
 
+DIAG = re.compile(r"IFO\d{3}|IEW\d{4}|IEV\d|IEF450I|IEF472I|PSW AT ENTRY|\$UNRESOLVED|UNRESOLVED|ABEND")
+
+
+def diagnose(folder, symbols=("CO2INIT", "CHANGECO", "CO3DROP")):
+    """Print, and keep in diagnostics.txt, the assembler, linkage editor and abend lines of a job that did not
+    work, with the cross-reference lines of the named symbols, so that no second paste is needed."""
+    path = folder / "jes.report"
+    if not path.exists():
+        return
+    rows = path.read_text(errors="replace").splitlines()
+    keep = [f"{i + 1}: {r.rstrip()}" for i, r in enumerate(rows) if DIAG.search(r)][:80]
+    xref = [f"{i + 1}: {r.rstrip()}" for i, r in enumerate(rows)
+            if any(y in r for y in symbols) and "INCLUDE" not in r][:40]
+    out = ["-- messages --", *keep, "-- lines naming the coroutine entries --", *xref]
+    (folder / "diagnostics.txt").write_text("\n".join(out) + "\n")
+    print(f"--- diagnostics {folder.name} (full text in {folder}/diagnostics.txt) ---")
+    print("\n".join(out), flush=True)
+
+
 def installed(*, qsam):
     """Read-only. Returns the set of jobs that can be submitted, and says why any is left out."""
     need = [("CAMB_LOAD", "CBRCOMP"), ("CAMB_OBJ", "NCCLIB"), ("CAMB_LIBRARY", "LIBHDR"), ("BOOT_OBJ", "BCPLCO")]
@@ -253,12 +280,12 @@ def installed(*, qsam):
         return out.returncode == 0 and re.search(rf"(?m)^ +{member}$", out.stdout) is not None
     missing = [f"{d}({m})" for d, m in need if not present(d, m)]
     require(not missing, f"not installed: {missing}: run the NCC native restore first")
-    jobs = {"NC1A", "NC1B"}
+    jobs = {"NC1A", "NC1B"}  # NC1C and NC1D need the extension objects
     gone = [f"{d}({m})" for d, m in qsam_need if not present(d, m)]
     if gone:
         print(f"NC1C NOT RUN (Q4 left unanswered): not installed {gone}", flush=True)
     else:
-        jobs.add("NC1C")
+        jobs |= {"NC1C", "NC1D"}
     print("PASS installed objects present (read-only)")
     return jobs
 
@@ -267,6 +294,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--replay", type=Path)
+    ap.add_argument("--jobs", help="comma-separated subset to submit with --run, for example NC1B,NC1C,NC1D")
     args = ap.parse_args()
     require(not (args.run and args.replay), "choose run or replay")
     os.chdir(ROOT)
@@ -278,9 +306,16 @@ def main():
     if args.replay:
         for job, (_, plan) in tasks.items():
             if (args.replay / job).exists():
-                rows += classify(args.replay / job, job, plan["steps"])
+                got = classify(args.replay / job, job, plan["steps"])
+                rows += got
+                if any(w != "WORKS" for _, _, w, _ in got):
+                    diagnose(args.replay / job)
     elif args.run:
         wanted = installed(qsam=True)
+        if args.jobs:
+            chosen = set(args.jobs.split(","))
+            require(chosen <= set(JOBS), f"unknown job in --jobs: {sorted(chosen - set(JOBS))}")
+            wanted &= chosen
         clean = B["execute"](["git", "status", "--porcelain", "--untracked-files=no"])
         require(clean.returncode == 0 and not clean.stdout.strip(), "dirty tracked checkout")
         out = Path(tempfile.mkdtemp(dir=ROOT / "workarea", prefix="nc1-trial-"))
@@ -296,7 +331,10 @@ def main():
                 B["collect"](job, deck, plan, config, out / job, judge=lambda *a: None, limit=255)
             except (RuntimeError, ValueError) as error:
                 print(f"{job}: collect stopped: {error}", flush=True)
-            rows += classify(out / job, job, plan["steps"])
+            got = classify(out / job, job, plan["steps"])
+            rows += got
+            if any(w != "WORKS" for _, _, w, _ in got):
+                diagnose(out / job)
         (out / "verdicts.txt").write_text("".join(f"{j} {l} {w} ({y})\n" for j, l, w, y in rows))
         print(f"Verdicts: {out / 'verdicts.txt'}")
         require(any(w != "NOT RUN" for _, _, w, _ in rows), "no job produced a report: nothing was learned")

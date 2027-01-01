@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# NC.1 round B (rerun of NC1B and NC1C after round A faults; adds NC1D): one consolidated owner-bench script. Drafted by an agent, run by the owner.
+# No fail-fast options and no top-level exit: every step reports its return code and a failed
+# gate skips what depends on it. The one MVS-submitting stage needs an upper-case Y.
+#
+#   usage: run-nc1-round-b [CHECKOUT]
+#   Offline checks (read-only) ........ always
+#   Stage 1  tools/checks/run-nc1-trial --run --jobs NC1B,NC1C,NC1D   Y required
+# Reads CAMB_LOAD(CBRCOMP), CAMB_OBJ, BOOT_OBJ(BCPLCO) and, for NC1C, EXT_OBJ and EXT_MAC; writes only
+# job-private temporary datasets. Nothing is installed or promoted, so there is nothing to roll back.
+# NC1A is not rerun: round A answered it (S0C1 in its last run step).
+# Steps that fail print their own assembler, linkage editor and abend lines.
+# Evidence goes to workarea/nc1-trial-*/ (untracked).
+
+say() { printf '\n== %s\n' "$*"; }
+
+ask() {
+    local answer
+    printf '%s [Y to proceed, anything else skips]: ' "$1"
+    read -r answer
+    [ "$answer" = "Y" ]
+}
+
+gates() {
+    local root=${1:-$HOME/Source/Repos/BCPL-for-MVS} branch
+    cd "$root" 2>/dev/null || { echo "BLOCKED: no checkout at $root"; return 2; }
+    branch=$(git rev-parse --abbrev-ref HEAD)
+    if [ "$branch" != main ]; then
+        echo "BLOCKED: on branch '$branch'. Run: git switch main && git pull --ff-only origin main"
+        return 2
+    fi
+    git fetch -q origin main || { echo "BLOCKED: cannot fetch origin"; return 2; }
+    if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+        echo "BLOCKED: main is not at origin/main. Run: git pull --ff-only origin main"
+        return 2
+    fi
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        echo "BLOCKED: modified tracked files"; return 2
+    fi
+    [ -x tools/checks/run-nc1-trial ] || { echo "BLOCKED: tools/checks/run-nc1-trial missing (PR not merged?)"; return 2; }
+    echo "main at $(git rev-parse --short HEAD), clean"
+}
+
+offline() {
+    local rc=0
+    python3 -B tools/checks/run-nc1-trial || rc=1
+    ( cd tools/checks && python3 -B -m unittest test_nc1_trial ) || rc=1
+    return $rc
+}
+
+main() {
+    local rc r1=skipped stamp out
+    gates "$@" || return $?
+    say "Offline checks (read-only)"
+    offline; rc=$?
+    echo "offline checks RC=$rc"
+    [ "$rc" -eq 0 ] || { echo "STOPPED: offline checks failed; nothing was submitted."; return 1; }
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    out="workarea/nc1-round-b-$stamp"
+    mkdir -p "$out" || return 2
+    git rev-parse HEAD > "$out/revision.txt"
+
+    say "Stage 1: submit NC1B, NC1C, NC1D (job-private datasets; modifies nothing permanent)"
+    if ask "Submit the three jobs now?"; then
+        python3 -B tools/checks/run-nc1-trial --run --jobs NC1B,NC1C,NC1D 2>&1 | tee "$out/trial.log"
+        r1=${PIPESTATUS[0]}
+        echo "trial RC=$r1"
+    fi
+    say "Summary"
+    echo "trial=$r1  (0 = ran to the end and printed verdicts, skipped = not run)"
+    echo "Evidence: $out and the workarea/nc1-trial-* folder named in trial.log"
+    echo "Paste the lines above and trial.log to the agent; the folders hold jes.report and jes.summary per job."
+    git status -sb | head -2
+}
+
+main "$@"
