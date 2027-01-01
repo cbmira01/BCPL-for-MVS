@@ -26,6 +26,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/em3-closure-1` | EM.3 result of the first passing bench round: case READMEs, EM.3 decision record, how-to page build steps, milestone index line; closure wording drafted, held until the owner decides | PR 243 merged | Owner decides closure (now, or after a 3270 trial of CONVERSE) and merges |
 | Claude Code | `claude/mvs-clock-milestone-definition` | MVS Clock milestone definition (`packaging/milestones/mvs-clock/`, defined, not open) and index line; record corrections for Execution Modes and the status rows | PR pending | Owner merges; opening needs the owner's separate yes |
 | Claude Code | `claude/define-five-milestones-1` | Seven milestone definitions (not open), proposed order, index lines (`packaging/milestones/`) | PR pending | Owner merges; opening each needs the owner's separate yes |
+| Claude Code | `claude/ac0-opening-1` | Automatic Checks opening and AC.0 record, inactive workflow and PR-template drafts (`packaging/milestones/automatic-checks/`), index line | PR pending | Owner merges; AC.1 needs the owner's separate yes |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 

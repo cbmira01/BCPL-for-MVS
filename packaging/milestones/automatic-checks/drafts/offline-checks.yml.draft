@@ -1,0 +1,94 @@
+# DRAFT (AC.0). Not active: GitHub reads only *.yml under .github/workflows/.
+# AC.1 would install this as .github/workflows/offline-checks.yml, after the owner's yes.
+name: Offline checks
+
+# Offline only (rule A1): no MVS, JES or Hercules. A green run says nothing about target verdicts (A5).
+# Warn only (owner, Q2): no branch rule requires these checks.
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: offline-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fast:
+    name: fast (about 1 minute)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Fast gates
+        shell: bash {0}
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          mkdir -p workarea/ac-ci-tmp
+          export TMPDIR="$PWD/workarea/ac-ci-tmp"
+          failures=0
+          gate() {
+            printf '\n=== %s ===\n' "$1"; local name="$1"; shift
+            timeout --kill-after=10s 5m "$@" </dev/null 2>&1 | tail -n 60
+            local rc=${PIPESTATUS[0]}
+            printf 'GATE %s RC=%s\n' "$name" "$rc"
+            [ "$rc" -ne 0 ] && failures=$((failures + 1))
+          }
+          gate registry tools/tests/check-registry
+          gate coordinator tools/tests/run-project-regressions --check
+          gate suites tools/tests/run-suite --check
+          gate bootstrap-inputs tools/bootstrap/prepare-bootstrap --check-inputs
+          gate docs python3 -B tools/checks/check_docs.py
+          printf '\nFAST GATE FAILURES: %s\n' "$failures"
+          [ "$failures" -eq 0 ]
+
+  full:
+    name: full (about 6 minutes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0   # the DEBUGINT gate reads a historical baseline
+          persist-credentials: false
+      - name: Full gates (the ten DR.5 gates, unchanged)
+        shell: bash {0}
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+          PYTHONUNBUFFERED: '1'
+        run: |
+          mkdir -p workarea/ac-ci-tmp mvs-state/ac-offline
+          export TMPDIR="$PWD/workarea/ac-ci-tmp"
+          failures=0
+          gate() {
+            local name="$1"; shift
+            printf '\n=== %s ===\n' "$name"
+            timeout --kill-after=10s 10m "$@" </dev/null >"mvs-state/ac-offline/$name.log" 2>&1
+            local rc=$?
+            tail -n 60 "mvs-state/ac-offline/$name.log"
+            printf 'GATE %s RC=%s\n' "$name" "$rc"
+            if [ "$rc" -ne 0 ]; then
+              failures=$((failures + 1))
+              grep -E '^(ERROR|FAIL):|^Traceback' "mvs-state/ac-offline/$name.log" || true
+            fi
+          }
+          gate unit-tests python3 -B -u -m unittest discover -s tools/checks -p 'test_*.py' -v
+          gate release-tests python3 -B -u -m unittest discover -s tools/distribution -p 'test_*release.py' -v
+          gate manifest-tests python3 -B -u -m unittest discover -s packaging/distribution/manifest/tests -p 'test*.py' -v
+          gate compiler-source-tests python3 -B -u -m unittest discover -s packaging/distribution/compiler-source/tests -p 'test*.py' -v
+          gate create-tape-tests python3 -B -u -m unittest discover -s packaging/distribution/create-tape/tests -p 'test*.py' -v
+          gate install-from-tape-tests python3 -B -u -m unittest discover -s packaging/distribution/install-from-tape/tests -p 'test*.py' -v
+          gate registry tools/tests/check-registry
+          gate coordinator tools/tests/run-project-regressions --check
+          gate bootstrap-inputs tools/bootstrap/prepare-bootstrap --check-inputs
+          gate debugint python3 -B tools/checks/run-dr5-debugint-verification.py --check
+          printf '\nOFFLINE GATE FAILURES: %s\n' "$failures"
+          [ "$failures" -eq 0 ]
