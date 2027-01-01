@@ -52,7 +52,8 @@ def baseline(reg):
 
 
 def gates(reg):
-    workflow = path(".github/workflows/dr5-offline-verification.yml").read_text()
+    # The ten DR.5 gates now live in the `full` job of offline-checks.yml (AC.2).
+    workflow = path(".github/workflows/offline-checks.yml").read_text().split("\n  full:", 1)[1]
     expected = {
         "round-c": ["mr10", {"selector": "mr10-probes", "anticipated_failure": "003-0001",
                              "suite_rc": 1}, "mr10-coroutines-supported", "coroutine-contract",

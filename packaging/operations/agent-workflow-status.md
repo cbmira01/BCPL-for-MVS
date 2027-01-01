@@ -26,7 +26,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/em3-closure-1` | EM.3 result of the first passing bench round: case READMEs, EM.3 decision record, how-to page build steps, milestone index line; closure wording drafted, held until the owner decides | PR 243 merged | Owner decides closure (now, or after a 3270 trial of CONVERSE) and merges |
 | Claude Code | `claude/mvs-clock-milestone-definition` | MVS Clock milestone definition (`packaging/milestones/mvs-clock/`, defined, not open) and index line; record corrections for Execution Modes and the status rows | PR pending | Owner merges; opening needs the owner's separate yes |
 | Claude Code | `claude/define-five-milestones-1` | Seven milestone definitions (not open), proposed order, index lines (`packaging/milestones/`) | PR pending | Owner merges; opening each needs the owner's separate yes |
-| Claude Code | `claude/ac1-workflow-1` | AC.1: `.github/workflows/offline-checks.yml`, `.github/pull_request_template.md`, AC.1 record, index line | PR pending | Owner merges; AC.2 needs the owner's separate yes |
+| Claude Code | `claude/ac2-retire-dr5-1` | AC.2: remove `dr5-offline-verification.yml`, `tools/tests/registry_parity.py` reads `offline-checks.yml`, AC.2 record, index line | PR pending | Owner merges; owner decides warn or require after observation |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
