@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""NC.2: native coroutines on the installed native compiler CBRCOMP. Four private jobs, all job-private
+"""NC.2: native coroutines on the installed native compiler CBRCOMP. Five private jobs, all job-private
 temporary datasets; nothing is installed or promoted. Suite 026 (native-coroutines).
 
   NCOA  bridge and lifecycle, cases 177 to 183 of the accepted coroutine suite: the coroutine library
         (bootstrap-toolchain/library/coroutines.bcpl, unchanged plus one SECTION line), the bridge section
         native-cambridge-compiler/coroutines/nccoglb.asm and BOOT_OBJ(BCPLCO) linked with a section table
         that lists the library and the bridge. Each case is its own compile, link and run.
-  NCOB  cases 184 to 189 and the manual example (coroutines/example.bcpl).
+  NCOB  cases 184 to 186 and the manual example (coroutines/example.bcpl).
   NCOC  BCPLQSAM: the accepted QUERY and NEGATIVE cases (163, 164) compiled by CBRCOMP, selected with a
         BCXSEL table that replaces BOOT(BCPLREG), linked with EXTLIB(BCPLQSAM) and BOOT(BCPLCO).
   NCOD  duplicate export: the bridge and a second exporter of G!298 in one table; the run step must
         end RC 16 and print no case line.
+  NCOE  cases 187 to 189, which call the test-only inspection probe CO4PROB (G!301): a private copy of
+        BCPLCO with the accepted probe source (co4probe.inc) merged in, as the bootstrap CO.4 batch did, and
+        the test-only bridge coroutines/tests/nccoglbp.asm with a fourth stub. Nothing is installed.
 
 Expected outputs are the accepted files tests/coroutines/*/expected.txt and tests/system-extensions/
 bcplqsam/*/expected.txt, read at run time; a case passes only when the lines it prints with its own
@@ -114,33 +117,55 @@ def needs_library(text):
     return bool(re.search(r"\b(CO3INIT|CREATECO)\b", text))
 
 
-def app_block(i, entry, text, *, lib_obj, bridge_obj, table_obj, tag="A"):
-    """Compile, link and run one application. The library is linked only when the program calls it."""
+def app_block(i, entry, text, *, lib_obj, bridge_obj, table_obj, tag="A", private_co=None):
+    """Compile, link and run one application. The library is linked only when the program calls it.
+    private_co names a job-private BCPLCO object that replaces BOOT(BCPLCO) (the inspection cases)."""
     uses_lib = needs_library(text)
     block = compile_step(f"C{tag}{i}", text, f"&&O{tag}{i}")
-    objs = [f"&&O{tag}{i}"] + ([lib_obj] if uses_lib else []) + [bridge_obj, table_obj[uses_lib]]
-    block += link(f"L{tag}{i}", objs, entry)
+    objs = [f"&&O{tag}{i}"] + ([lib_obj] if uses_lib else []) + [bridge_obj] + ([private_co] if private_co else []) + [table_obj[uses_lib]]
+    block += link(f"L{tag}{i}", objs, entry, boot=() if private_co else ("BCPLCO",))
     return block + run_marked(f"R{tag}{i}", f"L{tag}{i}"), uses_lib
 
 
-def shared_parts(t):
-    """Library, bridge and the two tables (with and without the library) compiled once per job."""
+def patched_bcplco():
+    """BCPLCO with the accepted CO.4 test-only probe merged in, exactly as the bootstrap CO.4 batch did
+    (tools/coroutines/run-co4-inspection-batch.py patch_bridge). The Core Runtime source is not changed."""
+    base = (ROOT / "bootstrap-toolchain/asm/bcplco-production.asm").read_text("ascii")
+    probe = (ROOT / "packaging/milestones/coroutines/candidates/co4-inspection-batch/co4probe.inc").read_text("ascii")
+    entry = "         ENTRY CO2INIT,CHANGECO\n"
+    anchor = "         DS    0F\nROOTPTR  DC    F'0'"
+    require(base.count(entry) == 1 and base.count(anchor) == 1, "accepted BCPLCO insertion anchors changed")
+    require("CO4PROB" not in base and "MEMSTAT" not in base, "unexpected existing observer in BCPLCO")
+    out = base.replace(entry, entry + "         ENTRY CO4PROB\n         EXTRN MEMSTAT\n")
+    return out.replace(anchor, probe.rstrip("\n") + "\n" + anchor)
+
+
+def shared_parts(t, inspect=False):
+    """Library, bridge and the two tables (with and without the library) compiled once per job.
+    inspect: the test-only bridge with the G!301 stub and a private BCPLCO carrying the probe."""
     t += compile_step("CLB", section_text(LIBSRC, LIBSEC), "&&OLB")
-    t += asm_step("ABR", text_of(f"{COR}/nccoglb.asm"), "&&OBR")
-    t += table_step("TBL", [LIBSEC, BRIDGE]) + table_step("TBN", [BRIDGE])
+    if inspect:
+        t += asm_step("ABR", text_of(f"{COR}/tests/nccoglbp.asm"), "&&OBR")
+        t += asm_step("ABC", patched_bcplco(), "&&OBC")
+        names = [LIBSEC, BRIDGE + "P"]
+    else:
+        t += asm_step("ABR", text_of(f"{COR}/nccoglb.asm"), "&&OBR")
+        names = [LIBSEC, BRIDGE]
+    t += table_step("TBL", names) + table_step("TBN", names[1:])
     return t, {True: "&&OTBL", False: "&&OTBN"}
 
 
-def body_cases(job, numbers, example):
-    t, tables = shared_parts(prelude(job, "CASES " + ", ".join(str(n) for n in numbers) + (" AND EXAMPLE" if example else "")))
+def body_cases(job, numbers, example, inspect=False):
+    t, tables = shared_parts(prelude(job, "CASES " + ", ".join(str(n) for n in numbers) + (" AND EXAMPLE" if example else "")), inspect)
     expect, k = {}, 0
     items = [(n, f"NCO{n}", section_text(case_source(n), f"NCO{n}"), expected(case_dir(n))) for n in numbers]
     if example:
         items.append((0, "NCOEXAM", text_of(f"{COR}/example.bcpl"), expected_file(f"{COR}/example.expected")))
     for n, entry, text, want in items:
         k += 1
-        block, uses = app_block(k, entry, text, lib_obj="&&OLB", bridge_obj="&&OBR", table_obj=tables)
-        deps = ["CLB", "ABR", "TBL" if uses else "TBN"]
+        block, uses = app_block(k, entry, text, lib_obj="&&OLB", bridge_obj="&&OBR", table_obj=tables,
+                                private_co="&&OBC" if inspect else None)
+        deps = ["CLB", "ABR", "TBL" if uses else "TBN"] + (["ABC"] if inspect else [])
         t += isolate(block, deps)
         expect[f"RA{k}"] = (f"{n:03d}" if n else "example", want)
     return t, expect
@@ -200,18 +225,24 @@ def body_probe(job):
           f"//SYSIN    DD DSN={EXT_MAC}(BCXPRE),DISP=SHR\n//         DD DSN={EXT_MAC}(BCXCAT),DISP=SHR\n"
           "//         DD DATA,DLM=Z9\n         BCXSEL BCPLQSAM\nZ9\n"
           f"//         DD DSN={EXT_MAC}(BCXPOST),DISP=SHR\n")
-    for k, left_out in enumerate(("NCCLIB", "NCCAPT", "NCCIO", "NCCMAIN", "NCCSEC", "NCCLEV", "NCCTEMPT",
-                                  "BCPLMEM", "BCPLBYTE", "BCPLRGS"), 1):
-        blk = link(f"PL{k}", ["&&OQ1", "&&OSL1", "&&PUN1"], "NCQ163", boot=(), extlib=EXT_OBJ, keep_reg=False,
+    for k, left_out in enumerate(PROBE_OUT, 1):
+        objs = [o for o in ("&&OQ1", "&&OSL1", "&&PUN1") if not left_out.startswith(o)]
+        blk = link(f"PL{k}", objs, "NCQ163", boot=(), extlib=EXT_OBJ, keep_reg=False,
                    extra=("NCCTEMPT",), skip=(left_out,))
         blk = blk.replace("COND=(0,NE),\n", "COND=((0,NE,CQ1),(0,NE,AS1)),\n", 1)
-        t += blk + f"//* PROBE {k}: LEFT OUT {left_out}\n"
+        # a marker before each link splits the report into one segment per variant
+        t += P5["marker"](f"P{k}", "((0,NE,CQ1),(0,NE,AS1))") + blk + f"//* PROBE {k}: LEFT OUT {left_out}\n"
     return t, {}
 
 
+PROBE_OUT = ("NCCLIB", "NCCAPT", "NCCIO", "NCCMAIN", "NCCSEC", "NCCLEV", "NCCTEMPT",
+             "BCPLMEM", "BCPLBYTE", "BCPLRGS", "&&OQ1 (the program)", "&&OSL1 (selection table)",
+             "&&PUN1 (EXTLIB include, so BCPLQSAM)")
+COENTRIES = ("CO2INIT", "CHANGECO", "CO3DROP")
 JOBS = {"NCOA": lambda j: body_cases(j, range(177, 184), False),
-        "NCOB": lambda j: body_cases(j, range(184, 190), True),
-        "NCOC": body_qsam, "NCOD": body_dup}
+        "NCOB": lambda j: body_cases(j, range(184, 187), True),
+        "NCOC": body_qsam, "NCOD": body_dup,
+        "NCOE": lambda j: body_cases(j, range(187, 190), False, True)}
 PROBE = {"NCOP": body_probe}
 RC16 = {"NCOD": {"RD"}}
 MARK = re.compile(r"\b(CO[0-9A-Z]*BCPL|CO4[A-Z]+|NCOEX|BCPLQSAM)\b")
@@ -255,7 +286,8 @@ def check(name, plan, report, receipt, folder):
             continue
         got = printed(rows, want)
         if seen.get(run_step) != "0000" or got != want:
-            bad.append(f"{case}: run RC {seen.get(run_step)}, printed {got[:3]}... of {len(want)} expected")
+            bad.append(f"{case}: run RC {seen.get(run_step)}, printed {len(got)} of {len(want)} expected lines"
+                       f" (first three {got[:3]}; last {got[-1:]})")
     if "IEW0461" in report or "$UNRESOLVED" in report:
         bad.append("unresolved reference at link")
     require(not bad, f"{name}: " + "; ".join(bad))
@@ -275,9 +307,15 @@ def judge(name, plan, report, receipt, folder):
         for row in B3["failure_lines"](report, receipt):
             print("  " + row, flush=True)
     if name == "NCOP":
-        names = re.findall(r"(?m)^IEW0461\s+(\S+)", report)
-        print("NCOP unresolved names per report:", sorted(set(names)), flush=True)
-        (folder / "probe-unresolved.txt").write_text("\n".join(names) + "\n")
+        segments = B["MAP"]["A"]["segments"](report)
+        out = []
+        for k, left_out in enumerate(PROBE_OUT, 1):
+            found = sorted(set(re.findall(r"(?m)^IEW0461\s+(\S+)", segments.get(f"P{k}", ""))))
+            co = [n for n in found if n in COENTRIES]
+            line = f"NCOP left out {left_out}: {len(found)} unresolved; coroutine entries {co or 'none'}"
+            print(line, flush=True)
+            out.append(line + "\n  " + " ".join(found))
+        (folder / "probe-unresolved.txt").write_text("\n".join(out) + "\n")
 
 
 def installed():

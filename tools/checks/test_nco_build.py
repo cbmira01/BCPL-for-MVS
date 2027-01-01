@@ -32,6 +32,39 @@ class BridgeTests(unittest.TestCase):
                          [r for r in code(probe) if "CSECT" not in r and "END" not in r])
 
 
+class InspectTests(unittest.TestCase):
+    def test_probe_bridge_layout(self):
+        src = (COR / "tests/nccoglbp.asm").read_text("ascii")
+        self.assertIn("DC    H'128'", src)
+        self.assertEqual(src.count("L     4,8(0,4)"), 4)
+        pairs = [int(x) for x in re.findall(r"DC    F'(1\d\d\d)'", src)]
+        self.assertEqual(pairs, [1204, 1192, 1196, 1200, 1204])
+        self.assertEqual(re.findall(r"DC    A\((\w+)\)", src), ["CO2INIT", "CHANGECO", "CO3DROP", "CO4PROB", "S298", "S299", "S300", "S301"])
+        # 40-byte prefix + 4 stubs of 12 + 8-byte sentinel pair + 4 pairs of 8 = the declared length
+        self.assertEqual(40 + 4 * 12 + 8 + 4 * 8, 128)
+        for n, row in enumerate(src.splitlines(), 1):
+            self.assertLessEqual(len(row), 71, n)
+
+    def test_private_bcplco_merges_the_accepted_probe_once(self):
+        text = N["patched_bcplco"]()
+        self.assertEqual(text.count("CO4PROB  STM"), 1)
+        self.assertEqual(text.count("ENTRY CO4PROB"), 1)
+        self.assertEqual(text.count("EXTRN MEMSTAT"), 1)
+        self.assertLess(text.index("CO4PROB  STM"), text.index("ROOTPTR  DC"))
+        self.assertTrue(all(len(r) <= 71 for r in text.splitlines()))
+        # the tracked runtime source is not changed
+        self.assertNotIn("CO4PROB", (ROOT / "bootstrap-toolchain/asm/bcplco-production.asm").read_text("ascii"))
+
+    def test_inspect_job_links_the_private_object_not_the_boot_member(self):
+        text, expect = deck("NCOE")
+        self.assertEqual(list(expect.values())[0][0], "187")
+        self.assertNotIn("INCLUDE BOOT(BCPLCO)", text)
+        self.assertIn("//ABC ", text.replace("ABC      ", "ABC "))
+        self.assertIn("NCCOGLBP", text)
+        self.assertEqual(len(expect), 3)
+        self.assertEqual(text.count("PARM='/C/'"), text.count("EXEC PGM=CBRCOMP"))
+
+
 class DeckTests(unittest.TestCase):
     def test_all_decks_lint_and_use_checked_entries(self):
         for name in N["JOBS"]:
@@ -65,6 +98,7 @@ class DeckTests(unittest.TestCase):
     def test_probe_leaves_one_object_out_each(self):
         text, _ = N["PROBE"]["NCOP"]("NCOP")
         self.assertGreaterEqual(len(re.findall(r"LEFT OUT", text)), 5)
+        self.assertEqual(len(re.findall(r"@@STEP P\d+@@", text)), len(N["PROBE_OUT"]))
 
 
 class VerdictTests(unittest.TestCase):

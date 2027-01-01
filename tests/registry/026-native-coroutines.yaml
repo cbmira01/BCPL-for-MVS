@@ -14,7 +14,7 @@ tests:
   fixture: tools/checks/run-nco-build
   requires: [cbrcomp, camb-populated, boot-obj]
   policy: standard
-  check: "Cases 184 to 189 (coroutine contract cases) and the manual example built the same way: every program prints exactly its expected lines once, run RC 0"
+  check: "Cases 184 to 186 (stack, churn, busy) and the manual example built the same way: every program prints exactly its expected lines once, run RC 0"
 - test_no: "0003"
   test_name: nco-qsam
   legacy_id: nco-qsam
@@ -31,3 +31,11 @@ tests:
   requires: [cbrcomp, camb-populated, boot-obj]
   policy: standard
   check: "Duplicate export: the NCOGLB bridge and a section that also exports G!298 in one table; the run step ends RC 16 and prints no case lines"
+- test_no: "0005"
+  test_name: nco-inspect
+  legacy_id: nco-inspect
+  unit: NCOE
+  fixture: tools/checks/run-nco-build
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "Cases 187 to 189 (live stack-limit inspection, denial and accounting) with the test-only CO4PROB probe: the job assembles a private copy of BCPLCO with the accepted probe source merged in and a test-only bridge section with a fourth stub for G!301; each program must print exactly its accepted expected lines once, run RC 0"
