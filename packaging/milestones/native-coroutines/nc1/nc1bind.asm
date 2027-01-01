@@ -1,11 +1,11 @@
 * NC.1 PROBE B ONLY. JOB-PRIVATE. NOT A RUNTIME MEMBER. NOT INSTALLED.
-* A hand-built section in the layout BCPLSECT imports (see NC.0 record):
+* A hand-built section in the layout BCPLSECT imports (NC.0 record):
 * 40-byte prefix with the length at offset 10, three stubs, then the
-* trailer: a sentinel (largest offset, 0) and (byte offset, address) pairs.
+* trailer: a sentinel (largest offset, 0) and (offset, address) pairs.
 * Each stub is entered with R4 = its own address (BCPL call); it loads
 * the real entry from its own word into R4 and branches, so BCPLCO sees
 * exactly the state of a direct call. Addresses must lie inside the
-* section, which is why the assembler entries cannot be listed directly.
+* section, so the assembler entries cannot be listed directly.
 NCCOGLB  CSECT
          EXTRN CO2INIT,CHANGECO,CO3DROP
          DC    10X'00'

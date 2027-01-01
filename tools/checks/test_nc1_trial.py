@@ -44,9 +44,27 @@ class DeckTests(unittest.TestCase):
         self.assertEqual(self.decks["NC1A"].count(" INCLUDE BOOT(BCPLCO)"), 2)
         self.assertEqual(self.decks["NC1B"].count(" INCLUDE BOOT(BCPLCO)"), 2)
         self.assertNotIn("BCPLCO", self.decks["NC1C"])
+        self.assertEqual(self.decks["NC1D"].count(" INCLUDE BOOT(BCPLCO)"), 1)
+        self.assertNotIn("INCLUDE BOOT(BCPLREG)", self.decks["NC1D"])
         self.assertNotIn("INCLUDE BOOT(BCPLREG)", self.decks["NC1C"])
         self.assertIn("INCLUDE BOOT(BCPLREG)", self.decks["NC1A"])
         self.assertIn("BCXSEL BCPLQSAM", self.decks["NC1C"])
+
+    def test_assembler_steps_list_their_messages(self):
+        for deck in self.decks.values():
+            self.assertNotIn("NODECK,NOLIST", deck)
+
+    def test_column_72_is_caught(self):
+        """Round A's ABD step failed with a 72-column comment card; lint must refuse such a deck."""
+        deck = "//J JOB PASSWORD=REDACTED\n" + self.decks["NC1B"]
+        bad = deck.replace("* 40-byte prefix", "* " + "x" * 75 + " 40-byte prefix", 1)
+        self.assertNotEqual(bad, deck)
+        with self.assertRaises(ValueError):
+            T["lint"]("NC1B", bad)
+
+    def test_sources_fit_71_columns(self):
+        for path in (ROOT / "packaging/milestones/native-coroutines/nc1").glob("*.asm"):
+            self.assertTrue(all(len(r) <= 71 for r in path.read_text().splitlines()), path.name)
 
     def test_probe_b_is_only_in_job_b(self):
         self.assertNotIn("NCCOGLB", self.decks["NC1A"])
@@ -102,6 +120,22 @@ def report(label_lines, rcs, extra=""):
     body = "".join(f"@@STEP {l}@@\n" + "".join(x + "\n" for x in lines) for l, lines in label_lines)
     receipt = "".join(f"  {s} PGM RC={rc:04d}\n" for s, rc in rcs)
     return body + extra, receipt
+
+
+class Diagnostics(unittest.TestCase):
+    def test_failed_job_prints_messages_and_xref(self):
+        import contextlib, io
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "jes.report").write_text(
+                "IFO0123 some assembler error\nplain\n  IEW0461  CO2INIT\n 39F0 CO2INIT $UNRESOLVED\n"
+                "PSW AT ENTRY TO ABEND  078D2000 000AD8B2\n")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                T["diagnose"](Path(d))
+            text = (Path(d) / "diagnostics.txt").read_text()
+        for needle in ("IFO0123", "IEW0461", "$UNRESOLVED", "PSW AT ENTRY", "CO2INIT"):
+            self.assertIn(needle, text)
+        self.assertIn("diagnostics", buf.getvalue())
 
 
 class Verdicts(unittest.TestCase):
