@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-31; owner direction: define this milestone and do not start it (31 December 2026 23:29Z)
 
-**Status** — **OPEN since 1 January 2027** (see the [NC.0 record](nc0-opening-20270101.md)). The text below is the definition as written on 31 December 2026; it is unchanged except for this line.  
+**Status** — **CLOSED (qualified)** on the owner's merge of the closure PR, 1 January 2027 (see the [NC.3 closure](nc3-closure-20270101.md)); opened 1 January 2027 (see the [NC.0 record](nc0-opening-20270101.md)). The text below is the definition as written on 31 December 2026; it is unchanged except for this line.  
 *Original status:* **DEFINED, NOT OPEN.** A definition only. Nothing here has run, no bench script exists, and no implementation is started. Opening the milestone, and each bench round in it, needs the owner's separate yes. Source read at `main` 22c50b1. Statements not checked against a source or a run are marked as **questions** or **[unverified]**.
 
 ## Goal
@@ -65,3 +65,4 @@ Opened by the owner on 1 January 2027 18:12Z; see the [NC.0 record](nc0-opening-
 - 2026-12-31 — Claude Code (Claude Sonnet 5.5): definition written; milestone not open.
 - 2027-01-01 — Claude Code (Claude Sonnet 5.5): status and owner approval lines updated for the opening; nothing else changed.
 - 2027-01-01 — Claude Code (Claude Sonnet 5.5): NC.2 opened by the owner as a repair with regression tests; see the [NC.2 record](nc2-opening-20270101.md).
+- 2027-01-01 — Claude Code (Claude Sonnet 5.5): status line updated for the closure; nothing else changed.
