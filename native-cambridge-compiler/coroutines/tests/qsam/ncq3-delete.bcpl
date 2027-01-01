@@ -1,4 +1,3 @@
-SECTION "NCQ3"
 // A worker opens the output file, writes, yields the handle and is
 // deleted while the file is still open. The root keeps using the handle
 // and ends with FINISH; the finalizer must close and flush the file.

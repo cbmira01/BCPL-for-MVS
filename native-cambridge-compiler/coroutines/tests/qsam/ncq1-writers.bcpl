@@ -1,4 +1,3 @@
-SECTION "NCQ1"
 // One QSAM output handle used by the root and by two coroutines. The
 // workers are suspended and resumed between their writes. Exact records
 // are checked from the dataset by an independent IEBGENER listing.
