@@ -1,0 +1,30 @@
+SECTION "NCOEXAM"
+GET "LIBHDR"
+GLOBAL $( CO3INIT:289; CREATECO:290; DELETECO:291; CALLCO:292
+          COWAIT:293; CO3CURR:295; CO3ROOT:296; CO3LIST:297 $)
+
+// A coroutine that receives K, yields K*K, and continues with the
+// next value that its parent sends.
+LET SQUARES(K) = VALOF
+$( WHILE K < 1000 DO K := COWAIT(K*K)
+   RESULTIS -1
+$)
+
+LET START() BE
+$( LET ROOT = 0
+   AND CO = 0
+   AND V = 0
+   CO3ROOT := 0
+   CO3CURR := 0
+   CO3LIST := 0
+   ROOT := CO3INIT()
+   IF ROOT = 0 DO $( WRITES("NCOEX FAIL INIT*N"); FINISH $)
+   CO := CREATECO(SQUARES, 1024)
+   IF CO = 0 DO $( WRITES("NCOEX FAIL CREATE*N"); FINISH $)
+   FOR I = 1 TO 5 DO
+   $( V := CALLCO(CO, I)
+      WRITEF("NCOEX %N %N*N", I, V)
+   $)
+   UNLESS DELETECO(CO) DO $( WRITES("NCOEX FAIL DELETE*N"); FINISH $)
+   WRITES("NCOEX DONE*N")
+$)

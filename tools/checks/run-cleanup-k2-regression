@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cleanup K.2 gate: one full regression, run suite by suite so that a failure does not hide the rest and the
 # time of every suite is printed for comparison with the 2026-12-26 BSL.4 gate (production about 15 minutes,
-# suites 011 to 025 about 36 minutes). Drafted by an agent, run by the owner. No fail-fast options and no
+# suites 011 to 026 about 36 minutes). Drafted by an agent, run by the owner. No fail-fast options and no
 # top-level exit: every step reports its return code and the run carries on after a failed suite.
 #
 #   usage: run-cleanup-k2-regression [CHECKOUT]
@@ -10,7 +10,7 @@
 #   Stage 1  stray FETCH_HEAD in the checkout root: shown, removed only on its own Y (the only deletion here)
 #   Stage 2  JES idle check (read-only; every unrecognized console line is printed; 4 tries, 20 s apart)
 #   Stage 3  FULL REGRESSION, one coordinator call per suite (submits MVS jobs)                  Y required
-#            production list with the device cases (--allow-device on bcplqsam only), then suites 011 to 025
+#            production list with the device cases (--allow-device on bcplqsam only), then suites 011 to 026
 # No clean rebuild: K.2 changes how logs are read, not what is built (rule K6). Nothing is installed or promoted.
 # K2_PRODUCTION, K2_PROMOTED, K2_IDLE_TRIES and K2_IDLE_WAIT override the lists and idle retries (offline rehearsal only).
 # Logs: workarea/k2-regression/<stamp>/ (untracked). Paste the Summary block to the agent.
@@ -18,7 +18,7 @@
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 PRODUCTION=${K2_PRODUCTION:-"mr10 mr10-coroutines-supported bootstrap runtime-extensions bcpltime bcplqsam coroutines coroutine-contract"}
 NATIVE="bootstrap runtime-extensions bcpltime bcplqsam coroutines"
-PROMOTED=${K2_PROMOTED:-"icint20g icint20-interp native-float native-checking native-compiler-build native-runtime-candidate native-compiler-equivalence native-section-contract core-runtime-diagnostics native-self-compilation native-build-cycle bsl-strings-conversion bsl-math-arrays bsl-sorting-collections bsl-integration"}
+PROMOTED=${K2_PROMOTED:-"icint20g icint20-interp native-float native-checking native-compiler-build native-runtime-candidate native-compiler-equivalence native-section-contract core-runtime-diagnostics native-self-compilation native-build-cycle bsl-strings-conversion bsl-math-arrays bsl-sorting-collections bsl-integration native-coroutines"}
 IDLE_TRIES=${K2_IDLE_TRIES:-4}
 IDLE_WAIT=${K2_IDLE_WAIT:-20}
 
@@ -137,9 +137,9 @@ main() {
     STARTUP=$((SECONDS - start))
     echo "Coordinator start-up per call (registry and adapter check, read-only): $(mins "$STARTUP"); it is paid once per suite here and is subtracted in the net column."
     echo "Production list: $PRODUCTION"
-    echo "Suites 011 to 025: $PROMOTED"
+    echo "Suites 011 to 026: $PROMOTED"
     echo "The two BCPLQSAM printer and punch cases need --allow-device; Y below includes the JES output-device cases."
-    echo "Reference run (BSL.4 gate, 2026-12-26): production about 15 minutes, suites 011 to 025 about 36 minutes."
+    echo "Reference run (BSL.4 gate, 2026-12-26): production about 15 minutes, suites 011 to 026 about 36 minutes."
     if ! ask "Run the full regression now, WITH the device cases?"; then
         echo "Not run."; return 1
     fi
@@ -156,7 +156,7 @@ main() {
     printf '%s' "$table" | tee "$dir/summary.txt"
     echo "suites passed=$ok failed=$bad${failed:+ (failed:$failed)}"
     echo "production list, net of start-up: $(mins "$psum") (reference about 15m 00s)"
-    echo "suites 011 to 025, net of start-up: $(mins "$qsum") (reference about 36m 00s)"
+    echo "suites 011 to 026, net of start-up: $(mins "$qsum") (reference about 36m 00s)"
     echo "revision $(git rev-parse --short HEAD); logs $dir"
     echo "Paste the Summary block and idle.log to the agent. A failed suite is rerun alone, not as a new full gate."
     git status -sb | head -2

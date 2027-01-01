@@ -251,7 +251,7 @@ This submits real MVS jobs and resolves the development manifest, not a recipien
 
 Run `CBRCOMP` as a batch step with `STEPLIB` on the installed `CAMBRIDG.LOAD`. `PARM='/'` is the direct path: object records come out on `SYSGO`. `PARM='/LN/'` is the text path: assembler text comes out and IFOX00 assembles it. The `HEADERS` and `LIBHDR` DDs supply the headers read by `GET`; `SYSIN` is the source. Link with IEWL against the Cambridge runtime objects (`NCCLIB`, `NCCAPT`, `NCCIO`, `NCCMAIN`, `NCCSEC`, `NCCLEV`) and the boot object members, then run the load module. A complete tested example (compile, link and run, 37 steps) is `CAMBRIDG.JCL(NCCAPP)`; the sketch in the [Standard Library reference](Reference-for-the-BCPL-Standard-Library.md) shows the same pattern for a program that uses Standard Library sections. Substitute your installation's data set names and check the record formats; an adapted job needs its own verification.
 
-Not claimed here: self-compilation of `CBRCOMP`, and coroutines (COROUTIN, BCPLCO) with `CBRCOMP`. Coroutines are proven on the bootstrap path only; whether they work with the native compiler has not been tested.
+Not claimed here: self-compilation of `CBRCOMP`. Coroutines (COROUTIN, BCPLCO) work with `CBRCOMP` only with the added bridge section and `PARM='/C/'`; see [How to Use Coroutines with the Native Compiler](How-to-Use-Coroutines-with-the-Native-Compiler.md). That workflow is development evidence and is not in `0.2.0-rc1`.
 
 ### 5.2 With the bootstrap compiler on the development system — RSTCOMP, IFOX, IEWL and GO
 

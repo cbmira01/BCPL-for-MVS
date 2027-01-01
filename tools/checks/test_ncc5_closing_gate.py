@@ -29,7 +29,7 @@ class ClosingGate(unittest.TestCase):
         self.assertEqual(len(chosen), len(set(chosen)))
         # The four BSL suites (022-025) postdate the closed NCC.5 gate and are covered
         # by run-bsl4-closing-gate; this test checks only what NCC.5 covered.
-        later = {s for s in suites if s.startswith("bsl-")}
+        later = {s for s in suites if s.startswith("bsl-") or s == "native-coroutines"}
         self.assertEqual(suites - set(chosen) - later, {"mr10-coroutines", "mr10-probes"})
         self.assertEqual(set(chosen) - suites, set())
 

@@ -1,0 +1,33 @@
+tests:
+- test_no: "0001"
+  test_name: nco-lifecycle
+  legacy_id: nco-lifecycle
+  unit: NCOA
+  fixture: tools/checks/run-nco-build
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "Cases 177 to 183 (coroutine lifecycle and reuse programs) built by CBRCOMP with /C/, the coroutine library and the NCOGLB bridge section in the section table: every program prints exactly the lines of its accepted expected.txt once, run RC 0"
+- test_no: "0002"
+  test_name: nco-contract
+  legacy_id: nco-contract
+  unit: NCOB
+  fixture: tools/checks/run-nco-build
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "Cases 184 to 189 (coroutine contract cases) and the manual example built the same way: every program prints exactly its expected lines once, run RC 0"
+- test_no: "0003"
+  test_name: nco-qsam
+  legacy_id: nco-qsam
+  unit: NCOC
+  fixture: tools/checks/run-nco-build
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "BCPLQSAM cases 163 and 164 built by CBRCOMP with a BCXSEL table, EXTLIB(BCPLQSAM) and BOOT(BCPLCO) (BOOT(BCPLREG) left out): each prints exactly its accepted expected lines, run RC 0"
+- test_no: "0004"
+  test_name: nco-duplicate
+  legacy_id: nco-duplicate
+  unit: NCOD
+  fixture: tools/checks/run-nco-build
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "Duplicate export: the NCOGLB bridge and a section that also exports G!298 in one table; the run step ends RC 16 and prints no case lines"

@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+"""NC.2: native coroutines on the installed native compiler CBRCOMP. Four private jobs, all job-private
+temporary datasets; nothing is installed or promoted. Suite 026 (native-coroutines).
+
+  NCOA  bridge and lifecycle, cases 177 to 183 of the accepted coroutine suite: the coroutine library
+        (bootstrap-toolchain/library/coroutines.bcpl, unchanged plus one SECTION line), the bridge section
+        native-cambridge-compiler/coroutines/nccoglb.asm and BOOT_OBJ(BCPLCO) linked with a section table
+        that lists the library and the bridge. Each case is its own compile, link and run.
+  NCOB  cases 184 to 189 and the manual example (coroutines/example.bcpl).
+  NCOC  BCPLQSAM: the accepted QUERY and NEGATIVE cases (163, 164) compiled by CBRCOMP, selected with a
+        BCXSEL table that replaces BOOT(BCPLREG), linked with EXTLIB(BCPLQSAM) and BOOT(BCPLCO).
+  NCOD  duplicate export: the bridge and a second exporter of G!298 in one table; the run step must
+        end RC 16 and print no case line.
+
+Expected outputs are the accepted files tests/coroutines/*/expected.txt and tests/system-extensions/
+bcplqsam/*/expected.txt, read at run time; a case passes only when the lines it prints with its own
+prefix equal that file exactly, in order, once, and its run step ends RC 0. Every application is
+compiled with the checked-entry option /C/ (BCPLCO needs checked frames).
+
+Offline use (no argument) checks and prints the plan. --run submits (needs the owner's Y at the bench
+script) after a read-only check of the installed objects. --replay DIR judges saved reports offline.
+--probe adds NCOP, a diagnostic job (not part of the suite) that links the QSAM case with one object
+left out at a time, to find which object references CO2INIT, CHANGECO and CO3DROP."""
+import re
+import textwrap
+from pathlib import Path
+import runpy
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[2]
+B3 = runpy.run_path(str(ROOT / "tools/checks/run-bsl3-build"))
+P5, B, N, require, panel = B3["P5"], B3["B"], B3["N"], B3["require"], B3["panel"]
+SHARED, FAILURES, TABLE = B3["SHARED"], B3["FAILURES"], B3["TABLE"]
+isolate, table_step, lint, text_of = B3["isolate"], B3["table_step"], B3["lint"], B3["text_of"]
+COR = "native-cambridge-compiler/coroutines"
+LIBSRC = "bootstrap-toolchain/library/coroutines.bcpl"
+EXT_OBJ, EXT_MAC = "HERC02.BCPL.EXT.OBJ", "HERC02.BCPL.EXT.MAC"
+LIBSEC, BRIDGE = "NCCOROUT", "NCCOGLB"
+QSAM = {n: next((ROOT / "tests/system-extensions/bcplqsam").glob(f"{n}-*")) for n in (163, 164)}
+STEP = B3["STEP"]
+
+
+def case_dir(n):
+    found = list((ROOT / "tests/coroutines").glob(f"{n}-*"))
+    require(len(found) == 1, f"case {n}: directory not found")
+    return found[0]
+
+
+def case_source(n):
+    rel = (case_dir(n) / "source-reference.txt").read_text("ascii").strip()
+    return rel
+
+
+def expected(path):
+    rows = [r.strip() for r in (path / "expected.txt").read_text("ascii").splitlines() if r.strip()]
+    require(rows, f"{path}: empty oracle")
+    return rows
+
+
+def section_text(rel, section):
+    return f'SECTION "{section}"\n' + text_of(rel)
+
+
+def inline(body):
+    return f"//SYSIN    DD DATA,DLM=Z9\n{body}Z9\n"
+
+
+def compile_step(step, body, obj):
+    """CBRCOMP direct path with checked entries (/C/). The compiler reads no headers beyond LIBHDR."""
+    t = P5["card"](step, "CBRCOMP", "REGION=1024K", "TIME=(,10)", "PARM='/C/'", "COND=(0,NE)")
+    t += f"//STEPLIB  DD DSN={P5['LOAD']},DISP=SHR\n"
+    t += "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n//SYSUDUMP DD SYSOUT=*\n"
+    return t + inline(body) + "//LIBHDR   DD DSN=&&HDR,DISP=(OLD,PASS)\n" + P5["sysgo"](obj)
+
+
+def asm_step(step, body, obj):
+    t = P5["card"](step, "IFOX00", "REGION=4000K", "PARM='OBJECT,NODECK,LIST,NOXREF'", "COND=(0,NE)")
+    t += ("//SYSLIB   DD DSN=SYS1.MACLIB,DISP=SHR\n//SYSUT1   DD UNIT=SYSDA,SPACE=(1700,(2000,500))\n"
+          "//SYSUT2   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n//SYSUT3   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n"
+          "//SYSPRINT DD SYSOUT=*\n//SYSPUNCH DD DUMMY\n")
+    t += f"//SYSGO    DD DSN={obj},UNIT=SYSDA,SPACE=(80,(500,100)),\n//             DISP=(NEW,PASS)\n"
+    return t + inline(body)
+
+
+def link(step, objects, entry, *, boot=("BCPLCO",), extlib=None, keep_reg=True, extra=(), skip=()):
+    """IEWL with the NCC runtime. BOOT(BCPLREG) is left out when a BCXSEL table supplies BCPLREG."""
+    t = P5["card"](step, "IEWL", "REGION=1024K", "COND=(0,NE)", "PARM='NCAL,LIST,XREF,MAP'")
+    t += f"//OBJ      DD DSN={P5['OBJ']},DISP=SHR\n//BOOT     DD DSN={P5['BOOT_OBJ']},DISP=SHR\n"
+    if extlib:
+        t += f"//EXTLIB   DD DSN={extlib},DISP=SHR\n"
+    t += "".join(f"//{'SYSLIN' if not i else '':<8} DD DSN={o},DISP=(OLD,PASS)\n" for i, o in enumerate(objects))
+    t += "//         DD *\n"
+    t += "".join(f" INCLUDE OBJ({m})\n" for m in ("NCCLIB", *SHARED, *extra) if m not in skip)
+    base = tuple(m for m in P5["BOOT_RUNTIME"] if (keep_reg or m != "BCPLREG") and m not in skip)
+    t += "".join(f" INCLUDE BOOT({m})\n" for m in (*base, *(b for b in boot if b not in skip)))
+    t += f" ENTRY {entry}\n NAME {step}(R)\n/*\n"
+    t += f"//SYSLMOD  DD DSN=&&L{step}({step}),UNIT=SYSDA,\n//             SPACE=(1024,(100,20,1)),DISP=(NEW,PASS)\n"
+    return t + "//SYSUT1   DD UNIT=SYSDA,SPACE=(1024,(300,80))\n//SYSPRINT DD SYSOUT=*\n"
+
+
+def run_marked(label, load):
+    t = P5["marker"](label)
+    return t + P5["run"](label, load) + P5["marker"]("E" + label[1:])
+
+
+def prelude(job, title):
+    rows = textwrap.wrap(f"NC.2 NATIVE COROUTINES, {title}.", 64) + ["NEEDS CBRCOMP, NCCLIB, BOOT(BCPLCO). PRIVATE DATASETS ONLY."]
+    t = P5["banner"](job, rows)
+    t = t.replace("NCC.5 MVS-ONLY JOB BODY - DSPAL SUBMIT CAMB_JCL " + job, "NC.2 PRIVATE JOB")
+    return t + P5["stage_headers"]()
+
+
+def needs_library(text):
+    return bool(re.search(r"\b(CO3INIT|CREATECO)\b", text))
+
+
+def app_block(i, entry, text, *, lib_obj, bridge_obj, table_obj, tag="A"):
+    """Compile, link and run one application. The library is linked only when the program calls it."""
+    uses_lib = needs_library(text)
+    block = compile_step(f"C{tag}{i}", text, f"&&O{tag}{i}")
+    objs = [f"&&O{tag}{i}"] + ([lib_obj] if uses_lib else []) + [bridge_obj, table_obj[uses_lib]]
+    block += link(f"L{tag}{i}", objs, entry)
+    return block + run_marked(f"R{tag}{i}", f"L{tag}{i}"), uses_lib
+
+
+def shared_parts(t):
+    """Library, bridge and the two tables (with and without the library) compiled once per job."""
+    t += compile_step("CLB", section_text(LIBSRC, LIBSEC), "&&OLB")
+    t += asm_step("ABR", text_of(f"{COR}/nccoglb.asm"), "&&OBR")
+    t += table_step("TBL", [LIBSEC, BRIDGE]) + table_step("TBN", [BRIDGE])
+    return t, {True: "&&OTBL", False: "&&OTBN"}
+
+
+def body_cases(job, numbers, example):
+    t, tables = shared_parts(prelude(job, "CASES " + ", ".join(str(n) for n in numbers) + (" AND EXAMPLE" if example else "")))
+    expect, k = {}, 0
+    items = [(n, f"NCO{n}", section_text(case_source(n), f"NCO{n}"), expected(case_dir(n))) for n in numbers]
+    if example:
+        items.append((0, "NCOEXAM", text_of(f"{COR}/example.bcpl"), expected_file(f"{COR}/example.expected")))
+    for n, entry, text, want in items:
+        k += 1
+        block, uses = app_block(k, entry, text, lib_obj="&&OLB", bridge_obj="&&OBR", table_obj=tables)
+        deps = ["CLB", "ABR", "TBL" if uses else "TBN"]
+        t += isolate(block, deps)
+        expect[f"RA{k}"] = (f"{n:03d}" if n else "example", want)
+    return t, expect
+
+
+def expected_file(rel):
+    return [r.strip() for r in (ROOT / rel).read_text("ascii").splitlines() if r.strip()]
+
+
+def body_qsam(job):
+    t = prelude(job, "BCPLQSAM WITH CBRCOMP")
+    expect = {}
+    for k, n in enumerate(sorted(QSAM), 1):
+        text = section_text(str((QSAM[n] / "source.bcpl").relative_to(ROOT)), f"NCQ{n}")
+        t += compile_step(f"CQ{k}", text, f"&&OQ{k}")
+        t += P5["card"](f"AS{k}", "IFOX00", "REGION=4000K", "PARM='OBJECT,NODECK,LIST,NOXREF'", "COND=(0,NE)")
+        t += ("//SYSLIB   DD DSN=SYS1.MACLIB,DISP=SHR\n//SYSUT1   DD UNIT=SYSDA,SPACE=(1700,(2000,500))\n"
+              "//SYSUT2   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n//SYSUT3   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n"
+              f"//SYSPRINT DD SYSOUT=*\n//SYSPUNCH DD DSN=&&PUN{k},UNIT=SYSDA,\n"
+              "//             SPACE=(80,(100,20)),DISP=(NEW,PASS),\n"
+              "//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)\n"
+              f"//SYSGO    DD DSN=&&OSL{k},UNIT=SYSDA,SPACE=(80,(500,100)),\n//             DISP=(NEW,PASS)\n"
+              f"//SYSIN    DD DSN={EXT_MAC}(BCXPRE),DISP=SHR\n//         DD DSN={EXT_MAC}(BCXCAT),DISP=SHR\n"
+              "//         DD DATA,DLM=Z9\n         BCXSEL BCPLQSAM\nZ9\n"
+              f"//         DD DSN={EXT_MAC}(BCXPOST),DISP=SHR\n")
+        t += link(f"LQ{k}", [f"&&OQ{k}", f"&&OSL{k}", f"&&PUN{k}"], f"NCQ{n}", extlib=EXT_OBJ, keep_reg=False,
+                  extra=("NCCTEMPT",))
+        t += run_marked(f"RQ{k}", f"LQ{k}")
+        expect[f"RQ{k}"] = (str(n), expected(QSAM[n]))
+    return t, expect
+
+
+def body_dup(job):
+    t = prelude(job, "DUPLICATE EXPORT OF G!298, RUN RC 16")
+    t += compile_step("CLB", section_text(LIBSRC, LIBSEC), "&&OLB")
+    t += asm_step("ABR", text_of(f"{COR}/nccoglb.asm"), "&&OBR")
+    t += compile_step("CDX", text_of(f"{COR}/tests/dupexport.bcpl"), "&&ODX")
+    t += compile_step("CDA", section_text(case_source(179), "NCO179"), "&&ODA")
+    t += table_step("TDD", [LIBSEC, BRIDGE, "NCODUP"])
+    t += link("LDD", ["&&ODA", "&&OLB", "&&OBR", "&&ODX", "&&OTDD"], "NCO179")
+    t += P5["marker"]("RD") + P5["run"]("RD", "LDD")
+    return t, {"RD": ("179", None)}
+
+
+def body_probe(job):
+    """Diagnostic (not in the suite): the QSAM query case linked with one object left out at a time."""
+    t = prelude(job, "PROBE: WHICH OBJECT REFERENCES CO2INIT, CHANGECO, CO3DROP")
+    n = 163
+    text = section_text(str((QSAM[n] / "source.bcpl").relative_to(ROOT)), "NCQ163")
+    t += compile_step("CQ1", text, "&&OQ1")
+    t += P5["card"]("AS1", "IFOX00", "REGION=4000K", "PARM='OBJECT,NODECK,LIST,NOXREF'", "COND=(0,NE)")
+    t += ("//SYSLIB   DD DSN=SYS1.MACLIB,DISP=SHR\n//SYSUT1   DD UNIT=SYSDA,SPACE=(1700,(2000,500))\n"
+          "//SYSUT2   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n//SYSUT3   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n"
+          "//SYSPRINT DD SYSOUT=*\n//SYSPUNCH DD DSN=&&PUN1,UNIT=SYSDA,\n"
+          "//             SPACE=(80,(100,20)),DISP=(NEW,PASS),\n//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)\n"
+          "//SYSGO    DD DSN=&&OSL1,UNIT=SYSDA,SPACE=(80,(500,100)),\n//             DISP=(NEW,PASS)\n"
+          f"//SYSIN    DD DSN={EXT_MAC}(BCXPRE),DISP=SHR\n//         DD DSN={EXT_MAC}(BCXCAT),DISP=SHR\n"
+          "//         DD DATA,DLM=Z9\n         BCXSEL BCPLQSAM\nZ9\n"
+          f"//         DD DSN={EXT_MAC}(BCXPOST),DISP=SHR\n")
+    for k, left_out in enumerate(("NCCLIB", "NCCAPT", "NCCIO", "NCCMAIN", "NCCSEC", "NCCLEV", "NCCTEMPT",
+                                  "BCPLMEM", "BCPLBYTE", "BCPLRGS"), 1):
+        blk = link(f"PL{k}", ["&&OQ1", "&&OSL1", "&&PUN1"], "NCQ163", boot=(), extlib=EXT_OBJ, keep_reg=False,
+                   extra=("NCCTEMPT",), skip=(left_out,))
+        blk = blk.replace("COND=(0,NE),\n", "COND=((0,NE,CQ1),(0,NE,AS1)),\n", 1)
+        t += blk + f"//* PROBE {k}: LEFT OUT {left_out}\n"
+    return t, {}
+
+
+JOBS = {"NCOA": lambda j: body_cases(j, range(177, 184), False),
+        "NCOB": lambda j: body_cases(j, range(184, 190), True),
+        "NCOC": body_qsam, "NCOD": body_dup}
+PROBE = {"NCOP": body_probe}
+RC16 = {"NCOD": {"RD"}}
+MARK = re.compile(r"\b(CO[0-9A-Z]*BCPL|CO4[A-Z]+|NCOEX|BCPLQSAM)\b")
+
+
+def body(job):
+    """The job body and its oracle, as the promoted-suite coordinator asks for them."""
+    return JOBS[job](job)
+
+
+def prepare(config, probe=False):
+    tasks = {}
+    for name, build in {**JOBS, **(PROBE if probe else {})}.items():
+        text, expect = build(name)
+        deck = N["start"](config, name).replace("NCC1 PRIVATE", "NC2 BUILD") + text + "//\n"
+        steps = lint(name, deck)
+        tasks[name] = deck, dict(steps=steps, oracle=[16, expect], limit=16)
+    return tasks
+
+
+def printed(rows, want):
+    prefixes = {w.split()[0] for w in want}
+    return [r for r in rows if r.split() and r.split()[0] in prefixes]
+
+
+def check(name, plan, report, receipt, folder):
+    _, expect = plan["oracle"]
+    if name == "NCOP":
+        return
+    seen = dict(B["RC"].findall(receipt))
+    segments = B["MAP"]["A"]["segments"](report)
+    bad = []
+    for label, (case, want) in expect.items():
+        rows = [r.strip() for r in segments.get(label, "").splitlines() if r.strip()]
+        run_step = label
+        if want is None:
+            if run_step in RC16.get(name, ()) and seen.get(run_step) != "0016":
+                bad.append(f"{case}: run step RC {seen.get(run_step)} instead of 0016")
+            if [r for r in rows if r.startswith("CO3BCPL")]:
+                bad.append(f"{case}: printed case lines despite the duplicate export")
+            continue
+        got = printed(rows, want)
+        if seen.get(run_step) != "0000" or got != want:
+            bad.append(f"{case}: run RC {seen.get(run_step)}, printed {got[:3]}... of {len(want)} expected")
+    if "IEW0461" in report or "$UNRESOLVED" in report:
+        bad.append("unresolved reference at link")
+    require(not bad, f"{name}: " + "; ".join(bad))
+    print(f"PASS {name} ({len(plan['steps'])} steps, {len(expect)} cases)", flush=True)
+
+
+def judge(name, plan, report, receipt, folder):
+    B3["sizes"](name, report)
+    try:
+        check(name, plan, report, receipt, folder)
+    except (RuntimeError, ValueError) as error:
+        print(f"FAIL {name}: {error}", flush=True)
+        FAILURES.append(f"{name}: {error}")
+        for row in report.splitlines():
+            if re.search(r"IEW\d{4}|IFO\d{3}|IEF450I|PSW AT ENTRY|UNRESOLVED", row):
+                print("  " + row.strip(), flush=True)
+        for row in B3["failure_lines"](report, receipt):
+            print("  " + row, flush=True)
+    if name == "NCOP":
+        names = re.findall(r"(?m)^IEW0461\s+(\S+)", report)
+        print("NCOP unresolved names per report:", sorted(set(names)), flush=True)
+        (folder / "probe-unresolved.txt").write_text("\n".join(names) + "\n")
+
+
+def installed():
+    need = [("CAMB_LOAD", "CBRCOMP"), ("CAMB_OBJ", "NCCLIB"), ("CAMB_LIBRARY", "LIBHDR"), ("BOOT_OBJ", "BCPLCO"),
+            ("EXT_OBJ", "BCPLQSAM"), ("EXT_MAC", "BCXPRE"), ("EXT_MAC", "BCXCAT"), ("EXT_MAC", "BCXPOST")]
+    for ds, member in need:
+        out = subprocess.run(["tools/datasets/dspal", "ls", ds], capture_output=True, text=True)
+        require(out.returncode == 0 and re.search(rf"(?m)^ +{member}$", out.stdout),
+                f"{ds}({member}) not found: run the NCC native restore and the extension installs first")
+    print("PASS installed objects present (read-only)")
+
+
+def main():
+    import sys
+    probe = "--probe" in sys.argv
+    if probe:
+        sys.argv.remove("--probe")
+    panel(lambda config: prepare(config, probe), judge, "NC.2 build", "nco-build-", __doc__, march="NC.2",
+          before_run=installed)
+    if FAILURES:
+        raise ValueError("; ".join(FAILURES))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL NC.2 build: {error}")
