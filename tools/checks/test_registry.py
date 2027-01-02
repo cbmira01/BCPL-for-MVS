@@ -166,7 +166,11 @@ class RegistryTests(unittest.TestCase):
 
     def test_growth_and_retirement(self):
         import yaml
-        from registry_plan import plan
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
+        try:
+            from registry_plan import plan
+        finally:
+            sys.path.pop(0)
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / "registry"
             shutil.copytree(DIRECTORY, directory)
