@@ -59,8 +59,18 @@ Two rounds were lost to deck faults. `run-nco-qsam` now has `integrity()`: a ste
 
 - **NCQA (JOB 6061): PASS.** All four combined programs compiled, linked and ran; NCQ1 to NCQ3 printed their expected lines and wrote the expected records, NCQ4 ended RC 8 as designed with its two records flushed. So BCPLQSAM and coroutines work together in one CBRCOMP program in these cases: QSAM writes from the root and from two coroutines in turn, a reader coroutine, a worker deleted with its file open (closed by the finalizer at FINISH after the root kept writing), and STOP(8) inside a worker.
 - **NCOC (JOB 6070): PASS.** Suite 026 cases 163 and 164 linked without BCPLCO and without the punched dataset, and printed their accepted lines. This confirms that BCPLQSAM alone needs no BCPLCO.
-- **Registration.** The four programs are registered in suite 026 as test 0006 `nco-qsam-coroutines` (unit NCOF of `tools/checks/run-nco-build`, body and oracle in `tools/checks/run-nco-qsam`), unattended batch, highest job RC 8 allowed for that job only. Test 0003 `nco-qsam` now reads "without BOOT(BCPLCO)". Rehearsed offline only: deck build, `run-promoted-suite native-coroutines --check` and `--prepare-only`, and the registry judge against synthetic reports (correct and wrong R4 RC). **The registered job NCOF itself has not run on MVS**; its deck is the NCQA deck that passed (six extra lines of the registry path excepted), and it is confirmed only when suite 026 is next run.
+- **Registration.** The four programs are registered in suite 026 as test 0006 `nco-qsam-coroutines` (unit NCOF of `tools/checks/run-nco-build`, body and oracle in `tools/checks/run-nco-qsam`), unattended batch, highest job RC 8 allowed for that job only. Test 0003 `nco-qsam` now reads "without BOOT(BCPLCO)". Rehearsed offline only: deck build, `run-promoted-suite native-coroutines --check` and `--prepare-only`, and the registry judge against synthetic reports (correct and wrong R4 RC). The registered job NCOF had not yet run on MVS when this was written; its deck is the NCQA deck that passed (six extra lines of the registry path excepted). It ran in the suite 026 run recorded below.
 - Scope not claimed: no READ-side interaction beyond NCQ2, no concurrent open handles across transfers beyond the cases above, and no installed object changed or reinstalled.
+
+## Suite 026 run on MVS (owner-reported)
+
+- **Main commit:** `27423adc`
+- **Date and time:** 2027-01-02 03:37 UTC
+- **Suite and command:** promoted suite `native-coroutines` (026), `tools/tests/run-promoted-suite native-coroutines --run`
+- **Evidence folder:** `workarea/promoted-suites/native-coroutines/20270102T033736Z-4m8iiyd7`
+- **Result:** 6 PASS, 0 FAIL: `nco-lifecycle`, `nco-contract`, `nco-qsam`, `nco-duplicate`, `nco-inspect`, `nco-qsam-coroutines`.
+- **Jobs (extra, same date):** NCOA 6071, NCOB 6072, NCOC 6073, NCOD 6074, NCOE 6075, NCOF 6076. NCOD ended RC 16 and NCOF RC 8 (R4), both as expected.
+- This is the first MVS run of the registered job NCOF (test 0006). The four combined programs passed with highest RC 8 allowed for that job only. Job numbers wrap after 10000, so they identify nothing without the commit, date and evidence folder above.
 
 ## Revision notes
 
@@ -69,3 +79,4 @@ Two rounds were lost to deck faults. `run-nco-qsam` now has `integrity()`: a ste
 - 2027-01-02 — Claude Code (Claude Sonnet 5.5): round B results, stale-data hypothesis, integrity check.
 - 2027-01-02 — Claude Code (Claude Sonnet 5.5): round C results, mechanism, request-vector fixes, round D plan.
 - 2027-01-02 — Claude Code (Claude Sonnet 5.5): round D results and suite 026 registration (test 0006).
+- 2027-01-02 — Claude Code (Claude Sonnet 5.5): suite 026 run result recorded; NCOF first run noted.
