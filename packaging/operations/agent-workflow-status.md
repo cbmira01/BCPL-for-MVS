@@ -28,7 +28,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/define-five-milestones-1` | Seven milestone definitions (not open), proposed order, index lines (`packaging/milestones/`) | PR pending | Owner merges; opening each needs the owner's separate yes |
 | Claude Code | `claude/ac3-closure-1` | AC.3: `AGENTS.md` section 5 note on automatic checks, closure record (qualified), index line | PR pending | Owner merges; milestone closes on merge |
 | Claude Code | `claude/nc2-results-1` | Native Coroutines NC.2 results, NC.3 documentation and closure record (merge closes the milestone) | PR pending | Owner merges; Owner merges; the merge closes the milestone |
-| Claude Code | `claude/project-thread-ujsdtr` | MVS Clock opened by the owner 2 Jan 12:10Z: CK.0 record, Hercules time-base overview, reader `ck_clock.py`, CK.1 measurement job and bench script (not run); Problem Reporting and Performance recorded as shelved (`packaging/milestones/`, `tools/checks/`) | PR pending | Owner merges; CK.1 round A needs the owner's separate yes |
+| Claude Code | `claude/project-thread-ujsdtr` | MVS Clock: CK.1 round A results record, repair of the CK1A link (SYSPUNCH), PARMLIB listing job, log outlier and sample readers, CK.2 bench script `run-ck2-round-a` (not run) (`packaging/milestones/mvs-clock/`, `tools/checks/`) | PR pending | Owner merges; CK.2 round A needs the owner's separate yes |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 

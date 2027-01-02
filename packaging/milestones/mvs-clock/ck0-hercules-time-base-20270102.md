@@ -25,6 +25,10 @@
 
 One more, about the 370 itself: the S/370 **interval timer** (storage location 80) counts 76,800 steps per second, about 13.02 µs a step (comment in `clocks_cmd`). It is a separate mechanism from the TOD clock and gives MVS its time-slice interrupts; wall-clock time comes from `STCK`. That `TIME` in MVS 3.8 is built from `STCK` and not from the interval timer is the usual arrangement but is **[unverified]** here.
 
+## Correction after CK.1 round A (2 January 2027, owner-reported)
+
+Two expectations below were **wrong or incomplete** and are kept as written so the history shows it: the "+1 hour" is **not** a Hercules `TZOFFSET` (`tk5.cnf` sets `TZOFFSET +0000`, and `clocks` shows the guest TOD equal to host UTC with offset 0); it is MVS's own local-time zone (`D T`: LOCAL one hour ahead of UTC). And the TK5 Hercules is **4.9.1.0-SDL**, the Hyperion family read here. See the [round A results](ck1-round-a-results-20270102.md).
+
 ## What follows for the five owner questions (expectations to test, not answers)
 
 | Q | What the reading suggests | What would refute it |
@@ -52,3 +56,4 @@ One more, about the 370 itself: the S/370 **interval timer** (storage location 8
 ## Revision notes
 
 - 2027-01-02 — Claude Code (Claude Sonnet 5.5): record written.
+- 2027-01-02 — Claude Code (Claude Sonnet 5.5): added the correction after CK.1 round A; the text above is unchanged.
