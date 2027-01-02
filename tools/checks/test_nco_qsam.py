@@ -51,7 +51,8 @@ class DeckTests(unittest.TestCase):
         self.assertEqual(text.count("//EXTLIB   DD DSN=HERC02.BCPL.EXT.OBJ,DISP=SHR"), 4)
         self.assertEqual(text.count("DSN=&&PUQ,DISP=(OLD,PASS)"), 4)
         self.assertEqual(text.count("DSN=&&OTBL,DISP=(OLD,PASS)"), 4)
-        self.assertIn("COND=((8,NE,R4),EVEN)", text)
+        self.assertIn("//LS4      EXEC PGM=IEBGENER,COND=EVEN", text)
+        self.assertNotIn("INCLUDE OBJ(NCCTEMPT)", text)  # the empty BCPLSTB would duplicate the real table
         self.assertIn("//QIN      DD DSN=&&QT1,DISP=(OLD,PASS)", text)
         self.assertEqual(len(re.findall(r"//QOUT     DD DSN=&&QT\d,", text)), 3)
 

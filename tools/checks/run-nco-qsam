@@ -93,11 +93,20 @@ def qsel_step(step):
     return t
 
 
-def temp_dd(name, dsn, create):
-    if create:
-        return (f"//{name:<8} DD DSN={dsn},UNIT=SYSDA,SPACE=(TRK,(1,1)),\n"
-                "//             DISP=(NEW,PASS),DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)\n")
-    return f"//{name:<8} DD DSN={dsn},DISP=(OLD,PASS)\n"
+def precreate(step, names):
+    """Create the passed temporary datasets in one unconditional step at the start of the job, so a later
+    step that names one of them (DISP=OLD) can never fail allocation, whatever was bypassed before it."""
+    t = P5["card"](step, "IEFBR14")
+    for n in names:
+        t += (f"//{n:<8} DD DSN=&&{n},UNIT=SYSDA,SPACE=(TRK,(1,1)),\n"
+              "//             DISP=(NEW,PASS),\n"
+              "//             DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=800)\n")
+    return t
+
+
+def temp_dd(name, dsn):
+    return (f"//{name:<8} DD DSN={dsn},DISP=(OLD,PASS),\n"
+            "//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)\n")
 
 
 def run_step(step, link_step, tests):
@@ -110,13 +119,14 @@ def run_step(step, link_step, tests):
 
 
 def listing(step, dsn):
-    return (P5["card"](step, "IEBGENER", "COND=(0,NE)") + "//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
+    return (P5["card"](step, "IEBGENER", "COND=EVEN") + "//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
             f"//SYSUT1   DD DSN={dsn},DISP=(OLD,PASS)\n//SYSUT2   DD SYSOUT=*,{DCB80}\n")
 
 
 def body_combined(job):
     t = prelude(job, "BCPLQSAM AND COROUTINES IN ONE PROGRAM")
     hdr = [f"HDR{i}" for i in range(len(P5["HEADERS"]))]
+    t += precreate("QALL", [f"QT{k}" for k in WRITERS])
     t += compile_step("CLB", section_text(LIBSRC, LIBSEC), "&&OLB")
     t += asm_step("ABR", text_of(f"{COR}/nccoglb.asm"), "&&OBR")
     t += table_step("TBL", [LIBSEC, BRIDGE])
@@ -128,15 +138,15 @@ def body_combined(job):
         t += P5["marker"](f"C{k}", MK)
         t += setcond(compile_step(f"CP{k}", text, f"&&OP{k}"), hdr)
         objs = [f"&&OP{k}", "&&OLB", "&&OBR", "&&OTBL", "&&OSQ", "&&PUQ"]
-        lk = link(f"LK{k}", objs, f"NCQ{k}", extlib=EXT_OBJ, keep_reg=False, extra=("NCCTEMPT",))
+        lk = link(f"LK{k}", objs, f"NCQ{k}", extlib=EXT_OBJ, keep_reg=False)  # NCCTEMPT is the empty BCPLSTB
         t += P5["marker"](f"K{k}", MK)
         t += setcond(lk, [f"CP{k}"] + shared)
         t += P5["marker"](f"R{k}", MK)
-        t += run_step(f"R{k}", f"LK{k}", [f"LK{k}"] + (["R1"] if k == 2 else []))
-        t += temp_dd("QIN", "&&QT1", False) if k == 2 else temp_dd("QOUT", f"&&QT{k}", True)
+        t += run_step(f"R{k}", f"LK{k}", [f"LK{k}", f"CP{k}"] + shared)
+        t += temp_dd("QIN", "&&QT1") if k == 2 else temp_dd("QOUT", f"&&QT{k}")
         if k in WRITERS:
             t += P5["marker"](f"L{k}", MK)
-            t += setcond(listing(f"LS{k}", f"&&QT{k}"), ["(8,NE,R4)"] if k == 4 else [f"R{k}"])
+            t += listing(f"LS{k}", f"&&QT{k}")
         expect[f"R{k}"] = name
     return t, expect
 
@@ -182,15 +192,15 @@ def body_compare(job):
                       f"//SYSUT1   DD DSN={EXT_OBJ}(BCPLQSAM),DISP=SHR\n"
                       "//SYSUT2   DD DSN=&&QOX,UNIT=SYSDA,SPACE=(80,(150,50)),DISP=(NEW,PASS),\n"
                       "//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)\n", ["SRC"], even=False)
-    for label, first, second, deps in (("CMI", "&&QOI", "&&QOX", ["(4,LT,ASI)", "RDB"]),
-                                       ("CMR", "&&QOR", "&&QOX", ["(4,LT,ASR)", "RDB"]),
-                                       ("CMX", "&&QOI", "&&QOR", ["(4,LT,ASI)", "(4,LT,ASR)"])):
+    for label, first, second, deps in (("CMI", "&&QOI", "&&QOX", ["(4,LT,ASI)", "RDB", "SRC"]),
+                                       ("CMR", "&&QOR", "&&QOX", ["(4,LT,ASR)", "RDB", "SRC"]),
+                                       ("CMX", "&&QOI", "&&QOR", ["(4,LT,ASI)", "(4,LT,ASR)", "SRC"])):
         t += mk(label) + setcond(compare(label, first, second), deps, even=False)
     for label, build in (("LKA", edit("LKA", ["EXTLIB(BCPLQSAM)"], "QSMDISP")),
                          ("LKB", edit_obj("LKB", "&&QOI", "QSMDISP")),
                          ("LKC", edit_obj("LKC", "&&QOR", "QSMDISP")),
                          ("LKD", edit("LKD", ["EXTLIB(BCPLQSAM)", "BOOT(BCPLCO)"], "QSMDISP"))):
-        deps = {"LKA": [], "LKB": ["(4,LT,ASI)"], "LKC": ["(4,LT,ASR)"], "LKD": []}[label]
+        deps = {"LKA": [], "LKB": ["(4,LT,ASI)", "SRC"], "LKC": ["(4,LT,ASR)", "SRC"], "LKD": []}[label]
         t += mk(label) + setcond(build, deps or ["SRC"], even=False)
     return t, {}
 
@@ -220,12 +230,55 @@ def body(job):
     return JOBS[job](job)
 
 
+STMT = re.compile(r"(?m)^(//\S*\s+(?:EXEC|DD)\b[^\n]*(?:\n//             [^\n]*)*)")
+
+
+def integrity(name, deck):
+    """Offline check for the two deck faults of NCQ rounds A and B: a step must not name a temporary
+    dataset or load library whose creating step can have been bypassed without the step being bypassed too.
+    A dataset created by an unconditional step (no COND) is always there. Otherwise the using step must test
+    the creating step and every step that creating step tests (HDR steps excepted)."""
+    steps, cur = {}, None
+    for chunk in re.split(r"(?m)^(?=//\w+\s+EXEC\b)", deck):
+        m = re.match(r"//(\w+)\s+EXEC\b", chunk)
+        if not m:
+            continue
+        head = re.split(r"(?m)^//\S*\s+DD\b", chunk, maxsplit=1)[0]
+        tests = set(re.findall(r"\(\d+,\w\w,(\w+)\)", head))
+        plain = "COND=(0,NE)" in head
+        cond = "COND=" in head
+        new, old = set(), set()
+        for st in STMT.findall(chunk):
+            d = re.search(r"DSN=&&(\w+)", st)
+            if not d or d[1].startswith("HDR") or " DD " not in st.split("\n")[0] + " ":
+                continue
+            (new if "NEW" in st else old if "OLD" in st else set()).add(d[1])
+        steps[m[1]] = dict(tests=tests, plain=plain, cond=cond, new=new, old=old)
+    made, bad = {}, []
+    for step, v in steps.items():
+        for ds in v["old"]:
+            c = made.get(ds)
+            if c is None:
+                bad.append(f"{step}: &&{ds} is used before any step creates it")
+                continue
+            cv = steps[c]
+            if not cv["cond"]:
+                continue
+            need = {c} | {t for t in cv["tests"] if not t.startswith("HDR")}
+            if not need <= v["tests"]:
+                bad.append(f"{step}: uses &&{ds} made by {c} but does not test {sorted(need - v['tests'])}")
+        for ds in v["new"]:
+            made.setdefault(ds, step)
+    require(not bad, f"{name}: " + "; ".join(bad))
+
+
 def prepare(config):
     tasks = {}
     for name, build in JOBS.items():
         text, expect = build(name)
         deck = N["start"](config, name).replace("NCC1 PRIVATE", "NCQ BUILD") + text + "//\n"
         steps = lint(name, deck)
+        integrity(name, deck)
         tasks[name] = deck, dict(steps=steps, oracle=[16, expect], limit=16)
     return tasks
 
