@@ -58,6 +58,8 @@ The prompt said "five jobs" and "NCOA to NCOD" while six jobs ran. It now says s
 
 Closing NC.2, opening NC.3 (documentation and milestone closure), and the fate of the unexplained `BCPLQSAM` reference are the owner's decisions.
 
+Update 2027-01-02 (NCQ round B, JOB 6039): the three names belong to a linked `NCCOGLB` section that the probe job never assembled, present only when the one-card include dataset was in SYSLIN. A stale-data explanation is being tested; until it is settled, the statement that `BCPLCO` is needed in every `BCPLQSAM` link is unproven. See [the NCQ record](ncq-qsam-coroutines-20270101.md).
+
 ## Revision notes
 
 - 2027-01-01 — Claude Code (Claude Sonnet 5.5): record written.
@@ -69,4 +71,4 @@ The statement above that the three names "come in with the `BCPLQSAM` include" i
 ## Revision notes
 
 - 2027-01-01 — Claude Code (Claude Sonnet 5.5): correction above; original text unchanged.
-
+- 2027-01-02 — Claude Code (Claude Sonnet 5.5): update after NCQ round B.

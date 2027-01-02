@@ -49,9 +49,12 @@ class DeckTests(unittest.TestCase):
         self.assertEqual(text.count("INCLUDE BOOT(BCPLCO)"), 4)
         self.assertNotIn("INCLUDE BOOT(BCPLREG)", text)
         self.assertEqual(text.count("//EXTLIB   DD DSN=HERC02.BCPL.EXT.OBJ,DISP=SHR"), 4)
-        self.assertEqual(text.count("DSN=&&PUQ,DISP=(OLD,PASS)"), 4)
+        self.assertNotIn("&&PUQ", text)          # the include card is inline: no punched one-card dataset
+        self.assertEqual(text.count(" INCLUDE EXTLIB(BCPLQSAM)\n"), 4)
+        self.assertIn("//SYSPUNCH DD DUMMY", text)
         self.assertEqual(text.count("DSN=&&OTBL,DISP=(OLD,PASS)"), 4)
-        self.assertIn("COND=((8,NE,R4),EVEN)", text)
+        self.assertIn("//LS4      EXEC PGM=IEBGENER,COND=EVEN", text)
+        self.assertNotIn("INCLUDE OBJ(NCCTEMPT)", text)  # the empty BCPLSTB would duplicate the real table
         self.assertIn("//QIN      DD DSN=&&QT1,DISP=(OLD,PASS)", text)
         self.assertEqual(len(re.findall(r"//QOUT     DD DSN=&&QT\d,", text)), 3)
 
@@ -66,9 +69,11 @@ class DeckTests(unittest.TestCase):
 
     def test_repro_job_links_without_and_with_bcplco(self):
         text, _ = deck("NCQC")
-        self.assertEqual(text.count("INCLUDE BOOT(BCPLCO)"), 1)
-        self.assertEqual(text.count("EXEC PGM=IEWL"), 3)
-        self.assertEqual(text.count("DSN=&&PUQ,DISP=(OLD,PASS)"), 2)
+        self.assertEqual(text.count("INCLUDE BOOT(BCPLCO)"), 2)
+        self.assertEqual(text.count("EXEC PGM=IEWL"), 5)
+        self.assertEqual(text.count("DSN=&&PUQ,DISP=(OLD,PASS)"), 3)   # one listing, two links
+        self.assertEqual(text.count(" INCLUDE EXTLIB(BCPLQSAM)\n"), 2)
+        self.assertLess(text.index("//ABR "), text.index("//LP0 "))
 
     def test_compare_job_is_read_only_and_has_all_steps(self):
         text, _ = deck("NCQB")
@@ -178,8 +183,9 @@ class ReplayTests(unittest.TestCase):
             (folder / "job.txt").write_text("9001\n")
             report, rc = "", {}
             if name == "NCQC":
-                report = "@@STEP P0@@\nIEW0461 CO2INIT\n@@STEP P1@@\n@@STEP P2@@\n"
-                rc = {"LP0": "0004", "LP1": "0000", "LP2": "0000"}
+                report = ("@@STEP PQ@@\n INCLUDE EXTLIB(BCPLQSAM)\n@@STEP P0@@\nIEW0461  CO2INIT\n  NCCOGLB 39C0 70\n"
+                          "@@STEP P1@@\n@@STEP P2@@\n@@STEP P3@@\n@@STEP P4@@\n")
+                rc = {"LP0": "0004", "LP1": "0000", "LP2": "0000", "LP3": "0000", "LP4": "0000"}
             elif name == "NCQA":
                 rows = {f"R{k}": S["lines_of"](S["TDIR"] + f"/ncq{k}.expected") for k in (1, 2, 3, 4)}
                 for k in (1, 3, 4):
@@ -204,6 +210,7 @@ class ReplayTests(unittest.TestCase):
             self.assertIn("PASS NCQA", out.stdout)
             self.assertIn("equals the repository file", out.stdout)
             self.assertIn("PASS NCQC", out.stdout)
+            self.assertIn("SUPPORTED", out.stdout)
         with tempfile.TemporaryDirectory() as tmp:
             out = self.run_replay(tmp, good_run_rc="0000")
             self.assertNotEqual(out.returncode, 0)
