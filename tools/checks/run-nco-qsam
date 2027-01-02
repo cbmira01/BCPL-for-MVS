@@ -151,7 +151,7 @@ def body_combined(job):
         t += P5["marker"](f"C{k}", MK)
         t += setcond(compile_step(f"CP{k}", text, f"&&OP{k}"), hdr)
         objs = [f"&&OP{k}", "&&OLB", "&&OBR", "&&OTBL", "&&OSQ"]
-        lk = inline_include(link(f"LK{k}", objs, f"NCQ{k}", extlib=EXT_OBJ, keep_reg=False))  # no NCCTEMPT: real BCPLSTB
+        lk = link(f"LK{k}", objs, f"NCQ{k}", extlib=EXT_OBJ, keep_reg=False)  # no NCCTEMPT: real BCPLSTB
         t += P5["marker"](f"K{k}", MK)
         t += setcond(lk, [f"CP{k}"] + shared)
         t += P5["marker"](f"R{k}", MK)
@@ -161,6 +161,7 @@ def body_combined(job):
             t += P5["marker"](f"L{k}", MK)
             t += listing(f"LS{k}", f"&&QT{k}")
         expect[f"R{k}"] = name
+    t += P5["marker"]("END", MK)     # ends the last listing segment before the JES separator pages
     return t, expect
 
 
@@ -380,7 +381,7 @@ def check_repro(report, receipt, folder):
     seg = B["MAP"]["A"]["segments"](report)
     seen = dict(B["RC"].findall(receipt))
     lines, found = [], {}
-    what = {"P0": "punched include card (&&PUQ), no BCPLCO", "P1": "no include card at all, no BCPLCO",
+    what = {"P0": "punched include card (&&PUQ), no BCPLCO", "P1": "no punched dataset, no inline card (the card is inside the table object), no BCPLCO",
             "P2": "punched include card, with BCPLCO", "P3": "inline include card, no BCPLCO",
             "P4": "inline include card, with BCPLCO"}
     for label in ("P0", "P1", "P2", "P3", "P4"):
@@ -394,12 +395,12 @@ def check_repro(report, receipt, folder):
     pq = [r.rstrip() for r in seg.get("PQ", "").splitlines() if r.strip()]
     lines.append(f"&&PUQ holds {len(pq)} record(s): {pq[:5]}")
     if found["P0"] and not found["P3"]:
-        verdict = "SUPPORTED: the stray section comes with the punched dataset and not with the inline card"
+        verdict = "SUPPORTED: the stray section comes only with the punched dataset; BCPLCO is not needed without it"
     elif not found["P0"]:
         verdict = "INCONCLUSIVE: the stray section did not appear this time (it depends on what the job's storage held)"
     else:
-        verdict = "REFUTED: the inline card does not remove the unresolved names"
-    lines.append("Hypothesis (stale data read after the one-card punched dataset): " + verdict)
+        verdict = "REFUTED: leaving out the punched dataset does not remove the unresolved names"
+    lines.append("Hypothesis (the never-written SYSPUNCH dataset holds stale data; OBJECT,NODECK puts PUNCH cards in SYSGO): " + verdict)
     print("\n".join("  " + r for r in lines), flush=True)
     if folder is not None:
         (folder / "repro-findings.txt").write_text("\n".join(lines) + "\n")
@@ -466,7 +467,13 @@ def installed():
 
 
 def main():
-    panel(prepare, judge, "NCQ (BCPLQSAM and coroutines)", "ncq-build-", __doc__, march="NCQ", before_run=installed)
+    import sys
+    only = None
+    if "--only" in sys.argv:
+        i = sys.argv.index("--only")
+        only = set(sys.argv[i + 1].split(","))
+        del sys.argv[i:i + 2]
+    panel(lambda config: {k: v for k, v in prepare(config).items() if only is None or k in only}, judge, "NCQ (BCPLQSAM and coroutines)", "ncq-build-", __doc__, march="NCQ", before_run=installed)
     if FAILURES:
         raise ValueError("; ".join(FAILURES))
 

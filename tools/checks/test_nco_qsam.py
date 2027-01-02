@@ -49,8 +49,10 @@ class DeckTests(unittest.TestCase):
         self.assertEqual(text.count("INCLUDE BOOT(BCPLCO)"), 4)
         self.assertNotIn("INCLUDE BOOT(BCPLREG)", text)
         self.assertEqual(text.count("//EXTLIB   DD DSN=HERC02.BCPL.EXT.OBJ,DISP=SHR"), 4)
-        self.assertNotIn("&&PUQ", text)          # the include card is inline: no punched one-card dataset
-        self.assertEqual(text.count(" INCLUDE EXTLIB(BCPLQSAM)\n"), 4)
+        self.assertNotIn("&&PUQ", text)          # no punched one-card dataset (OBJECT,NODECK never writes it)
+        self.assertEqual(text.count(" INCLUDE EXTLIB(BCPLQSAM)\n"), 0)   # the card reaches IEWL inside &&OSQ
+        self.assertIn("BCXSEL BCPLQSAM", text)
+        self.assertIn("//END", text.replace("@@STEP END@@", "//END"))    # end marker after the last listing
         self.assertIn("//SYSPUNCH DD DUMMY", text)
         self.assertEqual(text.count("DSN=&&OTBL,DISP=(OLD,PASS)"), 4)
         self.assertIn("//LS4      EXEC PGM=IEBGENER,COND=EVEN", text)

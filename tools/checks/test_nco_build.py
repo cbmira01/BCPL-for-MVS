@@ -81,13 +81,13 @@ class DeckTests(unittest.TestCase):
         _, c = deck("NCOC")
         self.assertEqual(len(c), 2)
 
-    def test_qsam_links_bcplco_without_bcplreg(self):
+    def test_qsam_links_without_bcplco_and_without_punched_dataset(self):
         text, _ = deck("NCOC")
-        self.assertIn("INCLUDE BOOT(BCPLCO)", text)
+        self.assertNotIn("INCLUDE BOOT(BCPLCO)", text)
+        self.assertNotIn("&&PUN", text)
         self.assertNotIn("INCLUDE BOOT(BCPLREG)", text)
         self.assertIn("//EXTLIB   DD DSN=HERC02.BCPL.EXT.OBJ", text)
         self.assertIn("BCXSEL BCPLQSAM", text)
-        self.assertIn("DD DSN=&&PUN1,DISP=(OLD,PASS)", text)
 
     def test_duplicate_job_expects_rc16_and_no_case_lines(self):
         _, d = deck("NCOD")

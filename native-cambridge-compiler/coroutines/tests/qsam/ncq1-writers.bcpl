@@ -28,6 +28,7 @@ $(1
     Q!0 := H
     Q!1 := B
     Q!2 := 80
+    Q!3 := 0
     RC := QSAMSVC(3,Q,R)
     IF RC NE 0 | R!1 NE 80 DO FAIL(100+W*10+N,RC)
 $)1
@@ -93,6 +94,8 @@ $(1
     UNLESS DELETECO(C2) DO FAIL(9,0)
     Q!0 := H
     Q!1 := 0
+    Q!2 := 0
+    Q!3 := 0
     V := QSAMSVC(4,Q,R)
     IF V NE 0 DO FAIL(10,V)
     WRITES("NCQ1 PASS*N")

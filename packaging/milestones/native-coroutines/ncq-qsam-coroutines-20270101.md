@@ -47,8 +47,17 @@ Places using the one-card punched dataset (the same shape, so possibly affected;
 
 Two rounds were lost to deck faults. `run-nco-qsam` now has `integrity()`: a step that names a passed dataset or load library must test the creating step and the steps it tests, unless the creator is unconditional. The passed datasets are now created by one unconditional IEFBR14 step, and the listing steps run with `COND=EVEN`.
 
+## Round C results (owner-reported, JOBs 6049 to 6051, main e1f5625d) and the mechanism
+
+- **NCQB:** unchanged (source equal, END-card date only).
+- **NCQC settled the stale data:** P0 (punched `&&PUQ` linked, no BCPLCO) and P2 (`&&PUQ` with BCPLCO) left `NCCOGLB` and `NCCOROUT` unresolved; P1 (no `&&PUQ`), P3 and P4 (inline card) linked clean, so `BOOT(BCPLCO)` is not needed by `BCPLQSAM`. `&&PUQ` held an object deck (`BCPLSTB` naming `NCCOROUT` and `NCCOGLB`), which is the table step's object of an earlier job, not what the job punched.
+- **Mechanism (assembler behavior, inferred from the evidence and from BCXPRE, which uses `PUNCH`):** with `PARM='OBJECT,NODECK'` the `PUNCH INCLUDE` card is in `SYSGO` (NCQA's link echoed the card twice, once inline and once from `&&OSQ`); `SYSPUNCH` is never opened, so `&&PUQ` has no end of file of its own and the linkage editor reads old disk content after it. Decks that use `OBJECT,DECK` (registered BCPLTIME and R.5 tests) do not share the fault. Affected: `run-nco-build` NCOC (fixed here: no `SYSPUNCH` dataset, no BCPLCO), NCOP and `run-nc1-trial` (diagnostic scripts, left as they are), and the wording of `docs/product/How-to-Use-System-Extensions.md` and `system-extensions/bcx/README.md` (clarified here). `system-extensions/bcpltime/README.md` point 3 is not affected; it punches `INCLUDE TIMEOBJ` for a deck link and names no SYSPUNCH dataset. No shipped JCL or installed member was changed.
+- **NCQA:** all four programs compiled, linked and ran. The failures were faults in the test programs: `QSAMSVC` READ and WRITE require request word 3 to be zero and CLOSE requires words 1 to 3 to be zero (`bcplqsam.asm` `QCIOLKP`, `QCFIND`); the programs left them unset (NCQ1 FAIL 100, NCQ2 FAIL 23, NCQ3 FAIL 133). NCQ4's writes worked only because the stack word happened to be zero. Fixed: every request now sets words 2 and 3 (and 1 for CLOSE). NCQ4's listing ran into the JES separator pages; an end marker now closes the last segment. NCQ4 ended RC 8 with records `CO4-0`, `CO4-1`, as designed.
+- **Round D (pending Cal's yes):** NCQA again (four combined programs) and NCOC (suite 026 cases 163 and 164, now linked without BCPLCO and without the punched dataset). The combined programs are not yet registered in suite 026; they are registered after they pass.
+
 ## Revision notes
 
 - 2027-01-01 — Claude Code (Claude Sonnet 5.5): created.
 - 2027-01-01 — Claude Code (Claude Sonnet 5.5): round A results and fixes.
 - 2027-01-02 — Claude Code (Claude Sonnet 5.5): round B results, stale-data hypothesis, integrity check.
+- 2027-01-02 — Claude Code (Claude Sonnet 5.5): round C results, mechanism, request-vector fixes, round D plan.

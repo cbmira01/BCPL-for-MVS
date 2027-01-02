@@ -28,6 +28,7 @@ $(1
     Q!0 := H
     Q!1 := B
     Q!2 := 80
+    Q!3 := 0
     RC := QSAMSVC(3,Q,R)
     IF RC NE 0 | R!1 NE 80 DO FAIL(100+W*10+N,RC)
 $)1

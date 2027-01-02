@@ -5,7 +5,7 @@
 #
 #   usage: run-ncq-round-a [CHECKOUT]
 #   Offline checks (read-only) ........ always
-#   Stage 1  tools/checks/run-nco-qsam --run   private jobs NCQA, NCQB, NCQC                   Y required
+#   Stage 1  run-nco-qsam --run --only NCQA, then run-nco-build --run --only NCOC   Y required
 #            NCQB: read-only comparison of the installed BCPLQSAM source and object with the repository
 #                  file (IEBGENER print, two IFOX assemblies, IEBCOMPR, four stand-alone link edits)
 #            NCQA: four programs that use BCPLQSAM inside native coroutines (shared handle, reader
@@ -65,16 +65,19 @@ main() {
     mkdir -p "$out" || return 2
     git rev-parse HEAD > "$out/revision.txt"
 
-    say "Stage 1: submit NCQA, NCQB and NCQC (job-private datasets; modifies nothing permanent)"
-    if ask "Submit the three jobs now?"; then
-        python3 -B tools/checks/run-nco-qsam --run 2>&1 | tee "$out/build.log"
+    say "Stage 1: submit NCQA (four combined programs) and NCOC (suite 026 QSAM cases 163 and 164 linked without BCPLCO); job-private datasets, modifies nothing permanent"
+    if ask "Submit the two jobs now?"; then
+        python3 -B tools/checks/run-nco-qsam --run --only NCQA 2>&1 | tee "$out/build.log"
         r1=${PIPESTATUS[0]}
-        echo "build RC=$r1"
+        echo "NCQA build RC=$r1"
+        python3 -B tools/checks/run-nco-build --run --only NCOC 2>&1 | tee "$out/build-ncoc.log"
+        r2=${PIPESTATUS[0]}
+        echo "NCOC build RC=$r2"
     fi
     say "Summary"
-    echo "build=$r1  (0 = ran to the end and printed verdicts, skipped = not run)"
+    echo "NCQA=$r1 NCOC=$r2  (0 = ran to the end and printed verdicts, empty = not run)"
     echo "Evidence: $out and the workarea/ncq-build-* folder named in build.log"
-    echo "Paste the lines above and build.log to the agent; the folders hold jes.report, jes.summary and compare-findings.txt."
+    echo "Paste the lines above, build.log and build-ncoc.log to the agent; the folders hold jes.report and jes.summary."
     git status -sb | head -2
 }
 
