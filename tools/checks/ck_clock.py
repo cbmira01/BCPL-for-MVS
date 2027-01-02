@@ -7,6 +7,12 @@ or MVS. Every time value it prints carries its source and a zone or "unknown" (r
   ck_clock.py log FILE [--from HH:MM:SS] [--to HH:MM:SS]
       Find the log lines that carry two stamps, "HH:MM:SS /HH.MM.SS", and report how far the second stamp
       (the MVS console time) is from the first (the Hercules log time, host side) on each line.
+  ck_clock.py log FILE --outliers [N]
+      Also print each line whose difference is more than 2 s from the commonest one (first N, default 20),
+      with the two lines before it, so a stray value such as +0:49:46 can be placed in time.
+  ck_clock.py samples FILE
+      Decode a CK.2 sampling file (run-ck2-round-a): per sample the Hercules `clocks` TOD, the MVS `D T` local and
+      UTC time, and the host UTC bracket; report guest minus host, its drift, and any pause.
   ck_clock.py report FILE [--host-before EPOCH] [--host-after EPOCH]
       Decode the "CK1 READ" lines printed by packaging/milestones/mvs-clock/ck1/ckclock.bcpl: raw STCK words,
       raw TIME DEC words, their difference, the spacing of readings, and (with a host bracket in UTC seconds
@@ -24,7 +30,7 @@ import sys
 TOD_EPOCH = datetime(1900, 1, 1)
 TOD_UNITS_PER_US = 4096            # bit 51 is one microsecond (System/370 Principles of Operation; clock.h)
 DAY = 86400
-STAMPS = re.compile(r"^\s*(?:\d{4}-\d\d-\d\d\s+)?(\d\d):(\d\d):(\d\d) /(\d\d)\.(\d\d)\.(\d\d)(?=\s|$)")
+STAMPS = re.compile(r"^\s*(?:\d{4}-\d\d-\d\d\s+)?(\d\d):(\d\d):(\d\d) / ?(\d{1,2})\.(\d\d)\.(\d\d)(?=\s|$)")
 READ = re.compile(r"^CK1 READ (-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+)\s*$")
 U32 = 0xFFFFFFFF
 
@@ -105,6 +111,106 @@ def summarize_pairs(rows):
                 spread=spread, verdict=verdict)
 
 
+def outliers(lines, limit=20, tolerance=2):
+    """Lines whose difference is more than `tolerance` seconds from the commonest difference, with context."""
+    rows = log_pairs(lines)
+    if not rows:
+        return []
+    diffs = [signed_diff(g, h) for _, h, g, _ in rows]
+    mode = Counter(diffs).most_common(1)[0][0]
+    found = []
+    for (n, h, g, text), d in zip(rows, diffs):
+        if abs(d - mode) > tolerance:
+            context = [f"{i}: {lines[i - 1].rstrip()}" for i in range(max(1, n - 2), n)]
+            found.append((n, d, context, text))
+            if len(found) >= limit:
+                break
+    return found
+
+
+TOD_LINE = re.compile(r"HHC02274I tod = ([0-9A-F]{16})")
+OFF_LINE = re.compile(r"HHC02274I off = ([0-9A-F]{16})")
+IEE136 = re.compile(r"IEE136I LOCAL: TIME=(\d+)\.(\d+)\.(\d+) DATE=(\d{4})\.(\d{3})\s+UTC: TIME=(\d+)\.(\d+)\.(\d+) DATE=(\d{4})\.(\d{3})")
+HEAD = re.compile(r"^SAMPLE (\d+) ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)\s*$")
+MARK = re.compile(r"^(PAUSE_START|PAUSE_END) ([\d.]+)\s*$")
+
+
+def _julian(year, ddd, h, m, s):
+    return datetime(int(year), 1, 1) + timedelta(days=int(ddd) - 1, hours=int(h), minutes=int(m), seconds=int(s))
+
+
+def samples(lines):
+    """Parse a sampling file. Returns (samples, marks). A sample without a TOD or D T line keeps None for it."""
+    out, marks, cur = [], [], None
+    for line in lines:
+        m = HEAD.match(line)
+        if m:
+            cur = dict(n=int(m[1]), clocks=(float(m[2]), float(m[3])), dt=(float(m[4]), float(m[5])), tod=None,
+                       off=None, local=None, utc=None)
+            out.append(cur)
+            continue
+        m = MARK.match(line)
+        if m:
+            marks.append((m[1], float(m[2])))
+            continue
+        if cur is None:
+            continue
+        if (m := TOD_LINE.search(line)) and cur["tod"] is None:
+            v = int(m[1], 16)
+            cur["tod"] = tod_datetime(v >> 32, v & U32)
+        elif (m := OFF_LINE.search(line)) and cur["off"] is None:
+            cur["off"] = int(m[1], 16)
+        elif (m := IEE136.search(line)) and cur["utc"] is None:
+            g = m.groups()
+            cur["local"] = _julian(g[3], g[4], g[0], g[1], g[2])
+            cur["utc"] = _julian(g[8], g[9], g[5], g[6], g[7])
+    return out, marks
+
+
+def _host(epoch):
+    return datetime.fromtimestamp(epoch, timezone.utc).replace(tzinfo=None)
+
+
+def sample_report(rows, marks):
+    """Guest minus host per sample, the drift over the run, and the pause if there was one."""
+    report, series = [], []
+    for r in rows:
+        line = f"CK RESULT sample {r['n']}:"
+        if r["tod"] is not None:
+            mid = (r["clocks"][0] + r["clocks"][1]) / 2
+            delta = (r["tod"] - _host(mid)).total_seconds()
+            series.append((mid, delta))
+            line += f" Hercules TOD minus host UTC {delta:+.3f} s (source Hercules clocks, host date -u; off={r['off']:016X})" \
+                if r["off"] is not None else f" Hercules TOD minus host UTC {delta:+.3f} s"
+        else:
+            line += " no TOD line"
+        if r["utc"] is not None:
+            mid = (r["dt"][0] + r["dt"][1]) / 2
+            line += (f"; MVS D T UTC minus host UTC {(r['utc'] - _host(mid)).total_seconds():+.1f} s, "
+                     f"MVS local minus MVS UTC {hms((r['local'] - r['utc']).total_seconds())} (source MVS IEE136I)")
+        report.append(line)
+    if len(series) >= 2:
+        deltas = [d for _, d in series]
+        span = series[-1][0] - series[0][0]
+        slope = (deltas[-1] - deltas[0]) / span * 1e6 if span > 0 else 0.0
+        report.append(f"CK RESULT TOD minus host: min {min(deltas):+.3f} s, max {max(deltas):+.3f} s, "
+                      f"first to last {deltas[-1] - deltas[0]:+.3f} s over {span:.0f} s host time (about {slope:+.1f} ppm)")
+    locals_ = {hms((r["local"] - r["utc"]).total_seconds()) for r in rows if r["utc"] is not None}
+    if locals_:
+        report.append(f"CK RESULT MVS local minus MVS UTC seen: {', '.join(sorted(locals_))}")
+    starts = [t for k, t in marks if k == "PAUSE_START"]
+    ends = [t for k, t in marks if k == "PAUSE_END"]
+    for a, b in zip(starts, ends):
+        before = [(m, d) for m, d in series if m < a]
+        after = [(m, d) for m, d in series if m > b]
+        report.append(f"CK RESULT container pause of {b - a:.1f} s (host UTC {a:.1f} to {b:.1f})"
+                      + (f"; TOD minus host before {before[-1][1]:+.3f} s" if before else "")
+                      + (f", first sample after {after[0][1]:+.3f} s" if after else ""))
+    if not rows:
+        report.append("CK RESULT no SAMPLE line found")
+    return report
+
+
 def readings(lines):
     out = []
     for line in lines:
@@ -165,6 +271,9 @@ def main(argv=None):
     p.add_argument("file", type=Path)
     p.add_argument("--from", dest="start", type=_hms)
     p.add_argument("--to", dest="stop", type=_hms)
+    p.add_argument("--outliers", nargs="?", const=20, type=int)
+    p = sub.add_parser("samples")
+    p.add_argument("file", type=Path)
     p = sub.add_parser("report")
     p.add_argument("file", type=Path)
     p.add_argument("--host-before", type=float)
@@ -183,6 +292,16 @@ def main(argv=None):
         for diff, n in summary["counts"].items():
             print(f"CK RESULT   MVS stamp minus Hercules stamp {hms(diff)}: {n} lines")
         print(f"CK RESULT {summary['verdict']}")
+        if args.outliers is not None:
+            for n, d, context, text in outliers(lines, args.outliers):
+                print(f"CK RESULT outlier {hms(d)} at line {n}:")
+                for c in context:
+                    print(f"    {c}")
+                print(f"    {n}: {text}")
+    elif args.cmd == "samples":
+        rows, marks = samples(args.file.read_text(errors="replace").splitlines())
+        for row in sample_report(rows, marks):
+            print(row)
     elif args.cmd == "report":
         for row in analyze(readings(args.file.read_text(errors="replace").splitlines()),
                            args.host_before, args.host_after):

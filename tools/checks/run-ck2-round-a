@@ -1,0 +1,179 @@
+#!/usr/bin/env bash
+# CK.2 round A: one consolidated owner-bench script. Drafted by an agent, run by the owner.
+# No fail-fast options and no top-level exit: every step reports its return code and a failed gate
+# skips what depends on it. Each stage needs an upper-case Y. Nothing is installed, changed or deleted.
+#
+#   usage: [CK2_MINUTES=30] [CK2_INTERVAL=60] run-ck2-round-a [CHECKOUT]
+#   Offline checks (read-only) ........ always
+#   Stage 1  the repaired CK.1 measurement job CK1A (six raw clock readings) and the read-only listing job
+#            CK2P (every member of SYS1.PARMLIB, IEBPTPCH), both job-private; the TK5 scripts that answer
+#            IEA101A, copied from the container; a search of the PARMLIB listing for time-zone words   Y required
+#   Stage 2  paired samples, one every CK2_INTERVAL seconds (default 60) for CK2_MINUTES minutes (default 30):
+#            Hercules `clocks` (guest TOD) and MVS `D T` (LOCAL and UTC), each with host UTC just before and after.
+#            Display commands only; no job is submitted                                                Y required
+#   Stage 3  a deliberate pause of the container for 30 seconds (docker pause, then docker unpause), with a
+#            sample just before and three just after. DISRUPTIVE: Hercules stands still while paused.
+#            Needs the JES idle check to pass and its own upper-case Y (default is to skip)            Y required
+# Ctrl-C during stage 2 leaves a usable partial samples.txt: python3 -B tools/checks/ck_clock.py samples FILE
+# Evidence goes to workarea/ck2-round-a-*/ (untracked).
+
+say() { printf '\n== %s\n' "$*"; }
+
+ask() {
+    local answer
+    printf '%s [Y to proceed, anything else skips]: ' "$1"
+    read -r answer
+    [ "$answer" = "Y" ]
+}
+
+gates() {
+    local root=${1:-$HOME/Source/Repos/BCPL-for-MVS} branch
+    cd "$root" 2>/dev/null || { echo "BLOCKED: no checkout at $root"; return 2; }
+    branch=$(git rev-parse --abbrev-ref HEAD)
+    if [ "$branch" != main ]; then
+        echo "BLOCKED: on branch '$branch'. Run: git switch main && git pull --ff-only origin main"
+        return 2
+    fi
+    git fetch -q origin main || { echo "BLOCKED: cannot fetch origin"; return 2; }
+    if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+        echo "BLOCKED: main is not at origin/main. Run: git pull --ff-only origin main"
+        return 2
+    fi
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        echo "BLOCKED: modified tracked files"; return 2
+    fi
+    [ -x tools/checks/run-ck2-round-a ] || { echo "BLOCKED: tools/checks/run-ck2-round-a missing (PR not merged?)"; return 2; }
+    echo "main at $(git rev-parse --short HEAD), clean"
+}
+
+offline() {
+    local rc=0
+    python3 -B tools/checks/run-ck1-trial || rc=1
+    ( cd tools/checks && python3 -B -m unittest test_ck_clock test_ck1_trial ) || rc=1
+    return $rc
+}
+
+run() {
+    local name=$1; shift
+    "$@" > "$out/$name.txt" 2>&1
+    echo "  $name RC=$? ($out/$name.txt)"
+}
+
+container=mvs38j
+in_container() { docker exec "$container" sh -c "$1"; }
+
+# One paired sample, appended to $out/samples.txt.
+sample() {
+    local n=$1 b1 a1 b2 a2
+    b1=$(date -u +%s.%N)
+    tools/mvs/mvs-console --yes hercules clocks > "$out/sample.clocks" 2>&1
+    a1=$(date -u +%s.%N)
+    b2=$(date -u +%s.%N)
+    tools/mvs/mvs-console --yes mvs 'D T' > "$out/sample.dt" 2>&1
+    a2=$(date -u +%s.%N)
+    { printf 'SAMPLE %s %s %s %s %s\n' "$n" "$b1" "$a1" "$b2" "$a2"; cat "$out/sample.clocks" "$out/sample.dt"; } >> "$out/samples.txt"
+}
+
+stage1() {
+    local folder
+    say "Stage 1: repaired CK1A measurement, CK2P PARMLIB listing (job-private; nothing permanent)"
+    mkdir -p "$out/capture" || return 2
+    run capture/tk5-time-scripts in_container 'for f in /tk5/scripts/SCR101A_default /tk5/scripts/SCR00010A /tk5/scripts/tk5.rc /tk5/scripts/tk5_updates/* /tk5/conf/tk5_updates/*; do echo "== $f"; cat "$f"; done'
+    date -u +%s.%N > "$out/ck1-host-before.txt"
+    python3 -B tools/checks/run-ck1-trial --run 2>&1 | tee "$out/trial.log"
+    local rc=${PIPESTATUS[0]}
+    date -u +%s.%N > "$out/ck1-host-after.txt"
+    echo "trial RC=$rc"
+    folder=$(sed -n 's/^Reports: //p' "$out/trial.log" | head -1)
+    if [ -n "$folder" ] && [ -f "$folder/CK1A/readings.txt" ]; then
+        python3 -B tools/checks/ck_clock.py report "$folder/CK1A/readings.txt" \
+            --host-before "$(cat "$out/ck1-host-before.txt")" --host-after "$(cat "$out/ck1-host-after.txt")" \
+            | tee "$out/readings-report.txt"
+    else
+        echo "no readings file (see trial.log and the diagnostics above)"
+    fi
+    if [ -n "$folder" ] && [ -f "$folder/CK2P/parmlib.txt" ]; then
+        grep -n -i -E 'tz|zone|clock|gmt|utc|local|time|date' "$folder/CK2P/parmlib.txt" > "$out/parmlib-time-lines.txt" 2>&1
+        echo "PARMLIB lines naming time words: $(wc -l < "$out/parmlib-time-lines.txt") (in $out/parmlib-time-lines.txt)"
+        head -60 "$out/parmlib-time-lines.txt"
+        echo "members listed (first words after MEMBER NAME):"
+        grep -i -E 'member name' "$folder/CK2P/parmlib.txt" | head -80
+    fi
+    return "$rc"
+}
+
+stage2() {
+    local minutes=${CK2_MINUTES:-30} interval=${CK2_INTERVAL:-60} count n
+    count=$(( minutes * 60 / interval ))
+    [ "$count" -ge 2 ] || count=2
+    say "Stage 2: $count paired samples, one every $interval s (about $minutes minutes). Display commands only."
+    : > "$out/samples.txt"
+    n=0
+    while [ "$n" -lt "$count" ]; do
+        sample "$n"
+        echo "  sample $n of $count done at $(date -u +%H:%M:%S)Z"
+        n=$((n + 1))
+        [ "$n" -lt "$count" ] && sleep "$interval"
+    done
+    python3 -B tools/checks/ck_clock.py samples "$out/samples.txt" | tee "$out/samples-report.txt"
+    return 0
+}
+
+stage3() {
+    local n=1000
+    say "Stage 3: pause the container for 30 s (DISRUPTIVE for the emulator; MVS is idle)"
+    if ! tools/reconstruction/jes-idle --live > "$out/pause-idle.txt" 2>&1; then
+        echo "  BLOCKED: JES is not idle (see $out/pause-idle.txt); nothing paused"
+        return 1
+    fi
+    sample "$n"; n=$((n + 1))
+    printf 'PAUSE_START %s\n' "$(date -u +%s.%N)" >> "$out/samples.txt"
+    if docker pause "$container" > "$out/pause.txt" 2>&1; then
+        sleep 30
+        docker unpause "$container" >> "$out/pause.txt" 2>&1
+        echo "  unpause RC=$?"
+    else
+        echo "  docker pause failed (see $out/pause.txt); nothing to unpause"
+    fi
+    printf 'PAUSE_END %s\n' "$(date -u +%s.%N)" >> "$out/samples.txt"
+    sleep 5
+    for i in 1 2 3; do
+        sample "$n"; n=$((n + 1))
+        sleep 10
+    done
+    docker ps --filter "name=$container" --format '{{.Names}} {{.Status}}'
+    python3 -B tools/checks/ck_clock.py samples "$out/samples.txt" | tee "$out/samples-report-after-pause.txt"
+    return 0
+}
+
+main() {
+    local rc r1=skipped r2=skipped r3=skipped stamp
+    gates "$@" || return $?
+    say "Offline checks (read-only)"
+    offline; rc=$?
+    echo "offline checks RC=$rc"
+    [ "$rc" -eq 0 ] || { echo "STOPPED: offline checks failed; nothing was read or submitted."; return 1; }
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    out="workarea/ck2-round-a-$stamp"
+    mkdir -p "$out" || return 2
+    git rev-parse HEAD > "$out/revision.txt"
+    echo "$stamp" > "$out/started-utc.txt"
+
+    if ask "Stage 1: run the repaired measurement job CK1A and the PARMLIB listing job CK2P?"; then
+        stage1; r1=$?
+    fi
+    if ask "Stage 2: take paired clock samples for ${CK2_MINUTES:-30} minutes (display commands only)?"; then
+        stage2; r2=$?
+    fi
+    if ask "Stage 3: pause the container for 30 seconds (disruptive; default is to skip)?"; then
+        stage3; r3=$?
+    fi
+    say "Summary"
+    echo "stage1=$r1  stage2=$r2  stage3=$r3  (0 = ran, skipped = not run)"
+    echo "Evidence: $out"
+    echo "Paste the lines above, readings-report.txt, samples-report.txt, parmlib-time-lines.txt and"
+    echo "capture/tk5-time-scripts.txt to the agent."
+    git status -sb | head -2
+}
+
+main "$@"

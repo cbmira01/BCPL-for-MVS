@@ -1,6 +1,6 @@
 """Offline checks for the MVS Clock reader (CK.0). Expected values come from the architecture constants and from
 log lines the owner pasted, not from the reader's own output."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import runpy
 import unittest
@@ -55,6 +55,12 @@ class LogTests(unittest.TestCase):
         "2027-01-01 22:31:15 /23.31.15 JOB  357  with a date in front",
     ]
 
+    def test_hour_below_ten_is_printed_with_a_space_and_still_counts(self):
+        # Lines from the owner's log, 1 to 3 January 2027: MVS pads the hour with a blank, not a zero.
+        rows = K["log_pairs"](["23:57:03 / 0.57.02          *IEE362A SMF ENTER DUMP FOR SYS1.MANX ON TK5RES",
+                               "02:33:23 / 3.33.23           IEE450I 03.33.23 UNIT STATUS 444"])
+        self.assertEqual([K["signed_diff"](g, h) for _, h, g, _ in rows], [3599, 3600])
+
     def test_pairs_found(self):
         rows = K["log_pairs"](self.OWNER_LINES)
         self.assertEqual([r[0] for r in rows], [1, 2, 3, 4, 6])
@@ -82,6 +88,64 @@ class LogTests(unittest.TestCase):
 
     def test_empty_log(self):
         self.assertEqual(K["summarize_pairs"]([])["count"], 0)
+
+
+class SampleTests(unittest.TestCase):
+    """Lines are the ones the owner pasted from CK.1 round A (2 January 2027): Hercules formatted the TOD itself."""
+    CLOCKS = ["[hercules / operational] clocks",
+              "12:38:35 HHC02274I tod = E3D25D1B5998A8A7    2027.002 12:38:35.372938",
+              "12:38:35 HHC02274I off = 0000000000000000       0.000 00:00:00.000000"]
+    DT = ["12:38:38 /13.38.38           IEE136I LOCAL: TIME=13.38.38 DATE=2027.002  UTC: TIME=12.38.38 DATE=2027.002"]
+    T0 = datetime(2027, 1, 2, 12, 38, 35, tzinfo=timezone.utc).timestamp()
+
+    def block(self, n, shift=0.0):
+        return [f"SAMPLE {n} {self.T0 - 0.1:.3f} {self.T0 + 0.3:.3f} {self.T0 + 2.6:.3f} {self.T0 + 3.2:.3f}"] \
+            + self.CLOCKS + self.DT
+
+    def test_hercules_tod_matches_the_time_hercules_printed(self):
+        self.assertEqual(K["tod_datetime"](0xE3D25D1B, 0x5998A8A7), datetime(2027, 1, 2, 12, 38, 35, 372938))
+
+    def test_parse_and_difference(self):
+        rows, marks = K["samples"](self.block(0))
+        self.assertEqual(rows[0]["tod"], datetime(2027, 1, 2, 12, 38, 35, 372938))
+        self.assertEqual(rows[0]["off"], 0)
+        self.assertEqual(rows[0]["local"] - rows[0]["utc"], timedelta(hours=1))
+        text = "\n".join(K["sample_report"](rows, marks))
+        self.assertIn("TOD minus host UTC +0.273 s", text)     # 35.372938 against the bracket middle 35.1
+        self.assertIn("MVS local minus MVS UTC +1:00:00", text)
+        self.assertIn("D T UTC minus host UTC", text)
+
+    def test_drift_is_computed_over_the_run(self):
+        a = self.block(0)
+        b = [l.replace(f"{self.T0 - 0.1:.3f}", f"{self.T0 + 3599.9:.3f}").replace(f"{self.T0 + 0.3:.3f}", f"{self.T0 + 3600.3:.3f}")
+             for l in self.block(1)]
+        b = [b[0]] + ["12:38:35 HHC02274I tod = %016X    x" % (0xE3D25D1B5998A8A7 + int(3600.2 * 4096e6))] + b[2:]
+        rows, marks = K["samples"](a + b)
+        text = "\n".join(K["sample_report"](rows, marks))
+        self.assertIn("about", text)
+        self.assertIn("ppm", text)
+
+    def test_pause_markers(self):
+        rows, _ = K["samples"](self.block(0) + self.block(1))
+        marks = [("PAUSE_START", self.T0 + 10), ("PAUSE_END", self.T0 + 40)]
+        self.assertIn("container pause of 30.0 s", "\n".join(K["sample_report"](rows, marks)))
+
+    def test_empty(self):
+        self.assertIn("no SAMPLE line", K["sample_report"]([], [])[-1])
+
+
+class OutlierTests(unittest.TestCase):
+    def test_a_stray_line_is_placed_with_its_neighbours(self):
+        lines = ["10:00:00 /11.00.00 a", "10:00:01 /11.00.01 b", "10:00:02 /10.49.48 c", "10:00:03 /11.00.03 d"]
+        found = K["outliers"](lines)
+        self.assertEqual(len(found), 1)
+        n, diff, context, text = found[0]
+        self.assertEqual((n, diff), (3, 49 * 60 + 46))      # 10.49.48 against 10:00:02
+        self.assertEqual(len(context), 2)
+        self.assertIn("c", text)
+
+    def test_steady_log_has_none(self):
+        self.assertEqual(K["outliers"](["10:00:00 /11.00.00 a", "10:00:01 /11.00.00 b"]), [])
 
 
 class ReportTests(unittest.TestCase):

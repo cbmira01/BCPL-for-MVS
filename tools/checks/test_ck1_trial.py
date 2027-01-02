@@ -19,7 +19,7 @@ def report(lines, rcs, extra=""):
 class DeckTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.deck = "//J JOB PASSWORD=REDACTED\n" + T["deck_body"]()
+        cls.deck = "//J JOB PASSWORD=REDACTED\n" + T["body_ck1a"]()
 
     def test_lint_passes_and_steps_are_ordered(self):
         steps = T["lint"](self.deck)
@@ -46,6 +46,15 @@ class DeckTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             T["lint"](bad)
 
+    def test_link_reads_the_object_deck_not_syspunch(self):
+        """Round A (2 Jan 2027): OBJECT,NODECK never writes SYSPUNCH; reading it left BCPLTIME unresolved (LCK RC 4)."""
+        self.assertNotIn("&&PUN", self.deck)
+        self.assertIn("//SYSPUNCH DD DUMMY", self.deck)
+        self.assertIn("//SYSLIN   DD DSN=&&OCK,DISP=(OLD,PASS)\n//         DD DSN=&&OSEL,DISP=(OLD,PASS)\n//         DD *", self.deck)
+        bad = self.deck.replace("//SYSPUNCH DD DUMMY", "//SYSPUNCH DD DSN=&&PUN,UNIT=SYSDA,SPACE=(80,(1,1)),DISP=(NEW,PASS)")
+        with self.assertRaises(ValueError):
+            T["lint"](bad)
+
     def test_program_prints_what_the_reader_parses(self):
         source = T["PROGRAM"].read_text()
         self.assertIn('"CK1 READ "', source)
@@ -63,7 +72,7 @@ class VerdictTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "jes.report").write_text(rep)
             (Path(d) / "jes.summary").write_text(rec)
-            word = T["classify"](Path(d), self.STEPS)
+            word = T["classify"](Path(d), "CK1A", self.STEPS)
             saved = (Path(d) / "readings.txt").read_text()
         return word, saved
 
@@ -85,18 +94,60 @@ class VerdictTests(unittest.TestCase):
         rcs = [("CCK", 0), ("ASEL", 0), ("LCK", 8)]
         self.assertEqual(self.go(*report([], rcs, "IEW0461 UNRESOLVED\n"))[0][0], "DOES NOT WORK")
 
+    def test_link_warning_rc4_is_not_a_pass(self):
+        rcs = [("CCK", 0), ("ASEL", 0), ("LCK", 4)]
+        word, why = self.go(*report([], rcs))[0]
+        self.assertEqual(word, "DOES NOT WORK")
+        self.assertIn("LCK RC=4", why)
+
     def test_failed_compile_is_blocked(self):
         self.assertEqual(self.go(*report([], [("CCK", 8)]))[0][0], "BLOCKED")
 
     def test_no_report_is_not_run(self):
         with tempfile.TemporaryDirectory() as d:
-            self.assertEqual(T["classify"](Path(d), self.STEPS)[0], "NOT RUN")
+            self.assertEqual(T["classify"](Path(d), "CK1A", self.STEPS)[0], "NOT RUN")
+
+
+class ListingTests(unittest.TestCase):
+    def go(self, body, rc):
+        rep = "@@STEP PRT@@\n" + body
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "jes.report").write_text(rep)
+            (Path(d) / "jes.summary").write_text(f"  PRT PGM RC={rc:04d}\n")
+            word = T["classify"](Path(d), "CK2P", ["MKPRT", "PRT"])
+            kept = (Path(d) / "parmlib.txt").read_text()
+        return word, kept
+
+    def test_listing_job_only_reads(self):
+        deck = "//J JOB PASSWORD=REDACTED\n" + T["body_ck2p"]()
+        T["lint_listing"](deck)
+        self.assertNotIn("DISP=(NEW", deck)
+        with self.assertRaises(ValueError):
+            T["lint_listing"](deck.replace("DISP=SHR", "DISP=OLD"))
+
+    def test_works_with_a_real_sized_listing_and_keeps_it(self):
+        word, kept = self.go("".join(f"MEMBER LINE {i}\n" for i in range(30)), 0)
+        self.assertEqual(word[0], "WORKS")
+        self.assertIn("MEMBER LINE 29", kept)
+
+    def test_empty_or_failed_listing_does_not_work(self):
+        self.assertEqual(self.go("", 0)[0][0], "DOES NOT WORK")
+        self.assertEqual(self.go("x\n" * 40, 8)[0][0], "DOES NOT WORK")
 
 
 class RoundScript(unittest.TestCase):
     def test_no_failfast_and_no_top_level_exit(self):
-        text = (HERE / "run-ck1-round-a").read_text()
-        for bad in ("set -e", "set -u", "pipefail", "\nexit "):
+        for name in ("run-ck1-round-a", "run-ck2-round-a"):
+            text = (HERE / name).read_text()
+            for bad in ("set -e", "set -u", "pipefail", "\nexit "):
+                self.assertNotIn(bad, text, name)
+
+    def test_ck2_pause_has_its_own_y_and_idle_check_and_always_unpauses(self):
+        text = (HERE / "run-ck2-round-a").read_text()
+        self.assertEqual(text.count('ask "Stage'), 3)
+        self.assertIn("jes-idle --live", text)
+        self.assertLess(text.index("docker pause"), text.index("docker unpause"))
+        for bad in ("--allow-disruptive", "cleanup", "docker stop", "docker rm", "docker restart"):
             self.assertNotIn(bad, text)
 
     def test_every_submitting_or_container_stage_asks_for_y(self):
