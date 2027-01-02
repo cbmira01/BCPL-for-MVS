@@ -213,12 +213,14 @@ the six sections with a program that calls one routine of each linked family; `b
 step must end RC 16 without a pass line. Everything is job-private; nothing is installed. Run:
 `tools/tests/run-promoted-suite bsl-integration`.
 
-Suite 026 `native-coroutines` owns five identities for NC.2: `nco-lifecycle` (NCOA) and
+Suite 026 `native-coroutines` owns six identities (five for NC.2, `nco-qsam-coroutines` added after NCQ round D): `nco-lifecycle` (NCOA) and
 `nco-contract` (NCOB, cases 184 to 186 and the manual example) build the accepted coroutine cases with
 `CBRCOMP` (`/C/`), the coroutine library, the `NCOGLB` bridge section and a generated section
 table, link with `BOOT(BCPLCO)` and run them (each must print exactly its accepted expected lines
-once, RC 0); `nco-qsam` (NCOC) builds the `BCPLQSAM` cases 163 and 164 with `BOOT(BCPLCO)` and
-without `BOOT(BCPLREG)`; `nco-duplicate` (NCOD) adds a second exporter of G!298 and the run step
+once, RC 0); `nco-qsam` (NCOC) builds the `BCPLQSAM` cases 163 and 164 without `BOOT(BCPLCO)` and
+without `BOOT(BCPLREG)`; `nco-qsam-coroutines` (NCOF) builds and runs the four programs of
+`native-cambridge-compiler/coroutines/tests/qsam/` that use `BCPLQSAM` inside coroutines (NCQ4 ends RC 8 by
+design, a job highest RC of 8 is accepted for this job only; unattended batch); `nco-duplicate` (NCOD) adds a second exporter of G!298 and the run step
 must end RC 16 without case lines; `nco-inspect` (NCOE) builds cases 187 to 189, which call the
 test-only probe CO4PROB (G!301), with a job-private BCPLCO carrying the accepted probe source and a
 test-only bridge with a fourth stub. Job-private; nothing is installed. Run:

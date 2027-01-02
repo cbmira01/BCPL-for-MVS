@@ -18,7 +18,7 @@ BSL3_JOBS = ("BSL3A", "BSL3B")
 BSL4 = "bsl-integration"
 BSL4_JOBS = ("BSL4A", "BSL4B", "BSL4C", "BSL4D", "BSL4E")
 NCO = "native-coroutines"
-NCO_JOBS = ("NCOA", "NCOB", "NCOC", "NCOD", "NCOE")
+NCO_JOBS = ("NCOA", "NCOB", "NCOC", "NCOD", "NCOE", "NCOF")
 FRAMES = tuple(f"nk-rb-{group}{i}" for group, count in zip("whbf", (2, 4, 6, 6))
                for i in range(1, count+1))
 SIZES = tuple("NC3S" + str(n) for n in (4018, 4094, 4095, 4096, 4202))
@@ -32,7 +32,7 @@ IDS = {SECTIONS: (*SIZES, *DEPS, *STATIC, "NC3NAME"),
        BSL2: ("bsl2-direct", "bsl2-text"),
        BSL3: ("bsl3-direct", "bsl3-text"),
        BSL4: ("bsl4-direct", "bsl4-text", "bsl4-select-a", "bsl4-select-b", "bsl4-duplicate"),
-       NCO: ("nco-lifecycle", "nco-contract", "nco-qsam", "nco-duplicate", "nco-inspect")}
+       NCO: ("nco-lifecycle", "nco-contract", "nco-qsam", "nco-duplicate", "nco-inspect", "nco-qsam-coroutines")}
 GROUPS = {"NC3FRAMES": FRAMES, "NC3DEPS": DEPS, "NC3STAT": STATIC, "NC4FIX": IDS[SELFCOMP],
           **{job: (key,) for job, key in zip(BUILD_JOBS, IDS[BUILD])},
           **{job: (key,) for job, key in zip(BSL_JOBS, IDS[BSL])},
@@ -202,7 +202,7 @@ def decks(config, out, ids):
             body, expect = build["body"](name)
             card = "\n".join(n["CORE"]["authenticated_job_card"](config, name, "NC2 SUITE", True)) + "\n"
             steps = re.findall(r"(?m)^//(\w+)\s+EXEC\b", body)
-            yield name, card + body, {"steps": steps, "oracle": [0, expect]}, 16 if name == "NCOD" else 0
+            yield name, card + body, {"steps": steps, "oracle": [0, expect]}, {"NCOD": 16, "NCOF": 8}.get(name, 0)
         elif name == "NC4FIX":
             fix, apps = load("run-ncc4-fixtures"), load("run-ncc2-apps")
             deck, spec = fix["tasks"](config, apps["candidate"](apps["IMAGE"]))["NC4FIX"]

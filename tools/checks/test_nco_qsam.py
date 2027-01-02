@@ -219,5 +219,41 @@ class ReplayTests(unittest.TestCase):
             self.assertIn("FAIL NCQA", out.stdout)
 
 
+class RegistryChainTests(unittest.TestCase):
+    """Suite 026 test 0006 (job NCOF) through the registry's own deck builder and judge."""
+
+    def test_ncof_through_the_promoted_suite_judge(self):
+        import sys
+        import tempfile
+        sys.path.insert(0, str(ROOT / "tools/tests"))
+        try:
+            import ncc3_registry as R
+        finally:
+            sys.path.remove(str(ROOT / "tools/tests"))
+        config = S["N"]["CORE"]["load_config"]()
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (name, plan, limit), = [(n, p, lim) for n, d, p, lim in R.decks(config, out, R.IDS[R.NCO]) if n == "NCOF"]
+            self.assertEqual(limit, 8)          # NCQ4 ends RC 8 by design; no other job may
+            rows = {f"R{k}": S["lines_of"](S["TDIR"] + f"/ncq{k}.expected") for k in (1, 2, 3, 4)}
+            for k in (1, 3, 4):
+                rows[f"L{k}"] = S["lines_of"](S["TDIR"] + f"/ncq{k}.records")
+            report = "".join(f"@@STEP {k}@@\n" + "".join(r + "\n" for r in v) for k, v in rows.items())
+
+            def receipt(r4):
+                return ("JOB 7001  NCOF\nJOB RESULT: SUCCESS\n" +
+                        "".join(f"{x:<10} PGM        RC={r4 if x == 'R4' else '0000'}\n" for x in plan["steps"]))
+            folder = Path(tmp) / "NCOF"
+            folder.mkdir()
+            (folder / "job.txt").write_text("7001\n")
+            import contextlib
+            import io
+            with contextlib.redirect_stdout(io.StringIO()):
+                good = R.judge("NCOF", plan, report, receipt("0008"), folder)
+                bad = R.judge("NCOF", plan, report, receipt("0000"), folder)
+            self.assertEqual(good, {"nco-qsam-coroutines": ("PASS", "")})
+            self.assertEqual(bad["nco-qsam-coroutines"][0], "FAIL")
+
+
 if __name__ == "__main__":
     unittest.main()

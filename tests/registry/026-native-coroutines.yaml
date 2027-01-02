@@ -22,7 +22,7 @@ tests:
   fixture: tools/checks/run-nco-build
   requires: [cbrcomp, camb-populated, boot-obj]
   policy: standard
-  check: "BCPLQSAM cases 163 and 164 built by CBRCOMP with a BCXSEL table, EXTLIB(BCPLQSAM) and BOOT(BCPLCO) (BOOT(BCPLREG) left out): each prints exactly its accepted expected lines, run RC 0"
+  check: "BCPLQSAM cases 163 and 164 built by CBRCOMP with a BCXSEL table and EXTLIB(BCPLQSAM), without BOOT(BCPLCO) and without BOOT(BCPLREG): each prints exactly its accepted expected lines, run RC 0"
 - test_no: "0004"
   test_name: nco-duplicate
   legacy_id: nco-duplicate
@@ -39,3 +39,11 @@ tests:
   requires: [cbrcomp, camb-populated, boot-obj]
   policy: standard
   check: "Cases 187 to 189 (live stack-limit inspection, denial and accounting) with the test-only CO4PROB probe: the job assembles a private copy of BCPLCO with the accepted probe source merged in and a test-only bridge section with a fourth stub for G!301; each program must print exactly its accepted expected lines once, run RC 0"
+- test_no: "0006"
+  test_name: nco-qsam-coroutines
+  legacy_id: nco-qsam-coroutines
+  unit: NCOF
+  fixture: tools/checks/run-nco-build
+  requires: [cbrcomp, camb-populated, boot-obj]
+  policy: standard
+  check: "BCPLQSAM and coroutines in one program (unattended batch, four programs built by CBRCOMP with /C/, BOOT(BCPLCO), the NCOGLB bridge and a BCXSEL table): NCQ1 writes one dataset from the root and two coroutines in turn, NCQ2 reads one through a reader coroutine, NCQ3 deletes a coroutine whose file is open and the root goes on writing, NCQ4 ends RC 8 (STOP(8) inside a worker) with its two records flushed; each prints exactly its expected lines and the datasets hold exactly the expected records"

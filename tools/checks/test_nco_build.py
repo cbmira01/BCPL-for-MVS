@@ -89,6 +89,12 @@ class DeckTests(unittest.TestCase):
         self.assertIn("//EXTLIB   DD DSN=HERC02.BCPL.EXT.OBJ", text)
         self.assertIn("BCXSEL BCPLQSAM", text)
 
+    def test_qsam_coroutines_job_is_the_four_ncq_programs(self):
+        text, expect = deck("NCOF")
+        self.assertEqual(list(expect), ["R1", "R2", "R3", "R4"])
+        self.assertEqual(text.count("INCLUDE BOOT(BCPLCO)"), 4)
+        self.assertEqual(text.count("BCXSEL BCPLQSAM"), 1)
+
     def test_duplicate_job_expects_rc16_and_no_case_lines(self):
         _, d = deck("NCOD")
         (case, want), = d.values()
