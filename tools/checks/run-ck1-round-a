@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# CK.1 round A: one consolidated owner-bench script. Drafted by an agent, run by the owner.
+# No fail-fast options and no top-level exit: every step reports its return code and a failed gate
+# skips what depends on it. Each stage that touches the running container or MVS needs an upper-case Y.
+#
+#   usage: run-ck1-round-a [CHECKOUT]
+#   Offline checks (read-only) ........ always
+#   Stage 1  read-only capture   the three TK5 files and the clock lines of the TK5 scripts, the container
+#            and host zone and date, the log's two-stamp lines, and five DISPLAY commands (Hercules version,
+#            clocks, toddrag, timerint and MVS D T; none sets anything)                     Y required
+#   Stage 2  tools/checks/run-ck1-trial --run   ONE private job CK1A (six raw clock readings;
+#            job-private datasets only, nothing installed or kept)                          Y required
+# Host times are UTC seconds (date -u +%s.%N) taken just before and just after each action.
+# Evidence goes to workarea/ck1-round-a-*/ (untracked). Nothing is installed, changed or deleted.
+
+say() { printf '\n== %s\n' "$*"; }
+
+ask() {
+    local answer
+    printf '%s [Y to proceed, anything else skips]: ' "$1"
+    read -r answer
+    [ "$answer" = "Y" ]
+}
+
+gates() {
+    local root=${1:-$HOME/Source/Repos/BCPL-for-MVS} branch
+    cd "$root" 2>/dev/null || { echo "BLOCKED: no checkout at $root"; return 2; }
+    branch=$(git rev-parse --abbrev-ref HEAD)
+    if [ "$branch" != main ]; then
+        echo "BLOCKED: on branch '$branch'. Run: git switch main && git pull --ff-only origin main"
+        return 2
+    fi
+    git fetch -q origin main || { echo "BLOCKED: cannot fetch origin"; return 2; }
+    if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+        echo "BLOCKED: main is not at origin/main. Run: git pull --ff-only origin main"
+        return 2
+    fi
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        echo "BLOCKED: modified tracked files"; return 2
+    fi
+    [ -x tools/checks/run-ck1-trial ] || { echo "BLOCKED: tools/checks/run-ck1-trial missing (PR not merged?)"; return 2; }
+    echo "main at $(git rev-parse --short HEAD), clean"
+}
+
+offline() {
+    local rc=0
+    python3 -B tools/checks/run-ck1-trial || rc=1
+    ( cd tools/checks && python3 -B -m unittest test_ck_clock test_ck1_trial ) || rc=1
+    return $rc
+}
+
+# run NAME COMMAND...: save stdout and stderr to $out/NAME.txt, print the RC, never stop.
+run() {
+    local name=$1; shift
+    "$@" > "$out/$name.txt" 2>&1
+    echo "  $name RC=$? ($out/$name.txt)"
+}
+
+in_container() { docker exec "$container" sh -c "$1"; }
+
+stage1() {
+    local c=mvs38j logfile
+    container=$c
+    mkdir -p "$out/capture" || return 2
+    say "Stage 1: read-only capture (nothing is changed)"
+    date -u +%s.%N > "$out/capture/host-utc-start.txt"
+    run capture/host-clock sh -c 'date -u; date; echo "TZ=$TZ"; cat /etc/timezone; ls -l /etc/localtime; uname -a'
+    run capture/container-state docker ps --filter "name=$c" --format '{{.Names}} {{.Status}} {{.Image}}'
+    if ! grep -q "$c" "$out/capture/container-state.txt"; then
+        echo "  BLOCKED: container $c is not running; stage 1 container reads skipped"
+        return 1
+    fi
+    run capture/container-clock in_container 'date -u +%s.%N; date -u; date; echo "TZ=$TZ"; ls -l /etc/localtime; cat /etc/timezone; cat /proc/uptime'
+    run capture/tk5.cnf in_container 'cat /tk5/conf/tk5.cnf'
+    run capture/ipl.rc in_container 'cat /tk5/scripts/ipl.rc'
+    run capture/tk5.parm in_container 'cat /tk5/local_conf/tk5.parm'
+    run capture/tk5-listing in_container 'ls -l /tk5 /tk5/conf /tk5/scripts /tk5/local_conf /tk5/local_scripts /tk5/unattended'
+    run capture/tk5-clock-lines in_container "grep -rn -i -E 'clock|tod|date|time|tz|epoch|toddrag|timerint|yroffset|sysepoch|lpar|ostailor|set ' /tk5/conf /tk5/scripts /tk5/unattended /tk5/local_conf /tk5/local_scripts"
+    run capture/hercules-version in_container "hercules --version 2>&1 | head -20"
+    # Display commands through the console tool. The tool classes them as operational, hence --yes;
+    # in the Hercules source each one only displays when given no operand.
+    for cmd in "hercules version" "hercules clocks" "hercules toddrag" "hercules timerint" "mvs D T"; do
+        local tag
+        tag=$(echo "$cmd" | tr ' ' '-')
+        date -u +%s.%N > "$out/capture/console-$tag.before"
+        run "capture/console-$tag" tools/mvs/mvs-console --yes $cmd
+        date -u +%s.%N > "$out/capture/console-$tag.after"
+    done
+    logfile=mvs-state/log/3033.log
+    if [ -e "$logfile" ]; then
+        run capture/log-listing ls -l mvs-state/log
+        run capture/log-head sed -n '1,300p' "$logfile"
+        run capture/log-clock-lines grep -n -i -E 'tzoffset|yroffset|epoch|toddrag|timerint|clock|tod |set date|set time|IEE|IEA' "$logfile"
+        run capture/log-two-stamps python3 -B tools/checks/ck_clock.py log "$logfile"
+        cat "$out/capture/log-two-stamps.txt"
+        for old in $(ls -1t mvs-state/log/3033-*.log 2>/dev/null | head -4); do
+            run "capture/log-two-stamps-$(basename "$old" .log)" python3 -B tools/checks/ck_clock.py log "$old"
+        done
+    else
+        echo "  $logfile not found: log reads skipped"
+    fi
+    date -u +%s.%N > "$out/capture/host-utc-end.txt"
+    return 0
+}
+
+stage2() {
+    local before after folder rc logfile=mvs-state/log/3033.log
+    say "Stage 2: submit CK1A (job-private datasets; nothing permanent)"
+    before=$(date -u +%s.%N)
+    python3 -B tools/checks/run-ck1-trial --run 2>&1 | tee "$out/trial.log"
+    rc=${PIPESTATUS[0]}
+    after=$(date -u +%s.%N)
+    echo "$before" > "$out/host-before.txt"
+    echo "$after" > "$out/host-after.txt"
+    echo "trial RC=$rc"
+    folder=$(sed -n 's/^Reports: //p' "$out/trial.log" | head -1)
+    if [ -n "$folder" ] && [ -f "$folder/CK1A/readings.txt" ]; then
+        python3 -B tools/checks/ck_clock.py report "$folder/CK1A/readings.txt" \
+            --host-before "$before" --host-after "$after" | tee "$out/readings-report.txt"
+    else
+        echo "no readings file (see trial.log)"
+    fi
+    if [ -e "$logfile" ]; then
+        grep -n "CK1A" "$logfile" > "$out/ck1a-log-lines.txt" 2>&1
+        echo "log lines naming CK1A:"; cat "$out/ck1a-log-lines.txt"
+        python3 -B tools/checks/ck_clock.py log "$logfile" | tee "$out/log-two-stamps-after.txt"
+    fi
+    return "$rc"
+}
+
+main() {
+    local rc r1=skipped r2=skipped stamp
+    gates "$@" || return $?
+    say "Offline checks (read-only)"
+    offline; rc=$?
+    echo "offline checks RC=$rc"
+    [ "$rc" -eq 0 ] || { echo "STOPPED: offline checks failed; nothing was read or submitted."; return 1; }
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    out="workarea/ck1-round-a-$stamp"
+    mkdir -p "$out" || return 2
+    git rev-parse HEAD > "$out/revision.txt"
+    echo "$stamp" > "$out/started-utc.txt"
+
+    if ask "Stage 1: read the TK5 files, the clocks and the log, and run five display commands?"; then
+        stage1; r1=$?
+    fi
+    if ask "Stage 2: submit the private measurement job CK1A?"; then
+        stage2; r2=$?
+    fi
+    say "Summary"
+    echo "stage1=$r1  stage2=$r2  (0 = ran, skipped = not run)"
+    echo "Evidence: $out  (capture/ holds the file copies; readings-report.txt holds the decoded readings)"
+    echo "Paste the lines above, readings-report.txt and capture/tk5-clock-lines.txt to the agent."
+    git status -sb | head -2
+}
+
+main "$@"

@@ -1,0 +1,60 @@
+// CK.1 clock measurement: six raw STCK and TIME DEC readings through TIMESVC.
+// Reading k prints: k, STCK hi lo cc (before), TIME DEC R0 R1, STCK hi lo cc
+// (after), as signed decimal words. Between readings the program waits for
+// the high word of STCK to change twice (one step is 2**32 TOD units, about
+// 1.05 s). Nothing is converted here; tools/checks/ck_clock.py does that.
+GLOBAL $( START:1; STOP:30; WRITES:60; WRITEN:62; NEWLINE:63; TIMESVC:201 $)
+LET START() BE
+$(1
+    LET C1 = VEC 3
+    LET C2 = VEC 3
+    LET M = VEC 2
+    LET K = 0
+    WHILE K < 6 DO
+    $(2
+        IF TIMESVC(1, C1, 3) NE 3 DO STOP(8)
+        IF TIMESVC(2, M, 2) NE 2 DO STOP(8)
+        IF TIMESVC(1, C2, 3) NE 3 DO STOP(8)
+        WRITES("CK1 READ ")
+        WRITEN(K)
+        WRITES(" ")
+        WRITEN(C1!0)
+        WRITES(" ")
+        WRITEN(C1!1)
+        WRITES(" ")
+        WRITEN(C1!2)
+        WRITES(" ")
+        WRITEN(M!0)
+        WRITES(" ")
+        WRITEN(M!1)
+        WRITES(" ")
+        WRITEN(C2!0)
+        WRITES(" ")
+        WRITEN(C2!1)
+        WRITES(" ")
+        WRITEN(C2!2)
+        NEWLINE()
+        K := K + 1
+        IF K < 6 DO WAITHI(2)
+    $)2
+    WRITES("CK1 DONE")
+    NEWLINE()
+    FINISH
+$)1
+AND WAITHI(N) BE
+$(1
+    LET C = VEC 3
+    LET LAST = 0
+    LET SEEN = 0
+    IF TIMESVC(1, C, 3) NE 3 DO STOP(8)
+    LAST := C!0
+    WHILE SEEN < N DO
+    $(2
+        IF TIMESVC(1, C, 3) NE 3 DO STOP(8)
+        IF C!0 NE LAST DO
+        $(3
+            LAST := C!0
+            SEEN := SEEN + 1
+        $)3
+    $)2
+$)1
