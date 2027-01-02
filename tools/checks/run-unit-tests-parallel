@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Run the tools/checks unit tests in parallel: same tests, same verdict as
+`python3 -m unittest discover -s tools/checks -p 'test_*.py'`, in less wall time.
+
+One process per test file; files listed in SHARDED run one process per test
+method, because a single file would otherwise set the floor. Each process gets
+its own TMPDIR. Prints failing output in full, then one summary block ending
+with the file and test totals (compare the totals with a serial run to notice
+a lost file). Exit 0 only if every process passed and ran at least one test.
+"""
+from concurrent.futures import ThreadPoolExecutor
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+CHECKS = ROOT / "tools" / "checks"
+SHARDED = {"test_stage3_coordinator"}
+SLOW_FIRST = ("test_run_cleanup_k2_regression", "test_registry")
+TIMEOUT = 540
+
+
+def items():
+    files = sorted(p.stem for p in CHECKS.glob("test_*.py"))
+    sys.path.insert(0, str(CHECKS))
+    work = []
+    for name in files:
+        if name in SHARDED:
+            suite = unittest.defaultTestLoader.loadTestsFromName(name)
+            ids = []
+            def walk(s):
+                for t in s:
+                    walk(t) if isinstance(t, unittest.TestSuite) else ids.append(t.id())
+            walk(suite)
+            work += [(name, i, [i]) for i in ids]
+        else:
+            work.append((name, name, [name]))
+    work.sort(key=lambda w: (0 if w[0] in SHARDED else 1 if w[0] in SLOW_FIRST else 2))
+    return files, work
+
+
+def run(index_item):
+    index, (name, label, targets) = index_item
+    tmp = Path(os.environ.get("TMPDIR", ROOT / "workarea" / "tmp")) / f"ut-{index}"
+    tmp.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, TMPDIR=str(tmp), PYTHONPATH=str(CHECKS), PYTHONDONTWRITEBYTECODE="1")
+    start = time.time()
+    try:
+        proc = subprocess.run([sys.executable, "-B", "-u", "-m", "unittest", "-v", *targets],
+                              cwd=ROOT, env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                              text=True, errors="replace", timeout=TIMEOUT)
+        rc, out = proc.returncode, proc.stdout + proc.stderr
+    except subprocess.TimeoutExpired as exc:
+        rc, out = 124, f"TIMEOUT after {TIMEOUT}s\n{exc.stdout or ''}{exc.stderr or ''}"
+    match = re.search(r"^Ran (\d+) tests?", out, re.M)
+    count = int(match.group(1)) if match else 0
+    if rc == 0 and count == 0:
+        rc = 1
+        out += "\nNo tests ran.\n"
+    return label, rc, count, time.time() - start, out
+
+
+def main():
+    files, work = items()
+    jobs = int(os.environ.get("UNIT_TEST_JOBS", "0")) or os.cpu_count() or 2
+    print(f"{len(files)} test files, {len(work)} processes, {jobs} at a time", flush=True)
+    start = time.time()
+    with ThreadPoolExecutor(jobs) as pool:
+        results = list(pool.map(run, enumerate(work)))
+    failed = [r for r in results if r[1] != 0]
+    for label, rc, count, secs, out in failed:
+        print(f"\n===== FAILED {label} (rc {rc}) =====\n{out}")
+    for label, rc, count, secs, out in sorted(results, key=lambda r: -r[3])[:5]:
+        print(f"slowest: {secs:6.1f}s  {label}")
+    total = sum(r[2] for r in results)
+    print(f"UNIT TESTS: {len(files)} files, {len(results)} processes, {total} tests, "
+          f"{len(failed)} failed processes, {time.time() - start:.0f}s")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

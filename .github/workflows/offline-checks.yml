@@ -50,7 +50,7 @@ jobs:
           [ "$failures" -eq 0 ]
 
   full:
-    name: full (about 6 minutes)
+    name: full (about 3 minutes)
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -79,7 +79,8 @@ jobs:
               grep -E '^(ERROR|FAIL):|^Traceback' "mvs-state/ac-offline/$name.log" || true
             fi
           }
-          gate unit-tests python3 -B -u -m unittest discover -s tools/checks -p 'test_*.py' -v
+          # unit-tests: same tools/checks tests as `unittest discover`, run in parallel (tools/checks/run-unit-tests-parallel).
+          gate unit-tests python3 -B -u tools/checks/run-unit-tests-parallel
           gate release-tests python3 -B -u -m unittest discover -s tools/distribution -p 'test_*release.py' -v
           gate manifest-tests python3 -B -u -m unittest discover -s packaging/distribution/manifest/tests -p 'test*.py' -v
           gate compiler-source-tests python3 -B -u -m unittest discover -s packaging/distribution/compiler-source/tests -p 'test*.py' -v
