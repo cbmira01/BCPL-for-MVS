@@ -35,7 +35,8 @@ Suites (cases in tests/registry; none takes --profile):
                           compile paths), selective link of all 63 section subsets, and the duplicate-export
                           rejection. Job-private; nothing installed.
   native-coroutines       NC.2: the accepted coroutine cases 177 to 189 (187 to 189 with the test-only CO4PROB probe) and the manual example, and the
-                          BCPLQSAM cases 163 and 164, built by the native compiler (/C/) with the NCOGLB
+                          BCPLQSAM cases 163 and 164 (no BCPLCO) and four programs that use BCPLQSAM inside coroutines
+                          (NCQ1 to NCQ4), built by the native compiler (/C/) with the NCOGLB
                           bridge section or BCPLCO, linked and run; duplicate-export rejection.
                           Job-private; nothing installed.
   native-compiler-build   the restored compiler's 11 sections compiled on both paths,
@@ -128,7 +129,7 @@ FIXTURE_SCRIPTS = {
     nc3.BSL2: ("tools/checks/run-bsl2-build", "tools/checks/bsl_table.py"),
     nc3.BSL3: ("tools/checks/run-bsl3-build", "tools/checks/bsl_table.py"),
     nc3.BSL4: ("tools/checks/run-bsl4-build", "tools/checks/bsl_table.py"),
-    nc3.NCO: ("tools/checks/run-nco-build",),
+    nc3.NCO: ("tools/checks/run-nco-build", "tools/checks/run-nco-qsam"),
     "icint20-interp": ("tools/checks/run-icint20-panel",),
     "native-float": ("tools/checks/run-cbr6-probe", "tools/checks/run-cbr6-native"),
     "native-checking": ("tools/checks/run-cbr7-native", "tools/checks/run-cbr7-round-b",

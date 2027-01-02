@@ -55,9 +55,17 @@ Two rounds were lost to deck faults. `run-nco-qsam` now has `integrity()`: a ste
 - **NCQA:** all four programs compiled, linked and ran. The failures were faults in the test programs: `QSAMSVC` READ and WRITE require request word 3 to be zero and CLOSE requires words 1 to 3 to be zero (`bcplqsam.asm` `QCIOLKP`, `QCFIND`); the programs left them unset (NCQ1 FAIL 100, NCQ2 FAIL 23, NCQ3 FAIL 133). NCQ4's writes worked only because the stack word happened to be zero. Fixed: every request now sets words 2 and 3 (and 1 for CLOSE). NCQ4's listing ran into the JES separator pages; an end marker now closes the last segment. NCQ4 ended RC 8 with records `CO4-0`, `CO4-1`, as designed.
 - **Round D (pending Cal's yes):** NCQA again (four combined programs) and NCOC (suite 026 cases 163 and 164, now linked without BCPLCO and without the punched dataset). The combined programs are not yet registered in suite 026; they are registered after they pass.
 
+## Round D results (owner-reported, JOBs 6061 and 6070, main 720cfe80) and registration
+
+- **NCQA (JOB 6061): PASS.** All four combined programs compiled, linked and ran; NCQ1 to NCQ3 printed their expected lines and wrote the expected records, NCQ4 ended RC 8 as designed with its two records flushed. So BCPLQSAM and coroutines work together in one CBRCOMP program in these cases: QSAM writes from the root and from two coroutines in turn, a reader coroutine, a worker deleted with its file open (closed by the finalizer at FINISH after the root kept writing), and STOP(8) inside a worker.
+- **NCOC (JOB 6070): PASS.** Suite 026 cases 163 and 164 linked without BCPLCO and without the punched dataset, and printed their accepted lines. This confirms that BCPLQSAM alone needs no BCPLCO.
+- **Registration.** The four programs are registered in suite 026 as test 0006 `nco-qsam-coroutines` (unit NCOF of `tools/checks/run-nco-build`, body and oracle in `tools/checks/run-nco-qsam`), unattended batch, highest job RC 8 allowed for that job only. Test 0003 `nco-qsam` now reads "without BOOT(BCPLCO)". Rehearsed offline only: deck build, `run-promoted-suite native-coroutines --check` and `--prepare-only`, and the registry judge against synthetic reports (correct and wrong R4 RC). **The registered job NCOF itself has not run on MVS**; its deck is the NCQA deck that passed (six extra lines of the registry path excepted), and it is confirmed only when suite 026 is next run.
+- Scope not claimed: no READ-side interaction beyond NCQ2, no concurrent open handles across transfers beyond the cases above, and no installed object changed or reinstalled.
+
 ## Revision notes
 
 - 2027-01-01 — Claude Code (Claude Sonnet 5.5): created.
 - 2027-01-01 — Claude Code (Claude Sonnet 5.5): round A results and fixes.
 - 2027-01-02 — Claude Code (Claude Sonnet 5.5): round B results, stale-data hypothesis, integrity check.
 - 2027-01-02 — Claude Code (Claude Sonnet 5.5): round C results, mechanism, request-vector fixes, round D plan.
+- 2027-01-02 — Claude Code (Claude Sonnet 5.5): round D results and suite 026 registration (test 0006).

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""NC.2: native coroutines on the installed native compiler CBRCOMP. Five private jobs, all job-private
+"""NC.2: native coroutines on the installed native compiler CBRCOMP. Six private jobs, all job-private
 temporary datasets; nothing is installed or promoted. Suite 026 (native-coroutines).
 
   NCOA  bridge and lifecycle, cases 177 to 183 of the accepted coroutine suite: the coroutine library
@@ -11,6 +11,9 @@ temporary datasets; nothing is installed or promoted. Suite 026 (native-coroutin
         BCXSEL table that replaces BOOT(BCPLREG), linked with EXTLIB(BCPLQSAM), WITHOUT BOOT(BCPLCO) (NCQ round D; the SYSPUNCH dataset is not linked).
   NCOD  duplicate export: the bridge and a second exporter of G!298 in one table; the run step must
         end RC 16 and print no case line.
+  NCOF  BCPLQSAM and coroutines in one program: the four programs NCQ1 to NCQ4 (QSAM from inside coroutines, a
+        reader coroutine, a file open when its coroutine is deleted, STOP(8) inside a worker; NCQ4 ends RC 8 by
+        design). Body and oracle: tools/checks/run-nco-qsam.
   NCOE  cases 187 to 189, which call the test-only inspection probe CO4PROB (G!301): a private copy of
         BCPLCO with the accepted probe source (co4probe.inc) merged in, as the bootstrap CO.4 batch did, and
         the test-only bridge coroutines/tests/nccoglbp.asm with a fourth stub. Nothing is installed.
@@ -241,6 +244,13 @@ JOBS = {"NCOA": lambda j: body_cases(j, range(177, 184), False),
         "NCOB": lambda j: body_cases(j, range(184, 187), True),
         "NCOC": body_qsam, "NCOD": body_dup,
         "NCOE": lambda j: body_cases(j, range(187, 190), False, True)}
+def body_qsam_coroutines(job):
+    """NCOF: four programs that use BCPLQSAM inside coroutines (the NCQ round D programs, under
+    native-cambridge-compiler/coroutines/tests/qsam/). The deck and its oracle live in tools/checks/run-nco-qsam."""
+    return runpy.run_path(str(ROOT / "tools/checks/run-nco-qsam"))["body_combined"](job)
+
+
+JOBS["NCOF"] = body_qsam_coroutines
 PROBE = {"NCOP": body_probe}
 RC16 = {"NCOD": {"RD"}}
 MARK = re.compile(r"\b(CO[0-9A-Z]*BCPL|CO4[A-Z]+|NCOEX|BCPLQSAM)\b")
@@ -269,6 +279,10 @@ def printed(rows, want):
 def check(name, plan, report, receipt, folder):
     _, expect = plan["oracle"]
     if name == "NCOP":
+        return
+    if name == "NCOF":
+        runpy.run_path(str(ROOT / "tools/checks/run-nco-qsam"))["check_combined"](plan, report, receipt)
+        print(f"PASS {name} ({len(plan['steps'])} steps, 4 programs)", flush=True)
         return
     seen = dict(B["RC"].findall(receipt))
     segments = B["MAP"]["A"]["segments"](report)

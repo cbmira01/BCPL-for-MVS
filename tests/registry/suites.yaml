@@ -413,6 +413,12 @@ units:
     engine: native
     profiles: [job-private]
     requires: [cbrcomp, camb-populated, boot-obj]
+  NCOF:
+    adapter: native-coroutines
+    runner: tools/tests/run-promoted-suite
+    engine: native
+    profiles: [job-private]
+    requires: [cbrcomp, camb-populated, boot-obj]
   NCOD:
     adapter: native-coroutines
     runner: tools/tests/run-promoted-suite

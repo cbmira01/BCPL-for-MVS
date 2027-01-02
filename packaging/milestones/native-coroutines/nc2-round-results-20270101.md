@@ -62,7 +62,7 @@ Update 2027-01-02 (NCQ round B, JOB 6039): the three names belong to a linked `N
 
 ## Update, 2027-01-02 (NCQ round C)
 
-The cause is found: the one-card `&&PUN` dataset of the NC.2 QSAM link was never written (`OBJECT,NODECK` puts `PUNCH` cards in `SYSGO`), so the linkage editor read stale content after it. `BCPLQSAM` needs no `BOOT(BCPLCO)` (JOB 6051, links P1, P3, P4). Cases 163 and 164 passed in round B because BCPLCO resolved the stray stubs. The run of those cases without BCPLCO is pending (NCQ round D). Details: [ncq-qsam-coroutines-20270101.md](ncq-qsam-coroutines-20270101.md). The text above is unchanged.
+The cause is found: the one-card `&&PUN` dataset of the NC.2 QSAM link was never written (`OBJECT,NODECK` puts `PUNCH` cards in `SYSGO`), so the linkage editor read stale content after it. `BCPLQSAM` needs no `BOOT(BCPLCO)` (JOB 6051, links P1, P3, P4). Cases 163 and 164 passed in round B because BCPLCO resolved the stray stubs. Round D (JOB 6070, 2027-01-02) ran those cases without BCPLCO and both passed. Details: [ncq-qsam-coroutines-20270101.md](ncq-qsam-coroutines-20270101.md). The text above is unchanged.
 
 ## Revision notes
 
