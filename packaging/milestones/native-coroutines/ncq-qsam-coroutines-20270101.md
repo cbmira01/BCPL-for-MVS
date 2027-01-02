@@ -31,7 +31,24 @@ Offline evidence (agent): `tools/checks/test_nco_qsam.py` (deck lint, oracles, v
 - **NCQA:** `CP1` (CBRCOMP, NCQ1) ended RC 8 and the job then ended with a JCL error (the run step used a referback to a bypassed link step), so no program ran. Cause found in the source: the program files carried their own `SECTION` card and the script adds one, giving two.
 - **Fixes (this change):** `SECTION` cards removed from the four programs; run steps now name the module through `STEPLIB`, so a failed compile or link bypasses only its own program; compiler and link messages are printed on failure; segment markers added so NCQB slices correctly and prints the IEBCOMPR differences; new job NCQC repeats the NC.2 probe link with MAP and XREF to find what references `CO2INIT`, `CHANGECO` and `CO3DROP`. The earlier NC.2 conclusion is corrected in the NC.2 results record.
 
+## Round B results (owner-reported, JOBs 6037 to 6039, main 890402f5)
+
+- **NCQB settled the comparison:** installed `EXT_ASM(BCPLQSAM)` equals the repository file (1083 records). Objects assembled from either differ from the installed `EXT_OBJ(BCPLQSAM)` in one record of 159, the END card, which carries the assembly date (`27.002` against `26.362`). The installed object links clean alone. So the installed source and object match the repository.
+- **NCQC map (P0, no BCPLCO):** the unresolved `CO2INIT`, `CHANGECO` and `CO3DROP` belong to a linked `NCCOGLB` section (origin 39C0, length 70 hex) that the job never assembled or included. It appeared only when `&&PUQ`, the one-card dataset holding ` INCLUDE EXTLIB(BCPLQSAM)`, was in SYSLIN.
+- **NCQA:** `NCQ1` compiled RC 0. `LK1` ended RC 4 with `NCCOGLBP` unresolved, a name only the NC.2 test job NCOE uses. `R1` was bypassed and `LS1` then ended the job (`IEF212I` data set not found): a step bypassed by COND is not tested by later COND, so `LS1` ran against a dataset that was never created.
+
+## Hypothesis (not proven) and what this change does about it
+
+The linkage editor may read past the single punched record of `&&PUQ` into stale storage or disk content left by an earlier job (the bridge object `NCCOGLB` from the job before; `NCCOGLBP` from an earlier NCOE run). BCPLCO would then only hide it by resolving the stray stubs, which would explain why cases 163 and 164 needed it. Job NCQC now tests this directly: the same link with `&&PUQ` and with the include card inline, each with and without BCPLCO, after assembling the bridge, and a listing of what `&&PUQ` holds. The four NCQA programs use the inline card, so they no longer depend on the answer.
+
+Places using the one-card punched dataset (the same shape, so possibly affected; nothing is changed by this record): `tools/checks/run-nco-build` (NCOC, NCOP) and `tools/checks/run-nc1-trial`. The registered BCPLTIME and R.5 tests use `DECK` with `SYSGO DUMMY`, so their punched dataset holds the include card and the object deck; no documented JCL in `docs/product/` shows a punched dataset for `BCXSEL`. Whether the BCPLCO rule in the how-to is needed is decided only after NCQC.
+
+## Deck faults found by reading the reports, and the offline check
+
+Two rounds were lost to deck faults. `run-nco-qsam` now has `integrity()`: a step that names a passed dataset or load library must test the creating step and the steps it tests, unless the creator is unconditional. The passed datasets are now created by one unconditional IEFBR14 step, and the listing steps run with `COND=EVEN`.
+
 ## Revision notes
 
 - 2027-01-01 — Claude Code (Claude Sonnet 5.5): created.
 - 2027-01-01 — Claude Code (Claude Sonnet 5.5): round A results and fixes.
+- 2027-01-02 — Claude Code (Claude Sonnet 5.5): round B results, stale-data hypothesis, integrity check.

@@ -79,18 +79,31 @@ def setcond(chunk, tests, even=True):
     return before + text + after
 
 
-def qsel_step(step):
+INCLUDE_Q = " INCLUDE EXTLIB(BCPLQSAM)\n"
+
+
+def qsel_step(step, punch=False):
     """Assemble the BCXSEL selection: SYSGO &&OSQ (BCPLREG table) and SYSPUNCH &&PUQ (INCLUDE EXTLIB card)."""
     t = P5["card"](step, "IFOX00", "REGION=4000K", "PARM='OBJECT,NODECK,LIST,NOXREF'", "COND=(0,NE)")
     t += ("//SYSLIB   DD DSN=SYS1.MACLIB,DISP=SHR\n//SYSUT1   DD UNIT=SYSDA,SPACE=(1700,(2000,500))\n"
           "//SYSUT2   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n//SYSUT3   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n"
-          "//SYSPRINT DD SYSOUT=*\n//SYSPUNCH DD DSN=&&PUQ,UNIT=SYSDA,\n"
-          "//             SPACE=(80,(100,20)),DISP=(NEW,PASS),\n//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)\n"
-          "//SYSGO    DD DSN=&&OSQ,UNIT=SYSDA,SPACE=(80,(500,100)),\n//             DISP=(NEW,PASS)\n"
+          "//SYSPRINT DD SYSOUT=*\n")
+    t += (("//SYSPUNCH DD DSN=&&PUQ,UNIT=SYSDA,\n"
+           "//             SPACE=(80,(100,20)),DISP=(NEW,PASS),\n//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)\n")
+          if punch else "//SYSPUNCH DD DUMMY\n")
+    t += ("//SYSGO    DD DSN=&&OSQ,UNIT=SYSDA,SPACE=(80,(500,100)),\n//             DISP=(NEW,PASS)\n"
           f"//SYSIN    DD DSN={EXT_MAC}(BCXPRE),DISP=SHR\n//         DD DSN={EXT_MAC}(BCXCAT),DISP=SHR\n"
           "//         DD DATA,DLM=Z9\n         BCXSEL BCPLQSAM\nZ9\n"
           f"//         DD DSN={EXT_MAC}(BCXPOST),DISP=SHR\n")
     return t
+
+
+def inline_include(linkdeck):
+    """Put the EXTLIB(BCPLQSAM) include card in the linkage editor's own input stream instead of reading it
+    from the punched dataset &&PUQ (round B map: a stale section was linked after that one-card dataset)."""
+    marker = "//         DD *\n"
+    require(linkdeck.count(marker) == 1, "link deck layout changed")
+    return linkdeck.replace(marker, marker + INCLUDE_Q)
 
 
 def precreate(step, names):
@@ -137,8 +150,8 @@ def body_combined(job):
         text = section_text(f"{TDIR}/{name}.bcpl", f"NCQ{k}")
         t += P5["marker"](f"C{k}", MK)
         t += setcond(compile_step(f"CP{k}", text, f"&&OP{k}"), hdr)
-        objs = [f"&&OP{k}", "&&OLB", "&&OBR", "&&OTBL", "&&OSQ", "&&PUQ"]
-        lk = link(f"LK{k}", objs, f"NCQ{k}", extlib=EXT_OBJ, keep_reg=False)  # NCCTEMPT is the empty BCPLSTB
+        objs = [f"&&OP{k}", "&&OLB", "&&OBR", "&&OTBL", "&&OSQ"]
+        lk = inline_include(link(f"LK{k}", objs, f"NCQ{k}", extlib=EXT_OBJ, keep_reg=False))  # no NCCTEMPT: real BCPLSTB
         t += P5["marker"](f"K{k}", MK)
         t += setcond(lk, [f"CP{k}"] + shared)
         t += P5["marker"](f"R{k}", MK)
@@ -206,19 +219,27 @@ def body_compare(job):
 
 
 def body_repro(job):
-    """Reproduce the NC.2 probe link (no BCPLCO) with and without the BCXSEL include card, and the same link
-    with BCPLCO, each with MAP and XREF, so the map shows what references CO2INIT, CHANGECO and CO3DROP."""
-    t = prelude(job, "WHO REFERENCES CO2INIT, CHANGECO, CO3DROP IN THE QSAM LINK")
+    """Test the stale-data hypothesis of round B (JOB 6039: a linked NCCOGLB section that no step of the job
+    assembled, present only when the one-card dataset &&PUQ was in SYSLIN). The bridge is assembled first so
+    an object deck of that name has just passed through the job's storage. Each link has MAP and XREF."""
+    t = prelude(job, "STALE DATA AFTER THE PUNCHED INCLUDE CARD, AND THE INLINE REMEDY")
     hdr = [f"HDR{i}" for i in range(len(P5["HEADERS"]))]
     n = 163
     text = section_text(f"tests/system-extensions/bcplqsam/{NB['QSAM'][n].name}/source.bcpl", "NCQ163")
     t += setcond(compile_step("CQ1", text, "&&OQ1"), hdr)
-    t += qsel_step("ASQ")
-    base = ["&&OQ1", "&&OSQ", "&&PUQ"]
-    for label, objs, boot in (("P0", base, ()), ("P1", base[:2], ()), ("P2", base, ("BCPLCO",))):
+    t += asm_step("ABR", text_of(f"{COR}/nccoglb.asm"), "&&OBR")
+    t += qsel_step("ASQ", punch=True)
+    t += P5["marker"]("PQ", MK)
+    t += setcond(P5["card"]("LPQ", "IEBGENER", "COND=(0,NE)") + "//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
+                 f"//SYSUT1   DD DSN=&&PUQ,DISP=(OLD,PASS)\n//SYSUT2   DD SYSOUT=*,{DCB80}\n", ["ASQ"])
+    base = ["&&OQ1", "&&OSQ"]
+    variants = (("P0", base + ["&&PUQ"], False, ()), ("P1", base, False, ()), ("P2", base + ["&&PUQ"], False, ("BCPLCO",)),
+                ("P3", base, True, ()), ("P4", base, True, ("BCPLCO",)))
+    for label, objs, inline, boot in variants:
         t += P5["marker"](label, MK)
-        t += setcond(link(f"L{label}", objs, "NCQ163", boot=boot, extlib=EXT_OBJ, keep_reg=False,
-                          extra=("NCCTEMPT",)), ["CQ1", "ASQ"])
+        deck = link(f"L{label}", objs, "NCQ163", boot=boot, extlib=EXT_OBJ, keep_reg=False, extra=("NCCTEMPT",))
+        deck = inline_include(deck) if inline else deck
+        t += setcond(deck, ["CQ1", "ASQ"])
     return t, {}
 
 
@@ -358,19 +379,31 @@ def context(text, pattern, before=3, after=3, cap=80):
 def check_repro(report, receipt, folder):
     seg = B["MAP"]["A"]["segments"](report)
     seen = dict(B["RC"].findall(receipt))
-    lines = []
-    for label, what in (("P0", "no BCPLCO, with the BCPLQSAM include"), ("P1", "no BCPLCO, without the include card"),
-                        ("P2", "with BCPLCO")):
-        names = sorted(set(re.findall(r"(?m)^IEW0461\s+(\S+)", seg.get(label, ""))))
-        lines.append(f"{label} ({what}): link RC {seen.get('L' + label)}, unresolved {names or 'none'}")
+    lines, found = [], {}
+    what = {"P0": "punched include card (&&PUQ), no BCPLCO", "P1": "no include card at all, no BCPLCO",
+            "P2": "punched include card, with BCPLCO", "P3": "inline include card, no BCPLCO",
+            "P4": "inline include card, with BCPLCO"}
+    for label in ("P0", "P1", "P2", "P3", "P4"):
+        text = seg.get(label, "")
+        found[label] = sorted(set(re.findall(r"(?m)^IEW0461\s+(\S+)", text)))
+        origins = re.findall(r"(?m)^\s*(NCCOGLB\w*)\s+[0-9A-F]+\s+[0-9A-F]+\s*$", text)
+        lines.append(f"{label} ({what[label]}): link RC {seen.get('L' + label)}, unresolved {found[label] or 'none'}, "
+                     f"NCCOGLB section in the map {'YES' if origins else 'no'}")
         if folder is not None:
-            (folder / f"segment-{label}.txt").write_text(seg.get(label, ""))
-    lines.append("Map lines around the three names in P0:")
-    lines += ["  " + r for r in context(seg.get("P0", ""), r"CO2INIT|CHANGECO|CO3DROP")]
+            (folder / f"segment-{label}.txt").write_text(text)
+    pq = [r.rstrip() for r in seg.get("PQ", "").splitlines() if r.strip()]
+    lines.append(f"&&PUQ holds {len(pq)} record(s): {pq[:5]}")
+    if found["P0"] and not found["P3"]:
+        verdict = "SUPPORTED: the stray section comes with the punched dataset and not with the inline card"
+    elif not found["P0"]:
+        verdict = "INCONCLUSIVE: the stray section did not appear this time (it depends on what the job's storage held)"
+    else:
+        verdict = "REFUTED: the inline card does not remove the unresolved names"
+    lines.append("Hypothesis (stale data read after the one-card punched dataset): " + verdict)
     print("\n".join("  " + r for r in lines), flush=True)
     if folder is not None:
         (folder / "repro-findings.txt").write_text("\n".join(lines) + "\n")
-    require(all(x in seen for x in ("LP0", "LP1", "LP2")), "a link step did not run")
+    require(all("L" + x in seen for x in ("P0", "P1", "P2", "P3", "P4")), "a link step did not run")
     print("PASS NCQC (diagnostic; the findings above are the result)", flush=True)
 
 
