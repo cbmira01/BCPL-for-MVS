@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-31; owner direction: define this milestone and do not start it (31 December 2026 23:29Z)
 
-**Status** — **DEFINED, NOT OPEN.** A definition only. Nothing here has run, no bench script exists, and no implementation is started. Opening the milestone, and each bench round in it, needs the owner's separate yes. Source read at `main` 22c50b1. Statements not checked against a source or a run are marked as **questions** or **[unverified]**.
+**Status** — **SHELVED by the owner on 2 January 2027 (12:08Z); the definition stays.** It was written as **DEFINED, NOT OPEN.** A definition only. Nothing here has run, no bench script exists, and no implementation is started. Opening the milestone, and each bench round in it, needs the owner's separate yes. Source read at `main` 22c50b1. Statements not checked against a source or a run are marked as **questions** or **[unverified]**.
 
 ## Goal
 
@@ -53,8 +53,9 @@ Optimising the compiler or runtime (a later milestone if wanted) and comparison 
 
 ## Owner approval
 
-None yet; the milestone is **not open**.
+- 2 January 2027 12:08Z: shelved ("let's shelve problem reporting and performance"). Not open. The definition is kept in the repository and may be taken up again on the owner's yes.
 
 ## Revision notes
 
 - 2026-12-31 — Claude Code (Claude Sonnet 5.5): definition written; milestone not open.
+- 2027-01-02 — Claude Code (Claude Sonnet 5.5): recorded the owner's shelving; text above unchanged.

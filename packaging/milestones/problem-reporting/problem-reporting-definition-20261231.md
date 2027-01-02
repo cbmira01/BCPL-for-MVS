@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-31; owner direction: work up proposals for problem reporting as a milestone of its own, and do not start it (31 December 2026 23:30Z)
 
-**Status** — **DEFINED, NOT OPEN.** A definition and proposal only. No issue template, contributor page or GitHub setting has been created or changed. Opening the milestone and each choice below needs the owner's separate yes. State read at `main` 22c50b1 through read-only API calls.
+**Status** — **SHELVED by the owner on 2 January 2027 (12:08Z); the definition stays.** It was written as **DEFINED, NOT OPEN.** A definition and proposal only. No issue template, contributor page or GitHub setting has been created or changed. Opening the milestone and each choice below needs the owner's separate yes. State read at `main` 22c50b1 through read-only API calls.
 
 ## Goal
 
@@ -84,8 +84,9 @@ Support commitments, a mailing list, a security-disclosure process (a **question
 
 ## Owner approval
 
-None yet; the milestone is **not open**.
+- 2 January 2027 12:08Z: shelved ("let's shelve problem reporting and performance"). Not open. The definition is kept in the repository and may be taken up again on the owner's yes.
 
 ## Revision notes
 
 - 2026-12-31 — Claude Code (Claude Sonnet 5.5): definition written; milestone not open.
+- 2027-01-02 — Claude Code (Claude Sonnet 5.5): recorded the owner's shelving; text above unchanged.

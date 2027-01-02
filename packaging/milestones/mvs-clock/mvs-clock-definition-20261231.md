@@ -2,7 +2,7 @@
 
 **Prepared by** — Claude Code (Claude Sonnet 5.5), 2026-12-31; owner direction: define a milestone on the Hercules/MVS clock (how it is set at bootup, where its time base is, how it advances with respect to the host, its accuracy, and why two clocks appear in the Hercules log), and do not start it (31 December 2026 23:11Z)
 
-**Status** — **DEFINED, NOT OPEN.** This is a definition only. Nothing here has run on MVS, Hercules or Docker, and no bench script exists. Opening the milestone, and each bench round in it, needs the owner's separate yes. Source read at `main` 431f0d5. Every statement about how Hercules or TK5 behaves is a **question** or is marked **[unverified]**; the only established facts are the observations listed below, which are inferences from pasted output.
+**Status** — **OPENED by the owner on 2 January 2027 (12:10Z); see the [opening and CK.0 record](ck0-opening-20270102.md).** At definition time it read: **DEFINED, NOT OPEN.** This is a definition only. Nothing here has run on MVS, Hercules or Docker, and no bench script exists. Opening the milestone, and each bench round in it, needs the owner's separate yes. Source read at `main` 431f0d5. Every statement about how Hercules or TK5 behaves is a **question** or is marked **[unverified]**; the only established facts are the observations listed below, which are inferences from pasted output.
 
 ## Goal
 
@@ -78,8 +78,10 @@ The milestone describes and measures. It changes no runtime, registry, configura
 
 ## Owner approval
 
-None yet. This is a definition written at the owner's request; the milestone is **not open**.
+- 31 December 2026 23:11Z: defined, not opened.
+- 2 January 2027 12:10Z: opened ("Let's open MVS clock right now. What marches do you propose?"). Details in the [opening and CK.0 record](ck0-opening-20270102.md).
 
 ## Revision notes
 
 - 2026-12-31 — Claude Code (Claude Sonnet 5.5): definition written; milestone not open.
+- 2027-01-02 — Claude Code (Claude Sonnet 5.5): recorded the owner's opening; text above unchanged.

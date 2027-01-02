@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""CK.1 measurement job: one private job that reads the raw STCK clock and the raw TIME DEC clock six times.
+
+Built only from the installed CAMB_LOAD(CBRCOMP), the NCC runtime in CAMB_OBJ and read-only BOOT_OBJ / EXT_OBJ.
+Nothing permanent is written and nothing is installed (rule K2). The program is
+packaging/milestones/mvs-clock/ck1/ckclock.bcpl, linked with a BCXSEL BCPLTIME table, the same way the accepted
+NC.1 job NC1C links BCPLQSAM. Its output is decoded on the host by tools/checks/ck_clock.py.
+
+  (no argument)     generate and lint the deck offline, print the plan
+  --run             submit (after a read-only check of the installed objects); needs the owner's Y at the bench script
+  --replay DIR      classify a saved report offline
+
+Verdict words follow rule K6: WORKS, WORKS WITH LIMITS, DOES NOT WORK, BLOCKED, NOT RUN.
+"""
+from pathlib import Path
+import argparse
+import os
+import re
+import runpy
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+T = runpy.run_path(str(ROOT / "tools/checks/run-nc1-trial"))          # the accepted deck builders
+P5, B, N, require = T["P5"], T["B"], T["N"], T["require"]
+PROGRAM = ROOT / "packaging/milestones/mvs-clock/ck1/ckclock.bcpl"
+EXT_OBJ, EXT_MAC = T["EXT_OBJ"], T["EXT_MAC"]
+FORBIDDEN, STEP = T["FORBIDDEN"], T["STEP"]
+JOB, SECTION = "CK1A", "CK1CLK"
+READ_LINE = re.compile(r"^CK1 READ (-?\d+)( -?\d+){8}$")
+
+
+def program_text():
+    return T["text"](PROGRAM, f'SECTION "{SECTION}"\n')
+
+
+def deck_body():
+    t = T["banner"](JOB, ["PRIVATE CLOCK MEASUREMENT: SIX RAW STCK AND TIME DEC READINGS.",
+                          "NOTHING IS INSTALLED OR KEPT."]).replace("NC.1 PRIVATE TRIAL", "CK.1 PRIVATE MEASUREMENT")
+    t += P5["stage_headers"]() + T["compile_step"]("CCK", program_text(), "&&OCK")
+    t += P5["card"]("ASEL", "IFOX00", "REGION=4000K", "PARM='OBJECT,NODECK,LIST,NOXREF'", "COND=(0,NE)")
+    t += ("//SYSLIB   DD DSN=SYS1.MACLIB,DISP=SHR\n//SYSUT1   DD UNIT=SYSDA,SPACE=(1700,(2000,500))\n"
+          "//SYSUT2   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n//SYSUT3   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n"
+          "//SYSPRINT DD SYSOUT=*\n//SYSPUNCH DD DSN=&&PUN,UNIT=SYSDA,\n"
+          "//             SPACE=(80,(100,20)),DISP=(NEW,PASS),\n"
+          "//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)\n"
+          "//SYSGO    DD DSN=&&OSEL,UNIT=SYSDA,SPACE=(80,(500,100)),\n"
+          "//             DISP=(NEW,PASS)\n"
+          f"//SYSIN    DD DSN={EXT_MAC}(BCXPRE),DISP=SHR\n//         DD DSN={EXT_MAC}(BCXCAT),DISP=SHR\n"
+          "//         DD DATA,DLM=Z9\n         BCXSEL BCPLTIME\nZ9\n"
+          f"//         DD DSN={EXT_MAC}(BCXPOST),DISP=SHR\n")
+    t += T["link"]("LCK", ["&&OCK", "&&OSEL", "&&PUN"], SECTION, extlib=EXT_OBJ, keep_reg=False,
+                   extra=("NCCTEMPT",))
+    return t + T["run"]("RCK", "LCK")
+
+
+def lint(deck):
+    steps = T["lint"].__globals__["STEP"].findall(deck)
+    rows = deck.splitlines()
+    programs = re.findall(r"^//\w+ +EXEC PGM=([^,\n]+)", deck, re.M)
+    require(len(steps) == len(set(steps)) <= 255, "duplicate or too many steps")
+    require(not [p for p in programs if p in FORBIDDEN], "bootstrap compiler in a native job")
+    require(deck.isascii() and deck.count("PASSWORD=REDACTED") == 1, "card or encoding")
+    require(all(len(r) <= 80 for r in rows), "record over 80 columns")
+    data, inline_rows, program = False, set(), ""
+    for i, r in enumerate(rows):
+        m = re.match(r"//\w+\s+EXEC PGM=([^,]+)", r)
+        program = m[1] if m else program
+        if data:
+            data = r not in ("Z9", "Z8")
+            if data:
+                inline_rows.add(i)
+                require(program != "IFOX00" or len(r) <= 71, f"assembler card over 71 columns: {r!r}")
+        elif "DD DATA,DLM=Z9" in r or "DD DATA,DLM=Z8" in r:
+            data = True
+    require(all(len(r) <= 71 for i, r in enumerate(rows) if r.startswith("//") and i not in inline_rows),
+            "JCL record over 71 columns")
+    perm = [r for r in rows if r.startswith("//") and "DSN=" in r and "&&" not in r and "DISP=SHR" not in r]
+    require(not perm, f"permanent write {perm}")
+    require("BCXSEL BCPLTIME" in deck and "INCLUDE BOOT(BCPLREG)" not in deck, "selection table missing or BCPLREG kept")
+    require(deck.count("PARM='/C/'") == deck.count("EXEC PGM=CBRCOMP") == 1, "compile options")
+    return steps
+
+
+def prepare(config):
+    deck = N["start"](config, JOB).replace("NCC1 PRIVATE", "CK1 MEASUREMENT") + deck_body() + "//\n"
+    steps = lint(deck)
+    return deck, dict(steps=steps, oracle=[255, {"RCK": ["CK1 DONE"]}], limit=255)
+
+
+def verdict(report, receipt, steps):
+    """What happened, in the words of rule K6. Reads saved files; never raises on a failed job."""
+    rcs = {s: int(v) for s, v in B["RC"].findall(receipt)}
+    if "IEW0461" in report or "UNRESOLVED" in report:
+        return "DOES NOT WORK", "unresolved reference at link"
+    blocked = [s for s in steps[: steps.index("LCK")] if rcs.get(s, 0) != 0 and not s.startswith(("R", "MK"))]
+    if blocked:
+        return "BLOCKED", f"step {blocked[0]} RC={rcs[blocked[0]]} before the measurement"
+    if "RCK" not in rcs:
+        return "NOT RUN", "run step did not execute"
+    lines = [r.strip() for r in B["MAP"]["A"]["segments"](report).get("RCK", "").splitlines() if r.strip()]
+    reads = [r for r in lines if READ_LINE.match(r)]
+    if rcs["RCK"] == 0 and len(reads) == 6 and lines[-1:] == ["CK1 DONE"]:
+        return "WORKS", "six readings printed, RC 0"
+    return "DOES NOT WORK", f"run RC={rcs['RCK']}, {len(reads)} readings, last line {lines[-1:]}"
+
+
+def classify(folder, steps):
+    report = (folder / "jes.report").read_text(errors="replace") if (folder / "jes.report").exists() else ""
+    receipt = (folder / "jes.summary").read_text(errors="replace") if (folder / "jes.summary").exists() else ""
+    word, why = ("NOT RUN", "no report saved") if not report else verdict(report, receipt, steps)
+    print(f"{JOB} RCK: {word} ({why})", flush=True)
+    if report:       # keep only the measurement lines for the host-side reader
+        lines = [r.strip() for r in B["MAP"]["A"]["segments"](report).get("RCK", "").splitlines()]
+        (folder / "readings.txt").write_text("".join(f"{r}\n" for r in lines if r.startswith("CK1 ")))
+    return word, why
+
+
+def installed():
+    """Read-only. Raises if anything the job reads is missing."""
+    need = [("CAMB_LOAD", "CBRCOMP"), ("CAMB_OBJ", "NCCLIB"), ("CAMB_LIBRARY", "LIBHDR"),
+            (EXT_OBJ, "BCPLTIME"), (EXT_MAC, "BCXPRE"), (EXT_MAC, "BCXCAT"), (EXT_MAC, "BCXPOST")]
+
+    def present(ds, member):
+        out = subprocess.run(["tools/datasets/dspal", "ls", ds], capture_output=True, text=True)
+        return out.returncode == 0 and re.search(rf"(?m)^ +{member}$", out.stdout) is not None
+    missing = [f"{d}({m})" for d, m in need if not present(d, m)]
+    require(not missing, f"not installed: {missing}")
+    print("PASS installed objects present (read-only)")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--run", action="store_true")
+    ap.add_argument("--replay", type=Path)
+    args = ap.parse_args()
+    require(not (args.run and args.replay), "choose run or replay")
+    os.chdir(ROOT)
+    os.umask(0o077)
+    config = N["CORE"]["load_config"]()
+    deck, plan = prepare(config)
+    print(f"PASS CK.1 private deck ({len(plan['steps'])} steps)")
+    if args.replay:
+        classify(args.replay / JOB, plan["steps"])
+    elif args.run:
+        installed()
+        clean = B["execute"](["git", "status", "--porcelain", "--untracked-files=no"])
+        require(clean.returncode == 0 and not clean.stdout.strip(), "dirty tracked checkout")
+        out = Path(tempfile.mkdtemp(dir=ROOT / "workarea", prefix="ck1-trial-"))
+        print(f"Reports: {out}", flush=True)
+        (out / "revision.txt").write_text(B["execute"](["git", "rev-parse", "HEAD"]).stdout)
+        idle = B["execute"](["tools/reconstruction/jes-idle", "--live"])
+        (out / "idle.log").write_text(idle.stdout + idle.stderr)
+        require(idle.returncode == 0, "JES idle preflight failed")
+        try:
+            B["collect"](JOB, deck, plan, config, out / JOB, judge=lambda *a: None, limit=255)
+        except (RuntimeError, ValueError) as error:
+            print(f"{JOB}: collect stopped: {error}", flush=True)
+        word, why = classify(out / JOB, plan["steps"])
+        (out / "verdicts.txt").write_text(f"{JOB} RCK {word} ({why})\n")
+        print(f"Verdicts: {out / 'verdicts.txt'}")
+        require(word != "NOT RUN", "no report produced: nothing was learned")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"FAIL CK.1 trial: {error}")
