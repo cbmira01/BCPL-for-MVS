@@ -52,8 +52,12 @@ BCXCAT
 BCXPOST
 ```
 
-The registry deck's SYSPUNCH output and the ordinary IEWL SYSLIN
-objects are concatenated in the final link. Core Runtime, Base
+The registry deck's object output and the ordinary IEWL SYSLIN
+objects are concatenated in the final link. With `PARM='OBJECT,DECK'`
+the object and the PUNCH cards are in SYSPUNCH; with
+`PARM='OBJECT,NODECK'` both are in SYSGO and SYSPUNCH is never
+written, so do not link a dataset allocated for it (it holds stale
+data from earlier jobs; NCQ round C, 2027-01-02). Core Runtime, Base
 Library and BCPLRGS are still essential link components; a header
 alone cannot register a package. The optional extension is never
 loaded dynamically at run time.

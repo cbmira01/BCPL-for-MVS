@@ -8,7 +8,7 @@ temporary datasets; nothing is installed or promoted. Suite 026 (native-coroutin
         that lists the library and the bridge. Each case is its own compile, link and run.
   NCOB  cases 184 to 186 and the manual example (coroutines/example.bcpl).
   NCOC  BCPLQSAM: the accepted QUERY and NEGATIVE cases (163, 164) compiled by CBRCOMP, selected with a
-        BCXSEL table that replaces BOOT(BCPLREG), linked with EXTLIB(BCPLQSAM) and BOOT(BCPLCO).
+        BCXSEL table that replaces BOOT(BCPLREG), linked with EXTLIB(BCPLQSAM), WITHOUT BOOT(BCPLCO) (NCQ round D; the SYSPUNCH dataset is not linked).
   NCOD  duplicate export: the bridge and a second exporter of G!298 in one table; the run step must
         end RC 16 and print no case line.
   NCOE  cases 187 to 189, which call the test-only inspection probe CO4PROB (G!301): a private copy of
@@ -184,15 +184,13 @@ def body_qsam(job):
         t += P5["card"](f"AS{k}", "IFOX00", "REGION=4000K", "PARM='OBJECT,NODECK,LIST,NOXREF'", "COND=(0,NE)")
         t += ("//SYSLIB   DD DSN=SYS1.MACLIB,DISP=SHR\n//SYSUT1   DD UNIT=SYSDA,SPACE=(1700,(2000,500))\n"
               "//SYSUT2   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n//SYSUT3   DD UNIT=SYSDA,SPACE=(1700,(1000,200))\n"
-              f"//SYSPRINT DD SYSOUT=*\n//SYSPUNCH DD DSN=&&PUN{k},UNIT=SYSDA,\n"
-              "//             SPACE=(80,(100,20)),DISP=(NEW,PASS),\n"
-              "//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)\n"
+              "//SYSPRINT DD SYSOUT=*\n//SYSPUNCH DD DUMMY\n"   # OBJECT,NODECK: the INCLUDE card travels in SYSGO
               f"//SYSGO    DD DSN=&&OSL{k},UNIT=SYSDA,SPACE=(80,(500,100)),\n//             DISP=(NEW,PASS)\n"
               f"//SYSIN    DD DSN={EXT_MAC}(BCXPRE),DISP=SHR\n//         DD DSN={EXT_MAC}(BCXCAT),DISP=SHR\n"
               "//         DD DATA,DLM=Z9\n         BCXSEL BCPLQSAM\nZ9\n"
               f"//         DD DSN={EXT_MAC}(BCXPOST),DISP=SHR\n")
-        t += link(f"LQ{k}", [f"&&OQ{k}", f"&&OSL{k}", f"&&PUN{k}"], f"NCQ{n}", extlib=EXT_OBJ, keep_reg=False,
-                  extra=("NCCTEMPT",))
+        t += link(f"LQ{k}", [f"&&OQ{k}", f"&&OSL{k}"], f"NCQ{n}", extlib=EXT_OBJ, keep_reg=False,
+                  extra=("NCCTEMPT",), boot=())
         t += run_marked(f"RQ{k}", f"LQ{k}")
         expect[f"RQ{k}"] = (str(n), expected(QSAM[n]))
     return t, expect
@@ -333,7 +331,12 @@ def main():
     probe = "--probe" in sys.argv
     if probe:
         sys.argv.remove("--probe")
-    panel(lambda config: prepare(config, probe), judge, "NC.2 build", "nco-build-", __doc__, march="NC.2",
+    only = None
+    if "--only" in sys.argv:
+        i = sys.argv.index("--only")
+        only = set(sys.argv[i + 1].split(","))
+        del sys.argv[i:i + 2]
+    panel(lambda config: {k: v for k, v in prepare(config, probe).items() if only is None or k in only}, judge, "NC.2 build", "nco-build-", __doc__, march="NC.2",
           before_run=installed)
     if FAILURES:
         raise ValueError("; ".join(FAILURES))

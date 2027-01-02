@@ -60,6 +60,10 @@ Closing NC.2, opening NC.3 (documentation and milestone closure), and the fate o
 
 Update 2027-01-02 (NCQ round B, JOB 6039): the three names belong to a linked `NCCOGLB` section that the probe job never assembled, present only when the one-card include dataset was in SYSLIN. A stale-data explanation is being tested; until it is settled, the statement that `BCPLCO` is needed in every `BCPLQSAM` link is unproven. See [the NCQ record](ncq-qsam-coroutines-20270101.md).
 
+## Update, 2027-01-02 (NCQ round C)
+
+The cause is found: the one-card `&&PUN` dataset of the NC.2 QSAM link was never written (`OBJECT,NODECK` puts `PUNCH` cards in `SYSGO`), so the linkage editor read stale content after it. `BCPLQSAM` needs no `BOOT(BCPLCO)` (JOB 6051, links P1, P3, P4). Cases 163 and 164 passed in round B because BCPLCO resolved the stray stubs. The run of those cases without BCPLCO is pending (NCQ round D). Details: [ncq-qsam-coroutines-20270101.md](ncq-qsam-coroutines-20270101.md). The text above is unchanged.
+
 ## Revision notes
 
 - 2027-01-01 — Claude Code (Claude Sonnet 5.5): record written.
@@ -72,3 +76,4 @@ The statement above that the three names "come in with the `BCPLQSAM` include" i
 
 - 2027-01-01 — Claude Code (Claude Sonnet 5.5): correction above; original text unchanged.
 - 2027-01-02 — Claude Code (Claude Sonnet 5.5): update after NCQ round B.
+- 2027-01-02 — Claude Code (Claude Sonnet 5.5): update after NCQ round C (cause found).

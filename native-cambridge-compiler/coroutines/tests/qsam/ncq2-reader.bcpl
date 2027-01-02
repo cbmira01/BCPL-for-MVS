@@ -30,6 +30,7 @@ $(1
         Q!0 := H
         Q!1 := B
         Q!2 := 80
+        Q!3 := 0
         RC := QSAMSVC(2,Q,R)
         IF RC=0 DO
         $(3
@@ -40,6 +41,8 @@ $(1
     IF RC NE 1 DO FAIL(22,RC)
     Q!0 := H
     Q!1 := 0
+    Q!2 := 0
+    Q!3 := 0
     RC := QSAMSVC(4,Q,R)
     IF RC NE 0 DO FAIL(23,RC)
     RESULTIS -1

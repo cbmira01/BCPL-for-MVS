@@ -33,7 +33,7 @@ BCXCAT
 BCXPOST
 ```
 
-The unindented names denote input members, not executable cards. BCXPOST invokes BCXEND. IFOX produces a BCRG registry object and PUNCH INCLUDE statements. Link both with the application, Core Runtime, BLIB and BCPLRGS. Installed catalog EXTLIB DD is the approved read-only FB80 object PDS; temporary source-mode catalogs refer to temporary objects. Use explicit application ENTRY. Even a no-extension application needs one empty registry.
+The unindented names denote input members, not executable cards. BCXPOST invokes BCXEND. IFOX produces a BCRG registry object and PUNCH INCLUDE statements. Link both with the application, Core Runtime, BLIB and BCPLRGS. Take the punched cards from the object deck: with `PARM='OBJECT,DECK'` they are in `SYSPUNCH` together with the object; with `PARM='OBJECT,NODECK'` they are written into `SYSGO` and `SYSPUNCH` is never written, so do not link a dataset allocated for it (it holds stale data from earlier jobs). Installed catalog EXTLIB DD is the approved read-only FB80 object PDS; temporary source-mode catalogs refer to temporary objects. Use explicit application ENTRY. Even a no-extension application needs one empty registry.
 
 Inspect current [BCXPRE](../../system-extensions/bcx/BCXPRE.asm), [BCXCAT](../../system-extensions/bcx/BCXCAT.asm), [BCXPOST](../../system-extensions/bcx/BCXPOST.asm). The old DEMO-only catalog description is historical. See [R.4](../../packaging/milestones/runtime-extensions/runtime-extensions-r4-closure-20261024.md) and [R.5](../../packaging/milestones/runtime-extensions/runtime-extensions-r5-closure-20261024.md) for actual IFOX/IEWL evidence.
 
