@@ -28,11 +28,14 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/define-five-milestones-1` | Seven milestone definitions (not open), proposed order, index lines (`packaging/milestones/`) | PR pending | Owner merges; opening each needs the owner's separate yes |
 | Claude Code | `claude/ac3-closure-1` | AC.3: `AGENTS.md` section 5 note on automatic checks, closure record (qualified), index line | PR pending | Owner merges; milestone closes on merge |
 | Claude Code | `claude/nc2-results-1` | Native Coroutines NC.2 results, NC.3 documentation and closure record (merge closes the milestone) | PR pending | Owner merges; Owner merges; the merge closes the milestone |
-| Claude Code | `claude/ncq-qsam-coroutines-1` | BCPLQSAM source comparison and BCPLQSAM with native coroutines: `tools/checks/run-nco-qsam`, `run-ncq-round-a`, programs under `native-cambridge-compiler/coroutines/tests/qsam/`, record in `packaging/milestones/native-coroutines/` | PRs 256 to 259 merged; registration PR open | Owner merges; suite 026 test 0006 has not run on MVS yet |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 
 ## Completed work log
+
+### 2027-01-02 — Suite 026 passed on MVS; test-result identification rule (owner-reported)
+
+`tools/tests/run-promoted-suite native-coroutines --run` at `main` 27423adc, 2027-01-02 03:37 UTC, evidence folder `workarea/promoted-suites/native-coroutines/20270102T033736Z-4m8iiyd7`: 6 PASS, 0 FAIL, including the first run of NCOF (jobs 6071 to 6076, extra). Recorded in the [NCQ record](../milestones/native-coroutines/ncq-qsam-coroutines-20270101.md). The owner's rule that job numbers are never an identifier alone (they wrap after 10000) is now in `AGENTS.md` section 6. The BCPLQSAM-with-coroutines work (PRs 256 to 260) is complete and its in-flight row is removed.
 
 ### 2026-12-31 — EM.3 closure proposed on merge; CONVERSE worked at a 3270 (owner-reported, PR 243 merged)
 
