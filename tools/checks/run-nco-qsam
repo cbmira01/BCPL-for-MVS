@@ -100,6 +100,15 @@ def temp_dd(name, dsn, create):
     return f"//{name:<8} DD DSN={dsn},DISP=(OLD,PASS)\n"
 
 
+def run_step(step, link_step, tests):
+    """Run the linked module by name from the job-private load library. Unlike a *.step.SYSLMOD
+    referback, a bypassed link step then bypasses this step instead of ending the job with a JCL error."""
+    t = P5["card"](step, link_step, "REGION=512K", "TIME=(,1)", "COND=(0,NE)")
+    t = setcond(t, tests)
+    return (t + f"//STEPLIB  DD DSN=&&L{link_step},DISP=(OLD,PASS)\n"
+            "//SYSPRINT DD SYSOUT=*,DCB=(RECFM=FB,LRECL=132,BLKSIZE=132)\n//SYSUDUMP DD SYSOUT=*\n")
+
+
 def listing(step, dsn):
     return (P5["card"](step, "IEBGENER", "COND=(0,NE)") + "//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
             f"//SYSUT1   DD DSN={dsn},DISP=(OLD,PASS)\n//SYSUT2   DD SYSOUT=*,{DCB80}\n")
@@ -116,12 +125,14 @@ def body_combined(job):
     expect = {}
     for k, name in NQ.items():
         text = section_text(f"{TDIR}/{name}.bcpl", f"NCQ{k}")
+        t += P5["marker"](f"C{k}", MK)
         t += setcond(compile_step(f"CP{k}", text, f"&&OP{k}"), hdr)
         objs = [f"&&OP{k}", "&&OLB", "&&OBR", "&&OTBL", "&&OSQ", "&&PUQ"]
         lk = link(f"LK{k}", objs, f"NCQ{k}", extlib=EXT_OBJ, keep_reg=False, extra=("NCCTEMPT",))
+        t += P5["marker"](f"K{k}", MK)
         t += setcond(lk, [f"CP{k}"] + shared)
         t += P5["marker"](f"R{k}", MK)
-        t += setcond(P5["run"](f"R{k}", f"LK{k}"), [f"LK{k}"] + (["R1"] if k == 2 else []))
+        t += run_step(f"R{k}", f"LK{k}", [f"LK{k}"] + (["R1"] if k == 2 else []))
         t += temp_dd("QIN", "&&QT1", False) if k == 2 else temp_dd("QOUT", f"&&QT{k}", True)
         if k in WRITERS:
             t += P5["marker"](f"L{k}", MK)
@@ -165,8 +176,8 @@ def body_compare(job):
     mk = lambda label: P5["marker"](label, MK)
     t += mk("SRC") + (P5["card"]("SRC", "IEBGENER", "COND=(0,NE)") + "//SYSPRINT DD DUMMY\n//SYSIN    DD DUMMY\n"
                       f"//SYSUT1   DD DSN={EXT_ASM}(BCPLQSAM),DISP=SHR\n//SYSUT2   DD SYSOUT=*,{DCB80}\n")
-    t += setcond(asm("ASI", f"//SYSIN    DD DSN={EXT_ASM}(BCPLQSAM),DISP=SHR\n", "&&QOI"), ["SRC"], even=False)
-    t += setcond(asm("ASR", f"//SYSIN    DD DATA,DLM=Z9\n{src}Z9\n", "&&QOR"), ["SRC"], even=False)
+    t += mk("AI") + setcond(asm("ASI", f"//SYSIN    DD DSN={EXT_ASM}(BCPLQSAM),DISP=SHR\n", "&&QOI"), ["SRC"], even=False)
+    t += mk("AR") + setcond(asm("ASR", f"//SYSIN    DD DATA,DLM=Z9\n{src}Z9\n", "&&QOR"), ["SRC"], even=False)
     t += mk("RDB") + setcond(P5["card"]("RDB", "IEBGENER", "COND=(0,NE)") + "//SYSPRINT DD SYSOUT=*\n//SYSIN    DD DUMMY\n"
                       f"//SYSUT1   DD DSN={EXT_OBJ}(BCPLQSAM),DISP=SHR\n"
                       "//SYSUT2   DD DSN=&&QOX,UNIT=SYSDA,SPACE=(80,(150,50)),DISP=(NEW,PASS),\n"
@@ -184,7 +195,24 @@ def body_compare(job):
     return t, {}
 
 
-JOBS = {"NCQB": body_compare, "NCQA": body_combined}
+def body_repro(job):
+    """Reproduce the NC.2 probe link (no BCPLCO) with and without the BCXSEL include card, and the same link
+    with BCPLCO, each with MAP and XREF, so the map shows what references CO2INIT, CHANGECO and CO3DROP."""
+    t = prelude(job, "WHO REFERENCES CO2INIT, CHANGECO, CO3DROP IN THE QSAM LINK")
+    hdr = [f"HDR{i}" for i in range(len(P5["HEADERS"]))]
+    n = 163
+    text = section_text(f"tests/system-extensions/bcplqsam/{NB['QSAM'][n].name}/source.bcpl", "NCQ163")
+    t += setcond(compile_step("CQ1", text, "&&OQ1"), hdr)
+    t += qsel_step("ASQ")
+    base = ["&&OQ1", "&&OSQ", "&&PUQ"]
+    for label, objs, boot in (("P0", base, ()), ("P1", base[:2], ()), ("P2", base, ("BCPLCO",))):
+        t += P5["marker"](label, MK)
+        t += setcond(link(f"L{label}", objs, "NCQ163", boot=boot, extlib=EXT_OBJ, keep_reg=False,
+                          extra=("NCCTEMPT",)), ["CQ1", "ASQ"])
+    return t, {}
+
+
+JOBS = {"NCQB": body_compare, "NCQA": body_combined, "NCQC": body_repro}
 RC8 = {"NCQA": {"R4"}}
 
 
@@ -264,9 +292,47 @@ def findings(report, receipt):
     return out
 
 
+def context(text, pattern, before=3, after=3, cap=80):
+    rows = text.splitlines()
+    keep = set()
+    for i, r in enumerate(rows):
+        if re.search(pattern, r):
+            keep.update(range(max(0, i - before), min(len(rows), i + after + 1)))
+    out = [rows[i].rstrip() for i in sorted(keep)]
+    return out[:cap]
+
+
+def check_repro(report, receipt, folder):
+    seg = B["MAP"]["A"]["segments"](report)
+    seen = dict(B["RC"].findall(receipt))
+    lines = []
+    for label, what in (("P0", "no BCPLCO, with the BCPLQSAM include"), ("P1", "no BCPLCO, without the include card"),
+                        ("P2", "with BCPLCO")):
+        names = sorted(set(re.findall(r"(?m)^IEW0461\s+(\S+)", seg.get(label, ""))))
+        lines.append(f"{label} ({what}): link RC {seen.get('L' + label)}, unresolved {names or 'none'}")
+        if folder is not None:
+            (folder / f"segment-{label}.txt").write_text(seg.get(label, ""))
+    lines.append("Map lines around the three names in P0:")
+    lines += ["  " + r for r in context(seg.get("P0", ""), r"CO2INIT|CHANGECO|CO3DROP")]
+    print("\n".join("  " + r for r in lines), flush=True)
+    if folder is not None:
+        (folder / "repro-findings.txt").write_text("\n".join(lines) + "\n")
+    require(all(x in seen for x in ("LP0", "LP1", "LP2")), "a link step did not run")
+    print("PASS NCQC (diagnostic; the findings above are the result)", flush=True)
+
+
 def check(name, plan, report, receipt, folder):
+    if name == "NCQC":
+        return check_repro(report, receipt, folder)
     if name == "NCQB":
         lines = findings(report, receipt)
+        seg0 = B["MAP"]["A"]["segments"](report)
+        for label in ("CMI", "CMR"):
+            rows = [r.rstrip() for r in seg0.get(label, "").splitlines() if r.strip()]
+            lines.append(f"{label} IEBCOMPR report, first 20 of {len(rows)} lines:")
+            lines += ["    " + r for r in rows[:20]]
+            if folder is not None:
+                (folder / f"segment-{label}.txt").write_text(seg0.get(label, ""))
         print("\n".join("  " + r for r in lines), flush=True)
         if folder is not None:
             (folder / "compare-findings.txt").write_text("\n".join(lines) + "\n")
@@ -285,6 +351,18 @@ def judge(name, plan, report, receipt, folder):
     except (RuntimeError, ValueError) as error:
         print(f"FAIL {name}: {error}", flush=True)
         FAILURES.append(f"{name}: {error}")
+        seg = B["MAP"]["A"]["segments"](report)
+        seen = dict(B["RC"].findall(receipt))
+        for label in sorted(seg):
+            step = {"C": "CP", "K": "LK"}.get(label[0])
+            if step and label[1:].isdigit() and seen.get(step + label[1:], "0000") not in ("0000", "0004"):
+                print(f"  {step}{label[1:]} RC {seen[step + label[1:]]}; its messages:", flush=True)
+                for row in [r for r in seg[label].splitlines() if r.strip()][:40]:
+                    print("    " + row.rstrip(), flush=True)
+        if folder is not None:
+            for label, text in seg.items():
+                if label[0] in "CK":
+                    (folder / f"segment-{label}.txt").write_text(text)
         for row in report.splitlines():
             if re.search(r"IEW\d{4}|IFO\d{3}|IEF450I|PSW AT ENTRY|UNRESOLVED", row):
                 print("  " + row.strip(), flush=True)

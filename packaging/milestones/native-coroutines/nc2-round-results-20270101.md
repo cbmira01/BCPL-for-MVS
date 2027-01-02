@@ -61,3 +61,12 @@ Closing NC.2, opening NC.3 (documentation and milestone closure), and the fate o
 ## Revision notes
 
 - 2027-01-01 — Claude Code (Claude Sonnet 5.5): record written.
+
+## Correction, 2027-01-01 (NCQ round A, JOB 6026, owner-reported)
+
+The statement above that the three names "come in with the `BCPLQSAM` include" is **not supported**. In JOB 6026 the installed `EXT_OBJ(BCPLQSAM)` link-edited alone (`NCAL`, MAP, XREF) ends RC 0 with no unresolved names, as do fresh assemblies of the installed `EXT_ASM(BCPLQSAM)` and of the repository file. So the installed object does not reference `CO2INIT`, `CHANGECO` or `CO3DROP`, which agrees with the repository source. What the NCOP probe actually showed is that the names stay unresolved in that particular link until the `EXTLIB` include card is left out; the cause is still unknown and is the subject of job NCQC. The rule that `BOOT(BCPLCO)` goes into the link with `BCPLQSAM` stands as an observed fact (cases 163 and 164 passed), not as an explanation. Also from JOB 6026: the object assembled from installed `EXT_ASM` equals the object assembled from the repository text (IEBCOMPR RC 0), but both differ from the installed `EXT_OBJ(BCPLQSAM)` (RC 8, records not yet examined). The source text comparison printed 8224 records against 1083 because the report segment also held the listings of the next steps (agent slicing fault, fixed); it is to be repeated.
+
+## Revision notes
+
+- 2027-01-01 — Claude Code (Claude Sonnet 5.5): correction above; original text unchanged.
+

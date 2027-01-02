@@ -28,7 +28,7 @@ Rules are in section 5 of [`AGENTS.md`](../../AGENTS.md). Before starting work, 
 | Claude Code | `claude/define-five-milestones-1` | Seven milestone definitions (not open), proposed order, index lines (`packaging/milestones/`) | PR pending | Owner merges; opening each needs the owner's separate yes |
 | Claude Code | `claude/ac3-closure-1` | AC.3: `AGENTS.md` section 5 note on automatic checks, closure record (qualified), index line | PR pending | Owner merges; milestone closes on merge |
 | Claude Code | `claude/nc2-results-1` | Native Coroutines NC.2 results, NC.3 documentation and closure record (merge closes the milestone) | PR pending | Owner merges; Owner merges; the merge closes the milestone |
-| Claude Code | `claude/ncq-qsam-coroutines-1` | BCPLQSAM source comparison and BCPLQSAM with native coroutines: `tools/checks/run-nco-qsam`, `run-ncq-round-a`, programs under `native-cambridge-compiler/coroutines/tests/qsam/`, record in `packaging/milestones/native-coroutines/` | PR pending | Owner merges, then runs round A (needs the owner's Y) |
+| Claude Code | `claude/ncq-qsam-coroutines-1` | BCPLQSAM source comparison and BCPLQSAM with native coroutines: `tools/checks/run-nco-qsam`, `run-ncq-round-a`, programs under `native-cambridge-compiler/coroutines/tests/qsam/`, record in `packaging/milestones/native-coroutines/` | PR 256 merged; fixes in a second PR | Owner merges, then runs round B (needs the owner's Y) |
 
 Add a row before starting work that spans more than one commit or PR; remove it when merged. The other agent does not start work on listed files.
 

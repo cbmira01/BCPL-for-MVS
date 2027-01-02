@@ -5,12 +5,13 @@
 #
 #   usage: run-ncq-round-a [CHECKOUT]
 #   Offline checks (read-only) ........ always
-#   Stage 1  tools/checks/run-nco-qsam --run   private jobs NCQB and NCQA                      Y required
+#   Stage 1  tools/checks/run-nco-qsam --run   private jobs NCQA, NCQB, NCQC                   Y required
 #            NCQB: read-only comparison of the installed BCPLQSAM source and object with the repository
 #                  file (IEBGENER print, two IFOX assemblies, IEBCOMPR, four stand-alone link edits)
 #            NCQA: four programs that use BCPLQSAM inside native coroutines (shared handle, reader
 #                  coroutine, worker deleted with the file open, STOP(8) inside a worker; the last run
 #                  must end RC 8 by design)
+#            NCQC: the NC.2 probe link repeated with MAP and XREF, to show who references CO2INIT and friends
 # Reads EXT_ASM, EXT_OBJ, EXT_MAC, BOOT_OBJ, CAMB_LOAD, CAMB_OBJ and CAMB_LIBRARY; writes only job-private
 # temporary datasets. Nothing is installed or promoted, so there is nothing to roll back.
 # Evidence goes to workarea/ncq-round-a-*/ and workarea/ncq-build-*/ (untracked).
@@ -64,8 +65,8 @@ main() {
     mkdir -p "$out" || return 2
     git rev-parse HEAD > "$out/revision.txt"
 
-    say "Stage 1: submit NCQB and NCQA (job-private datasets; modifies nothing permanent)"
-    if ask "Submit the two jobs now?"; then
+    say "Stage 1: submit NCQA, NCQB and NCQC (job-private datasets; modifies nothing permanent)"
+    if ask "Submit the three jobs now?"; then
         python3 -B tools/checks/run-nco-qsam --run 2>&1 | tee "$out/build.log"
         r1=${PIPESTATUS[0]}
         echo "build RC=$r1"

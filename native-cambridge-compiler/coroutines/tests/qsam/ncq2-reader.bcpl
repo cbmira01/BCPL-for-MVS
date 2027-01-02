@@ -1,4 +1,3 @@
-SECTION "NCQ2"
 // A reader coroutine opens QIN, reads 80-byte records and yields one code
 // per record to the root; at end of file it closes the handle itself.
 GLOBAL $( START:1; STOP:30; WRITES:60; NEWLINE:63; WRITEF:76

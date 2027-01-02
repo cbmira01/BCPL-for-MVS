@@ -1,4 +1,3 @@
-SECTION "NCQ4"
 // STOP(8) issued from inside a worker with the output file still open:
 // the run must end RC 8 and the two records must still reach the file.
 GLOBAL $( START:1; STOP:30; WRITES:60; NEWLINE:63; WRITEF:76

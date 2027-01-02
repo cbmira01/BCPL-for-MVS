@@ -55,6 +55,21 @@ class DeckTests(unittest.TestCase):
         self.assertIn("//QIN      DD DSN=&&QT1,DISP=(OLD,PASS)", text)
         self.assertEqual(len(re.findall(r"//QOUT     DD DSN=&&QT\d,", text)), 3)
 
+    def test_run_steps_do_not_use_referback_and_sources_have_no_section_card(self):
+        text, _ = deck("NCQA")
+        self.assertNotIn("SYSLMOD,", text.replace("//SYSLMOD  DD", ""))
+        self.assertNotRegex(text, r"PGM=\*\.")
+        self.assertEqual(len(re.findall(r"//STEPLIB  DD DSN=&&LLK\d,DISP=\(OLD,PASS\)", text)), 4)
+        for path in TDIR.glob("*.bcpl"):
+            self.assertNotIn("SECTION", path.read_text("ascii"), path.name)
+            self.assertEqual(text.count(f'SECTION "{path.name[:4].upper()}"'), 1, path.name)
+
+    def test_repro_job_links_without_and_with_bcplco(self):
+        text, _ = deck("NCQC")
+        self.assertEqual(text.count("INCLUDE BOOT(BCPLCO)"), 1)
+        self.assertEqual(text.count("EXEC PGM=IEWL"), 3)
+        self.assertEqual(text.count("DSN=&&PUQ,DISP=(OLD,PASS)"), 2)
+
     def test_compare_job_is_read_only_and_has_all_steps(self):
         text, _ = deck("NCQB")
         steps = set(re.findall(r"(?m)^//(\w+)\s+EXEC", text))
@@ -127,6 +142,23 @@ class VerdictTests(unittest.TestCase):
         self.assertIn("record 11", out[0])
 
 
+class FailureOutputTests(unittest.TestCase):
+    def test_failed_compile_prints_its_messages(self):
+        import contextlib
+        import io
+        S["B"]["RC"] = re.compile(r"(\w+) RC=(\d+)")
+        report = "@@STEP C1@@\nSYNTAX ERROR NEAR LINE 7\n@@STEP K1@@\n@@STEP R1@@\n"
+        receipt = "CP1 RC=0008\n"
+        out = io.StringIO()
+        before = len(S["FAILURES"])
+        with contextlib.redirect_stdout(out):
+            S["judge"]("NCQA", {"steps": []}, report, receipt, None)
+        del S["FAILURES"][before:]
+        self.assertIn("FAIL NCQA", out.getvalue())
+        self.assertIn("CP1 RC 0008; its messages", out.getvalue())
+        self.assertIn("SYNTAX ERROR NEAR LINE 7", out.getvalue())
+
+
 class ReplayTests(unittest.TestCase):
     """End to end through the real argument parser: saved folders built from the plan, judged by --replay."""
 
@@ -145,7 +177,10 @@ class ReplayTests(unittest.TestCase):
             (folder / "printer.cursor").write_text("0\n")
             (folder / "job.txt").write_text("9001\n")
             report, rc = "", {}
-            if name == "NCQA":
+            if name == "NCQC":
+                report = "@@STEP P0@@\nIEW0461 CO2INIT\n@@STEP P1@@\n@@STEP P2@@\n"
+                rc = {"LP0": "0004", "LP1": "0000", "LP2": "0000"}
+            elif name == "NCQA":
                 rows = {f"R{k}": S["lines_of"](S["TDIR"] + f"/ncq{k}.expected") for k in (1, 2, 3, 4)}
                 for k in (1, 3, 4):
                     rows[f"L{k}"] = S["lines_of"](S["TDIR"] + f"/ncq{k}.records")
@@ -168,6 +203,7 @@ class ReplayTests(unittest.TestCase):
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
             self.assertIn("PASS NCQA", out.stdout)
             self.assertIn("equals the repository file", out.stdout)
+            self.assertIn("PASS NCQC", out.stdout)
         with tempfile.TemporaryDirectory() as tmp:
             out = self.run_replay(tmp, good_run_rc="0000")
             self.assertNotEqual(out.returncode, 0)
